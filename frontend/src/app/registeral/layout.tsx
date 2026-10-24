@@ -8,6 +8,8 @@ import { logout as endSession } from "@/lib/session";
 import { admissionsApi } from "@/lib/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
+import { ProfileProvider } from "./components/ProfileContext";
+import SidebarProfileCard from "./components/SidebarProfileCard";
 
 const ALLOWED_ROLES: UserRole[] = ["ADMIN", "SUPER_ADMIN", "PRINCIPAL", "REGISTRAR"];
 
@@ -92,6 +94,7 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
   }
 
   return (
+    <ProfileProvider>
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setSidebarOpen(false)} />
@@ -182,20 +185,11 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
           </nav>
 
           <div className="border-t border-slate-200 dark:border-slate-700 px-4 py-4">
-            <div className="flex items-center gap-3 rounded-xl bg-slate-50 dark:bg-slate-700 px-3 py-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-100 dark:bg-teal-900 text-teal-700 dark:text-teal-300 text-sm font-bold">
-                {user?.full_name?.charAt(0)?.toUpperCase() || "R"}
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{user?.full_name || "Registrar"}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{user?.role || "REGISTRAR"}</p>
-              </div>
-              <button onClick={handleLogout} title="Sign out" className="text-slate-400 hover:text-rose-500 transition">
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
-                </svg>
-              </button>
-            </div>
+            <SidebarProfileCard
+              fallback={user}
+              onNavigate={() => setSidebarOpen(false)}
+              onLogout={handleLogout}
+            />
           </div>
         </div>
       </aside>
@@ -220,5 +214,6 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
         <main className="p-6">{children}</main>
       </div>
     </div>
+    </ProfileProvider>
   );
 }

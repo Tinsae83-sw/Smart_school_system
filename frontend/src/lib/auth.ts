@@ -286,6 +286,15 @@ export function getUser(role: UserRole): any {
 }
 
 /**
+ * Merge changed profile details into the stored user data for a role
+ */
+export function updateStoredUser(role: UserRole, changes: Record<string, unknown>): void {
+  const user = getUser(role);
+  if (!user || typeof user !== 'object') return;
+  setStorageValue(AUTH_CONFIGS[role].userKey, JSON.stringify({ ...user, ...changes }));
+}
+
+/**
  * Check if user is authenticated for a specific role
  */
 export function isAuthenticated(role: UserRole): boolean {

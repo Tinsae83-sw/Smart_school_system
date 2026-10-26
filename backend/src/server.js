@@ -10,6 +10,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const { authenticate } = require('./middleware/authMiddleware');
 const { authenticateUpload } = require('./middleware/uploadAuth');
+const { authorizeUploadAccess } = require('./middleware/uploadAccess');
 const { verifyAccessToken } = require('./utils/authSession');
 const { getSessionCookieToken } = require('./utils/authCookies');
 const { isAllowedExtension, wrapMulter } = require('./utils/uploadSecurity');
@@ -169,9 +170,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Serve uploaded files only to authenticated users. Clients pass the JWT
-// either as an Authorization header or a ?token= query parameter.
-app.use('/uploads', authenticateUpload, express.static(path.join(__dirname, '../uploads')));
+// Serve uploaded files only to authenticated users who may open them. Clients
+// pass the JWT either as an Authorization header or a ?token= query parameter.
+app.use('/uploads', authenticateUpload, authorizeUploadAccess, express.static(path.join(__dirname, '../uploads')));
 
 // Request logging (development)
 if (process.env.NODE_ENV !== 'production') {

@@ -13,6 +13,7 @@ const { authenticateUpload } = require('./middleware/uploadAuth');
 const { verifyAccessToken } = require('./utils/authSession');
 const { getSessionCookieToken } = require('./utils/authCookies');
 const { isAllowedExtension, wrapMulter } = require('./utils/uploadSecurity');
+const { PRIVATE_UPLOAD_FOLDERS, buildStoredName } = require('./utils/uploadNames');
 const { logError } = require('./utils/safeLog');
 const prisma = require('./config/prisma');
 const userRoutes = require('./routes/userRoutes');
@@ -101,26 +102,23 @@ if (!fs.existsSync(policiesDir)) {
   fs.mkdirSync(policiesDir, { recursive: true });
 }
 
+function getUploadFolder(req) {
+  const url = req.originalUrl || req.url || '';
+  if (url.includes('/messages')) return 'messages';
+  if (url.includes('/assignments')) return 'assignments';
+  if (url.includes('/photo')) return 'photos';
+  if (url.includes('/policies')) return 'policies';
+  return 'materials';
+}
+
 // Configure multer for file uploads
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    if (req.originalUrl?.includes('/messages') || req.url?.includes('/messages')) {
-      cb(null, messagesDir);
-    } else if (req.originalUrl?.includes('/assignments') || req.url?.includes('/assignments')) {
-      cb(null, assignmentsDir);
-    } else if (req.originalUrl?.includes('/photo') || req.url?.includes('/photo')) {
-      cb(null, photosDir);
-    } else if (req.originalUrl?.includes('/policies') || req.url?.includes('/policies')) {
-      cb(null, policiesDir);
-    } else {
-      cb(null, materialsDir);
-    }
+    cb(null, path.join(uploadsDir, getUploadFolder(req)));
   },
   filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const ext = path.extname(file.originalname);
-    const name = file.originalname.replace(ext, '').replace(/\s+/g, '_');
-    cb(null, `${name}-${uniqueSuffix}${ext}`);
+    const isPrivate = PRIVATE_UPLOAD_FOLDERS.includes(getUploadFolder(req));
+    cb(null, buildStoredName(file.originalname, isPrivate ? req.user?.user_id : null));
   }
 });
 

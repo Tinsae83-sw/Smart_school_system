@@ -3,7 +3,7 @@ const { getUploaderId } = require('../utils/uploadNames');
 const { logError } = require('../utils/safeLog');
 
 // Folders whose files any signed-in user may open.
-const SHARED_FOLDERS = new Set(['materials', 'photos', 'policies', 'assignments']);
+const SHARED_FOLDERS = new Set(['materials', 'photos', 'policies']);
 
 /**
  * A message attachment may be opened by the person who sent it and the people
@@ -32,8 +32,49 @@ async function canOpenMessageFile(userId, filename) {
   return Boolean(received);
 }
 
+/**
+ * Work a student handed in may be opened by the student, their parents, and
+ * the teacher of that class subject. A file attached to an assignment may be
+ * opened by that teacher and by the students (and parents) it was given to.
+ */
+async function canOpenAssignmentFile(userId, filename) {
+  // Lets a teacher check an attachment before the assignment is saved.
+  if (getUploaderId(filename) === userId) return true;
+
+  const fileUrl = `/uploads/assignments/${filename}`;
+  const taughtByUser = { class_subject: { teacher: { user_id: userId } } };
+  const studentOrParent = {
+    OR: [
+      { user_id: userId },
+      { student_parents: { some: { parent: { user_id: userId } } } },
+    ],
+  };
+
+  // Handed-in work follows only this rule, even if an assignment lists its URL.
+  const submissions = await prisma.submission.count({ where: { file_url: fileUrl } });
+  if (submissions > 0) {
+    const allowed = await prisma.submission.count({
+      where: { file_url: fileUrl, OR: [{ student: studentOrParent }, { assignment: taughtByUser }] },
+    });
+    return allowed > 0;
+  }
+
+  const allowed = await prisma.assignment.count({
+    where: {
+      attachments: { has: fileUrl },
+      OR: [
+        taughtByUser,
+        { student: studentOrParent },
+        { student_id: null, class_subject: { school_class: { students: { some: studentOrParent } } } },
+      ],
+    },
+  });
+  return allowed > 0;
+}
+
 const PRIVATE_FOLDER_RULES = {
   messages: canOpenMessageFile,
+  assignments: canOpenAssignmentFile,
 };
 
 /**

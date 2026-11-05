@@ -24,6 +24,9 @@ const {
 } = require('../src/utils/helpers');
 const { isTransientDbError, withDbRetry } = require('../src/utils/dbRetry');
 const { getRoleIdCode } = require('../src/utils/employeeId');
+const jwt = require('jsonwebtoken');
+const { JWT_SECRET } = require('../src/config/jwt');
+const { rateLimitKey } = require('../src/utils/rateLimitKey');
 
 // ---------------- validators ----------------
 
@@ -207,4 +210,18 @@ test('getRoleIdCode maps known roles and defaults to STF', () => {
   assert.equal(getRoleIdCode('TEACHER'), 'TCH');
   assert.equal(getRoleIdCode('PRINCIPAL'), 'PRI');
   assert.equal(getRoleIdCode('UNKNOWN_ROLE'), 'STF');
+});
+
+// ---------------- rate limit key ----------------
+
+test('rateLimitKey counts signed-in users one by one and everyone else by address', () => {
+  const token = jwt.sign({ userId: 42 }, JWT_SECRET);
+  const forged = jwt.sign({ userId: 42 }, 'another-secret');
+  const keyFor = (headers, query = {}) => rateLimitKey({ headers, query, ip: '10.0.0.1' });
+
+  assert.equal(keyFor({ authorization: `Bearer ${token}` }), 'user:42');
+  assert.equal(keyFor({ authorization: 'Bearer cookie-session', cookie: `sts_session=${token}` }), 'user:42');
+  assert.equal(keyFor({}, { token }), 'user:42');
+  assert.equal(keyFor({ authorization: `Bearer ${forged}` }), 'ip:10.0.0.1');
+  assert.equal(keyFor({}), 'ip:10.0.0.1');
 });

@@ -16,6 +16,7 @@ const { getSessionCookieToken } = require('./utils/authCookies');
 const { isAllowedExtension, wrapMulter } = require('./utils/uploadSecurity');
 const { PRIVATE_UPLOAD_FOLDERS, buildStoredName } = require('./utils/uploadNames');
 const { logError } = require('./utils/safeLog');
+const { rateLimitKey } = require('./utils/rateLimitKey');
 const prisma = require('./config/prisma');
 const userRoutes = require('./routes/userRoutes');
 const { maintenanceMiddleware, isMaintenanceMode } = require('./utils/maintenanceMode');
@@ -58,11 +59,12 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 
-// Baseline rate limit across the whole API (per-IP). Auth routes apply
-// stricter per-route limiters in authRoutes.js.
+// Baseline rate limit across the whole API, per signed-in user or per address
+// for everyone else. Auth routes apply stricter per-route limiters in authRoutes.js.
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 600,
+  keyGenerator: rateLimitKey,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many requests. Please try again later.' }

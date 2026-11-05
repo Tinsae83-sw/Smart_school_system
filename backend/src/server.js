@@ -43,6 +43,12 @@ notificationService.startOutboxWorker();
 
 const PORT = process.env.PORT || 5000;
 
+// In production a proxy sits in front of the API. Trusting that one hop makes
+// req.ip the real client address instead of the proxy's, which rate limits and
+// audit logs depend on. Set TRUST_PROXY_HOPS when there are more or no proxies.
+const defaultProxyHops = process.env.NODE_ENV === 'production' ? 1 : 0;
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? defaultProxyHops));
+
 // ==================== MIDDLEWARE ====================
 
 // Security headers. crossOriginResourcePolicy is relaxed because uploaded

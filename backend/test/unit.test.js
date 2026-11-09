@@ -27,6 +27,7 @@ const { getRoleIdCode } = require('../src/utils/employeeId');
 const jwt = require('jsonwebtoken');
 const { JWT_SECRET } = require('../src/config/jwt');
 const { rateLimitKey } = require('../src/utils/rateLimitKey');
+const { assertDemoSeedAllowed } = require('../src/utils/demoSeedGuard');
 
 // ---------------- validators ----------------
 
@@ -224,4 +225,14 @@ test('rateLimitKey counts signed-in users one by one and everyone else by addres
   assert.equal(keyFor({}, { token }), 'user:42');
   assert.equal(keyFor({ authorization: `Bearer ${forged}` }), 'ip:10.0.0.1');
   assert.equal(keyFor({}), 'ip:10.0.0.1');
+});
+
+// ---------------- demo seed guard ----------------
+
+test('demo accounts are not seeded in production unless asked for explicitly', () => {
+  assert.throws(() => assertDemoSeedAllowed({ NODE_ENV: 'production' }), /not created in production/);
+  assert.throws(() => assertDemoSeedAllowed({ NODE_ENV: 'production', ALLOW_DEMO_SEED: 'false' }));
+  assert.doesNotThrow(() => assertDemoSeedAllowed({ NODE_ENV: 'production', ALLOW_DEMO_SEED: 'true' }));
+  assert.doesNotThrow(() => assertDemoSeedAllowed({ NODE_ENV: 'development' }));
+  assert.doesNotThrow(() => assertDemoSeedAllowed({}));
 });

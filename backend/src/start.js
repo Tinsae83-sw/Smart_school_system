@@ -52,9 +52,12 @@ async function applySqlScripts() {
 async function seedPermissions() {
   try {
     const prisma = require('./config/prisma');
-    const { DEFAULT_ROLE_PERMISSIONS } = require('./utils/permissions');
+    const { DEFAULT_ROLE_PERMISSIONS, listAdminEditedRoles } = require('./utils/permissions');
+    // Never give back a permission that an administrator removed.
+    const editedRoles = await listAdminEditedRoles(prisma);
     let count = 0;
     for (const [role, permissions] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+      if (editedRoles.includes(role)) continue;
       try {
         const result = await prisma.rolePermission.createMany({
           data: permissions.map((permission) => ({ role, permission })),

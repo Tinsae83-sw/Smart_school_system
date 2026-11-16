@@ -1,9 +1,13 @@
 import type { NextConfig } from "next";
 
-const API_PROXY_TARGET = (
-  process.env.API_PROXY_TARGET ||
-  "https://smart-school-system-1-kevh.onrender.com/api"
-).replace(/\/+$/, "");
+// Development must never reach the live school data by accident, so only
+// production builds fall back to the hosted API.
+const DEFAULT_API_TARGET =
+  process.env.NODE_ENV === "development"
+    ? "http://localhost:5000/api"
+    : "https://smart-school-system-1-kevh.onrender.com/api";
+
+const API_PROXY_TARGET = (process.env.API_PROXY_TARGET || DEFAULT_API_TARGET).replace(/\/+$/, "");
 
 const privatePageHeaders = [
   { key: "Cache-Control", value: "private, no-store, max-age=0, must-revalidate" },
@@ -22,7 +26,10 @@ const protectedPrefixes = [
   "/department-head",
   "/ptsa-representative",
   "/sic-member",
-  "/finance"
+  "/finance",
+  "/registeral",
+  "/sessions",
+  "/change-password"
 ];
 
 const nextConfig: NextConfig = {

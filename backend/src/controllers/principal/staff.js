@@ -836,7 +836,7 @@ async function getTeachers(req, res) {
     return res.json(teacherData);
   } catch (error) {
     logError('Get teachers error:', error);
-    return res.status(500).json({ error: 'Internal server error', details: error.message });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -992,10 +992,7 @@ async function createTeacher(req, res) {
     if (error.code === 'P2002') {
       return res.status(409).json({ error: 'Email or employee ID already exists' });
     }
-    return res.status(500).json({
-      error: 'Internal server error',
-      ...(process.env.NODE_ENV !== 'production' && { details: error.message })
-    });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 

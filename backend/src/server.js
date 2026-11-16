@@ -131,6 +131,8 @@ const storage = multer.diskStorage({
   }
 });
 
+const badUpload = (message) => Object.assign(new Error(message), { status: 400 });
+
 const upload = multer({
   storage: storage,
   limits: {
@@ -160,13 +162,13 @@ const upload = multer({
     ];
     
     if (!isAllowedExtension(file.originalname)) {
-      return cb(new Error('File type not allowed. Allowed extensions: PDF, Office docs, images, video, ZIP, TXT, CSV'));
+      return cb(badUpload('File type not allowed. Allowed extensions: PDF, Office docs, images, video, ZIP, TXT, CSV'));
     }
 
     if (allowedTypes.includes(file.mimetype) || file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/')) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Allowed types: PDF, DOC, DOCX, PPT, PPTX, Images, Videos'));
+      cb(badUpload('Invalid file type. Allowed types: PDF, DOC, DOCX, PPT, PPTX, Images, Videos'));
     }
   }
 });
@@ -303,9 +305,12 @@ app.use((req, res) => {
 // Global error handler
 app.use((err, req, res, next) => {
   logError(`Server error ${req.method} ${req.path}`, err);
-  
-  res.status(err.status || 500).json({
-    error: err.message || 'Internal server error',
+
+  // Messages of 4xx errors are written for the user. Anything else may contain
+  // query text, table names or paths, so it only goes to the log.
+  const status = err instanceof multer.MulterError ? 400 : err.status || 500;
+  res.status(status).json({
+    error: status < 500 ? err.message : 'Internal server error',
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
   });
 });

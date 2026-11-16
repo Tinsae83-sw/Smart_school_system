@@ -88,6 +88,27 @@ test('GET /uploads requires authentication', async () => {
   assert.strictEqual(res.status, 401);
 });
 
+test('bad requests get a 400 with a message the user can act on', async () => {
+  const badJson = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"email":',
+  });
+  assert.strictEqual(badJson.status, 400);
+  assert.match((await badJson.json()).error, /JSON/);
+
+  const token = await loginPrincipal();
+  const form = new FormData();
+  form.append('file', new Blob(['MZ'], { type: 'application/x-msdownload' }), 'tool.exe');
+  const badFile = await fetch(`${BASE}/api/admissions/applications/1/documents`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  assert.strictEqual(badFile.status, 400);
+  assert.match((await badFile.json()).error, /File type not allowed/);
+});
+
 test('unknown API route returns 404', async () => {
   const res = await fetch(`${BASE}/api/definitely-not-a-route`);
   assert.strictEqual(res.status, 404);

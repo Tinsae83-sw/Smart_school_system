@@ -53,7 +53,7 @@ async function getSchoolSettings(req, res) {
     return res.json(settings);
   } catch (error) {
     logError('Get school settings error:', error);
-    return res.status(500).json({ error: error.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -271,7 +271,7 @@ async function updateSchoolSettings(req, res) {
     }
   } catch (error) {
     logError('Update school settings error:', error);
-    return res.status(500).json({ error: error.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -314,7 +314,7 @@ async function getAcademicCalendar(req, res) {
     return res.json(calendar);
   } catch (error) {
     logError('Get academic calendar error:', error);
-    return res.status(500).json({ error: error.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -455,7 +455,7 @@ async function updateAcademicCalendar(req, res) {
     return res.json(calendar);
   } catch (error) {
     logError('Update academic calendar error:', error);
-    return res.status(500).json({ error: error.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -770,7 +770,7 @@ async function createAcademicPolicy(req, res) {
     return res.status(201).json(policy);
   } catch (error) {
     logError('Create academic policy error:', error);
-    return res.status(500).json({ error: error.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -788,7 +788,7 @@ async function getAcademicPolicies(req, res) {
     return res.json(policies);
   } catch (error) {
     logError('Get academic policies error:', error);
-    return res.status(500).json({ error: error.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 

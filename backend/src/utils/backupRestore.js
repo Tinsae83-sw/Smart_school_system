@@ -75,6 +75,8 @@ async function runTool(executable, args, options) {
     return await execFileAsync(executable, args, options);
   } catch (error) {
     logError('Backup tool failed', error);
+    // No `cause`: it would carry the password along to every caller.
+    // eslint-disable-next-line preserve-caught-error
     throw new Error(`${path.parse(executable).name} failed. See the server log for details.`);
   }
 }

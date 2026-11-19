@@ -14,6 +14,9 @@ build/
 .env.local
 .env.*.local
 
+# saved login tokens
+tok*.txt
+
 # logs
 *.log
 npm-debug.log*

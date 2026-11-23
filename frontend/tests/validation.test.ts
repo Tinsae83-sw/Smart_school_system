@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { v, validateForm, validateField, normalizePhone, isValidEmail } from '../src/lib/validation.ts';
+import { getFileName } from '../src/lib/fileName.ts';
 
 let passed = 0;
 let failed = 0;
@@ -99,6 +100,14 @@ test('isValidEmail', () => {
   assert.ok(isValidEmail('a@b.co'));
   assert.ok(!isValidEmail('a@b'));
   assert.ok(!isValidEmail('a b@c.com'));
+});
+
+test('getFileName shows the name the user uploaded', () => {
+  assert.equal(getFileName('/uploads/assignments/u5-1798123245243-48829649-work_1.pdf'), 'work_1.pdf');
+  assert.equal(getFileName('/uploads/messages/Smart_School-1793478955751-655945386.docx'), 'Smart_School.docx');
+  assert.equal(getFileName('https://example.com/homework.pdf?token=x'), 'homework.pdf');
+  assert.equal(getFileName('/uploads/materials/unit-2.pdf'), 'unit-2.pdf');
+  assert.equal(getFileName('', 'View submission'), 'View submission');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

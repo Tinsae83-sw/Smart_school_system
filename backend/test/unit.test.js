@@ -15,6 +15,14 @@ const {
 const { sanitize, sanitizeError, REDACTED } = require('../src/utils/safeLog');
 const { isAllowedExtension, matchesSignature } = require('../src/utils/uploadSecurity');
 const {
+  averageBySubject,
+  averageOf,
+  markToPercentage,
+  monthlyAverages,
+  roundOrNull,
+  toPercentage
+} = require('../src/utils/scores');
+const {
   generatePassword,
   parsePagination,
   sanitizeUser,
@@ -235,4 +243,54 @@ test('demo accounts are not seeded in production unless asked for explicitly', (
   assert.doesNotThrow(() => assertDemoSeedAllowed({ NODE_ENV: 'production', ALLOW_DEMO_SEED: 'true' }));
   assert.doesNotThrow(() => assertDemoSeedAllowed({ NODE_ENV: 'development' }));
   assert.doesNotThrow(() => assertDemoSeedAllowed({}));
+});
+
+// ---------------- scores ----------------
+
+test('toPercentage uses the maximum of the assessment', () => {
+  assert.equal(toPercentage(45, 50), 90);
+  assert.equal(toPercentage('8', '10'), 80);
+  assert.equal(toPercentage(0, 20), 0);
+  assert.equal(toPercentage(12, 10), 100);
+  assert.equal(toPercentage(null, 10), null);
+  assert.equal(toPercentage(5, 0), null);
+  assert.equal(markToPercentage({ type: 'MID', score: 27 }), 90);
+  assert.equal(markToPercentage({ type: 'SOMETHING', score: 70 }), 70);
+});
+
+test('averages stay null when there is nothing to average', () => {
+  assert.equal(averageOf([]), null);
+  assert.equal(averageOf([null, undefined]), null);
+  assert.equal(averageOf([80, null, 90]), 85);
+  assert.equal(roundOrNull(null), null);
+  assert.equal(roundOrNull(84.5), 85);
+});
+
+test('averageBySubject averages scores instead of adding them up', () => {
+  const result = averageBySubject([
+    { subject: 'Physics', percent: 60 },
+    { subject: 'Maths', percent: 80 },
+    { subject: 'Maths', percent: 90 },
+    { subject: 'Maths', percent: null },
+    { subject: 'History', percent: null }
+  ]);
+  assert.deepEqual(result, [
+    { subject: 'Maths', average: 85, assessments: 2 },
+    { subject: 'Physics', average: 60, assessments: 1 }
+  ]);
+});
+
+test('monthlyAverages lists only months with grades, oldest first', () => {
+  const items = [
+    { date: '2026-12-02T08:00:00Z', percent: 90 },
+    { date: '2026-10-05T08:00:00Z', percent: 70 },
+    { date: '2026-10-20T08:00:00Z', percent: 80 },
+    { date: '2026-09-01T08:00:00Z', percent: 50 },
+    { date: '2026-11-01T08:00:00Z', percent: null }
+  ];
+  assert.deepEqual(monthlyAverages(items, 2), [
+    { period: '2026-10', month: 'Oct', score: 75 },
+    { period: '2026-12', month: 'Dec', score: 90 }
+  ]);
+  assert.deepEqual(monthlyAverages([]), []);
 });

@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const departmentHeadController = require('../controllers/departmentHeadController');
+const { authenticateDepartmentHead } = require('../middleware/authMiddleware');
+
+router.use(authenticateDepartmentHead);
 
 // ==================== DASHBOARD & OVERVIEW ====================
 

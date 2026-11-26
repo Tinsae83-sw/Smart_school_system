@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/auth";
-import { authFetch, formatDate, formatDisplayDate, Toast } from "../shared";
+import { API_BASE, authFetch, formatDate, formatDisplayDate, Toast } from "../shared";
 import { io, Socket } from "socket.io-client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
@@ -210,7 +210,7 @@ export default function AttendancePage() {
     if (!classId) return;
 
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
-    const socket: Socket = io(socketUrl);
+    const socket: Socket = io(socketUrl, { auth: { token } });
 
     socket.on(`attendance_submitted_${classId}`, (submission: any) => {
       // If student marked attendance for current viewed date, update live
@@ -234,7 +234,7 @@ export default function AttendancePage() {
     return () => {
       socket.disconnect();
     };
-  }, [selectedClassSubject, selectedDate, classes]);
+  }, [selectedClassSubject, selectedDate, classes, token]);
 
   async function loadAttendance() {
     if (!selectedClassSubject || !selectedDate) return;

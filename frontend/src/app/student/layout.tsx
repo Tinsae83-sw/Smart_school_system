@@ -28,10 +28,16 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   const [profile, setProfile] = useState<any>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const isPublicEvaluationPage = pathname?.startsWith("/student/evaluation/") ?? false;
 
   // Redirect to login if no token
   useEffect(() => {
     if (typeof window === "undefined") return;
+
+    if (isPublicEvaluationPage) {
+      setLoading(false);
+      return;
+    }
     
     // Check authentication - no development bypass
     if (!isAuthenticated('STUDENT')) {
@@ -45,7 +51,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     } else {
       setLoading(false);
     }
-  }, [router]);
+  }, [isPublicEvaluationPage, router]);
 
   // Load profile when token is set
   useEffect(() => {

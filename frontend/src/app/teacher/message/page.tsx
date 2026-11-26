@@ -174,7 +174,7 @@ export default function MessagePage() {
     if (!token || !currentUserId) return;
 
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
-    const newSocket = io(socketUrl);
+    const newSocket = io(socketUrl, { auth: { token } });
     setSocket(newSocket);
 
     // Join teacher's personal room based on user_id

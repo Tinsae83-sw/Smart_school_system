@@ -1,12 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const principalController = require('../controllers/principalController');
-const { authenticate, authorizeRoles } = require('../middleware/authMiddleware');
+const { authenticatePrincipal } = require('../middleware/principalAuth');
 
 /**
  * PRINCIPAL ROUTES
  * All routes are prefixed with /api/principal
  */
+router.use(authenticatePrincipal);
 
 // ==================== DASHBOARD & OVERVIEW ====================
 

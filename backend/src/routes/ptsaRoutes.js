@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate, authorizeRoles } = require('../middleware/authMiddleware');
+const { authenticatePTSA } = require('../middleware/ptsaAuth');
 const {
   getPtsaDashboard,
   getPtsaMeetings,
@@ -58,6 +58,8 @@ const {
   sendDiscussionMessage
 } = require('../controllers/ptsaController');
 
+router.use(authenticatePTSA);
+
 // ============================================================
 // DASHBOARD & OVERVIEW
 // ============================================================
@@ -67,10 +69,10 @@ router.get('/dashboard', getPtsaDashboard);
 
 // GET /api/ptsa/profile - Get PTSA representative profile
 router.get('/profile', getPtsaProfile);
-router.get('/settings/profile', authenticate, authorizeRoles('PTSA_REPRESENTATIVE'), getPtsaSettingsProfile);
-router.put('/settings/profile', authenticate, authorizeRoles('PTSA_REPRESENTATIVE'), updatePtsaSettingsProfile);
-router.get('/settings/ptsa-profile', authenticate, authorizeRoles('PTSA_REPRESENTATIVE'), getPtsaSettingsPTSAProfile);
-router.put('/settings/ptsa-profile', authenticate, authorizeRoles('PTSA_REPRESENTATIVE'), updatePtsaSettingsPTSAProfile);
+router.get('/settings/profile', getPtsaSettingsProfile);
+router.put('/settings/profile', updatePtsaSettingsProfile);
+router.get('/settings/ptsa-profile', getPtsaSettingsPTSAProfile);
+router.put('/settings/ptsa-profile', updatePtsaSettingsPTSAProfile);
 
 // ============================================================
 // MEETINGS & FEEDBACK

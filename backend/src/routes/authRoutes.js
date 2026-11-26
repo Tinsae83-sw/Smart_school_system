@@ -1,6 +1,33 @@
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const authController = require('../controllers/authController');
+const { authenticate } = require('../middleware/authMiddleware');
+
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: { error: 'Too many login attempts. Please try again in 15 minutes.' }
+});
+
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many reset requests. Please try again in 15 minutes.' }
+});
+
+const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many reset attempts. Please try again in 15 minutes.' }
+});
 
 /**
  * AUTHENTICATION ROUTES
@@ -9,18 +36,26 @@ const authController = require('../controllers/authController');
 
 // Login - Authenticate user and return JWT token
 // POST /api/auth/login
-router.post('/login', authController.login);
+router.post('/login', loginLimiter, authController.login);
 
 // Verify OTP - Verify OTP code for two-factor authentication
 // POST /api/auth/verify-otp
 router.post('/verify-otp', authController.verifyOtp);
 
-// Verify Token - Verify JWT token validity
+// Forgot password - Send a reset link
+// POST /api/auth/forgot-password
+router.post('/forgot-password', forgotPasswordLimiter, authController.forgotPassword);
+
+// Reset password - Set a new password and revoke sessions
+// POST /api/auth/reset-password
+router.post('/reset-password', resetPasswordLimiter, authController.resetPassword);
+
+// Verify Token - Verify JWT and server-side session validity
 // GET /api/auth/verify
 router.get('/verify', authController.verifyToken);
 
-// Logout - Logout user
+// Logout - Revoke the current session
 // POST /api/auth/logout
-router.post('/logout', authController.logout);
+router.post('/logout', authenticate, authController.logout);
 
 module.exports = router;

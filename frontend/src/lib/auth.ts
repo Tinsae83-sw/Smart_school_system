@@ -27,7 +27,7 @@ export const AUTH_CONFIGS: Record<UserRole, AuthConfig> = {
   STUDENT: {
     tokenKey: 'student_token',
     userKey: 'student_name',
-    loginPath: '/student/login',
+    loginPath: '/login',
     dashboardPath: '/student',
   },
   TEACHER: {
@@ -39,43 +39,43 @@ export const AUTH_CONFIGS: Record<UserRole, AuthConfig> = {
   PARENT: {
     tokenKey: 'parent_token',
     userKey: 'parent_name',
-    loginPath: '/parent/login',
+    loginPath: '/login',
     dashboardPath: '/parent',
   },
   PRINCIPAL: {
     tokenKey: 'principal_token',
     userKey: 'principal_user',
-    loginPath: '/principal/login',
+    loginPath: '/login',
     dashboardPath: '/principal',
   },
   VP_ACADEMIC: {
     tokenKey: 'vp_academic_token',
     userKey: 'vp_academic_user',
-    loginPath: '/vp-academic/login',
+    loginPath: '/login',
     dashboardPath: '/vp-academic',
   },
   VP_ADMINISTRATION: {
     tokenKey: 'vp_admin_token',
     userKey: 'vp_admin_user',
-    loginPath: '/vp-administration/login',
+    loginPath: '/login',
     dashboardPath: '/vp-administration',
   },
   DEPARTMENT_HEAD: {
     tokenKey: 'dept_head_token',
     userKey: 'dept_head_user',
-    loginPath: '/department-head/login',
+    loginPath: '/login',
     dashboardPath: '/department-head',
   },
   PTSA_REPRESENTATIVE: {
     tokenKey: 'ptsa_rep_token',
     userKey: 'ptsa_rep_user',
-    loginPath: '/ptsa-representative/login',
+    loginPath: '/login',
     dashboardPath: '/ptsa-representative',
   },
   SIC_MEMBER: {
     tokenKey: 'sic_member_token',
     userKey: 'sic_member_user',
-    loginPath: '/sic-member/login',
+    loginPath: '/login',
     dashboardPath: '/sic-member',
   },
   FINANCIAL_OFFICER: {
@@ -104,22 +104,64 @@ export const AUTH_CONFIGS: Record<UserRole, AuthConfig> = {
 function getStorageValue(key: string): string | null {
   if (typeof window === 'undefined') return null;
 
-  const fromLocal = window.localStorage.getItem(key);
-  if (fromLocal) return fromLocal;
-
-  return window.sessionStorage.getItem(key);
+  try {
+    const fromLocal = window.localStorage.getItem(key);
+    if (fromLocal) return fromLocal;
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
 function setStorageValue(key: string, value: string): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(key, value);
-  window.sessionStorage.setItem(key, value);
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // sessionStorage can still preserve the session when localStorage is unavailable
+  }
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch {
+    // localStorage already preserved the session
+  }
 }
 
 function removeStorageValue(key: string): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.removeItem(key);
-  window.sessionStorage.removeItem(key);
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Storage may be disabled by browser privacy settings
+  }
+  try {
+    window.sessionStorage.removeItem(key);
+  } catch {
+    // Storage may be disabled by browser privacy settings
+  }
+}
+
+/**
+ * Read the expiry timestamp from a JWT without trusting it for API authorization.
+ */
+export function getTokenExpiry(token: string): number | null {
+  if (typeof window === 'undefined') return null;
+
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const decoded = JSON.parse(window.atob(padded));
+    return typeof decoded.exp === 'number' ? decoded.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isTokenExpired(token: string): boolean {
+  const expiry = getTokenExpiry(token);
+  return expiry === null || expiry <= Date.now();
 }
 
 /**
@@ -127,7 +169,15 @@ function removeStorageValue(key: string): void {
  */
 export function getToken(role: UserRole): string | null {
   const config = AUTH_CONFIGS[role];
-  return getStorageValue(config.tokenKey);
+  const token = getStorageValue(config.tokenKey);
+  if (!token) return null;
+
+  if (isTokenExpired(token)) {
+    clearAuth(role);
+    return null;
+  }
+
+  return token;
 }
 
 /**
@@ -201,6 +251,7 @@ export function clearAllAuth(): void {
     removeStorageValue(config.tokenKey);
     removeStorageValue(config.userKey);
   });
+  removeStorageValue('token');
 }
 
 /**

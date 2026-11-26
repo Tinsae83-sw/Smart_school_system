@@ -1,8 +1,10 @@
 const express = require("express");
 const crypto = require("crypto");
 const pool = require("../config/db");
+const { authenticate, authorizeRoles } = require("../middleware/authMiddleware");
 
 const router = express.Router();
+router.use(authenticate, authorizeRoles("ADMIN", "SUPER_ADMIN"));
 
 function hashPassword(password) {
   return crypto.createHash("sha256").update(password).digest("hex");
@@ -563,17 +565,29 @@ router.post("/users/:id/reset-password", async (req, res) => {
   const newPassword = randomPassword(10);
   const password_hash = hashPassword(newPassword);
 
+  const client = await pool.connect();
+
   try {
-    await pool.query(`UPDATE users SET password_hash = $1 WHERE user_id = $2`, [password_hash, userId]);
-    await pool.query(
+    await client.query('BEGIN');
+    await client.query('UPDATE users SET password_hash = $1 WHERE user_id = $2', [password_hash, userId]);
+    await client.query('DELETE FROM user_sessions WHERE user_id = $1', [userId]);
+    await client.query(
       `INSERT INTO audit_logs (user_id, action, entity, entity_id, ip_address, user_agent)
          VALUES ($1, 'RESET_PASSWORD', 'users', $2, $3, $4)`,
       [userId, userId, req.ip || null, req.headers["user-agent"] || null]
     );
+    await client.query('COMMIT');
+
+    const io = req.app.get('io');
+    if (io) io.to(`user_${userId}`).disconnectSockets(true);
+
     res.json({ message: "Password reset successfully.", password: newPassword });
   } catch (error) {
+    await client.query('ROLLBACK').catch(() => null);
     console.error(error);
     res.status(500).json({ error: "Unable to reset password." });
+  } finally {
+    client.release();
   }
 });
 

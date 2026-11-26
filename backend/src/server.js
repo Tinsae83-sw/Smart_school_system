@@ -6,6 +6,8 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const { Server } = require('socket.io');
+const { authenticate } = require('./middleware/authMiddleware');
+const { verifyAccessToken } = require('./utils/authSession');
 const userRoutes = require('./routes/userRoutes');
 
 const app = express();
@@ -145,9 +147,8 @@ app.get('/health', (req, res) => {
 });
 
 // Test endpoint to verify backend is receiving requests
-app.get('/api/test', (req, res) => {
-  console.log('[Test] Request received:', req.method, req.path);
-  console.log('[Test] Headers:', JSON.stringify(req.headers, null, 2));
+app.get('/api/test', authenticate, (req, res) => {
+  console.log('[Test] Request received:', req.method, req.path, 'user:', req.user?.user_id);
   res.json({ message: 'Backend is responding', timestamp: new Date().toISOString() });
 });
 
@@ -171,11 +172,11 @@ app.use('/api/admin/classes', classRoutes);
 const departmentHeadRoutes = require('./routes/departmentHeadRoutes');
 app.use('/api/department-head', departmentHeadRoutes);
 
-// Principal routes (no authentication for development)
+// Principal routes
 const principalRoutes = require('./routes/principalRoutes');
 app.use('/api/principal', principalRoutes);
 
-// VP Academic routes (no authentication for development)
+// VP Academic routes
 const vpAcademicRoutes = require('./routes/vpAcademicRoutes');
 app.use('/api/vp-academic', vpAcademicRoutes);
 
@@ -186,7 +187,7 @@ app.use('/api/vp-administration', vpAdminRoutes);
 const financeRoutes = require('./routes/financeRoutes');
 app.use('/api/finance', financeRoutes);
 
-// SIC (School Improvement Committee) routes (no authentication for development)
+// SIC (School Improvement Committee) routes
 const sicRoutes = require('./routes/sicRoutes');
 app.use('/api/sic', sicRoutes);
 
@@ -199,11 +200,11 @@ const { authenticateTeacher } = require('./middleware/teacherAuth');
 const teacherRoutes = require('./routes/teacherRoutes');
 app.use('/api/teacher', authenticateTeacher, teacherRoutes);
 
-// Student routes (no authentication for development)
+// Student routes
 const studentRoutes = require('./routes/studentRoutes');
 app.use('/api/student', studentRoutes);
 
-// PTSA representative routes (no authentication for development)
+// PTSA representative routes
 const ptsaRoutes = require('./routes/ptsaRoutes');
 app.use('/api/ptsa', ptsaRoutes);
 
@@ -237,22 +238,64 @@ app.use((err, req, res, next) => {
 
 // ==================== SOCKET.IO SETUP ====================
 
-io.on('connection', (socket) => {
-  console.log('User connected:', socket.id);
+io.use(async (socket, next) => {
+  try {
+    const authHeader = socket.handshake.headers?.authorization;
+    const rawToken = socket.handshake.auth?.token || (authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null);
 
-  // Join user to their personal room based on user_id
-  socket.on('join', (userId) => {
-    socket.join(`user_${userId}`);
-    console.log(`User ${userId} joined their room`);
+    if (!rawToken) {
+      return next(new Error('Authentication required'));
+    }
+
+    const { user, session } = await verifyAccessToken(rawToken);
+
+    socket.user = {
+      user_id: user.user_id,
+      role: user.role,
+      is_active: user.is_active
+    };
+    socket.data.authSessionId = session.session_id;
+    socket.data.authSession = session;
+    socket.join(`session_${session.session_id}`);
+    next();
+  } catch (error) {
+    next(new Error('Invalid or expired session'));
+  }
+});
+
+io.on('connection', (socket) => {
+  console.log('User connected:', socket.id, 'user:', socket.user.user_id);
+
+  // Automatically join authenticated user's personal room
+  socket.join(`user_${socket.user.user_id}`);
+
+  const session = socket.data.authSession;
+  if (session?.expires_at) {
+    const expiresIn = Math.max(0, session.expires_at.getTime() - Date.now());
+    socket.data.sessionExpiryTimer = setTimeout(() => socket.disconnect(true), expiresIn);
+  }
+
+  socket.on('disconnect', () => {
+    if (socket.data.sessionExpiryTimer) {
+      clearTimeout(socket.data.sessionExpiryTimer);
+    }
+    console.log('User disconnected:', socket.id, 'user:', socket.user.user_id);
+  });
+
+  socket.on('join', () => {
+    socket.join(`user_${socket.user.user_id}`);
+    console.log(`User ${socket.user.user_id} joined their room`);
   });
 
   // Handle new message
   socket.on('send_message', (message) => {
-    console.log('New message:', message);
-    
+    if (!message || !message.receiver_id) return;
+    const safeMessage = { ...message, sender_id: socket.user.user_id };
+    console.log('New message from:', socket.user.user_id);
+
     // Broadcast to sender's room and receiver's room
-    io.to(`user_${message.sender_id}`).emit('new_message', message);
-    io.to(`user_${message.receiver_id}`).emit('new_message', message);
+    io.to(`user_${socket.user.user_id}`).emit('new_message', safeMessage);
+    io.to(`user_${safeMessage.receiver_id}`).emit('new_message', safeMessage);
   });
 
   // Handle message read status
@@ -261,9 +304,6 @@ io.on('connection', (socket) => {
     io.emit('message_read', messageId);
   });
 
-  socket.on('disconnect', () => {
-    console.log('User disconnected:', socket.id);
-  });
 });
 
 // Make io accessible to routes

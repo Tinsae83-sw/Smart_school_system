@@ -3,8 +3,8 @@ const router = express.Router();
 const vpAdminController = require('../controllers/vpAdminController');
 const { authenticateVPAdmin } = require('../middleware/vpAdminAuth');
 
-// Apply VP Admin authentication middleware to all routes (disabled for development)
-// router.use(authenticateVPAdmin);
+// Apply VP Admin authentication middleware to all routes
+router.use(authenticateVPAdmin);
 
 // Dashboard
 router.get('/dashboard', vpAdminController.getDashboard);

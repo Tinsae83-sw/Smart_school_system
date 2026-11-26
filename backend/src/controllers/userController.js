@@ -752,10 +752,17 @@ async function toggleUserStatus(req, res) {
     const { id } = req.params;
     const { is_active } = req.body;
 
+    const userId = parseInt(id);
     const updatedUser = await prisma.user.update({
-      where: { user_id: parseInt(id) },
+      where: { user_id: userId },
       data: { is_active: is_active }
     });
+
+    if (!is_active) {
+      await prisma.userSession.deleteMany({ where: { user_id: userId } });
+      const io = req.app.get('io');
+      if (io) io.to(`user_${userId}`).disconnectSockets(true);
+    }
 
     return res.json({
       message: `User ${is_active ? 'enabled' : 'disabled'} successfully`,
@@ -783,11 +790,19 @@ async function resetPassword(req, res) {
     // Hash new password
     const password_hash = await bcrypt.hash(newPassword, 10);
 
-    // Update user
-    await prisma.user.update({
-      where: { user_id: parseInt(id) },
-      data: { password_hash }
-    });
+    const userId = parseInt(id);
+
+    // Change the password and revoke every existing session atomically
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { user_id: userId },
+        data: { password_hash }
+      }),
+      prisma.userSession.deleteMany({ where: { user_id: userId } })
+    ]);
+
+    const io = req.app.get('io');
+    if (io) io.to(`user_${userId}`).disconnectSockets(true);
 
     return res.json({
       message: 'Password reset successfully',

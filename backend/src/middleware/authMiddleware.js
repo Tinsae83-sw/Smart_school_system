@@ -1,7 +1,4 @@
-const prisma = require('../config/prisma');
-const jwt = require('jsonwebtoken');
-
-const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-production';
+const { verifyAccessToken } = require('../utils/authSession');
 
 /**
  * General Authentication Middleware
@@ -11,49 +8,36 @@ const JWT_SECRET = process.env.JWT_SECRET || 'your-secret-key-change-in-producti
 async function authenticate(req, res, next) {
   try {
     const authHeader = req.headers.authorization;
-    
-    console.log('[AuthMiddleware] Request to:', req.path);
-    console.log('[AuthMiddleware] Auth header present:', !!authHeader);
-    
+
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      console.log('[AuthMiddleware] No token provided');
       return res.status(401).json({ error: 'No token provided' });
     }
 
-    const token = authHeader.substring(7);
-    console.log('[AuthMiddleware] Token (first 20 chars):', token.substring(0, 20) + '...');
-
-    const decoded = jwt.verify(token, JWT_SECRET);
-    console.log('[AuthMiddleware] Token decoded successfully, userId:', decoded.userId);
-    
-    const user = await prisma.user.findUnique({
-      where: { user_id: decoded.userId }
-    });
-
-    console.log('[AuthMiddleware] User found:', !!user);
-    console.log('[AuthMiddleware] User active:', user?.is_active);
-
-    if (!user || !user.is_active) {
-      return res.status(401).json({ error: 'Invalid token or user not active' });
-    }
+    const { user, session } = await verifyAccessToken(authHeader.substring(7));
 
     req.user = {
       user_id: user.user_id,
+      id: user.user_id,
       full_name: user.full_name,
       email: user.email,
       role: user.role,
       profile_picture_url: user.profile_picture_url
     };
+    req.user_id = user.user_id;
+    req.authSession = session;
 
-    console.log('[AuthMiddleware] Authentication successful for:', user.email);
     next();
   } catch (error) {
-    console.log('[AuthMiddleware] Error:', error.name, error.message);
-    if (error.name === 'JsonWebTokenError') {
-      return res.status(401).json({ error: 'Invalid token' });
-    }
-    if (error.name === 'TokenExpiredError') {
-      return res.status(401).json({ error: 'Token expired' });
+    if (
+      error.name === 'JsonWebTokenError' ||
+      error.name === 'TokenExpiredError' ||
+      error.name === 'SessionExpiredError' ||
+      error.name === 'InvalidTokenError'
+    ) {
+      return res.status(401).set('Cache-Control', 'no-store').json({
+        error: error.message,
+        ...(error.code && { code: error.code })
+      });
     }
     console.error('Authentication error:', error);
     res.status(500).json({ error: 'Authentication failed' });
@@ -61,56 +45,41 @@ async function authenticate(req, res, next) {
 }
 
 /**
- * Authentication Middleware for Department Head
- * Verifies that the user is a Department Head and attaches user info to request
+ * Factory for JWT role-specific authentication middleware.
+ * Verifies JWT via `authenticate`, enforces `allowedRoles`, and optionally
+ * runs `attachProfile(req, res)` (which should return `false` if it handled the response).
  */
-async function authenticateDepartmentHead(req, res, next) {
-  try {
-    // Get token from Authorization header
-    const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({ error: 'No token provided' });
-    }
+function createRoleAuth(allowedRoles, attachProfile) {
+  const roles = Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles];
 
-    const token = authHeader.substring(7); // Remove 'Bearer ' prefix
+  return (req, res, next) => {
+    authenticate(req, res, async () => {
+      if (!roles.includes(req.user.role)) {
+        return res.status(403).json({
+          error: 'Access denied. Required roles: ' + roles.join(', ')
+        });
+      }
 
-    // For simplicity, we'll use a basic token validation
-    // In production, use JWT or similar
-    const session = await prisma.userSession.findUnique({
-      where: { token },
-      include: { user: true }
+      if (attachProfile) {
+        try {
+          const ok = await attachProfile(req, res);
+          if (ok === false) return;
+        } catch (error) {
+          console.error('Role profile authentication error:', error);
+          return res.status(500).json({ error: 'Authentication failed' });
+        }
+      }
+
+      next();
     });
-
-    if (!session || !session.user) {
-      return res.status(401).json({ error: 'Invalid or expired token' });
-    }
-
-    // Check if user is a Department Head
-    if (session.user.role !== 'DEPARTMENT_HEAD') {
-      return res.status(403).json({ error: 'Access denied. Department Head role required.' });
-    }
-
-    // Attach user info to request
-    req.user = {
-      user_id: session.user.user_id,
-      full_name: session.user.full_name,
-      email: session.user.email,
-      role: session.user.role
-    };
-
-    // Update last activity
-    await prisma.userSession.update({
-      where: { session_id: session.session_id },
-      data: { last_activity: new Date() }
-    });
-
-    next();
-  } catch (error) {
-    console.error('Authentication error:', error);
-    res.status(500).json({ error: 'Authentication failed' });
-  }
+  };
 }
+
+/**
+ * Authentication Middleware for Department Head
+ * Verifies JWT and checks that the user is a Department Head
+ */
+const authenticateDepartmentHead = createRoleAuth('DEPARTMENT_HEAD');
 
 /**
  * Role-based Authorization Middleware
@@ -136,5 +105,6 @@ function authorizeRoles(...allowedRoles) {
 module.exports = {
   authenticate,
   authenticateDepartmentHead,
-  authorizeRoles
+  authorizeRoles,
+  createRoleAuth
 };

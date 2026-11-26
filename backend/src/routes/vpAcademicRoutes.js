@@ -2,11 +2,13 @@ const express = require('express');
 const router = express.Router();
 const vpAcademicController = require('../controllers/vpAcademicController');
 const timetableGeneratorController = require('../controllers/timetableGeneratorController');
+const { authenticateVPAcademic } = require('../middleware/vpAcademicAuth');
 
 /**
  * VP ACADEMIC ROUTES
  * All routes are prefixed with /api/vp-academic
  */
+router.use(authenticateVPAcademic);
 
 // ==================== DASHBOARD & OVERVIEW ====================
 

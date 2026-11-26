@@ -23,10 +23,8 @@ export const VP_ADMINISTRATION_API_BASE = API_BASE.endsWith("/vp-administration"
  * Get authentication token from localStorage
  */
 function getAuthToken(): string | null {
-  if (typeof window !== 'undefined') {
-    return localStorage.getItem('vp_admin_token');
-  }
-  return null;
+  const role = getAuthenticatedRole();
+  return role ? getToken(role) : null;
 }
 
 /**
@@ -89,59 +87,24 @@ export const vpAdminApi = {
   },
 };
 
-function financeApiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
-  const activeRole = getAuthenticatedRole();
-  const role = activeRole === 'FINANCIAL_OFFICER' ? activeRole : 'VP_ADMINISTRATION';
-  const token = getToken(role);
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  return fetch(`${API_BASE}/finance${endpoint}`, {
-    ...options,
-    headers: {
-      ...headers,
-      ...options.headers,
-    },
-  });
-}
-
 export const financeApi = {
-  get: (endpoint: string) => financeApiFetch(endpoint, { method: 'GET' }),
-  post: (endpoint: string, data: unknown) => financeApiFetch(endpoint, {
+  get: (endpoint: string) => apiFetch(`/finance${endpoint}`, { method: 'GET' }),
+  post: (endpoint: string, data: unknown) => apiFetch(`/finance${endpoint}`, {
     method: 'POST',
     body: JSON.stringify(data),
   }),
 };
 
-function adminApiFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
-  const activeRole = getAuthenticatedRole();
-  const token = activeRole === 'ADMIN' || activeRole === 'SUPER_ADMIN' ? getToken(activeRole) : null;
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
-  return fetch(`${ADMIN_API_BASE}${endpoint}`, {
-    ...options,
-    headers: {
-      ...headers,
-      ...options.headers,
-    },
-  });
-}
-
 /**
  * Administrator (registrar) API helper
  */
 export const adminApi = {
-  get: (endpoint: string) => adminApiFetch(endpoint, { method: 'GET' }),
-  post: (endpoint: string, data?: unknown) => adminApiFetch(endpoint, {
+  get: (endpoint: string) => apiFetch(`/admin${endpoint}`, { method: 'GET' }),
+  post: (endpoint: string, data?: unknown) => apiFetch(`/admin${endpoint}`, {
     method: 'POST',
     body: data === undefined ? undefined : JSON.stringify(data),
   }),
-  patch: (endpoint: string, data: unknown) => adminApiFetch(endpoint, {
+  patch: (endpoint: string, data: unknown) => apiFetch(`/admin${endpoint}`, {
     method: 'PATCH',
     body: JSON.stringify(data),
   }),

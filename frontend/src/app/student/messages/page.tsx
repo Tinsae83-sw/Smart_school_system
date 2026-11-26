@@ -100,7 +100,7 @@ export default function MessagePage() {
     // Set up Socket.IO connection
     if (token) {
       const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_ORIGIN;
-      const newSocket = io(socketUrl);
+      const newSocket = io(socketUrl, { auth: { token } });
       setSocket(newSocket);
 
       // Get user ID from token and join room

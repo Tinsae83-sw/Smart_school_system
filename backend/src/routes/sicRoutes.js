@@ -1,11 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const sicController = require('../controllers/sicController');
+const { authenticateSIC } = require('../middleware/sicAuth');
 
 /**
  * SIC (School Improvement Committee) MEMBER ROUTES
  * All routes are prefixed with /api/sic
  */
+router.use(authenticateSIC);
 
 // ==================== DASHBOARD & OVERVIEW ====================
 

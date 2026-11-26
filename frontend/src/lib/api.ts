@@ -2,6 +2,7 @@ import { getAuthenticatedRole, getToken } from './auth';
 
 export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || "https://smart-school-system-1-kevh.onrender.com/api")
   .replace(/\/+$/, "");
+export const API_ORIGIN = API_BASE.replace(/\/api\/?$/, "");
 export const SIC_API_BASE = API_BASE.endsWith("/sic")
   ? API_BASE
   : `${API_BASE}/sic`;

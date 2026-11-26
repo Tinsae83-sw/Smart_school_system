@@ -43,7 +43,7 @@ The `render.yaml` file is already created in the backend folder.
    - `PORT` = `10000`
    - `DATABASE_URL` = Your PostgreSQL connection string
    - `JWT_SECRET` = Generate a secure random string
-   - `CORS_ORIGIN` = Your Vercel frontend URL (e.g., `https://your-app.vercel.app`)
+   - `CORS_ORIGIN` = Your Vercel frontend URL (e.g., `https://your-app.vercel.app`). Multiple origins can be comma-separated.
 
 6. Click **"Create Web Service"**
 
@@ -109,18 +109,7 @@ https://your-app-name.vercel.app
 
 ## Step 3: Update CORS Configuration
 
-Update the backend's CORS origin to allow your Vercel frontend:
-
-In `backend/src/server.js`, update:
-```javascript
-const cors = require('cors');
-app.use(cors({
-  origin: ['https://your-app-name.vercel.app', 'http://localhost:3000'],
-  credentials: true
-}));
-```
-
-Then redeploy the backend on Render.
+In the Render service's environment variables, set `CORS_ORIGIN` to your Vercel frontend origin (for example, `https://your-app-name.vercel.app`). Multiple origins can be comma-separated. The backend applies this allowlist to both REST API requests and Socket.IO connections. Redeploy the backend after changing the variable.
 
 ---
 

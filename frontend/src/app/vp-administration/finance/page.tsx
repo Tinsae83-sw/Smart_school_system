@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleDollarSign, FilePlus2, PiggyBank, Plus, RefreshCw, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, CalendarDays, CircleDollarSign, Download, FilePlus2, PiggyBank, Plus, RefreshCw, Wallet } from "lucide-react";
 import { financeApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
@@ -50,11 +50,13 @@ type PurchaseRequest = {
   };
 };
 
+type FinanceTab = "budget" | "expenditures" | "income" | "requests" | "report";
+
 export default function FinancePage() {
   const { language } = useLanguage();
   const t = vpAdministrationTranslations[language].financePage;
   const schoolName = principalTranslations[language].yekatitSchool;
-  const [activeTab, setActiveTab] = useState<"budget" | "expenditures" | "income" | "requests">("budget");
+  const [activeTab, setActiveTab] = useState<FinanceTab>("budget");
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [expenditures, setExpenditures] = useState<Expenditure[]>([]);
   const [income, setIncome] = useState<IncomeTransaction[]>([]);
@@ -139,6 +141,36 @@ export default function FinancePage() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    function syncActiveTab() {
+      const section = window.location.hash.slice(1);
+      let tab: FinanceTab = "budget";
+      if (section === "income" || section === "expenditures" || section === "requests" || section === "report") {
+        tab = section;
+      }
+      setActiveTab(tab);
+      if (section) {
+        window.requestAnimationFrame(() => {
+          document.getElementById("finance-sections")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
+    }
+
+    syncActiveTab();
+    window.addEventListener("hashchange", syncActiveTab);
+    return () => window.removeEventListener("hashchange", syncActiveTab);
+  }, []);
+
+  function selectTab(tab: FinanceTab) {
+    setActiveTab(tab);
+    const hash = tab === "budget" ? "" : `#${tab}`;
+    if (window.location.hash !== hash) {
+      window.location.hash = hash;
+    } else if (hash) {
+      document.getElementById("finance-sections")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
 
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
@@ -257,10 +289,15 @@ export default function FinancePage() {
   const totalSpent = budgets.reduce((total, budget) => total + Number(budget.spent_amount || 0), 0);
   const totalRemaining = budgets.reduce((total, budget) => total + Number(budget.remaining_amount || 0), 0);
   const totalIncome = income.reduce((total, transaction) => total + Number(transaction.amount || 0), 0);
+  const totalExpenditures = expenditures.reduce((total, transaction) => total + Number(transaction.amount || 0), 0);
   const pendingRequests = purchaseRequests.filter((request) => request.status === "PENDING").length;
   const activeBudgets = budgets.filter((budget) => budget.status === "ACTIVE").length;
   const budgetUtilization = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
-  const recentActivity = [
+  function openPurchaseRequests() {
+    selectTab("requests");
+  }
+
+  const allTransactions = [
     ...income.map((transaction) => ({
       id: `income-${transaction.income_id}`,
       title: translateValue(transaction.income_source),
@@ -278,8 +315,35 @@ export default function FinancePage() {
       direction: "expense" as const,
     })),
   ]
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 5);
+    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const recentActivity = allTransactions.slice(0, 5);
+  const expendituresByCategory = expenditures.reduce((totals, transaction) => {
+    const category = translateValue(transaction.category);
+    totals.set(category, (totals.get(category) ?? 0) + Number(transaction.amount || 0));
+    return totals;
+  }, new Map<string, number>());
+
+  function downloadReport() {
+    const rows = [
+      [t.date, t.transactionType, t.category, t.description, t.amount],
+      ...allTransactions.map((transaction) => [
+        transaction.date,
+        transaction.direction === "income" ? t.income : t.expenditures,
+        transaction.title,
+        transaction.description,
+        String(transaction.amount),
+      ]),
+    ];
+    const csv = rows
+      .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","))
+      .join("\r\n");
+    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "finance-report.csv";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const currentDate = new Intl.DateTimeFormat(language === "am" ? "am-ET" : "en-ET", {
     weekday: "short",
     year: "numeric",
@@ -310,6 +374,15 @@ export default function FinancePage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={openPurchaseRequests}
+              className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-medium text-teal-800 transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-200 dark:hover:bg-teal-900/50"
+            >
+              <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+              {t.reviewPurchaseRequests}
+              <span className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-semibold dark:bg-slate-800">{pendingRequests}</span>
+            </button>
             <button
               onClick={() => openModal("expenditure")}
               className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-orange-700"
@@ -445,13 +518,13 @@ export default function FinancePage() {
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+      <section id="finance-sections" className="scroll-mt-20 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <nav role="tablist" aria-label="Finance sections" className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3 pt-3 sm:px-5 dark:border-slate-800">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "budget"}
-            onClick={() => setActiveTab("budget")}
+            onClick={() => selectTab("budget")}
             className={`shrink-0 rounded-t-xl px-4 py-3 text-sm font-medium transition ${
               activeTab === "budget"
                 ? "border-b-2 border-teal-700 bg-teal-50/70 text-teal-800"
@@ -464,7 +537,7 @@ export default function FinancePage() {
             type="button"
             role="tab"
             aria-selected={activeTab === "expenditures"}
-            onClick={() => setActiveTab("expenditures")}
+            onClick={() => selectTab("expenditures")}
             className={`shrink-0 rounded-t-xl px-4 py-3 text-sm font-medium transition ${
               activeTab === "expenditures"
                 ? "border-b-2 border-teal-700 bg-teal-50/70 text-teal-800"
@@ -477,7 +550,7 @@ export default function FinancePage() {
             type="button"
             role="tab"
             aria-selected={activeTab === "income"}
-            onClick={() => setActiveTab("income")}
+            onClick={() => selectTab("income")}
             className={`shrink-0 rounded-t-xl px-4 py-3 text-sm font-medium transition ${
               activeTab === "income"
                 ? "border-b-2 border-teal-700 bg-teal-50/70 text-teal-800"
@@ -490,7 +563,7 @@ export default function FinancePage() {
             type="button"
             role="tab"
             aria-selected={activeTab === "requests"}
-            onClick={() => setActiveTab("requests")}
+            onClick={() => selectTab("requests")}
             className={`shrink-0 rounded-t-xl px-4 py-3 text-sm font-medium transition ${
               activeTab === "requests"
                 ? "border-b-2 border-teal-700 bg-teal-50/70 text-teal-800"
@@ -498,6 +571,19 @@ export default function FinancePage() {
             }`}
           >
             <span className="flex items-center gap-2">{t.purchaseRequests}<span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">{purchaseRequests.length}</span></span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "report"}
+            onClick={() => selectTab("report")}
+            className={`shrink-0 rounded-t-xl px-4 py-3 text-sm font-medium transition ${
+              activeTab === "report"
+                ? "border-b-2 border-teal-700 bg-teal-50/70 text-teal-800"
+                : "text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:hover:bg-slate-800 dark:hover:text-white"
+            }`}
+          >
+            {t.report}
           </button>
         </nav>
 
@@ -741,6 +827,90 @@ export default function FinancePage() {
                     )}
                   </tbody>
                 </table>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "report" && (
+            <div className="space-y-6 p-4 sm:p-6">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{t.reportTitle}</h3>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{allTransactions.length} {t.transactions.toLowerCase()}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={downloadReport}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-900"
+                >
+                  <Download className="h-4 w-4" aria-hidden="true" />
+                  {t.exportReport}
+                </button>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-3">
+                {[
+                  { label: t.totalIncome, value: totalIncome, color: "text-emerald-700 dark:text-emerald-300" },
+                  { label: t.totalExpenditures, value: totalExpenditures, color: "text-orange-700 dark:text-orange-300" },
+                  { label: t.netBalance, value: totalIncome - totalExpenditures, color: "text-slate-900 dark:text-white" },
+                ].map((item) => (
+                  <article key={item.label} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{item.label}</p>
+                    <p className={`mt-2 text-xl font-bold ${item.color}`}>{formatCurrency(item.value)}</p>
+                  </article>
+                ))}
+              </div>
+
+              <div className="grid gap-6 xl:grid-cols-[minmax(240px,0.7fr)_minmax(0,1.3fr)]">
+                <article className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                  <h4 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:text-white">{t.expenditures} {t.byCategory.toLowerCase()}</h4>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {Array.from(expendituresByCategory.entries())
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([category, amount]) => (
+                        <div key={category} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                          <span className="text-slate-600 dark:text-slate-300">{category}</span>
+                          <span className="font-semibold text-slate-900 dark:text-white">{formatCurrency(amount)}</span>
+                        </div>
+                      ))}
+                    {expendituresByCategory.size === 0 && (
+                      <p className="px-4 py-8 text-center text-sm text-slate-400">{t.noReportData}</p>
+                    )}
+                  </div>
+                </article>
+
+                <article className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
+                  <h4 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:text-white">{t.recentActivity}</h4>
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-slate-100 dark:divide-slate-700">
+                      <thead>
+                        <tr className="bg-slate-50 dark:bg-slate-800">
+                          <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold text-slate-500">{t.date}</th>
+                          <th className="whitespace-nowrap px-4 py-3 text-left text-xs font-semibold text-slate-500">{t.transactionType}</th>
+                          <th className="px-4 py-3 text-left text-xs font-semibold text-slate-500">{t.description}</th>
+                          <th className="whitespace-nowrap px-4 py-3 text-right text-xs font-semibold text-slate-500">{t.amount}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                        {allTransactions.map((transaction) => (
+                          <tr key={transaction.id}>
+                            <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-500">{transaction.date}</td>
+                            <td className="whitespace-nowrap px-4 py-3 text-sm text-slate-600 dark:text-slate-300">
+                              {transaction.direction === "income" ? t.income : t.expenditures} · {transaction.title}
+                            </td>
+                            <td className="px-4 py-3 text-sm text-slate-600 dark:text-slate-300">{transaction.description}</td>
+                            <td className="whitespace-nowrap px-4 py-3 text-right text-sm font-semibold text-slate-900 dark:text-white">{formatCurrency(transaction.amount)}</td>
+                          </tr>
+                        ))}
+                        {allTransactions.length === 0 && (
+                          <tr>
+                            <td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-400">{t.noReportData}</td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </article>
               </div>
             </div>
           )}

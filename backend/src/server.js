@@ -10,9 +10,13 @@ const userRoutes = require('./routes/userRoutes');
 
 const app = express();
 const server = http.createServer(app);
+const allowedOrigins = (process.env.CORS_ORIGIN || process.env.FRONTEND_URL || 'http://localhost:3000')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
 const io = new Server(server, {
   cors: {
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: allowedOrigins,
     credentials: true
   }
 });
@@ -23,7 +27,7 @@ const PORT = process.env.PORT || 5000;
 
 // CORS - Allow frontend to access backend
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: allowedOrigins,
   credentials: true
 }));
 
@@ -37,6 +41,7 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 const uploadsDir = path.join(__dirname, '../uploads');
 const materialsDir = path.join(uploadsDir, 'materials');
 const messagesDir = path.join(uploadsDir, 'messages');
+const assignmentsDir = path.join(uploadsDir, 'assignments');
 
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
@@ -47,12 +52,17 @@ if (!fs.existsSync(materialsDir)) {
 if (!fs.existsSync(messagesDir)) {
   fs.mkdirSync(messagesDir, { recursive: true });
 }
+if (!fs.existsSync(assignmentsDir)) {
+  fs.mkdirSync(assignmentsDir, { recursive: true });
+}
 
 // Configure multer for file uploads
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     if (req.originalUrl?.includes('/messages') || req.url?.includes('/messages')) {
       cb(null, messagesDir);
+    } else if (req.originalUrl?.includes('/assignments') || req.url?.includes('/assignments')) {
+      cb(null, assignmentsDir);
     } else {
       cb(null, materialsDir);
     }

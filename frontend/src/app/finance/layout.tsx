@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, BadgeDollarSign, LogOut, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeDollarSign, FileText, LogOut, Wallet } from "lucide-react";
 import LanguageToggle from "@/components/LanguageToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import { clearAuth, getUser, isAuthenticated } from "@/lib/auth";
@@ -21,6 +21,13 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
   const router = useRouter();
   const [user, setUser] = useState<FinanceUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [activeSection, setActiveSection] = useState("overview");
+  const navItems = [
+    { section: "overview", label: t.financialOverview, icon: Wallet, href: "/finance" },
+    { section: "income", label: t.income, icon: ArrowDownLeft, href: "/finance#income" },
+    { section: "expenditures", label: t.expenditures, icon: ArrowUpRight, href: "/finance#expenditures" },
+    { section: "report", label: t.report, icon: FileText, href: "/finance#report" },
+  ];
 
   useEffect(() => {
     if (!isAuthenticated("FINANCIAL_OFFICER")) {
@@ -31,6 +38,17 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
     setUser(getUser("FINANCIAL_OFFICER"));
     setLoading(false);
   }, [pathname, router]);
+
+  useEffect(() => {
+    function syncActiveSection() {
+      const section = window.location.hash.slice(1);
+      setActiveSection(["income", "expenditures", "report"].includes(section) ? section : "overview");
+    }
+
+    syncActiveSection();
+    window.addEventListener("hashchange", syncActiveSection);
+    return () => window.removeEventListener("hashchange", syncActiveSection);
+  }, []);
 
   function handleLogout() {
     clearAuth("FINANCIAL_OFFICER");
@@ -59,12 +77,25 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
           </div>
         </div>
 
-        <nav className="flex-1 px-4 py-4">
+        <nav aria-label={t.workspace} className="flex-1 px-4 py-4">
           <p className="px-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">{t.workspace}</p>
-          <div className="mt-3 flex items-center gap-3 rounded-xl bg-teal-50 px-3 py-2.5 text-sm font-medium text-teal-700 dark:bg-teal-900/30 dark:text-teal-300">
-            <Wallet className="h-5 w-5 text-teal-600 dark:text-teal-400" aria-hidden="true" />
-            {t.financialOverview}
-            <ArrowRight className="ml-auto h-4 w-4 opacity-60" aria-hidden="true" />
+          <div className="mt-3 space-y-1">
+            {navItems.map(({ section, label, icon: Icon, href }) => (
+              <a
+                key={section}
+                href={href}
+                aria-current={activeSection === section ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                  activeSection === section
+                    ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+                }`}
+              >
+                <Icon className="h-5 w-5" aria-hidden="true" />
+                {label}
+                {activeSection === section && <ArrowRight className="ml-auto h-4 w-4 opacity-60" aria-hidden="true" />}
+              </a>
+            ))}
           </div>
         </nav>
 
@@ -107,6 +138,22 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
             </button>
           </div>
         </header>
+        <nav aria-label={t.workspace} className="flex gap-2 overflow-x-auto border-b border-slate-200 bg-white px-4 py-2 dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+          {navItems.map(({ section, label, href }) => (
+            <a
+              key={section}
+              href={href}
+              aria-current={activeSection === section ? "page" : undefined}
+              className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium ${
+                activeSection === section
+                  ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300"
+                  : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+              }`}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
         <main className="p-4 sm:p-7">{children}</main>
       </div>
     </div>

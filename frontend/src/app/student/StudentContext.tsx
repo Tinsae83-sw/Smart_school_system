@@ -24,7 +24,8 @@ const defaultContext: StudentContextType = {
   token: "",
   profile: null,
   authFetch: async (path: string, options?: RequestInit) => {
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const isFormData = typeof FormData !== "undefined" && options?.body instanceof FormData;
+    const headers: Record<string, string> = isFormData ? {} : { "Content-Type": "application/json" };
     const response = await fetch(resolveBackendUrl(path), {
       ...options,
       headers,

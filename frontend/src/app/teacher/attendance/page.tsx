@@ -209,7 +209,7 @@ export default function AttendancePage() {
     const classId = currentClass?.class_id || currentClass?.school_class?.class_id;
     if (!classId) return;
 
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:5000";
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
     const socket: Socket = io(socketUrl);
 
     socket.on(`attendance_submitted_${classId}`, (submission: any) => {

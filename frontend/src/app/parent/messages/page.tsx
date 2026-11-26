@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useParent } from "../ParentContext";
 import { io, Socket } from "socket.io-client";
+import { API_ORIGIN } from "@/lib/api";
 import MessageNotification from "@/components/MessageNotification";
 
 interface Attachment {
@@ -30,7 +31,7 @@ function formatFileSize(bytes: number) {
 }
 
 function AttachmentPreview({ url, isMine }: { url: string; isMine: boolean }) {
-  const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:5000";
+  const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_ORIGIN;
   const fullUrl = url.startsWith("http") ? url : `${backendUrl}${url}`;
   const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
   const filename = url.split("/").pop() || "attachment";
@@ -99,7 +100,7 @@ export default function MessagePage() {
 
     // Set up Socket.IO connection
     if (token) {
-      const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || 'http://localhost:5000';
+      const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_ORIGIN;
       const newSocket = io(socketUrl);
       setSocket(newSocket);
 
@@ -282,7 +283,7 @@ export default function MessagePage() {
         setUploading(true);
         const formData = new FormData();
         formData.append("attachment", attachmentFile);
-        const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:5000";
+        const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_ORIGIN;
         const uploadRes = await fetch(`${backendUrl}/api/parent/messages/upload-attachment`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },

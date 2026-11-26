@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getToken, clearAuth } from "@/lib/auth";
+import { API_BASE } from "../shared";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
 
@@ -24,7 +25,7 @@ export default function TeacherDashboardPage() {
 
   async function loadDashboard(token: string) {
     try {
-      const response = await fetch("http://localhost:5000/api/teacher/dashboard", {
+      const response = await fetch(`${API_BASE}/api/teacher/dashboard`, {
         headers: { 
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",

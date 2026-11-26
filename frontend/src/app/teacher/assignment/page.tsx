@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/auth";
 import {
+  API_BASE,
   authFetch,
   computeLetterGrade,
   formatDisplayDate,
@@ -1435,7 +1436,7 @@ export default function AssignmentPage() {
 
                           {sub.file_url && (
                             <a
-                              href={sub.file_url}
+                              href={sub.file_url.startsWith("http") ? sub.file_url : `${API_BASE}${sub.file_url}`}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"

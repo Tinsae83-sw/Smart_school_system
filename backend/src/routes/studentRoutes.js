@@ -83,8 +83,15 @@ router.post('/notifications/read', authenticateStudent, markNotificationRead);
 // GET /api/student/assignments - Get student assignments
 router.get('/assignments', authenticateStudent, getStudentAssignments);
 
-// POST /api/student/assignments/:assignmentId/submit - Submit assignment
-router.post('/assignments/:assignmentId/submit', authenticateStudent, submitAssignment);
+// POST /api/student/assignments/:assignmentId/submit - Submit assignment (multipart file upload)
+router.post('/assignments/:assignmentId/submit', authenticateStudent, (req, res, next) => {
+  const upload = req.upload;
+  if (!upload) return res.status(500).json({ error: 'Upload middleware not configured' });
+  upload.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    next();
+  });
+}, submitAssignment);
 
 // ============================================================
 // GRADES & PERFORMANCE

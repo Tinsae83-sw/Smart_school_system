@@ -8,6 +8,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
+import { API_BASE } from "./shared";
 
 type NavItem = {
   labelKey: string;
@@ -194,7 +195,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
 
   async function loadProfile(token: string) {
     try {
-      const response = await fetch("http://localhost:5000/api/teacher/profile", {
+      const response = await fetch(`${API_BASE}/api/teacher/profile`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (response.ok) {
@@ -208,7 +209,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
   async function handleLogout() {
     try {
       // Call backend logout endpoint to log the logout action
-      await fetch("http://localhost:5000/api/auth/logout", {
+      await fetch(`${API_BASE}/api/auth/logout`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` }
       });

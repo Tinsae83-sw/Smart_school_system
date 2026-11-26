@@ -122,9 +122,9 @@ export default function StudentsPage() {
       if (!searchQuery) return true;
       const query = searchQuery.toLowerCase();
       return (
-        student.user.full_name.toLowerCase().includes(query) ||
-        student.user.email.toLowerCase().includes(query) ||
-        student.student_number.toLowerCase().includes(query)
+        (student.user?.full_name ?? '').toLowerCase().includes(query) ||
+        (student.user?.email ?? '').toLowerCase().includes(query) ||
+        (student.student_number ?? '').toLowerCase().includes(query)
       );
     });
     if (filtered.length > 0) {
@@ -351,7 +351,7 @@ export default function StudentsPage() {
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="font-medium text-slate-700 dark:text-slate-300">{t.relationship}:</span>
-                              <span className="capitalize text-slate-900 dark:text-white">{parent.relationship.toLowerCase()}</span>
+                              <span className="capitalize text-slate-900 dark:text-white">{parent.relationship?.toLowerCase() ?? 'N/A'}</span>
                             </div>
                             {parent.address && (
                               <div className="flex items-center gap-2">
@@ -408,7 +408,7 @@ export default function StudentsPage() {
                                     </span>
                                   </td>
                                   <td className="py-3 px-4 text-slate-600 dark:text-slate-400 capitalize">
-                                    {student.relationship_to_parent.toLowerCase()}
+                                    {(student.relationship_to_parent ?? 'N/A').toLowerCase()}
                                   </td>
                                   <td className="py-3 px-4 text-slate-600 dark:text-slate-400 text-sm">
                                     {new Date(student.linked_at).toLocaleDateString()}

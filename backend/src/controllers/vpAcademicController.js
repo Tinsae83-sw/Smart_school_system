@@ -2888,24 +2888,16 @@ async function getReportsOverview(req, res) {
  */
 async function getSchoolWideGrades(req, res) {
   try {
-    const grades = await prisma.grade.findMany({
+    const grades = await prisma.studentMark.findMany({
       include: {
-        submission: {
+        student: {
           include: {
-            student: {
-              include: {
-                current_class: true
-              }
-            },
-            assignment: {
-              include: {
-                class_subject: {
-                  include: {
-                    subject: true
-                  }
-                }
-              }
-            }
+            current_class: true
+          }
+        },
+        class_subject: {
+          include: {
+            subject: true
           }
         }
       }
@@ -2920,8 +2912,8 @@ async function getSchoolWideGrades(req, res) {
 
     // Group by class
     const classData = {};
-    grades.forEach(g => {
-      const className = g.submission.student.current_class?.class_name || 'Unassigned';
+    grades.forEach(grade => {
+      const className = grade.student.current_class?.class_name || 'Unassigned';
       if (!classData[className]) {
         classData[className] = {
           class_name: className,
@@ -2929,8 +2921,8 @@ async function getSchoolWideGrades(req, res) {
           studentIds: new Set()
         };
       }
-      classData[className].grades.push(Number(g.score));
-      classData[className].studentIds.add(g.submission.student_id);
+      classData[className].grades.push(Number(grade.score));
+      classData[className].studentIds.add(grade.student_id);
     });
 
     // Calculate performance metrics per class
@@ -2952,13 +2944,13 @@ async function getSchoolWideGrades(req, res) {
 
       // Find top and weak performing subjects
       const subjectScores = {};
-      grades.forEach(g => {
-        if (g.submission.student.current_class?.class_name === cls.class_name) {
-          const subjectName = g.submission.assignment.class_subject.subject.subject_name;
+      grades.forEach(grade => {
+        if (grade.student.current_class?.class_name === cls.class_name) {
+          const subjectName = grade.class_subject.subject.subject_name;
           if (!subjectScores[subjectName]) {
             subjectScores[subjectName] = [];
           }
-          subjectScores[subjectName].push(Number(g.score));
+          subjectScores[subjectName].push(Number(grade.score));
         }
       });
 
@@ -2993,20 +2985,11 @@ async function getSchoolWideGrades(req, res) {
  */
 async function getGradeDistribution(req, res) {
   try {
-    const grades = await prisma.grade.findMany({
+    const grades = await prisma.studentMark.findMany({
       include: {
-        submission: {
+        class_subject: {
           include: {
-            assignment: {
-              include: {
-                class_subject: {
-                  include: {
-                    subject: true,
-                    school_class: true
-                  }
-                }
-              }
-            }
+            subject: true
           }
         }
       }
@@ -3014,8 +2997,8 @@ async function getGradeDistribution(req, res) {
 
     // Group by subject
     const subjectData = {};
-    grades.forEach(g => {
-      const subjectName = g.submission.assignment.class_subject.subject.subject_name;
+    grades.forEach(grade => {
+      const subjectName = grade.class_subject.subject.subject_name;
       if (!subjectData[subjectName]) {
         subjectData[subjectName] = {
           subject_name: subjectName,
@@ -3023,7 +3006,7 @@ async function getGradeDistribution(req, res) {
           total_students: 0
         };
       }
-      subjectData[subjectName].scores.push(Number(g.score));
+      subjectData[subjectName].scores.push(Number(grade.score));
       subjectData[subjectName].total_students++;
     });
 

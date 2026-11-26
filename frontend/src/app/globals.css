@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @theme {
+  --font-sans: var(--font-outfit), var(--font-ethiopic), Arial, Helvetica, sans-serif;
+
   /* Custom Color Palette */
   --color-navy-50: #e8ecf5;
   --color-navy-100: #d0d8eb;

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
 import { io, Socket } from "socket.io-client";
+import { API_ORIGIN } from "@/lib/api";
 
 interface AttendanceSessionState {
   isOpen: boolean;
@@ -37,7 +38,7 @@ export default function StudentAttendance() {
   useEffect(() => {
     if (!session?.class_id) return;
 
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:5000";
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_ORIGIN;
     const socket: Socket = io(socketUrl);
 
     socket.on(`attendance_session_${session.class_id}`, (data: any) => {

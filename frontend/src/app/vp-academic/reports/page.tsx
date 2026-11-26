@@ -105,26 +105,30 @@ export default function ReportsPage() {
       const res = await vpAcademicApi.get('/academic/at-risk');
       if (!res.ok) throw new Error("Failed to fetch at-risk students");
       const data = await res.json();
-      
+
+      const gradeList: any[] = Array.isArray(data) ? data : (data.at_risk_by_grade ?? []);
+      const attendanceList: any[] = Array.isArray(data) ? [] : (data.at_risk_by_attendance ?? []);
+      const allStudents = [...gradeList, ...attendanceList];
+
       // Transform backend data to frontend format
-      const transformedStudents = data.map((s: any) => {
-        const avgGrade = s.average_grade || 0;
-        const attRate = s.attendance_rate || 0;
-        
+      const transformedStudents = allStudents.map((s: any) => {
+        const avgGrade = s.average_grade !== undefined ? Number(s.average_grade) : (s.student?.average_grade || 0);
+        const attRate = s.attendance_rate !== undefined ? Number(s.attendance_rate) : (s.student?.attendance_rate || 0);
+
         let riskLevel = 'LOW';
-        if (avgGrade < 60 || attRate < 80) riskLevel = 'HIGH';
-        else if (avgGrade < 70 || attRate < 85) riskLevel = 'MEDIUM';
-        
+        if (s.risk_factor === 'POOR_ATTENDANCE' || avgGrade < 60 || attRate < 80) riskLevel = 'HIGH';
+        else if (s.risk_factor === 'LOW_GRADES' || avgGrade < 70 || attRate < 85) riskLevel = 'MEDIUM';
+
         return {
-          student_id: s.student_id || 0,
-          student_name: s.student?.user?.full_name || 'Unknown',
-          class_name: s.student?.current_class?.class_name || 'Unknown',
+          student_id: s.student_id || s.student?.student_id || 0,
+          student_name: s.student_name || s.student?.user?.full_name || 'Unknown',
+          class_name: s.class_name || s.student?.current_class?.class_name || 'Unknown',
           risk_level: riskLevel,
           average_grade: avgGrade,
           attendance_rate: attRate
         };
       });
-      
+
       setAtRiskStudents(transformedStudents);
     } catch (error) {
       console.error(error);

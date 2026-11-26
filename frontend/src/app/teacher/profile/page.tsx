@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getToken, clearAuth } from "@/lib/auth";
+import { API_BASE } from "../shared";
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -40,7 +41,7 @@ export default function ProfilePage() {
 
   async function loadProfile(token: string) {
     try {
-      const response = await fetch(`http://localhost:5000/api/teacher/profile`, {
+      const response = await fetch(`${API_BASE}/api/teacher/profile`, {
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
@@ -84,7 +85,7 @@ export default function ProfilePage() {
       return;
     }
     try {
-      const response = await fetch(`http://localhost:5000/api/teacher/profile`, {
+      const response = await fetch(`${API_BASE}/api/teacher/profile`, {
         method: "PUT",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -130,7 +131,7 @@ export default function ProfilePage() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const response = await fetch(`http://localhost:5000/api/teacher/upload-profile-picture`, {
+      const response = await fetch(`${API_BASE}/api/teacher/upload-profile-picture`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -181,7 +182,7 @@ export default function ProfilePage() {
       return;
     }
     try {
-      const response = await fetch(`http://localhost:5000/api/teacher/change-password`, {
+      const response = await fetch(`${API_BASE}/api/teacher/change-password`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,

@@ -47,10 +47,10 @@ export default function ParentStudentRelationshipsPage() {
   }
 
   const filteredRelationships = relationships.filter(parent =>
-    parent.parent_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    parent.parent_email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (parent.parent_name ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    (parent.parent_email ?? '').toLowerCase().includes(searchTerm.toLowerCase()) ||
     parent.students.some(student =>
-      student.student_name.toLowerCase().includes(searchTerm.toLowerCase())
+      (student.student_name ?? '').toLowerCase().includes(searchTerm.toLowerCase())
     )
   );
 
@@ -129,7 +129,7 @@ export default function ParentStudentRelationshipsPage() {
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="font-medium">Relationship:</span>
-                              <span className="capitalize">{parent.relationship.toLowerCase()}</span>
+                              <span className="capitalize">{parent.relationship?.toLowerCase() ?? 'N/A'}</span>
                             </div>
                             {parent.address && (
                               <div className="flex items-center gap-2">
@@ -186,7 +186,7 @@ export default function ParentStudentRelationshipsPage() {
                                     </span>
                                   </td>
                                   <td className="py-3 px-4 text-slate-600 capitalize">
-                                    {student.relationship_to_parent.toLowerCase()}
+                                    {(student.relationship_to_parent ?? 'N/A').toLowerCase()}
                                   </td>
                                   <td className="py-3 px-4 text-slate-600 text-sm">
                                     {new Date(student.linked_at).toLocaleDateString()}

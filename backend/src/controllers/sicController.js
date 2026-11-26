@@ -492,30 +492,24 @@ async function getKPIs(req, res) {
  */
 async function getAcademicPerformance(req, res) {
   try {
-    const currentYear = await prisma.academicYear.findFirst({
-      where: { is_current: true }
-    });
-
-    // Get all grades with student enrollment info
+    // Grades belong to assignments, and students store their grade level directly.
     const grades = await prisma.grade.findMany({
       include: {
         submission: {
           include: {
             student: {
+              select: {
+                student_id: true,
+                grade_level: true
+              },
+            },
+            assignment: {
               include: {
-                enrollments: {
-                  where: {
-                    academic_year: currentYear?.year_name || '2024-2025'
+                class_subject: {
+                  include: {
+                    subject: true
                   }
                 }
-              },
-              include: {
-                enrollments: true
-              }
-            },
-            assessment: {
-              include: {
-                subject: true
               }
             }
           }
@@ -532,9 +526,10 @@ async function getAcademicPerformance(req, res) {
     };
 
     grades.forEach(grade => {
-      const studentGrade = grade.submission.student.enrollments[0]?.grade_level;
-      if (studentGrade && gradeGroups[studentGrade]) {
-        gradeGroups[studentGrade].push(grade);
+      const gradeLevel = Number(grade.submission.student.grade_level);
+      const gradeKey = `Grade ${gradeLevel}`;
+      if (gradeGroups[gradeKey]) {
+        gradeGroups[gradeKey].push(grade);
       }
     });
 
@@ -554,7 +549,7 @@ async function getAcademicPerformance(req, res) {
       // Subject breakdown
       const subjectScores = {};
       gradeGrades.forEach(grade => {
-        const subjectName = grade.submission.assessment.subject?.subject_name || 'Unknown';
+        const subjectName = grade.submission.assignment.class_subject.subject.subject_name;
         if (!subjectScores[subjectName]) {
           subjectScores[subjectName] = [];
         }
@@ -652,22 +647,30 @@ async function getSICMeetings(req, res) {
     const meetings = await prisma.sICMeeting.findMany({
       orderBy: { scheduled_date: 'desc' },
       include: {
-        attendees: {
-          include: {
-            user: {
-              select: {
-                full_name: true,
-                email: true
-              }
-            }
-          }
-        },
+        attendees: true,
         minutes: true,
         agenda_items: true
       }
     });
 
-    return res.json(meetings);
+    const userIds = [...new Set(meetings.flatMap(meeting =>
+      meeting.attendees.map(attendee => attendee.user_id)
+    ))];
+    const users = userIds.length > 0
+      ? await prisma.user.findMany({
+          where: { user_id: { in: userIds } },
+          select: { user_id: true, full_name: true, email: true }
+        })
+      : [];
+    const usersById = new Map(users.map(user => [user.user_id, user]));
+
+    return res.json(meetings.map(meeting => ({
+      ...meeting,
+      attendees: meeting.attendees.map(attendee => ({
+        ...attendee,
+        user: usersById.get(attendee.user_id) || { full_name: '', email: '' }
+      }))
+    })));
   } catch (error) {
     console.error('Get SIC Meetings error:', error);
     return res.status(500).json({ error: 'Internal server error' });

@@ -1,3 +1,4 @@
+const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
 
 // ============================================================
@@ -598,6 +599,10 @@ async function changePassword(req, res) {
     const studentId = await getStudentId(req);
     const { currentPassword, newPassword } = req.body;
 
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 6) {
+      return res.status(400).json({ error: 'Current password and a new password of at least 6 characters are required' });
+    }
+
     const student = await prisma.student.findUnique({
       where: { student_id: studentId },
       include: { user: true }
@@ -607,17 +612,15 @@ async function changePassword(req, res) {
       return res.status(404).json({ error: 'Student not found' });
     }
 
-    // Verify current password
-    if (student.user.password_hash !== currentPassword) {
+    const currentPasswordMatches = await bcrypt.compare(currentPassword, student.user.password_hash);
+    if (!currentPasswordMatches) {
       return res.status(400).json({ error: 'Current password is incorrect' });
     }
 
-    // Update password
+    const password_hash = await bcrypt.hash(newPassword, 10);
     await prisma.user.update({
       where: { user_id: student.user_id },
-      data: {
-        password_hash: newPassword
-      }
+      data: { password_hash }
     });
 
     res.json({ success: true });
@@ -731,6 +734,7 @@ async function submitAssignment(req, res) {
     const studentId = await getStudentId(req);
     const { assignmentId } = req.params;
     const { file_name, file_size, file_type } = req.body;
+    const uploadedFile = req.file;
 
     const assignment = await prisma.assignment.findUnique({
       where: { assignment_id: parseInt(assignmentId) },
@@ -782,7 +786,10 @@ async function submitAssignment(req, res) {
       resubmissionNumber = existingSubmission.resubmission_number + 1;
     }
 
-    const fileUrl = `/uploads/assignments/${studentId}_${assignmentId}_${Date.now()}_${file_name}`;
+    const safeName = (file_name || uploadedFile?.originalname || 'submission').replace(/[^\w.\- ]/g, '_');
+    const fileUrl = uploadedFile
+      ? `/uploads/assignments/${uploadedFile.filename}`
+      : `/uploads/assignments/${studentId}_${assignmentId}_${Date.now()}_${safeName}`;
 
     const submission = await prisma.submission.create({
       data: {

@@ -1,6 +1,7 @@
 import { clearAuth } from "@/lib/auth";
+import { API_ORIGIN } from "@/lib/api";
 
-export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000").replace(/\/api\/?$/, "");
+export const API_BASE = API_ORIGIN;
 
 export class ApiError extends Error {
   status: number;

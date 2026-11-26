@@ -57,9 +57,10 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   async function doAuthFetch(path: string, options: RequestInit = {}) {
     if (!token) throw new Error("Not authenticated.");
     
+    const isFormData = options.body instanceof FormData;
     const headers: Record<string, string> = {
       ...((options.headers as Record<string, string>) || {}),
-      "Content-Type": "application/json",
+      ...(isFormData ? {} : { "Content-Type": "application/json" }),
       Authorization: `Bearer ${token}`,
     };
 

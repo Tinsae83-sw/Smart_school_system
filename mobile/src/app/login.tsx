@@ -1,0 +1,339 @@
+import { useState } from 'react';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  useColorScheme,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useParentAuth } from '@/contexts/parent-auth';
+import { useStudentAuth } from '@/contexts/student-auth';
+import { useTeacherAuth } from '@/contexts/teacher-auth';
+import { API_BASE } from '@/lib/teacher-api';
+
+export default function LoginScreen() {
+  const router = useRouter();
+  const isDark = useColorScheme() === 'dark';
+  const colors = isDark
+    ? {
+        page: '#0F172A',
+        surface: '#1E293B',
+        border: '#334155',
+        title: '#F1F5F9',
+        text: '#CBD5E1',
+        muted: '#94A3B8',
+        field: '#334155',
+        fieldBorder: '#475569',
+        primary: '#0F5257',
+        accent: '#5EEAD4',
+        error: '#FDA29B',
+      }
+    : {
+        page: '#F1F5F9',
+        surface: '#FFFFFF',
+        border: '#E2E8F0',
+        title: '#0F172A',
+        text: '#475569',
+        muted: '#64748B',
+        field: '#FFFFFF',
+        fieldBorder: '#CBD5E1',
+        primary: '#1B2A4A',
+        accent: '#0F5257',
+        error: '#B42318',
+      };
+  const teacherAuth = useTeacherAuth();
+  const parentAuth = useParentAuth();
+  const studentAuth = useStudentAuth();
+  type Portal = 'teacher' | 'parent' | 'student';
+  type LoginResult = {
+    token?: string;
+    user?: { role?: string };
+    requiresOtp?: boolean;
+    error?: string;
+    message?: string;
+  };
+  const [portal, setPortal] = useState<Portal | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [requiresOtp, setRequiresOtp] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const clearOtherSessions = async (activePortal: Portal) => {
+    await Promise.all([
+      activePortal !== 'teacher' ? teacherAuth.signOut() : Promise.resolve(),
+      activePortal !== 'parent' ? parentAuth.signOut() : Promise.resolve(),
+      activePortal !== 'student' ? studentAuth.signOut() : Promise.resolve(),
+    ]);
+  };
+
+  const routeAfterAuth = (activePortal: Portal) => {
+    router.replace({ pathname: `/${activePortal}/[section]`, params: { section: 'dashboard' } });
+  };
+
+  const getAuthForPortal = (activePortal: Portal) =>
+    activePortal === 'teacher'
+      ? teacherAuth
+      : activePortal === 'parent'
+        ? parentAuth
+        : studentAuth;
+
+  const portalFromRole = (role?: string): Portal => {
+    switch (role) {
+      case 'TEACHER':
+        return 'teacher';
+      case 'PARENT':
+        return 'parent';
+      case 'STUDENT':
+        return 'student';
+      default:
+        throw new Error('This account role is not supported in the mobile app.');
+    }
+  };
+
+  const handleSignIn = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`${API_BASE}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), password }),
+      });
+      const result = (await response.json()) as LoginResult;
+      if (!response.ok) {
+        throw new Error(result.error || result.message || 'Sign-in failed.');
+      }
+      const authenticatedPortal = portalFromRole(result.user?.role);
+      setPortal(authenticatedPortal);
+      if (result.requiresOtp) {
+        setRequiresOtp(true);
+      } else {
+        await getAuthForPortal(authenticatedPortal).saveSession(result);
+        await clearOtherSessions(authenticatedPortal);
+        routeAfterAuth(authenticatedPortal);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to sign in.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      if (!portal) {
+        throw new Error('Sign in again to identify your account.');
+      }
+      await getAuthForPortal(portal).verifyOtp(email.trim(), otp.trim());
+      await clearOtherSessions(portal);
+      routeAfterAuth(portal);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to verify the code.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.page }]}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled">
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Image
+              source={require('../../assets/images/school-logo.jpg')}
+              contentFit="cover"
+              style={styles.logo}
+              accessibilityLabel="Yekatit 25/67 School logo"
+            />
+            <Text style={[styles.schoolName, { color: colors.title }]}>Yekatit 25/67</Text>
+            <Text style={[styles.schoolSubtitle, { color: colors.accent }]}>SECONDARY SCHOOL</Text>
+            <View style={[styles.accentRule, { backgroundColor: colors.accent }]} />
+            <Text style={[styles.label, { color: colors.text }]}>Email</Text>
+            <TextInput
+              autoCapitalize="none"
+              autoComplete="email"
+              editable={!requiresOtp && !busy}
+              keyboardType="email-address"
+              onChangeText={setEmail}
+              placeholder="you@school.edu"
+              placeholderTextColor={colors.muted}
+              style={[
+                styles.input,
+                { backgroundColor: colors.field, borderColor: colors.fieldBorder, color: colors.title },
+              ]}
+              value={email}
+            />
+            {!requiresOtp ? (
+              <>
+                <Text style={[styles.label, { color: colors.text }]}>Password</Text>
+                <TextInput
+                  autoComplete="password"
+                  editable={!busy}
+                  onChangeText={setPassword}
+                  placeholder="Enter your password"
+                  placeholderTextColor={colors.muted}
+                  secureTextEntry
+                  style={[
+                    styles.input,
+                    { backgroundColor: colors.field, borderColor: colors.fieldBorder, color: colors.title },
+                  ]}
+                  value={password}
+                />
+              </>
+            ) : (
+              <>
+                <Text style={[styles.label, { color: colors.text }]}>Verification code</Text>
+                <TextInput
+                  autoCapitalize="characters"
+                  editable={!busy}
+                  keyboardType="number-pad"
+                  onChangeText={setOtp}
+                  placeholder="Enter code"
+                  placeholderTextColor={colors.muted}
+                  style={[
+                    styles.input,
+                    { backgroundColor: colors.field, borderColor: colors.fieldBorder, color: colors.title },
+                  ]}
+                  value={otp}
+                />
+              </>
+            )}
+
+            {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
+            <Pressable
+              accessibilityRole="button"
+              disabled={busy || !email.trim() || (requiresOtp ? !otp.trim() : !password)}
+              onPress={requiresOtp ? handleVerifyOtp : handleSignIn}
+              style={({ pressed }) => [
+                styles.submit,
+                { backgroundColor: colors.primary },
+                (busy || !email.trim() || (requiresOtp ? !otp.trim() : !password)) &&
+                  styles.submitDisabled,
+                pressed && !busy ? { backgroundColor: colors.accent } : null,
+              ]}>
+              {busy ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitText}>{requiresOtp ? 'Verify code' : 'Sign in'}</Text>
+              )}
+            </Pressable>
+            <Pressable accessibilityRole="button" onPress={() => router.replace('/')}>
+              <Text style={[styles.backLink, { color: colors.accent }]}>Back to school home</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+  },
+  flex: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 22,
+    paddingVertical: 32,
+  },
+  card: {
+    width: '100%',
+    maxWidth: 430,
+    borderRadius: 28,
+    padding: 28,
+    borderWidth: 1,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.12,
+    shadowRadius: 24,
+    elevation: 8,
+  },
+  logo: {
+    width: 66,
+    height: 66,
+    borderRadius: 18,
+    alignSelf: 'center',
+    marginBottom: 14,
+  },
+  schoolName: {
+    color: '#1B2A4A',
+    fontSize: 17,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  schoolSubtitle: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 2,
+    textAlign: 'center',
+    marginTop: 4,
+  },
+  accentRule: {
+    width: 44,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginTop: 18,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 7,
+  },
+  input: {
+    minHeight: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    marginBottom: 18,
+  },
+  error: {
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 14,
+  },
+  submit: {
+    minHeight: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 15,
+    marginTop: 2,
+  },
+  submitDisabled: {
+    opacity: 0.55,
+  },
+  submitText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  backLink: {
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginTop: 20,
+  },
+});

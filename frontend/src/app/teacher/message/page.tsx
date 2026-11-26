@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/auth";
-import { authFetch, formatDisplayDateTime, Toast } from "../shared";
+import { API_BASE, authFetch, formatDisplayDateTime, Toast } from "../shared";
 import { io, Socket } from "socket.io-client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
@@ -56,7 +56,7 @@ function formatFileSize(bytes: number) {
 }
 
 function AttachmentPreview({ url, className }: { url: string; className?: string }) {
-  const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:5000";
+  const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
   const fullUrl = url.startsWith("http") ? url : `${backendUrl}${url}`;
   const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
   const filename = url.split("/").pop() || "attachment";
@@ -173,7 +173,7 @@ export default function MessagePage() {
   useEffect(() => {
     if (!token || !currentUserId) return;
 
-    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:5000";
+    const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
     const newSocket = io(socketUrl);
     setSocket(newSocket);
 
@@ -283,7 +283,7 @@ export default function MessagePage() {
         setUploading(true);
         const formData = new FormData();
         formData.append("attachment", attachmentFile);
-        const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:5000";
+        const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
         const uploadRes = await fetch(`${backendUrl}/api/teacher/messages/upload-attachment`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}` },

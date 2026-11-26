@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
+import { API_ORIGIN } from "@/lib/api";
 import {
   FileText,
   Video,
@@ -268,7 +269,7 @@ export default function StudentNotes() {
                   </div>
                   {material.file_url && (
                     <a
-                      href={`http://localhost:5000${material.file_url}`}
+                      href={`${API_ORIGIN}${material.file_url}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition"

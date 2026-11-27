@@ -431,6 +431,50 @@ async function main() {
     });
   }
 
+  // Seed Amharic Students for Grade 10A and Grade 10B
+  const amharicStudents = [
+    { fullName: 'Abebe Bikila', email: 'abebe.bikila@school.edu', phone: '+251911300001', studentNumber: 'STU-2026-10A01', gender: 'M', className: 'Grade 10A', parentName: 'Bikila Demisse', parentEmail: 'bikila.demisse@school.edu', parentPhone: '+251911400001', relationship: 'Father' },
+    { fullName: 'Almaz Ayana', email: 'almaz.ayana@school.edu', phone: '+251911300002', studentNumber: 'STU-2026-10A02', gender: 'F', className: 'Grade 10A', parentName: 'Ayana Desta', parentEmail: 'ayana.desta@school.edu', parentPhone: '+251911400002', relationship: 'Father' },
+    { fullName: 'Haile Gebrselassie', email: 'haile.geb@school.edu', phone: '+251911300003', studentNumber: 'STU-2026-10A03', gender: 'M', className: 'Grade 10A', parentName: 'Gebrselassie Bekele', parentEmail: 'geb.bekele@school.edu', parentPhone: '+251911400003', relationship: 'Father' },
+    { fullName: 'Tirunesh Dibaba', email: 'tirunesh.dibaba@school.edu', phone: '+251911300004', studentNumber: 'STU-2026-10A04', gender: 'F', className: 'Grade 10A', parentName: 'Dibaba Keneni', parentEmail: 'dibaba.keneni@school.edu', parentPhone: '+251911400004', relationship: 'Mother' },
+    { fullName: 'Kenenisa Bekele', email: 'kenenisa.bekele@school.edu', phone: '+251911300005', studentNumber: 'STU-2026-10B01', gender: 'M', className: 'Grade 10B', parentName: 'Bekele Benti', parentEmail: 'bekele.benti@school.edu', parentPhone: '+251911400005', relationship: 'Father' },
+    { fullName: 'Derartu Tulu', email: 'derartu.tulu@school.edu', phone: '+251911300006', studentNumber: 'STU-2026-10B02', gender: 'F', className: 'Grade 10B', parentName: 'Tulu Geda', parentEmail: 'tulu.geda@school.edu', parentPhone: '+251911400006', relationship: 'Father' },
+    { fullName: 'Meseret Defar', email: 'meseret.defar@school.edu', phone: '+251911300007', studentNumber: 'STU-2026-10B03', gender: 'F', className: 'Grade 10B', parentName: 'Defar Tadesse', parentEmail: 'defar.tadesse@school.edu', parentPhone: '+251911400007', relationship: 'Father' },
+    { fullName: 'Yared Lemma', email: 'yared.lemma@school.edu', phone: '+251911300008', studentNumber: 'STU-2026-10B04', gender: 'M', className: 'Grade 10B', parentName: 'Lemma Megersa', parentEmail: 'lemma.megersa@school.edu', parentPhone: '+251911400008', relationship: 'Father' }
+  ];
+
+  for (const s of amharicStudents) {
+    const cls = createdClasses[s.className];
+    const sUser = await prisma.user.upsert({
+      where: { email: s.email },
+      update: { full_name: s.fullName, phone_number: s.phone, password_hash, role: 'STUDENT', is_active: true },
+      create: { full_name: s.fullName, email: s.email, phone_number: s.phone, password_hash, role: 'STUDENT', is_active: true }
+    });
+    const sStudent = await prisma.student.upsert({
+      where: { student_number: s.studentNumber },
+      update: { user_id: sUser.user_id, current_class_id: cls?.class_id, gender: s.gender, emergency_contact_name: s.parentName, emergency_contact_phone: s.parentPhone },
+      create: { user_id: sUser.user_id, student_number: s.studentNumber, enrollment_date: new Date('2026-09-01'), current_class_id: cls?.class_id, gender: s.gender, emergency_contact_name: s.parentName, emergency_contact_phone: s.parentPhone }
+    });
+    const pUser = await prisma.user.upsert({
+      where: { email: s.parentEmail },
+      update: { full_name: s.parentName, phone_number: s.parentPhone, password_hash, role: 'PARENT', is_active: true },
+      create: { full_name: s.parentName, email: s.parentEmail, phone_number: s.parentPhone, password_hash, role: 'PARENT', is_active: true }
+    });
+    const pParent = await prisma.parent.upsert({
+      where: { user_id: pUser.user_id },
+      update: { relationship: s.relationship, address: 'Addis Ababa, Ethiopia' },
+      create: { user_id: pUser.user_id, relationship: s.relationship, address: 'Addis Ababa, Ethiopia' }
+    });
+    const spLink = await prisma.studentParent.findFirst({
+      where: { student_id: sStudent.student_id, parent_id: pParent.parent_id }
+    });
+    if (!spLink) {
+      await prisma.studentParent.create({
+        data: { student_id: sStudent.student_id, parent_id: pParent.parent_id, relationship: s.relationship }
+      });
+    }
+  }
+
   // Seed Principal
   const principalUser = await prisma.user.upsert({
     where: { email: 'principal@school.edu' },

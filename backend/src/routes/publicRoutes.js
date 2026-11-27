@@ -22,4 +22,12 @@ router.get('/academic-programs', publicController.getAcademicPrograms);
 // GET /api/public/contact-info
 router.get('/contact-info', publicController.getContactInfo);
 
+// Get School Classes (public endpoint for registration form)
+// GET /api/public/classes
+router.get('/classes', publicController.getPublicClasses);
+
+// Self-service registration for students and parents
+// POST /api/public/register
+router.post('/register', publicController.registerPublicUser);
+
 module.exports = router;

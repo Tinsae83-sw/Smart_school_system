@@ -1,4 +1,12 @@
+const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
+const {
+  validateEmail,
+  validatePassword,
+  validatePhone,
+  validateStudentNumber,
+  validateRelationship
+} = require('../middleware/validators');
 
 /**
  * PUBLIC CONTROLLER
@@ -203,3 +211,218 @@ exports.getContactInfo = async (req, res) => {
     });
   }
 };
+
+/**
+ * Get School Classes for the public registration form
+ * GET /api/public/classes
+ */
+exports.getPublicClasses = async (req, res) => {
+  try {
+    const classes = await prisma.schoolClass.findMany({
+      select: {
+        class_id: true,
+        class_name: true,
+        academic_year: true
+      },
+      orderBy: { class_name: 'asc' }
+    });
+
+    res.json({
+      success: true,
+      data: classes
+    });
+  } catch (error) {
+    console.error('Error fetching public classes:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch classes'
+    });
+  }
+};
+
+/**
+ * Register a new Student or Parent account without authentication
+ * POST /api/public/register
+ */
+exports.registerPublicUser = async (req, res) => {
+  try {
+    const {
+      full_name,
+      email,
+      phone_number,
+      password,
+      role,
+      student_number,
+      enrollment_date,
+      current_class_id,
+      date_of_birth,
+      gender,
+      relationship,
+      address,
+      preferred_language
+    } = req.body;
+
+    const normalizedRole = typeof role === 'string' ? role.toUpperCase() : '';
+
+    if (!full_name || !email || !password || !normalizedRole) {
+      return res.status(400).json({ error: 'full_name, email, password, and role are required.' });
+    }
+
+    if (!['STUDENT', 'PARENT'].includes(normalizedRole)) {
+      return res.status(400).json({ error: 'Public registration is only available for students and parents.' });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    if (!validateEmail(normalizedEmail)) {
+      return res.status(400).json({ error: 'Enter a valid email address.' });
+    }
+
+    if (phone_number && !validatePhone(phone_number)) {
+      return res.status(400).json({ error: 'Phone number must be in the format +2519XXXXXXXX.' });
+    }
+
+    const passwordCheck = validatePassword(password);
+    if (!passwordCheck.isValid) {
+      return res.status(400).json({ error: passwordCheck.errors.join(' ') });
+    }
+
+    const existingUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { user_id: true }
+    });
+    if (existingUser) {
+      return res.status(409).json({ error: 'An account with that email already exists.' });
+    }
+
+    const roleData = normalizedRole === 'STUDENT'
+      ? await buildStudentData(req.body)
+      : await buildParentData(req.body);
+
+    if (roleData.error) {
+      return res.status(400).json({ error: roleData.error });
+    }
+
+    const password_hash = await bcrypt.hash(password, 10);
+
+    const user = await prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          full_name: String(full_name).trim(),
+          email: normalizedEmail,
+          phone_number: phone_number || null,
+          password_hash,
+          role: normalizedRole
+        }
+      });
+
+      if (normalizedRole === 'STUDENT') {
+        await tx.student.create({
+          data: {
+            user_id: created.user_id,
+            student_number: roleData.student_number,
+            enrollment_date: roleData.enrollment_date,
+            current_class_id: roleData.current_class_id,
+            date_of_birth: roleData.date_of_birth,
+            gender: roleData.gender
+          }
+        });
+      } else {
+        await tx.parent.create({
+          data: {
+            user_id: created.user_id,
+            relationship: roleData.relationship,
+            address: roleData.address,
+            preferred_language: roleData.preferred_language
+          }
+        });
+      }
+
+      return created;
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Registration successful. You can now sign in.',
+      data: {
+        user_id: user.user_id,
+        full_name: user.full_name,
+        email: user.email,
+        role: user.role
+      }
+    });
+  } catch (error) {
+    if (error.code === 'P2002') {
+      const target = Array.isArray(error.meta?.target)
+        ? error.meta.target.join(', ')
+        : error.meta?.target;
+      const message = target && target.includes('student_number')
+        ? 'That student number is already in use.'
+        : 'An account with those details already exists.';
+      return res.status(409).json({ error: message });
+    }
+    console.error('Public registration error:', error);
+    res.status(500).json({ error: 'Unable to complete registration. Please try again.' });
+  }
+};
+
+async function buildStudentData(body) {
+  const studentNumber = typeof body.student_number === 'string' ? body.student_number.trim() : '';
+  if (!validateStudentNumber(studentNumber)) {
+    return { error: 'Student number must be in the format STU-YYYY-NNNN.' };
+  }
+
+  const enrollmentDate = body.enrollment_date ? new Date(body.enrollment_date) : new Date();
+  if (isNaN(enrollmentDate.getTime())) {
+    return { error: 'Enter a valid enrollment date.' };
+  }
+
+  let currentClassId = null;
+  if (body.current_class_id !== undefined && body.current_class_id !== null && body.current_class_id !== '') {
+    currentClassId = Number(body.current_class_id);
+    if (!Number.isInteger(currentClassId)) {
+      return { error: 'Select a valid class.' };
+    }
+    const classExists = await prisma.schoolClass.findUnique({
+      where: { class_id: currentClassId },
+      select: { class_id: true }
+    });
+    if (!classExists) {
+      return { error: 'The selected class no longer exists.' };
+    }
+  }
+
+  const dateOfBirth = body.date_of_birth ? new Date(body.date_of_birth) : null;
+  if (dateOfBirth && isNaN(dateOfBirth.getTime())) {
+    return { error: 'Enter a valid date of birth.' };
+  }
+
+  const gender = body.gender ? String(body.gender).toUpperCase() : null;
+  if (gender && !['MALE', 'FEMALE'].includes(gender)) {
+    return { error: 'Select a valid gender.' };
+  }
+
+  return {
+    student_number: studentNumber,
+    enrollment_date: enrollmentDate,
+    current_class_id: currentClassId,
+    date_of_birth: dateOfBirth,
+    gender
+  };
+}
+
+async function buildParentData(body) {
+  if (!validateRelationship(body.relationship)) {
+    return { error: 'Select a valid relationship.' };
+  }
+
+  const allowedLanguages = ['English', 'Amharic'];
+  const preferredLanguage = allowedLanguages.includes(body.preferred_language)
+    ? body.preferred_language
+    : 'English';
+
+  return {
+    relationship: body.relationship,
+    address: body.address ? String(body.address).trim() : null,
+    preferred_language: preferredLanguage
+  };
+}

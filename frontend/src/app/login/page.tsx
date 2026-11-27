@@ -1,8 +1,8 @@
 "use client";
 
-
-
 import { FormEvent, useEffect, useState } from "react";
+
+import Link from "next/link";
 
 import { useRouter } from "next/navigation";
 
@@ -260,8 +260,12 @@ export default function LoginPage() {
 
         </form>
 
-
-
+        <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
+          Don&apos;t have an account?{" "}
+          <Link href="/register" className="font-semibold text-teal-600 dark:text-teal-400 hover:underline">
+            Create one
+          </Link>
+        </p>
 
       </div>
 

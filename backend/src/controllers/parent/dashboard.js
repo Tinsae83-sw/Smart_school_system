@@ -1,4 +1,11 @@
 const { prisma, logError, getParentId } = require('./shared');
+const {
+  attendanceRateOf,
+  getGradedWork,
+  getRecentAttendance,
+  summarizeWork
+} = require('../../services/studentPerformance');
+const { roundOrNull } = require('../../utils/scores');
 
 // ============================================
 // 1. DASHBOARD & OVERVIEW
@@ -30,38 +37,10 @@ exports.getParentDashboard = async (req, res) => {
       const student = sp.student;
       
       // Calculate summary data for each child
-      const grades = await prisma.grade.findMany({
-        where: {
-          submission: {
-            student_id: student.student_id
-          }
-        },
-        include: {
-          submission: {
-            include: {
-              assignment: true
-            }
-          }
-        }
-      });
-
-      const attendanceRecords = await prisma.attendanceRecord.findMany({
-        where: {
-          student_id: student.student_id,
-          date: {
-            gte: new Date(new Date().setMonth(new Date().getMonth() - 3))
-          }
-        }
-      });
-
-      const averageGrade = grades.length > 0 
-        ? grades.reduce((sum, g) => sum + parseFloat(g.score), 0) / grades.length 
-        : 0;
-
-      const presentDays = attendanceRecords.filter(ar => ar.status === 'PRESENT').length;
-      const attendanceRate = attendanceRecords.length > 0 
-        ? (presentDays / attendanceRecords.length) * 100 
-        : 0;
+      const [work, attendanceRecords] = await Promise.all([
+        getGradedWork(student.student_id),
+        getRecentAttendance(student.student_id)
+      ]);
 
       const assignments = await prisma.assignment.findMany({
         where: {
@@ -84,8 +63,8 @@ exports.getParentDashboard = async (req, res) => {
         class_name: student.current_class?.class_name || 'Not assigned',
         school_name: 'Smart Valley Academy',
         summary: {
-          average_grade: Math.round(averageGrade),
-          attendance_rate: Math.round(attendanceRate),
+          average_grade: roundOrNull(summarizeWork(work).average),
+          attendance_rate: roundOrNull(attendanceRateOf(attendanceRecords)),
           assignments_submitted: submissions.length,
           total_assignments: assignments.length,
           conduct_grade: 'Good'
@@ -170,33 +149,10 @@ exports.getChildDashboard = async (req, res) => {
 
     const student = studentParent.student;
 
-    // Get grades and calculate average
-    const grades = await prisma.grade.findMany({
-      where: {
-        submission: {
-          student_id: student.student_id
-        }
-      }
-    });
-
-    const averageGrade = grades.length > 0 
-      ? grades.reduce((sum, g) => sum + parseFloat(g.score), 0) / grades.length 
-      : 0;
-
-    // Get attendance
-    const attendanceRecords = await prisma.attendanceRecord.findMany({
-      where: {
-        student_id: student.student_id,
-        date: {
-          gte: new Date(new Date().setMonth(new Date().getMonth() - 3))
-        }
-      }
-    });
-
-    const presentDays = attendanceRecords.filter(ar => ar.status === 'PRESENT').length;
-    const attendanceRate = attendanceRecords.length > 0 
-      ? (presentDays / attendanceRecords.length) * 100 
-      : 0;
+    const [work, attendanceRecords] = await Promise.all([
+      getGradedWork(student.student_id),
+      getRecentAttendance(student.student_id)
+    ]);
 
     // Get assignments
     const assignments = await prisma.assignment.findMany({
@@ -246,11 +202,17 @@ exports.getChildDashboard = async (req, res) => {
       });
     }
 
-    const lowGrades = grades.filter(g => parseFloat(g.score) < 70);
-    if (lowGrades.length > 0) {
+    const monthAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const lowGrade = work
+      .filter(item => item.percent !== null && item.percent < 70 && new Date(item.date) > monthAgo)
+      .sort((a, b) => new Date(b.date) - new Date(a.date))[0];
+    if (lowGrade) {
       alerts.push({
         type: 'LOW_GRADE',
-        message: 'A recent score is below the expected grade range.'
+        message: `A recent score in ${lowGrade.subject} is below the expected grade range (${Math.round(lowGrade.percent)}%).`,
+        subject: lowGrade.subject,
+        percent: Math.round(lowGrade.percent),
+        date: lowGrade.date
       });
     }
 
@@ -325,8 +287,8 @@ exports.getChildDashboard = async (req, res) => {
         school_name: 'Smart Valley Academy'
       },
       summary: {
-        average_grade: Math.round(averageGrade),
-        attendance_rate: Math.round(attendanceRate),
+        average_grade: roundOrNull(summarizeWork(work).average),
+        attendance_rate: roundOrNull(attendanceRateOf(attendanceRecords)),
         assignments_submitted: submittedAssignments,
         total_assignments: assignments.length,
         conduct_grade: 'Good',
@@ -361,32 +323,11 @@ exports.getQuickStats = async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    // Calculate quick stats
-    const grades = await prisma.grade.findMany({
-      where: {
-        submission: {
-          student_id: parseInt(childId)
-        }
-      }
-    });
-
-    const averageGrade = grades.length > 0 
-      ? grades.reduce((sum, g) => sum + parseFloat(g.score), 0) / grades.length 
-      : 0;
-
-    const attendanceRecords = await prisma.attendanceRecord.findMany({
-      where: {
-        student_id: parseInt(childId),
-        date: {
-          gte: new Date(new Date().setMonth(new Date().getMonth() - 3))
-        }
-      }
-    });
-
-    const presentDays = attendanceRecords.filter(ar => ar.status === 'PRESENT').length;
-    const attendanceRate = attendanceRecords.length > 0 
-      ? (presentDays / attendanceRecords.length) * 100 
-      : 0;
+    const [work, attendanceRecords] = await Promise.all([
+      getGradedWork(parseInt(childId)),
+      getRecentAttendance(parseInt(childId))
+    ]);
+    const { average } = summarizeWork(work);
 
     const assignments = await prisma.assignment.findMany({
       where: {
@@ -420,8 +361,8 @@ exports.getQuickStats = async (req, res) => {
     });
 
     res.json({
-      current_gpa: (averageGrade / 25).toFixed(2), // Convert to 4.0 scale
-      attendance_rate: Math.round(attendanceRate),
+      current_gpa: average === null ? null : (average / 25).toFixed(2), // Convert to 4.0 scale
+      attendance_rate: roundOrNull(attendanceRateOf(attendanceRecords)),
       conduct_grade: 'Good',
       pending_assignments: pendingAssignments,
       upcoming_exams: exams.length

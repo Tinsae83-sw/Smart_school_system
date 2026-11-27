@@ -1,4 +1,17 @@
 const { prisma, logError, getParentId } = require('./shared');
+const {
+  attendanceRateOf,
+  getGradedWork,
+  getRecentAttendance,
+  summarizeWork
+} = require('../../services/studentPerformance');
+const {
+  averageOf,
+  calculateLetterGrade,
+  markToPercentage,
+  roundOrNull,
+  toPercentage
+} = require('../../utils/scores');
 
 // ============================================
 // 2. VIEW CHILD'S ACADEMIC PERFORMANCE (READ-ONLY)
@@ -57,7 +70,7 @@ exports.getCurrentGrades = async (req, res) => {
       }
     });
 
-    // Get student marks (test/mid/final/assignment/other)
+    // Get student marks (quiz/test/mid/final/assignment/attendance/other)
     const studentMarks = await prisma.studentMark.findMany({
       where: {
         student_id: parseInt(childId)
@@ -80,17 +93,21 @@ exports.getCurrentGrades = async (req, res) => {
         marksBySubject[subjectId] = {
           subject_name: mark.class_subject.subject.subject_name,
           class_name: mark.class_subject.school_class.class_name,
-          marks: { TEST: 0, MID: 0, FINAL: 0, ASSIGNMENT: 0, OTHER: 0 },
-          total: 0,
-          letter_grade: null
+          marks: { QUIZ: null, TEST: null, MID: null, FINAL: null, ASSIGNMENT: null, ATTENDANCE: null, OTHER: null },
+          percents: [],
+          total: 0
         };
       }
       const type = mark.type.toUpperCase();
       if (marksBySubject[subjectId].marks[type] !== undefined) {
         marksBySubject[subjectId].marks[type] = parseFloat(mark.score);
-        marksBySubject[subjectId].total += parseFloat(mark.score);
+        // The attendance mark is shown, but it is not school work, so it does
+        // not count in the total or the average.
+        if (type !== 'ATTENDANCE') {
+          marksBySubject[subjectId].total += parseFloat(mark.score);
+          marksBySubject[subjectId].percents.push(markToPercentage({ type, score: mark.score }));
+        }
       }
-      marksBySubject[subjectId].letter_grade = mark.letter_grade;
     });
 
     // Format grades for frontend
@@ -104,21 +121,29 @@ exports.getCurrentGrades = async (req, res) => {
       is_late: grade.submission.submitted_at > grade.submission.assignment.due_date,
       status: grade.submission.status,
       submitted_at: grade.submission.submitted_at,
-      max_score: grade.submission.assignment.max_score
+      graded_at: grade.graded_at,
+      max_score: parseFloat(grade.submission.assignment.max_score),
+      percent: roundOrNull(toPercentage(grade.score, grade.submission.assignment.max_score))
     }));
 
     // Add student marks to response
-    const studentMarksArray = Object.values(marksBySubject).map(mark => ({
-      subject: mark.subject_name,
-      class_name: mark.class_name,
-      test: mark.marks.TEST,
-      mid: mark.marks.MID,
-      final: mark.marks.FINAL,
-      assignment: mark.marks.ASSIGNMENT,
-      other: mark.marks.OTHER,
-      total: mark.total,
-      letter_grade: mark.letter_grade
-    }));
+    const studentMarksArray = Object.values(marksBySubject).map(mark => {
+      const average = averageOf(mark.percents);
+      return {
+        subject: mark.subject_name,
+        class_name: mark.class_name,
+        quiz: mark.marks.QUIZ,
+        test: mark.marks.TEST,
+        mid: mark.marks.MID,
+        final: mark.marks.FINAL,
+        assignment: mark.marks.ASSIGNMENT,
+        attendance: mark.marks.ATTENDANCE,
+        other: mark.marks.OTHER,
+        total: mark.total,
+        percent: roundOrNull(average),
+        letter_grade: average === null ? null : calculateLetterGrade(average)
+      };
+    });
 
     res.json({
       assignment_grades: formattedGrades,
@@ -147,53 +172,40 @@ exports.getGradeDistribution = async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    const grades = await prisma.grade.findMany({
-      where: {
-        submission: {
-          student_id: parseInt(childId)
-        }
+    const [work, attendanceRecords] = await Promise.all([
+      getGradedWork(parseInt(childId)),
+      getRecentAttendance(parseInt(childId))
+    ]);
+    const { average, subjects } = summarizeWork(work);
+
+    // Without any graded work there is nothing to judge, so say so instead of
+    // reporting an F with a high risk.
+    let riskLevel = null;
+    let recommendation = null;
+    if (average !== null) {
+      riskLevel = average >= 80 ? 'LOW' : average >= 65 ? 'MEDIUM' : 'HIGH';
+      recommendation = 'Continue maintaining good study habits.';
+      if (average < 70) {
+        recommendation = 'Consider increasing study time and seeking additional help from teachers.';
+      } else if (average < 80) {
+        recommendation = 'Focus on improving weak areas through consistent practice.';
       }
-    });
-
-    // Calculate average score
-    const averageScore = grades.length > 0 
-      ? grades.reduce((sum, g) => sum + parseFloat(g.score), 0) / grades.length 
-      : 0;
-
-    // Get attendance for attendance rate
-    const attendanceRecords = await prisma.attendanceRecord.findMany({
-      where: {
-        student_id: parseInt(childId),
-        date: {
-          gte: new Date(new Date().setMonth(new Date().getMonth() - 3))
-        }
-      }
-    });
-
-    const presentDays = attendanceRecords.filter(ar => ar.status === 'PRESENT').length;
-    const attendanceRate = attendanceRecords.length > 0 
-      ? (presentDays / attendanceRecords.length) * 100 
-      : 0;
-
-    // Determine predicted grade and risk level
-    const predictedGrade = averageScore >= 90 ? 'A' : averageScore >= 85 ? 'A-' : averageScore >= 80 ? 'B+' : averageScore >= 75 ? 'B' : averageScore >= 70 ? 'B-' : averageScore >= 65 ? 'C+' : averageScore >= 60 ? 'C' : 'F';
-    const riskLevel = averageScore >= 80 ? 'LOW' : averageScore >= 65 ? 'MEDIUM' : 'HIGH';
-
-    // Generate recommendation based on performance
-    let recommendation = 'Continue maintaining good study habits.';
-    if (averageScore < 70) {
-      recommendation = 'Consider increasing study time and seeking additional help from teachers.';
-    } else if (averageScore < 80) {
-      recommendation = 'Focus on improving weak areas through consistent practice.';
     }
 
     // Return performance data format expected by frontend
     res.json({
-      predicted_grade: predictedGrade,
+      predicted_grade: average === null ? null : calculateLetterGrade(average),
       risk_level: riskLevel,
-      average_score: Math.round(averageScore),
-      recommendation: recommendation,
-      attendance_rate: Math.round(attendanceRate)
+      average_score: roundOrNull(average),
+      recommendation,
+      attendance_rate: roundOrNull(attendanceRateOf(attendanceRecords)),
+      graded_items: work.filter(item => item.percent !== null).length,
+      subjects: subjects.map(({ subject, average: subjectAverage, assessments }) => ({
+        subject,
+        average: Math.round(subjectAverage),
+        letter_grade: calculateLetterGrade(subjectAverage),
+        assessments
+      }))
     });
   } catch (error) {
     logError('Error in getGradeDistribution:', error);

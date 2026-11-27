@@ -8,6 +8,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const { authenticate } = require('./middleware/authMiddleware');
 const { verifyAccessToken } = require('./utils/authSession');
+const prisma = require('./config/prisma');
 const userRoutes = require('./routes/userRoutes');
 
 const app = express();
@@ -288,20 +289,49 @@ io.on('connection', (socket) => {
   });
 
   // Handle new message
-  socket.on('send_message', (message) => {
-    if (!message || !message.receiver_id) return;
-    const safeMessage = { ...message, sender_id: socket.user.user_id };
-    console.log('New message from:', socket.user.user_id);
+  socket.on('send_message', async (message) => {
+    try {
+      const receiverId = Number(message?.receiver_id);
+      if (!Number.isInteger(receiverId)) return;
 
-    // Broadcast to sender's room and receiver's room
-    io.to(`user_${socket.user.user_id}`).emit('new_message', safeMessage);
-    io.to(`user_${safeMessage.receiver_id}`).emit('new_message', safeMessage);
+      const receiver = await prisma.user.findFirst({
+        where: { user_id: receiverId, is_active: true },
+        select: { user_id: true }
+      });
+      if (!receiver) return;
+
+      const safeMessage = { ...message, sender_id: socket.user.user_id, receiver_id: receiver.user_id };
+      console.log('New message from:', socket.user.user_id);
+
+      io.to(`user_${socket.user.user_id}`).emit('new_message', safeMessage);
+      io.to(`user_${receiver.user_id}`).emit('new_message', safeMessage);
+    } catch (error) {
+      console.error('Socket send_message error:', error);
+    }
   });
 
   // Handle message read status
-  socket.on('mark_read', (messageId) => {
-    console.log('Message marked as read:', messageId);
-    io.emit('message_read', messageId);
+  socket.on('mark_read', async (messageId) => {
+    try {
+      const id = Number(messageId);
+      if (!Number.isInteger(id)) return;
+
+      const message = await prisma.message.findUnique({
+        where: { message_id: id },
+        select: { message_id: true, sender_id: true, receiver_id: true }
+      });
+      if (!message || message.receiver_id !== socket.user.user_id) return;
+
+      await prisma.message.update({
+        where: { message_id: id },
+        data: { is_read: true }
+      });
+
+      io.to(`user_${message.sender_id}`).emit('message_read', message.message_id);
+      io.to(`user_${message.receiver_id}`).emit('message_read', message.message_id);
+    } catch (error) {
+      console.error('Socket mark_read error:', error);
+    }
   });
 
 });
@@ -337,6 +367,16 @@ server.listen(PORT, () => {
   console.log('   GET    /api/admin/class-subject      - Get all class-subject assignments');
   console.log('   POST   /api/admin/class-subject      - Assign teacher to class subject');
   console.log('========================================');
+
+  // Warm up the Neon Postgres connection so the first request doesn't hit a
+  // cold start, then ping periodically to keep the compute from auto-suspending.
+  const warmUpDb = () =>
+    prisma.$queryRaw`SELECT 1`
+      .then(() => console.log('🔥 Database connection warm'))
+      .catch(err => console.error('⚠️ Database warm-up failed:', err.message));
+
+  warmUpDb();
+  setInterval(warmUpDb, 4 * 60 * 1000).unref();
 });
 
 // Handle unhandled promise rejections

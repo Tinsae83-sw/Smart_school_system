@@ -18,6 +18,7 @@ const PROTECTED_PREFIXES = [
 ];
 
 let redirecting = false;
+let logoutInProgress = false;
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(
@@ -32,30 +33,42 @@ function redirectToLogin(reason: SessionEndReason): void {
 }
 
 export function expireSession(): void {
+  if (typeof window === 'undefined') return;
   clearAllAuth();
   window.dispatchEvent(new Event('school-session-ended'));
   redirectToLogin('expired');
 }
 
-export function logout(): void {
-  if (typeof window === 'undefined') return;
+export async function logout(): Promise<void> {
+  if (typeof window === 'undefined' || logoutInProgress) return;
+  logoutInProgress = true;
 
   const role = getAuthenticatedRole();
   const token = role ? getToken(role) : null;
 
-  if (token) {
-    // Keep the request alive during the hard redirect so the server revokes the token.
-    void fetch(`${API_BASE}/auth/logout`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      credentials: 'include',
-      keepalive: true
-    }).catch(() => {
-      // Local authentication is still cleared if the network is unavailable.
-    });
-  }
+  try {
+    if (token) {
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 4000);
 
-  clearAllAuth();
-  window.dispatchEvent(new Event('school-session-ended'));
-  redirectToLogin('logged-out');
+      try {
+        await fetch(`${API_BASE}/auth/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          credentials: 'include',
+          keepalive: true,
+          signal: controller.signal
+        });
+      } catch {
+        // Local authentication is still cleared if the network is unavailable.
+      } finally {
+        window.clearTimeout(timeout);
+      }
+    }
+  } finally {
+    clearAllAuth();
+    window.dispatchEvent(new Event('school-session-ended'));
+    redirectToLogin('logged-out');
+    logoutInProgress = false;
+  }
 }

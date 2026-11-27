@@ -178,23 +178,23 @@ function SectionTitle({
   return (
     <div style={{ textAlign: 'center', marginBottom: 30 }}>
       <div
-        className="sss-section-title-pill"
         style={{
           display: 'inline-flex',
           alignItems: 'center',
-          gap: 8,
           borderWidth: 1,
           borderStyle: 'solid',
-          borderRadius: 999,
-          padding: '7px 16px',
-          marginBottom: 14,
+          borderRadius: 20,
+          padding: '4px 12px',
+          marginBottom: 12,
+          backgroundColor: 'rgba(15, 82, 87, 0.08)',
+          borderColor: colors.border,
         }}
       >
         <span
           style={{
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: 700,
-            letterSpacing: 1.6,
+            letterSpacing: 1.4,
             textTransform: 'uppercase',
             color: colors.teal,
           }}
@@ -204,9 +204,8 @@ function SectionTitle({
       </div>
       <div
         style={{
-          fontSize: 30,
+          fontSize: 27,
           fontWeight: 800,
-          letterSpacing: '-0.02em',
           textAlign: 'center',
           marginBottom: 10,
           color: colors.text,
@@ -218,11 +217,9 @@ function SectionTitle({
         <div
           style={{
             fontSize: 15,
-            lineHeight: '24px',
+            lineHeight: '23px',
             textAlign: 'center',
             color: colors.muted,
-            maxWidth: 560,
-            margin: '0 auto',
           }}
         >
           {subtitle}
@@ -275,8 +272,8 @@ function DetailCard({
       style={{
         borderWidth: 1,
         borderStyle: 'solid',
-        borderRadius: 16,
-        padding: 20,
+        borderRadius: 14,
+        padding: 18,
         backgroundColor: colors.surface,
         borderColor: colors.border,
       }}
@@ -321,33 +318,6 @@ function DrawerLink({
     >
       <span style={{ fontSize: 16, fontWeight: 600, color: '#CFE3E4' }}>{label}</span>
       <span style={{ fontSize: 24, color: '#F4B942' }}>›</span>
-    </button>
-  );
-}
-
-function TopNavLink({ label, onClick }: { label: string; onClick: () => void }) {
-  const [hovered, setHovered] = useState(false);
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      className="sss-link-underline"
-      style={{
-        border: 'none',
-        backgroundColor: hovered ? 'rgba(255,255,255,0.12)' : 'transparent',
-        color: '#CFE3E4',
-        fontSize: 15,
-        fontWeight: 600,
-        padding: '10px 16px',
-        borderRadius: 10,
-        cursor: 'pointer',
-        whiteSpace: 'nowrap',
-        transition: 'background-color 150ms ease',
-      }}
-    >
-      {label}
     </button>
   );
 }
@@ -492,220 +462,32 @@ export default function LandingPage() {
   return (
     <div style={{ minHeight: '100vh', backgroundColor: colors.background, color: colors.text }}>
       <style>{`
-        .sss-desktop-nav { display: none; }
-        .sss-feature-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-        .sss-detail-grid { display: flex; flex-direction: column; gap: 12px; }
+        .sss-pad-x { width: 100%; }
+        .sss-feature-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 16px;
+        }
+        .sss-detail-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+          gap: 14px;
+        }
         .sss-program-list { display: flex; flex-direction: column; }
-
-        /* Modern visual layer */
-        .sss-nav-glass {
-          background-color: rgba(13, 32, 54, 0.82) !important;
-          backdrop-filter: blur(14px) saturate(1.4);
-          -webkit-backdrop-filter: blur(14px) saturate(1.4);
-          box-shadow: 0 8px 30px rgba(3, 6, 11, 0.18);
-        }
-        .sss-hero-bg {
-          background-color: #0D2036;
-          background-image:
-            linear-gradient(115deg, rgba(13, 32, 54, 0.96) 8%, rgba(13, 32, 54, 0.82) 45%, rgba(15, 82, 87, 0.72) 100%),
-            url('/hero-campus.jpg');
-          background-size: cover;
-          background-position: center;
-        }
-        .sss-card {
-          transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms ease, border-color 280ms ease;
-        }
-        .sss-card:hover {
-          transform: translateY(-5px);
-          box-shadow: 0 18px 40px -14px rgba(16, 24, 43, 0.28);
-        }
-        .sss-btn {
-          transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease;
-          box-shadow: 0 8px 20px -8px rgba(15, 82, 87, 0.55);
-        }
-        .sss-btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
-        .sss-btn:active { transform: translateY(0); }
-        .sss-btn-gold {
-          box-shadow: 0 10px 24px -10px rgba(244, 185, 66, 0.55);
-        }
-        .sss-btn-ghost {
-          box-shadow: none;
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
-        }
-        .sss-section-title-pill {
-          background: linear-gradient(90deg, rgba(15, 82, 87, 0.14), rgba(244, 185, 66, 0.18));
-          border-color: rgba(15, 82, 87, 0.25) !important;
-        }
-        .sss-stats-band {
-          background: linear-gradient(90deg, #0D2036 0%, #0F5257 55%, #0A363A 100%);
-          box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 14px 34px -18px rgba(3, 6, 11, 0.55);
-        }
-        .sss-cta-bg {
-          background: radial-gradient(120% 160% at 15% 0%, rgba(15, 82, 87, 0.9) 0%, rgba(13, 32, 54, 0.97) 55%, #03060B 100%);
-        }
-        .sss-eyebrow {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          border-radius: 999px;
-          padding: 7px 16px;
-          font-size: 11px;
-          font-weight: 700;
-          letter-spacing: 1.6px;
-          text-transform: uppercase;
-        }
-        .sss-eyebrow::before {
-          content: '';
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          background: #F4B942;
-          flex-shrink: 0;
-        }
-        .sss-link-underline {
-          position: relative;
-        }
-        .sss-link-underline::after {
-          content: '';
-          position: absolute;
-          left: 0;
-          bottom: 4px;
-          width: 100%;
-          height: 2px;
-          border-radius: 2px;
-          background: #F4B942;
-          transform: scaleX(0);
-          transform-origin: left;
-          transition: transform 220ms ease;
-        }
-        .sss-link-underline:hover::after { transform: scaleX(1); }
-        .sss-image-frame {
-          box-shadow: 0 24px 48px -20px rgba(3, 6, 11, 0.5);
-          border: 1px solid rgba(255, 255, 255, 0.14);
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .sss-card, .sss-btn { transition: none; }
-          .sss-card:hover, .sss-btn:hover { transform: none; }
-        }
-        @media (min-width: 768px) {
-          .sss-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-          .sss-hero-amharic { font-size: 44px !important; line-height: 56px !important; }
-        }
-        @media (min-width: 1024px) {
-          .sss-desktop-nav { display: flex; }
-          .sss-hide-on-lg { display: none !important; }
-          .sss-pad-x { padding-left: 48px !important; padding-right: 48px !important; }
-          .sss-feature-grid { grid-template-columns: repeat(3, 1fr); }
-          .sss-program-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
-          .sss-program-list .sss-program-card { margin-bottom: 0 !important; }
-          .sss-hero { min-height: 720px !important; }
-          .sss-hero-amharic { font-size: 46px !important; line-height: 58px !important; }
-          .sss-hero-title { font-size: 40px !important; line-height: 48px !important; }
-          .sss-hero-actions { max-width: 520px; }
-          .sss-cta-actions { max-width: 560px; margin-left: auto; margin-right: auto; }
-          .sss-narrow { max-width: 720px; margin-left: auto; margin-right: auto; }
-        }
-        @media (max-width: 1023px) {
-          .sss-hide-on-mobile { display: none !important; }
+        .sss-hero-actions,
+        .sss-cta-actions { flex-wrap: wrap; }
+        .sss-hero-actions > *,
+        .sss-cta-actions > * { min-width: 140px; }
+        @media (max-width: 560px) {
+          .sss-feature-grid { grid-template-columns: 1fr; }
+          .sss-detail-grid { grid-template-columns: 1fr; }
+          .sss-hero-actions > *,
+          .sss-cta-actions > * { min-width: 0; }
         }
       `}</style>
 
-      {/* Navbar (large screens) */}
-      <nav
-        className="sss-desktop-nav sss-nav-glass"
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 50,
-          backgroundColor: 'rgba(13, 32, 54, 0.82)',
-          borderBottom: '1px solid rgba(255,255,255,0.08)',
-          padding: '12px 48px',
-          alignItems: 'center',
-          gap: 16,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-          <Logo />
-          <div style={{ minWidth: 0 }}>
-            <div
-              style={{
-                fontSize: 17,
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                color: '#FFFFFF',
-              }}
-            >
-              የካቲት 25/67
-            </div>
-            <div
-              style={{
-                fontSize: 10,
-                marginTop: 2,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                color: '#CFE3E4',
-              }}
-            >
-              Yekatit 25/67 Secondary School
-            </div>
-          </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
-          {navLinks.map((link) => (
-            <TopNavLink key={link.id} label={link.label} onClick={() => scrollToSection(link.id)} />
-          ))}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginLeft: 8 }}>
-          <button
-            type="button"
-            onClick={() => setTheme(darkMode ? 'light' : 'dark')}
-            style={{
-              minHeight: 42,
-              display: 'flex',
-              alignItems: 'center',
-              padding: '0 14px',
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.16)',
-              background: 'transparent',
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <span style={{ fontSize: 13, fontWeight: 600, color: '#CFE3E4' }}>
-              {darkMode ? '☼  Light' : '☾  Dark'}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={openLogin}
-            style={{
-              minHeight: 44,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '0 20px',
-              borderRadius: 12,
-              border: 'none',
-              cursor: 'pointer',
-              backgroundColor: '#F4B942',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-            }}
-          >
-            <span style={{ color: '#1B2A4A', fontSize: 14, fontWeight: 700 }}>
-              {isLoggedIn ? 'Dashboard' : 'Login'}
-            </span>
-          </button>
-        </div>
-      </nav>
-
       {/* Header */}
       <header
-        className="sss-hide-on-lg"
         style={{
           position: 'sticky',
           top: 0,
@@ -933,13 +715,13 @@ export default function LandingPage() {
       )}
 
       <div style={{ width: '100%' }}>
-        <div style={{ width: '100%', margin: '0 auto' }}>
+        <div style={{ width: '100%', maxWidth: 900, margin: '0 auto' }}>
           {/* Hero */}
           <div
-            className="sss-pad-x sss-hero sss-hero-bg"
             style={{
               position: 'relative',
               minHeight: 620,
+              backgroundColor: colors.navy,
               padding: '52px 26px 96px',
               display: 'flex',
               flexDirection: 'column',
@@ -1114,7 +896,7 @@ export default function LandingPage() {
                   style={{
                     flex: 1,
                     minHeight: 52,
-                    borderRadius: 999,
+                    borderRadius: 14,
                     border: 'none',
                     cursor: 'pointer',
                     display: 'flex',
@@ -1135,7 +917,7 @@ export default function LandingPage() {
                   style={{
                     flex: 1,
                     minHeight: 52,
-                    borderRadius: 999,
+                    borderRadius: 14,
                     backgroundColor: 'rgba(255,255,255,0.12)',
                     border: '1px solid rgba(255,255,255,0.4)',
                     cursor: 'pointer',
@@ -1223,8 +1005,8 @@ export default function LandingPage() {
                     style={{
                       borderWidth: 1,
                       borderStyle: 'solid',
-                      borderRadius: 20,
-                      padding: 22,
+                      borderRadius: 18,
+                      padding: 18,
                       minHeight: 170,
                       height: '100%',
                       boxSizing: 'border-box',
@@ -1263,13 +1045,13 @@ export default function LandingPage() {
           {/* Statistics band */}
           {stats ? (
             <div
-              className="sss-pad-x sss-stats-band"
               style={{
                 display: 'flex',
                 flexWrap: 'wrap',
                 justifyContent: 'space-between',
                 gap: 10,
-                padding: '34px 24px',
+                padding: '26px 24px',
+                backgroundColor: colors.navy,
               }}
             >
               {stats.map(([label, value]) => (
@@ -1309,8 +1091,8 @@ export default function LandingPage() {
                 style={{
                   borderWidth: 1,
                   borderStyle: 'solid',
-                  borderRadius: 20,
-                  padding: 24,
+                  borderRadius: 18,
+                  padding: 22,
                   marginBottom: 16,
                   backgroundColor: colors.surface,
                   borderColor: colors.border,
@@ -1320,7 +1102,7 @@ export default function LandingPage() {
                   style={{
                     width: 48,
                     height: 48,
-                    borderRadius: 14,
+                    borderRadius: 12,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1342,7 +1124,7 @@ export default function LandingPage() {
                 position: 'relative',
                 width: '100%',
                 height: 240,
-                borderRadius: 22,
+                borderRadius: 20,
                 overflow: 'hidden',
                 marginBottom: 18,
               }}
@@ -1361,8 +1143,8 @@ export default function LandingPage() {
                   style={{
                     borderWidth: 1,
                     borderStyle: 'solid',
-                    borderRadius: 20,
-                    padding: 24,
+                    borderRadius: 18,
+                    padding: 22,
                     marginBottom: 16,
                     backgroundColor: colors.teal,
                     borderColor: 'transparent',
@@ -1429,10 +1211,9 @@ export default function LandingPage() {
             {programs.map((program, index) => (
               <FadeIn key={`${program.grade}-${index}`} delay={index * 80}>
                 <div
-                  className="sss-card sss-program-card"
                   style={{
                     overflow: 'hidden',
-                    borderRadius: 22,
+                    borderRadius: 18,
                     borderWidth: 1,
                     borderStyle: 'solid',
                     marginBottom: 18,
@@ -1503,7 +1284,7 @@ export default function LandingPage() {
                   position: 'relative',
                   width: '100%',
                   height: 240,
-                  borderRadius: 22,
+                  borderRadius: 20,
                   overflow: 'hidden',
                 }}
               >
@@ -1576,7 +1357,7 @@ export default function LandingPage() {
                 style={{
                   borderWidth: 1,
                   borderStyle: 'solid',
-                  borderRadius: 20,
+                  borderRadius: 18,
                   padding: 22,
                   marginBottom: 16,
                   display: 'flex',
@@ -1614,9 +1395,9 @@ export default function LandingPage() {
 
           {/* CTA band */}
           <div
-            className="sss-pad-x sss-cta-bg"
             style={{
-              padding: '56px 26px',
+              padding: '44px 26px',
+              backgroundColor: colors.navy,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
@@ -1655,7 +1436,7 @@ export default function LandingPage() {
                   style={{
                     width: '100%',
                     minHeight: 52,
-                    borderRadius: 999,
+                    borderRadius: 14,
                     border: 'none',
                     cursor: 'pointer',
                     display: 'flex',
@@ -1676,7 +1457,7 @@ export default function LandingPage() {
                   style={{
                     width: '100%',
                     minHeight: 52,
-                    borderRadius: 999,
+                    borderRadius: 14,
                     backgroundColor: 'rgba(255,255,255,0.12)',
                     border: '1px solid rgba(255,255,255,0.35)',
                     cursor: 'pointer',
@@ -1706,7 +1487,7 @@ export default function LandingPage() {
                 position: 'relative',
                 width: '100%',
                 height: 240,
-                borderRadius: 22,
+                borderRadius: 20,
                 overflow: 'hidden',
                 marginBottom: 18,
               }}
@@ -1726,8 +1507,8 @@ export default function LandingPage() {
                 style={{
                   borderWidth: 1,
                   borderStyle: 'solid',
-                  borderRadius: 18,
-                  padding: 18,
+                  borderRadius: 16,
+                  padding: 16,
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: 14,
@@ -1812,7 +1593,6 @@ export default function LandingPage() {
                 key={link.id}
                 type="button"
                 onClick={() => scrollToSection(link.id)}
-                className="sss-link-underline"
                 style={{
                   color: '#9AA4B8',
                   fontSize: 13,
@@ -1820,7 +1600,7 @@ export default function LandingPage() {
                   border: 'none',
                   background: 'transparent',
                   cursor: 'pointer',
-                  padding: '0 2px 4px',
+                  padding: 0,
                 }}
               >
                 {link.label}

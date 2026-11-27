@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getToken, clearAuth } from "@/lib/auth";
+import { getToken } from "@/lib/auth";
+import { expireSession } from "@/lib/session";
 import { API_BASE } from "../shared";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
@@ -34,8 +35,7 @@ export default function TeacherDashboardPage() {
       
       if (!response.ok) {
         if (response.status === 401) {
-          clearAuth("TEACHER");
-          router.push("/login");
+          expireSession();
           return;
         }
         throw new Error(`HTTP error! status: ${response.status}`);

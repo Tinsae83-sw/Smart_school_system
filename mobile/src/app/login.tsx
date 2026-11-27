@@ -25,30 +25,32 @@ export default function LoginScreen() {
   const isDark = useColorScheme() === 'dark';
   const colors = isDark
     ? {
-        page: '#0F172A',
-        surface: '#1E293B',
-        border: '#334155',
-        title: '#F1F5F9',
-        text: '#CBD5E1',
-        muted: '#94A3B8',
-        field: '#334155',
-        fieldBorder: '#475569',
-        primary: '#0F5257',
-        accent: '#5EEAD4',
-        error: '#FDA29B',
+        page: '#16233E',
+        surface: '#1B2A4A',
+        border: '#34415D',
+        title: '#F7F8FA',
+        text: '#CDD4E0',
+        muted: '#9AA4B8',
+        field: '#34415D',
+        fieldBorder: '#46536E',
+        primary: '#142036',
+        accent: '#9FC4C6',
+        error: '#F87171',
+        pressed: '#0D1628',
       }
     : {
-        page: '#F1F5F9',
+        page: '#F0F2F6',
         surface: '#FFFFFF',
-        border: '#E2E8F0',
-        title: '#0F172A',
-        text: '#475569',
-        muted: '#64748B',
+        border: '#E3E7EE',
+        title: '#16233E',
+        text: '#46536E',
+        muted: '#5B6781',
         field: '#FFFFFF',
-        fieldBorder: '#CBD5E1',
-        primary: '#1B2A4A',
+        fieldBorder: '#CDD4E0',
+        primary: '#142036',
         accent: '#0F5257',
-        error: '#B42318',
+        error: '#DC2626',
+        pressed: '#0D1628',
       };
   const teacherAuth = useTeacherAuth();
   const parentAuth = useParentAuth();
@@ -226,7 +228,7 @@ export default function LoginScreen() {
                 { backgroundColor: colors.primary },
                 (busy || !email.trim() || (requiresOtp ? !otp.trim() : !password)) &&
                   styles.submitDisabled,
-                pressed && !busy ? { backgroundColor: colors.accent } : null,
+                pressed && !busy ? { backgroundColor: colors.pressed } : null,
               ]}>
               {busy ? (
                 <ActivityIndicator color="#FFFFFF" />
@@ -261,10 +263,10 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 430,
-    borderRadius: 28,
+    borderRadius: 24,
     padding: 28,
     borderWidth: 1,
-    shadowColor: '#0F172A',
+    shadowColor: '#1B2A4A',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.12,
     shadowRadius: 24,
@@ -304,7 +306,7 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 52,
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     paddingHorizontal: 14,
     fontSize: 15,
@@ -319,7 +321,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 15,
+    borderRadius: 16,
     marginTop: 2,
   },
   submitDisabled: {

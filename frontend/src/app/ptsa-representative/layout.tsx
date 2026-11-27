@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { isAuthenticated, getUser, clearAuth } from "@/lib/auth";
+import { isAuthenticated, getUser } from "@/lib/auth";
+import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import { PTSA_API_BASE as API_BASE } from "@/lib/api";
 
@@ -157,7 +158,7 @@ export default function PTSARepresentativeLayout({ children }: { children: React
     
     // Check authentication
     if (!isAuthenticated('PTSA_REPRESENTATIVE')) {
-      router.push("/ptsa-representative/login");
+      router.push("/login");
       return;
     }
 
@@ -170,8 +171,7 @@ export default function PTSARepresentativeLayout({ children }: { children: React
   }, [router]);
 
   function handleLogout() {
-    clearAuth('PTSA_REPRESENTATIVE');
-    router.push("/ptsa-representative/login");
+    endSession();
   }
 
   if (loading) {

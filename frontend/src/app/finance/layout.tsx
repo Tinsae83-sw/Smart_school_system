@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, BadgeDollarSign, FileText, LogOut, Wallet } from "lucide-react";
 import LanguageToggle from "@/components/LanguageToggle";
 import ThemeToggle from "@/components/ThemeToggle";
-import { clearAuth, getUser, isAuthenticated } from "@/lib/auth";
+import { getUser, isAuthenticated } from "@/lib/auth";
+import { logout as endSession } from "@/lib/session";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
 
@@ -51,8 +52,7 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
   }, []);
 
   function handleLogout() {
-    clearAuth("FINANCIAL_OFFICER");
-    router.replace("/login");
+    endSession();
   }
 
   if (loading) {

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { isAuthenticated, getUser, clearAuth } from "@/lib/auth";
+import { isAuthenticated, getUser } from "@/lib/auth";
+import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -184,8 +185,7 @@ export default function VPAdministrationLayout({ children }: { children: React.R
   }, [pathname, router]);
 
   function handleLogout() {
-    clearAuth(isFinanceOfficer ? 'FINANCIAL_OFFICER' : 'VP_ADMINISTRATION');
-    router.push("/login");
+    endSession();
   }
 
   if (loading) {

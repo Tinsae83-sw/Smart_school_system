@@ -2,8 +2,7 @@
 
 import { useContext, useEffect, useState } from "react";
 import { StudentContext } from "../StudentContext";
-import { useRouter } from "next/navigation";
-import { clearAllAuth } from "@/lib/auth";
+import { expireSession } from "@/lib/session";
 import {
   BarChart3,
   Award,
@@ -98,7 +97,6 @@ interface SimCourse {
 
 export default function StudentGrades() {
   const { authFetch } = useContext(StudentContext);
-  const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabType>("grades");
   const [loading, setLoading] = useState(true);
   const [subjectGrades, setSubjectGrades] = useState<SubjectGrades[]>([]);
@@ -178,8 +176,7 @@ export default function StudentGrades() {
         err.message?.includes("No token provided") ||
         err.message?.includes("Session expired")
       ) {
-        clearAllAuth();
-        router.push("/login");
+        expireSession();
         return;
       }
       setError(err.message || "Failed to load grades");

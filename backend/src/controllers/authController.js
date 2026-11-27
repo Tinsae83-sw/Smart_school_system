@@ -41,13 +41,17 @@ async function login(req, res) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
-    // Find user by email
+    // Find user by email without loading unused role profiles
     const user = await prisma.user.findUnique({
       where: { email },
-      include: {
-        student: true,
-        teacher: true,
-        parent: true
+      select: {
+        user_id: true,
+        email: true,
+        full_name: true,
+        phone_number: true,
+        password_hash: true,
+        role: true,
+        is_active: true
       }
     });
 

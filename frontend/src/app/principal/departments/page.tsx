@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 
 type Department = {
   department_id: number;
@@ -73,7 +74,7 @@ export default function DepartmentsPage() {
 
     try {
       const deptsRes = await fetch(`${PRINCIPAL_API_BASE}/departments`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
       });
 
       if (deptsRes.ok) {
@@ -117,7 +118,7 @@ export default function DepartmentsPage() {
     try {
       const res = await fetch(`${PRINCIPAL_API_BASE}/departments/${departmentId}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
       });
 
       if (res.ok) {
@@ -172,7 +173,7 @@ export default function DepartmentsPage() {
         method,
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
+          Authorization: `Bearer ${getToken('PRINCIPAL')}`,
         },
         body: JSON.stringify(requestBody),
       });

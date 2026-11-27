@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ParentContext, authHeaders, resolveBackendUrl } from "./ParentContext";
-import { isAuthenticated, getUser, clearAuth, getToken } from "@/lib/auth";
+import { isAuthenticated, getUser, getToken } from "@/lib/auth";
+import { expireSession, logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 
 const navItems = [
@@ -39,9 +40,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
     if (typeof window === "undefined") return;
 
     const savedToken = getToken('PARENT');
-    console.log('[ParentLayout] Token from storage:', savedToken ? 'Present' : 'Missing');
     if (savedToken) {
-      console.log('[ParentLayout] Token (first 20 chars):', savedToken.substring(0, 20) + '...');
       setToken(savedToken);
     }
     setLoading(false);
@@ -69,19 +68,13 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   async function doAuthFetch(path: string, options: RequestInit = {}) {
     if (!token) throw new Error("Not authenticated.");
 
-    const headers: Record<string, string> = {
-      ...options.headers,
-      Authorization: `Bearer ${token}`,
-    };
+    const headers = new Headers(options.headers);
+    headers.set('Authorization', `Bearer ${token}`);
 
     // Set Content-Type to application/json if body is present
     if (options.body) {
-      headers['Content-Type'] = 'application/json';
+      headers.set('Content-Type', 'application/json');
     }
-
-    console.log('[ParentLayout] Fetching:', path);
-    console.log('[ParentLayout] Token being sent:', token.substring(0, 20) + '...');
-    console.log('[ParentLayout] Headers:', headers);
 
     try {
       const response = await fetch(resolveBackendUrl(path), {
@@ -129,11 +122,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
       }
     } catch (error: any) {
       if (error.isAuthError) {
-        clearAuth('PARENT');
-        setToken("");
-        setProfile(null);
-        setLinkedChildren([]);
-        setSelectedChildId(null);
+        expireSession();
         return;
       }
       const localUser = getUser('PARENT');
@@ -153,21 +142,18 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
       }
     } catch (error: any) {
       if (error.isAuthError) {
-        clearAuth('PARENT');
-        setToken("");
-        // Don't redirect - let the user see the login prompt
+        expireSession();
         return;
       }
     }
   }
 
   function logout() {
-    clearAuth('PARENT');
     setToken("");
     setProfile(null);
     setLinkedChildren([]);
     setSelectedChildId(null);
-    router.push("/login");
+    endSession();
   }
 
   const selectedChild = linkedChildren.find((c) => c.student_id === selectedChildId) || null;

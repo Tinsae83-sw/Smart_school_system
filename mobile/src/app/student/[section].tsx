@@ -62,15 +62,15 @@ function formatDate(value: unknown) {
 function statusStyle(status: unknown) {
   const value = String(status || '').toUpperCase();
   if (['PRESENT', 'GRADED', 'COMPLETED', 'SUBMITTED', 'A', 'A+', 'A-', 'B+', 'B', 'B-', 'OPEN', 'PUBLISHED'].includes(value)) {
-    return { backgroundColor: '#E7F6EC', color: '#1E7A46', borderColor: '#B9E3C9' };
+    return { backgroundColor: '#E6F0F0', color: '#0F5257', borderColor: '#B9D2D3' };
   }
   if (['ABSENT', 'CLOSED', 'FAILED', 'F', 'C-', 'C', 'OVERDUE'].includes(value)) {
-    return { backgroundColor: '#FDECEC', color: '#B42318', borderColor: '#F5C6C4' };
+    return { backgroundColor: '#FEF2F2', color: '#B91C1C', borderColor: '#FECACA' };
   }
   if (['LATE', 'PENDING', 'DRAFT', 'SCHEDULED', 'MEDIUM', 'HIGH'].includes(value)) {
-    return { backgroundColor: '#FFF4E0', color: '#9A6700', borderColor: '#F2D18B' };
+    return { backgroundColor: '#FEF9E8', color: '#926F28', borderColor: '#F9D57F' };
   }
-  return { backgroundColor: '#F1F4F8', color: '#526078', borderColor: '#D9E0EA' };
+  return { backgroundColor: '#F0F2F6', color: '#46536E', borderColor: '#CDD4E0' };
 }
 
 function Field({
@@ -97,7 +97,7 @@ function Field({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder || label}
-        placeholderTextColor="#8793A5"
+        placeholderTextColor="#9AA4B8"
         multiline={multiline}
         keyboardType={keyboardType}
         secureTextEntry={secureTextEntry}
@@ -511,10 +511,10 @@ export default function StudentSectionScreen() {
           <Text style={styles.heroText}>Here is what is happening with your studies today.</Text>
         </Panel>
         <View style={styles.statsGrid}>
-          <StatCard label="Upcoming" value={upcomingAssignments.length} icon="▧" color="#D97706" />
-          <StatCard label="Graded" value={recentGrades.filter((grade) => grade.score != null).length} icon="▥" color="#059669" />
-          <StatCard label="Attendance" value={`${dashboardAttendance.percentage ?? attendanceRate}%`} icon="✓" color="#2563EB" />
-          <StatCard label="Alerts" value={unreadNotifications.length} icon="♧" color="#7C3AED" />
+          <StatCard label="Upcoming" value={upcomingAssignments.length} icon="▧" color="#926F28" />
+          <StatCard label="Graded" value={recentGrades.filter((grade) => grade.score != null).length} icon="▥" color="#0F5257" />
+          <StatCard label="Attendance" value={`${dashboardAttendance.percentage ?? attendanceRate}%`} icon="✓" color="#1B2A4A" />
+          <StatCard label="Alerts" value={unreadNotifications.length} icon="♧" color="#1B2A4A" />
         </View>
         <View style={styles.twoColumn}>
           <Panel>
@@ -561,18 +561,18 @@ export default function StudentSectionScreen() {
         <Panel>
           <Text style={styles.panelTitle}>Attendance Summary</Text>
           <View style={styles.statsGrid}>
-            <StatCard label="Present" value={dashboardAttendance.present ?? presentDays} icon="＋" color="#059669" />
-            <StatCard label="Total" value={dashboardAttendance.total ?? attendanceRecords.length} icon="▦" color="#2563EB" />
-            <StatCard label="Rate" value={`${dashboardAttendance.percentage ?? attendanceRate}%`} icon="✓" color="#7C3AED" />
+            <StatCard label="Present" value={dashboardAttendance.present ?? presentDays} icon="＋" color="#0F5257" />
+            <StatCard label="Total" value={dashboardAttendance.total ?? attendanceRecords.length} icon="▦" color="#1B2A4A" />
+            <StatCard label="Rate" value={`${dashboardAttendance.percentage ?? attendanceRate}%`} icon="✓" color="#1B2A4A" />
           </View>
         </Panel>
         <Panel>
           <Text style={styles.panelTitle}>Quick Actions</Text>
           <View style={styles.quickList}>
-            <QuickAction label="Assignments" subtitle="View deadlines and submit work" icon="▧" color="#D97706" onPress={() => navigate('assignments')} />
-            <QuickAction label="Grades" subtitle="Scores, GPA, and transcript" icon="▥" color="#059669" onPress={() => navigate('grades')} />
-            <QuickAction label="Messages" subtitle="Contact teachers and staff" icon="✉" color="#7C3AED" onPress={() => navigate('messages')} />
-            <QuickAction label="Notes" subtitle="Notes, materials, and books" icon="▨" color="#2563EB" onPress={() => navigate('notes')} />
+            <QuickAction label="Assignments" subtitle="View deadlines and submit work" icon="▧" color="#926F28" onPress={() => navigate('assignments')} />
+            <QuickAction label="Grades" subtitle="Scores, GPA, and transcript" icon="▥" color="#0F5257" onPress={() => navigate('grades')} />
+            <QuickAction label="Messages" subtitle="Contact teachers and staff" icon="✉" color="#1B2A4A" onPress={() => navigate('messages')} />
+            <QuickAction label="Notes" subtitle="Notes, materials, and books" icon="▨" color="#1B2A4A" onPress={() => navigate('notes')} />
           </View>
         </Panel>
       </>
@@ -660,10 +660,10 @@ export default function StudentSectionScreen() {
       {gradeTab !== 'transcript' ? (
         <>
           <View style={styles.statsGrid}>
-            <StatCard label="GPA" value={displayValue(data?.gpa)} icon="▥" color="#059669" />
-            <StatCard label="Average" value={displayValue(data?.overall_average ?? secondary?.performance?.average_score)} icon="%" color="#2563EB" />
-            <StatCard label="Rank" value={data?.class_rank ? `${data.class_rank}/${data.total_students_in_class || '—'}` : '—'} icon="♧" color="#7C3AED" />
-            <StatCard label="Standing" value={data?.academic_standing || secondary?.performance?.risk_level || '—'} icon="✓" color="#D97706" />
+            <StatCard label="GPA" value={displayValue(data?.gpa)} icon="▥" color="#0F5257" />
+            <StatCard label="Average" value={displayValue(data?.overall_average ?? secondary?.performance?.average_score)} icon="%" color="#1B2A4A" />
+            <StatCard label="Rank" value={data?.class_rank ? `${data.class_rank}/${data.total_students_in_class || '—'}` : '—'} icon="♧" color="#1B2A4A" />
+            <StatCard label="Standing" value={data?.academic_standing || secondary?.performance?.risk_level || '—'} icon="✓" color="#926F28" />
           </View>
           {secondary?.performance ? (
             <Panel>
@@ -722,10 +722,10 @@ export default function StudentSectionScreen() {
             <Text style={styles.bodyText}>Student: <Text style={styles.tealText}>{displayValue(transcript.student?.name)}</Text></Text>
             <Text style={styles.bodyText}>Class: {displayValue(transcript.student?.class)} · {displayValue(transcript.student?.grade_level)}</Text>
             <View style={styles.statsGrid}>
-              <StatCard label="Cumulative GPA" value={displayValue(transcript.academic_summary?.cumulative_gpa)} icon="▥" color="#059669" />
-              <StatCard label="Credits" value={displayValue(transcript.academic_summary?.total_credit_hours)} icon="▦" color="#2563EB" />
-              <StatCard label="Rank" value={transcript.academic_summary?.class_rank ? `${transcript.academic_summary.class_rank}/${transcript.academic_summary.total_class_students || '—'}` : '—'} icon="♧" color="#7C3AED" />
-              <StatCard label="Standing" value={displayValue(transcript.academic_summary?.academic_standing)} icon="✓" color="#D97706" />
+              <StatCard label="Cumulative GPA" value={displayValue(transcript.academic_summary?.cumulative_gpa)} icon="▥" color="#0F5257" />
+              <StatCard label="Credits" value={displayValue(transcript.academic_summary?.total_credit_hours)} icon="▦" color="#1B2A4A" />
+              <StatCard label="Rank" value={transcript.academic_summary?.class_rank ? `${transcript.academic_summary.class_rank}/${transcript.academic_summary.total_class_students || '—'}` : '—'} icon="♧" color="#1B2A4A" />
+              <StatCard label="Standing" value={displayValue(transcript.academic_summary?.academic_standing)} icon="✓" color="#926F28" />
             </View>
             <Text style={styles.muted}>Verification: {displayValue(transcript.verification_code)}</Text>
           </Panel>
@@ -794,10 +794,10 @@ export default function StudentSectionScreen() {
   const renderAttendance = () => (
     <>
       <View style={styles.statsGrid}>
-        <StatCard label="Overall Rate" value={`${attendanceRate}%`} icon="✓" color="#059669" />
-        <StatCard label="Present" value={presentDays} icon="＋" color="#2563EB" />
-        <StatCard label="Absent" value={absentDays} icon="×" color="#DC2626" />
-        <StatCard label="Late" value={lateDays} icon="◷" color="#D97706" />
+        <StatCard label="Overall Rate" value={`${attendanceRate}%`} icon="✓" color="#0F5257" />
+        <StatCard label="Present" value={presentDays} icon="＋" color="#1B2A4A" />
+        <StatCard label="Absent" value={absentDays} icon="×" color="#B91C1C" />
+        <StatCard label="Late" value={lateDays} icon="◷" color="#926F28" />
       </View>
       <Chips
         options={[{ id: 'daily', label: 'Daily Record' }, { id: 'summary', label: 'Monthly Summary' }]}
@@ -934,7 +934,7 @@ export default function StudentSectionScreen() {
           const unread = contactMessages.some((message) => Number(message.sender_id) === Number(contact.user_id) && !message.is_read);
           return (
             <Pressable key={contact.user_id} onPress={() => setSelectedContact(contact)} style={styles.contactRow}>
-              <View style={[styles.avatar, { backgroundColor: '#0F766E' }]}>
+              <View style={[styles.avatar, { backgroundColor: '#0F5257' }]}>
                 <Text style={styles.avatarText}>{String(contact.full_name || '?').charAt(0).toUpperCase()}</Text>
               </View>
               <View style={styles.flex}>
@@ -991,7 +991,7 @@ export default function StudentSectionScreen() {
               value={messageDraft}
               onChangeText={setMessageDraft}
               placeholder="Type a message"
-              placeholderTextColor="#8793A5"
+              placeholderTextColor="#9AA4B8"
               style={styles.messageInput}
             />
             <PrimaryButton
@@ -1258,7 +1258,7 @@ export default function StudentSectionScreen() {
     if (loading && token) {
       return (
         <View style={styles.loadingWrap}>
-          <ActivityIndicator size="large" color="#0F766E" />
+          <ActivityIndicator size="large" color="#0F5257" />
           <Text style={styles.muted}>Loading student portal…</Text>
         </View>
       );
@@ -1298,7 +1298,7 @@ export default function StudentSectionScreen() {
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#0F766E" />}>
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="#0F5257" />}>
         <View style={styles.pageHeading}>
           <Text style={styles.pageTitle}>{sectionInfo.title}</Text>
           <Text style={styles.pageDate}>{new Date().toLocaleDateString()}</Text>
@@ -1359,7 +1359,7 @@ export default function StudentSectionScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#F6F8FB' },
+  safeArea: { flex: 1, backgroundColor: '#F7F8FA' },
   flex: { flex: 1 },
   header: {
     minHeight: 64,
@@ -1367,18 +1367,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 11,
     paddingHorizontal: 14,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#1B2A4A',
     borderBottomWidth: 1,
-    borderBottomColor: '#E3E7EE',
+    borderBottomColor: 'rgba(255,255,255,0.10)',
   },
-  menuButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  menuIcon: { color: '#1B2A4A', fontSize: 22 },
+  menuButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)' },
+  menuIcon: { color: '#FFFFFF', fontSize: 22 },
   headerLogo: { width: 38, height: 38, borderRadius: 10 },
   headerTitle: { flex: 1 },
-  headerSchool: { color: '#1B2A4A', fontSize: 14, fontWeight: '800' },
-  headerSection: { color: '#0F766E', fontSize: 11, fontWeight: '700', marginTop: 2 },
+  headerSchool: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  headerSection: { color: '#F4B942', fontSize: 11, fontWeight: '700', marginTop: 2 },
   refreshButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
-  refreshIcon: { color: '#0F766E', fontSize: 21, fontWeight: '700' },
+  refreshIcon: { color: '#F4B942', fontSize: 21, fontWeight: '700' },
   scroll: { flex: 1 },
   content: { width: '100%', maxWidth: 800, alignSelf: 'center', padding: 16, paddingBottom: 42 },
   pageHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 16 },
@@ -1386,7 +1386,7 @@ const styles = StyleSheet.create({
   pageDate: { color: '#5B6781', fontSize: 12 },
   chips: { gap: 8, paddingVertical: 2, marginBottom: 12 },
   chip: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: '#CDD4E0', backgroundColor: '#FFFFFF' },
-  chipSelected: { backgroundColor: '#0F766E', borderColor: '#0F766E' },
+  chipSelected: { backgroundColor: '#0F5257', borderColor: '#0F5257' },
   chipText: { color: '#46536E', fontSize: 11, fontWeight: '600' },
   chipTextSelected: { color: '#FFFFFF' },
   panel: { backgroundColor: '#FFFFFF', borderRadius: 18, borderWidth: 1, borderColor: '#E3E7EE', padding: 16, marginBottom: 14 },
@@ -1395,7 +1395,7 @@ const styles = StyleSheet.create({
   heroText: { color: '#5B6781', fontSize: 13, marginTop: 6 },
   muted: { color: '#5B6781', fontSize: 12, lineHeight: 18 },
   bodyText: { color: '#46536E', fontSize: 13, lineHeight: 20, marginTop: 6 },
-  tealText: { color: '#0F766E', fontSize: 12, fontWeight: '700' },
+  tealText: { color: '#0F5257', fontSize: 12, fontWeight: '700' },
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 },
   statCard: { width: '47%', backgroundColor: '#FFFFFF', borderRadius: 16, padding: 13, borderWidth: 1, borderColor: '#E3E7EE' },
   statIconWrap: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
@@ -1404,61 +1404,61 @@ const styles = StyleSheet.create({
   statLabel: { color: '#5B6781', fontSize: 12, fontWeight: '600', marginTop: 3 },
   twoColumn: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#F0F2F6' },
-  listCard: { backgroundColor: '#F8FAFC', borderRadius: 14, borderWidth: 1, borderColor: '#E3E7EE', padding: 13, marginBottom: 10 },
+  listCard: { backgroundColor: '#F0F2F6', borderRadius: 14, borderWidth: 1, borderColor: '#E3E7EE', padding: 13, marginBottom: 10 },
   rowTitle: { color: '#1B2A4A', fontSize: 14, fontWeight: '700' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   badge: { borderRadius: 12, borderWidth: 1, paddingHorizontal: 9, paddingVertical: 5 },
   badgeText: { fontSize: 10, fontWeight: '800' },
-  progressTrack: { height: 10, borderRadius: 6, backgroundColor: '#EEF2F7', overflow: 'hidden', marginVertical: 10 },
-  progressFill: { height: '100%', borderRadius: 6, backgroundColor: '#059669' },
+  progressTrack: { height: 10, borderRadius: 6, backgroundColor: '#F0F2F6', overflow: 'hidden', marginVertical: 10 },
+  progressFill: { height: '100%', borderRadius: 6, backgroundColor: '#0F5257' },
   monthStats: { flexDirection: 'row', gap: 12 },
   quickList: { gap: 10 },
-  quickAction: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, backgroundColor: '#F8FAFC', padding: 12, borderWidth: 1, borderColor: '#E3E7EE' },
+  quickAction: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 14, backgroundColor: '#F0F2F6', padding: 12, borderWidth: 1, borderColor: '#E3E7EE' },
   quickIconWrap: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   quickIcon: { fontSize: 17 },
   quickLabel: { color: '#1B2A4A', fontSize: 13, fontWeight: '700' },
   quickSubtitle: { color: '#5B6781', fontSize: 11, marginTop: 2 },
   quickChevron: { color: '#9AA4B8', fontSize: 24, fontWeight: '700' },
-  scoreBox: { minWidth: 62, borderRadius: 12, backgroundColor: '#EEF6F1', borderWidth: 1, borderColor: '#CDE7D8', padding: 8, alignItems: 'center' },
-  scoreValue: { color: '#1E7A46', fontSize: 18, fontWeight: '800' },
-  scoreGrade: { color: '#1E7A46', fontSize: 11, fontWeight: '800' },
+  scoreBox: { minWidth: 62, borderRadius: 12, backgroundColor: '#E6F0F0', borderWidth: 1, borderColor: '#B9D2D3', padding: 8, alignItems: 'center' },
+  scoreValue: { color: '#0F5257', fontSize: 18, fontWeight: '800' },
+  scoreGrade: { color: '#0F5257', fontSize: 11, fontWeight: '800' },
   assignmentDetails: { marginTop: 12, borderTopWidth: 1, borderTopColor: '#E3E7EE', paddingTop: 12, gap: 8 },
   submissionBox: { borderRadius: 12, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E3E7EE', padding: 11, gap: 6 },
   submitBox: { gap: 8 },
   contactRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: '#F0F2F6' },
-  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#0F766E', alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 42, height: 42, borderRadius: 21, backgroundColor: '#0F5257', alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  unreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#059669' },
-  unreadCard: { borderColor: '#B9E3C9', backgroundColor: '#F4FBF7' },
+  unreadDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#0F5257' },
+  unreadCard: { borderColor: '#B9D2D3', backgroundColor: '#E6F0F0' },
   chatHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
   chatScroll: { maxHeight: 360 },
   chatContent: { gap: 9, paddingBottom: 8 },
   messageBubbleWrap: { alignItems: 'flex-start' },
   messageBubbleWrapMine: { alignItems: 'flex-end' },
   messageBubble: { maxWidth: '86%', borderRadius: 14, padding: 10 },
-  messageBubbleMine: { backgroundColor: '#059669' },
-  messageBubbleOther: { backgroundColor: '#F1F4F8' },
+  messageBubbleMine: { backgroundColor: '#0F5257' },
+  messageBubbleOther: { backgroundColor: '#F0F2F6' },
   messageText: { color: '#16233E', fontSize: 13, lineHeight: 19 },
   messageTextMine: { color: '#FFFFFF', fontSize: 13, lineHeight: 19 },
-  messageTime: { color: '#7A879C', fontSize: 10, marginTop: 6 },
-  messageTimeMine: { color: '#D9F7EA', fontSize: 10, marginTop: 6 },
-  attachmentPreview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, backgroundColor: '#F1F4F8', padding: 10, marginBottom: 9 },
+  messageTime: { color: '#9AA4B8', fontSize: 10, marginTop: 6 },
+  messageTimeMine: { color: '#CFE3E4', fontSize: 10, marginTop: 6 },
+  attachmentPreview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 12, backgroundColor: '#F0F2F6', padding: 10, marginBottom: 9 },
   messageComposer: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
-  attachButton: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#EEF2F7', alignItems: 'center', justifyContent: 'center' },
+  attachButton: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#F0F2F6', alignItems: 'center', justifyContent: 'center' },
   attachIcon: { fontSize: 17 },
   messageInput: { flex: 1, minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: '#CDD4E0', backgroundColor: '#F7F8FA', paddingHorizontal: 12, color: '#16233E', fontSize: 14 },
   profileHero: { alignItems: 'center', paddingVertical: 10, marginBottom: 18 },
-  profileAvatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#0F766E', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  profileAvatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#0F5257', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   profileAvatarText: { color: '#FFFFFF', fontSize: 28, fontWeight: '800' },
   profileName: { color: '#16233E', fontSize: 18, fontWeight: '800' },
   field: { marginBottom: 13 },
   fieldLabel: { color: '#34415D', fontSize: 12, fontWeight: '700', marginBottom: 6 },
   input: { minHeight: 46, borderRadius: 11, borderWidth: 1, borderColor: '#CDD4E0', backgroundColor: '#F7F8FA', paddingHorizontal: 12, color: '#16233E', fontSize: 14 },
   multilineInput: { minHeight: 86, paddingTop: 11 },
-  primaryButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0F766E', borderRadius: 12, paddingHorizontal: 14, marginTop: 8 },
+  primaryButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: '#0F5257', borderRadius: 12, paddingHorizontal: 14, marginTop: 8 },
   primaryButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  secondaryButton: { minHeight: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E7F6EC', borderRadius: 11, paddingHorizontal: 12 },
-  secondaryButtonText: { color: '#1E7A46', fontSize: 12, fontWeight: '700' },
+  secondaryButton: { minHeight: 38, alignItems: 'center', justifyContent: 'center', backgroundColor: '#E6F0F0', borderRadius: 11, paddingHorizontal: 12 },
+  secondaryButtonText: { color: '#0F5257', fontSize: 12, fontWeight: '700' },
   buttonDisabled: { opacity: 0.48 },
   buttonPressed: { opacity: 0.82 },
   empty: { alignItems: 'center', paddingVertical: 24 },
@@ -1466,33 +1466,33 @@ const styles = StyleSheet.create({
   emptyText: { color: '#5B6781', fontSize: 13, textAlign: 'center', lineHeight: 19 },
   loadingWrap: { alignItems: 'center', paddingVertical: 60, gap: 12 },
   notice: { borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 },
-  noticeError: { backgroundColor: '#FDECEC', borderColor: '#F5C6C4', borderWidth: 1 },
-  noticeSuccess: { backgroundColor: '#ECFDF3', borderColor: '#ABEFC6', borderWidth: 1 },
-  noticeInfo: { backgroundColor: '#EFF8FF', borderColor: '#B2DDFF', borderWidth: 1 },
+  noticeError: { backgroundColor: '#FEF2F2', borderColor: '#FECACA', borderWidth: 1 },
+  noticeSuccess: { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', borderWidth: 1 },
+  noticeInfo: { backgroundColor: '#E6F0F0', borderColor: '#B9D2D3', borderWidth: 1 },
   noticeText: { flex: 1, color: '#34415D', fontSize: 12, lineHeight: 18 },
   noticeClose: { color: '#5B6781', fontSize: 20, paddingHorizontal: 4 },
   drawerOverlay: { flex: 1 },
   drawerBackdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.5)' },
-  drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '84%', maxWidth: 340, backgroundColor: '#FFFFFF', borderRightWidth: 1, borderRightColor: '#E2E8F0', paddingHorizontal: 14 },
-  drawerBrand: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1, borderBottomColor: '#E2E8F0' },
+  drawer: { position: 'absolute', top: 0, bottom: 0, left: 0, width: '84%', maxWidth: 340, backgroundColor: '#0F5257', borderRightWidth: 1, borderRightColor: '#0C4246', paddingHorizontal: 14 },
+  drawerBrand: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.12)' },
   drawerLogo: { width: 42, height: 42, borderRadius: 11 },
-  drawerSchool: { color: '#0F172A', fontSize: 14, fontWeight: '800' },
-  drawerRole: { color: '#0F766E', fontSize: 10, fontWeight: '700', letterSpacing: 1.2, marginTop: 4 },
+  drawerSchool: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  drawerRole: { color: '#F4B942', fontSize: 10, fontWeight: '700', letterSpacing: 1.2, marginTop: 4 },
   drawerClose: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  drawerCloseText: { color: '#94A3B8', fontSize: 25 },
+  drawerCloseText: { color: '#FFFFFF', fontSize: 25 },
   drawerNav: { flex: 1, paddingTop: 12, paddingBottom: 8 },
-  drawerItem: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, paddingHorizontal: 12, marginBottom: 4, borderWidth: 1, borderColor: 'transparent' },
-  drawerItemActive: { backgroundColor: '#F0FDFA', borderColor: '#CCFBF1' },
-  drawerItemIcon: { width: 23, color: '#94A3B8', fontSize: 16, textAlign: 'center' },
-  drawerItemIconActive: { color: '#0F766E' },
-  drawerItemText: { flex: 1, color: '#475569', fontSize: 13, fontWeight: '500' },
-  drawerItemTextActive: { color: '#0F766E', fontWeight: '700' },
-  drawerFooter: { paddingVertical: 13, borderTopWidth: 1, borderTopColor: '#E2E8F0' },
+  drawerItem: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 12, paddingHorizontal: 12, marginBottom: 4, borderLeftWidth: 3, borderLeftColor: 'transparent' },
+  drawerItemActive: { backgroundColor: 'rgba(255,255,255,0.14)', borderLeftColor: '#F4B942' },
+  drawerItemIcon: { width: 23, color: '#CFE3E4', fontSize: 16, textAlign: 'center' },
+  drawerItemIconActive: { color: '#F4B942' },
+  drawerItemText: { flex: 1, color: '#CFE3E4', fontSize: 13, fontWeight: '500' },
+  drawerItemTextActive: { color: '#FFFFFF', fontWeight: '700' },
+  drawerFooter: { paddingVertical: 13, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.12)' },
   drawerProfile: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  drawerAvatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#CCFBF1', alignItems: 'center', justifyContent: 'center' },
-  drawerAvatarText: { color: '#0F766E', fontSize: 14, fontWeight: '800' },
-  drawerUser: { color: '#0F172A', fontSize: 13, fontWeight: '700' },
-  drawerEmail: { color: '#64748B', fontSize: 11, marginTop: 2 },
-  drawerLogoutButton: { width: 38, height: 38, borderRadius: 10, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
-  drawerLogoutIcon: { color: '#F43F5E', fontSize: 18, fontWeight: '800' },
+  drawerAvatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
+  drawerAvatarText: { color: '#CFE3E4', fontSize: 14, fontWeight: '800' },
+  drawerUser: { color: '#FFFFFF', fontSize: 13, fontWeight: '700' },
+  drawerEmail: { color: '#CFE3E4', fontSize: 11, marginTop: 2 },
+  drawerLogoutButton: { width: 38, height: 38, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  drawerLogoutIcon: { color: '#F4B942', fontSize: 18, fontWeight: '800' },
 });

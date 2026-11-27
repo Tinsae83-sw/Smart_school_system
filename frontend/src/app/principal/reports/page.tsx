@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 
 type AcademicReport = {
   report_id: number;
@@ -61,13 +62,13 @@ export default function ReportsPage() {
     try {
       const [academicRes, complianceRes, auditRes] = await Promise.all([
         fetch(`${PRINCIPAL_API_BASE}/reports/academic`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
         fetch(`${PRINCIPAL_API_BASE}/reports/compliance`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
         fetch(`${PRINCIPAL_API_BASE}/reports/audit-logs`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
       ]);
 
@@ -107,7 +108,7 @@ export default function ReportsPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
+          Authorization: `Bearer ${getToken('PRINCIPAL')}`,
         },
         body: JSON.stringify({ report_type: reportType }),
       });
@@ -129,7 +130,7 @@ export default function ReportsPage() {
   async function handleExportAuditLogs() {
     try {
       const res = await fetch(`${PRINCIPAL_API_BASE}/reports/audit-logs`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
       });
 
       if (res.ok) {

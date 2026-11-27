@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { isAuthenticated, getUser, clearAuth, getToken } from "@/lib/auth";
+import { isAuthenticated, getUser, getToken } from "@/lib/auth";
+import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -206,21 +207,8 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
     setLoading(false);
   }
 
-  async function handleLogout() {
-    try {
-      // Call backend logout endpoint to log the logout action
-      await fetch(`${API_BASE}/api/auth/logout`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` }
-      });
-    } catch (error) {
-      console.error("Logout API call failed:", error);
-      // Continue with client-side logout even if API call fails
-    } finally {
-      // Clear all session data
-      clearAuth('TEACHER');
-      router.push("/login");
-    }
+  function handleLogout() {
+    endSession();
   }
 
   if (loading) {

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { StudentContext, authHeaders, BACKEND_URL } from "./StudentContext";
-import { isAuthenticated, getUser, clearAuth, getToken, clearAllAuth } from "@/lib/auth";
+import { isAuthenticated, getUser, getToken } from "@/lib/auth";
+import { expireSession, logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 
 const navItems = [
@@ -98,8 +99,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
           error.message?.includes('Invalid or expired token') || 
           error.message?.includes('No token provided') ||
           error.message?.includes('Session expired')) {
-        clearAllAuth();
-        router.push("/login");
+        expireSession();
         return;
       }
       console.error(error);
@@ -108,20 +108,10 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     }
   }
 
-  async function logout() {
-    try {
-      // Call backend logout endpoint to log the logout action
-      await doAuthFetch("/api/auth/logout", { method: "POST" });
-    } catch (error) {
-      console.error("Logout API call failed:", error);
-      // Continue with client-side logout even if API call fails
-    } finally {
-      // Clear all session data for all roles
-      clearAllAuth();
-      setToken("");
-      setProfile(null);
-      router.push("/login");
-    }
+  function logout() {
+    setToken("");
+    setProfile(null);
+    endSession();
   }
 
   if (loading) {
@@ -133,6 +123,10 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
         </div>
       </div>
     );
+  }
+
+  if (isPublicEvaluationPage) {
+    return <>{children}</>;
   }
 
   return (

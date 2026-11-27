@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 
 type Announcement = {
   announcement_id: number;
@@ -68,7 +69,7 @@ export default function CommunicationsPage() {
 
     try {
       const res = await fetch(`${PRINCIPAL_API_BASE}/communications/announcements`, {
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
       });
 
       if (res.ok) {
@@ -99,7 +100,7 @@ export default function CommunicationsPage() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
+          Authorization: `Bearer ${getToken('PRINCIPAL')}`,
         },
         body: JSON.stringify(formData),
       });
@@ -127,7 +128,7 @@ export default function CommunicationsPage() {
     try {
       const res = await fetch(`${PRINCIPAL_API_BASE}/communications/announcements/${announcementId}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
       });
 
       if (res.ok) {

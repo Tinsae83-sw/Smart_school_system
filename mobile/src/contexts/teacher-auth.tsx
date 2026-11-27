@@ -119,10 +119,20 @@ export function TeacherAuthProvider({ children }: PropsWithChildren) {
   }, [acceptLogin]);
 
   const signOut = useCallback(async () => {
+    if (token) {
+      try {
+        await fetch(`${API_BASE}/auth/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Clear the local session even when the network is unavailable.
+      }
+    }
     await storeToken(null);
     setToken(null);
     setUser(null);
-  }, []);
+  }, [token]);
 
   const value = useMemo(
     () => ({ token, user, loading, signIn, saveSession: acceptLogin, verifyOtp, signOut }),

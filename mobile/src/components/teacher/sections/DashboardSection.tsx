@@ -21,22 +21,22 @@ export function DashboardSection({ ctx }: SectionProps) {
       label: 'Total Students',
       value: stats.totalStudents ?? 0,
       icon: '♙',
-      backgroundColor: '#E7F6EF',
-      color: '#047857',
+      backgroundColor: '#E6F0F0',
+      color: '#0F5257',
     },
     {
       label: 'Pending Submissions',
       value: stats.pendingTasks?.ungradedSubmissions ?? 0,
       icon: '▧',
-      backgroundColor: '#FEF3C7',
-      color: '#B45309',
+      backgroundColor: '#FEF9E8',
+      color: '#926F28',
     },
     {
       label: "Today's Attendance",
       value: `${stats.attendanceRate ?? 0}%`,
       icon: '✓',
-      backgroundColor: '#DBEAFE',
-      color: '#1D4ED8',
+      backgroundColor: '#E8ECF5',
+      color: '#1B2A4A',
     },
   ];
   const quickActions = [
@@ -45,8 +45,8 @@ export function DashboardSection({ ctx }: SectionProps) {
       title: 'Take Attendance',
       subtitle: 'Mark student attendance',
       icon: '✓',
-      backgroundColor: '#E7F6EF',
-      color: '#047857',
+      backgroundColor: '#E6F0F0',
+      color: '#0F5257',
     },
     {
       id: 'assignments',
@@ -61,8 +61,8 @@ export function DashboardSection({ ctx }: SectionProps) {
       title: 'Enter Grades',
       subtitle: 'Grade student work',
       icon: '▥',
-      backgroundColor: '#FEF3C7',
-      color: '#B45309',
+      backgroundColor: '#FEF9E8',
+      color: '#926F28',
     },
   ];
 

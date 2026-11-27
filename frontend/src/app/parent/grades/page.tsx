@@ -2,13 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
-import { useRouter } from "next/navigation";
-import { clearAuth } from "@/lib/auth";
+import { expireSession } from "@/lib/session";
 import { MOCK_GRADES, MOCK_PERFORMANCE, MOCK_TRANSCRIPT } from "../mockData";
 
 export default function GradesPage() {
   const { selectedChildId, selectedChild, authFetch } = useParent();
-  const router = useRouter();
   const [grades, setGrades] = useState<any[]>([]);
   const [studentMarks, setStudentMarks] = useState<any[]>([]);
   const [performance, setPerformance] = useState<any>(null);
@@ -42,8 +40,7 @@ export default function GradesPage() {
       if (error.message?.includes('Invalid or expired token') || 
           error.message?.includes('No token provided') ||
           error.message?.includes('Session expired')) {
-        clearAuth('PARENT');
-        router.push("/login");
+        expireSession();
         return;
       }
       setGrades(MOCK_GRADES);
@@ -62,8 +59,7 @@ export default function GradesPage() {
       if (error.message?.includes('Invalid or expired token') || 
           error.message?.includes('No token provided') ||
           error.message?.includes('Session expired')) {
-        clearAuth('PARENT');
-        router.push("/login");
+        expireSession();
         return;
       }
       setPerformance(MOCK_PERFORMANCE);
@@ -80,8 +76,7 @@ export default function GradesPage() {
       if (error.message?.includes('Invalid or expired token') || 
           error.message?.includes('No token provided') ||
           error.message?.includes('Session expired')) {
-        clearAuth('PARENT');
-        router.push("/login");
+        expireSession();
         return;
       }
       setTranscript(MOCK_TRANSCRIPT);

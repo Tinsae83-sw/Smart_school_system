@@ -38,7 +38,7 @@ export function Field({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder || label}
-        placeholderTextColor="#8793A5"
+        placeholderTextColor="#9AA4B8"
         multiline={multiline}
         keyboardType={keyboardType}
         secureTextEntry={secureTextEntry}

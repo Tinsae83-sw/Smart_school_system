@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { isAuthenticated, getUser, clearAuth } from "@/lib/auth";
+import { isAuthenticated, getUser } from "@/lib/auth";
+import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -115,7 +116,7 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
     
     // Check authentication
     if (!isAuthenticated('PRINCIPAL')) {
-      router.push("/principal/login");
+      router.push("/login");
       return;
     }
 
@@ -128,8 +129,7 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
   }, [router]);
 
   function handleLogout() {
-    clearAuth('PRINCIPAL');
-    router.push("/principal/login");
+    endSession();
   }
 
   if (loading) {

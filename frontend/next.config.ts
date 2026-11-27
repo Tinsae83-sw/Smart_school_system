@@ -38,14 +38,16 @@ const nextConfig: NextConfig = {
         source: "/reset-password/:path*",
         headers: [
           ...privatePageHeaders,
-          { key: "Referrer-Policy", value: "no-referrer" }
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" }
         ]
       },
       {
         source: "/reset-password",
         headers: [
           ...privatePageHeaders,
-          { key: "Referrer-Policy", value: "no-referrer" }
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" }
         ]
       },
       { source: "/login", headers: privatePageHeaders },

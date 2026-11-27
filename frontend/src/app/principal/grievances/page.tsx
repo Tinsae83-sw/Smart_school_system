@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 
 type Grievance = {
   grievance_id: number;
@@ -57,10 +58,10 @@ export default function GrievancesPage() {
     try {
       const [grievancesRes, disciplineRes] = await Promise.all([
         fetch(`${PRINCIPAL_API_BASE}/grievances`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
         fetch(`${PRINCIPAL_API_BASE}/discipline`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
       ]);
 
@@ -110,7 +111,7 @@ export default function GrievancesPage() {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
+        Authorization: `Bearer ${getToken('PRINCIPAL')}`,
       },
       body: JSON.stringify(resolutionForm),
     })

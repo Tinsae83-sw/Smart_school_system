@@ -240,6 +240,8 @@ export function setAuth(role: UserRole, token: string, user: any): void {
   } else {
     setStorageValue(config.userKey, user);
   }
+
+  window.dispatchEvent(new Event('school-session-started'));
 }
 
 /**

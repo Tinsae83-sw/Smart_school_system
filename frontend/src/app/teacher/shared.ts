@@ -1,4 +1,4 @@
-import { clearAuth } from "@/lib/auth";
+import { expireSession } from "@/lib/session";
 import { API_ORIGIN } from "@/lib/api";
 
 export const API_BASE = API_ORIGIN;
@@ -46,10 +46,7 @@ export async function authFetch<T = any>(
   });
 
   if (response.status === 401) {
-    clearAuth("TEACHER");
-    if (typeof window !== "undefined") {
-      window.location.href = "/login";
-    }
+    expireSession();
     throw new ApiError("Unauthorized — session expired", 401, "Unauthorized");
   }
 

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
 import { LayoutDashboard, UserPlus, Users, Link2 } from "lucide-react";
-import { getAuthenticatedRole, getUser, clearAuth, type UserRole } from "@/lib/auth";
+import { getAuthenticatedRole, getUser, type UserRole } from "@/lib/auth";
+import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -46,8 +47,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }, [router]);
 
   function handleLogout() {
-    if (role) clearAuth(role);
-    router.push("/login");
+    endSession();
   }
 
   if (!role) {

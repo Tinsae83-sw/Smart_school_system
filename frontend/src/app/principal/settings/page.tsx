@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 
 type SchoolSettings = {
   school_id: number;
@@ -68,13 +69,13 @@ export default function SchoolSettingsPage() {
     try {
       const [settingsRes, calendarRes, policiesRes] = await Promise.all([
         fetch(`${PRINCIPAL_API_BASE}/settings`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
         fetch(`${PRINCIPAL_API_BASE}/academic-calendar`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
         fetch(`${PRINCIPAL_API_BASE}/settings/policies`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
       ]);
 
@@ -133,7 +134,7 @@ export default function SchoolSettingsPage() {
     if (confirm(language === "am" ? "ይህን ፖሊሲ መሰረዝ ይፈልጋሉ?" : "Are you sure you want to delete this policy?")) {
       fetch(`${PRINCIPAL_API_BASE}/settings/policies/${policyId}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
       })
         .then((res) => {
           if (res.ok) {
@@ -162,7 +163,7 @@ export default function SchoolSettingsPage() {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
+        Authorization: `Bearer ${getToken('PRINCIPAL')}`,
       },
       body: JSON.stringify(formData),
     })
@@ -201,7 +202,7 @@ export default function SchoolSettingsPage() {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
+        Authorization: `Bearer ${getToken('PRINCIPAL')}`,
       },
       body: JSON.stringify(calendarFormData),
     })
@@ -248,7 +249,7 @@ export default function SchoolSettingsPage() {
       method,
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
+        Authorization: `Bearer ${getToken('PRINCIPAL')}`,
       },
       body: JSON.stringify(policyFormData),
     })

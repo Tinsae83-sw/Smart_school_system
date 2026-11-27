@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { isAuthenticated, getUser, clearAuth } from "@/lib/auth";
+import { isAuthenticated, getUser } from "@/lib/auth";
+import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 
 type NavItem = {
@@ -119,7 +120,7 @@ export default function DepartmentHeadLayout({ children }: { children: React.Rea
     
     // Check authentication
     if (!isAuthenticated('DEPARTMENT_HEAD')) {
-      router.push("/department-head/login");
+      router.push("/login");
       return;
     }
 
@@ -132,8 +133,7 @@ export default function DepartmentHeadLayout({ children }: { children: React.Rea
   }, [router]);
 
   function handleLogout() {
-    clearAuth('DEPARTMENT_HEAD');
-    router.push("/department-head/login");
+    endSession();
   }
 
   if (loading) {

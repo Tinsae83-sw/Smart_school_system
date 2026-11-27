@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { isAuthenticated, getUser, clearAuth } from "@/lib/auth";
+import { isAuthenticated, getUser } from "@/lib/auth";
+import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import { SIC_API_BASE as API_BASE } from "@/lib/api";
 
@@ -101,7 +102,7 @@ export default function SICMemberLayout({ children }: { children: React.ReactNod
     
     // Check authentication
     if (!isAuthenticated('SIC_MEMBER')) {
-      router.push("/sic-member/login");
+      router.push("/login");
       return;
     }
 
@@ -114,8 +115,7 @@ export default function SICMemberLayout({ children }: { children: React.ReactNod
   }, [router]);
 
   function handleLogout() {
-    clearAuth('SIC_MEMBER');
-    router.push("/sic-member/login");
+    endSession();
   }
 
   if (loading) {

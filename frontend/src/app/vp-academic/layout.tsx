@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import React, { useEffect, useState } from "react";
-import { isAuthenticated, getUser, clearAuth } from "@/lib/auth";
+import { isAuthenticated, getUser } from "@/lib/auth";
+import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -116,7 +117,7 @@ export default function VPAcademicLayout({ children }: { children: React.ReactNo
     
     // Check authentication
     if (!isAuthenticated('VP_ACADEMIC')) {
-      router.push("/vp-academic/login");
+      router.push("/login");
       return;
     }
 
@@ -129,8 +130,7 @@ export default function VPAcademicLayout({ children }: { children: React.ReactNo
   }, [router]);
 
   function handleLogout() {
-    clearAuth('VP_ACADEMIC');
-    router.push("/vp-academic/login");
+    endSession();
   }
 
   if (loading) {

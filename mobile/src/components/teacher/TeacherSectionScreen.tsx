@@ -5,7 +5,6 @@ import {
   RefreshControl,
   ScrollView,
   Text,
-  useColorScheme,
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -19,30 +18,18 @@ import { TeacherSectionContent } from './TeacherSectionContent';
 
 export function TeacherSectionScreen({ section }: { section: string }) {
   const ctx = useTeacherSection(section);
-  const isDark = useColorScheme() === 'dark';
-  const drawerColors = isDark
-    ? {
-        background: '#1E293B',
-        border: '#334155',
-        title: '#F1F5F9',
-        text: '#CBD5E1',
-        muted: '#94A3B8',
-        activeBackground: '#134E4A',
-        activeText: '#5EEAD4',
-        avatarBackground: '#134E4A',
-        buttonBackground: '#334155',
-      }
-    : {
-        background: '#FFFFFF',
-        border: '#E2E8F0',
-        title: '#0F172A',
-        text: '#475569',
-        muted: '#64748B',
-        activeBackground: '#F0FDFA',
-        activeText: '#0F766E',
-        avatarBackground: '#CCFBF1',
-        buttonBackground: '#F1F5F9',
-      };
+  const drawerColors = {
+    background: '#0F5257',
+    border: '#0C4246',
+    title: '#FFFFFF',
+    text: '#CFE3E4',
+    muted: '#CFE3E4',
+    activeBackground: 'rgba(255,255,255,0.14)',
+    activeText: '#FFFFFF',
+    role: '#F4B942',
+    avatarBackground: 'rgba(255,255,255,0.14)',
+    buttonBackground: 'rgba(255,255,255,0.14)',
+  };
 
   if (ctx.authLoading || ctx.loading) {
     return (
@@ -106,7 +93,7 @@ export function TeacherSectionScreen({ section }: { section: string }) {
               <Image source={require('../../../assets/images/school-logo.jpg')} contentFit="cover" style={styles.drawerLogo} />
               <View style={styles.flex}>
                 <Text style={[styles.drawerSchool, { color: drawerColors.title }]}>Yekatit 25/67</Text>
-                <Text style={[styles.drawerRole, { color: drawerColors.activeText }]}>Teacher Panel</Text>
+                <Text style={[styles.drawerRole, { color: drawerColors.role }]}>Teacher Panel</Text>
               </View>
               <Pressable onPress={() => ctx.setMenuOpen(false)} style={styles.drawerClose} accessibilityLabel="Close menu">
                 <Text style={[styles.drawerCloseText, { color: drawerColors.muted }]}>×</Text>
@@ -142,7 +129,7 @@ export function TeacherSectionScreen({ section }: { section: string }) {
             <View style={[styles.drawerFooter, { borderTopColor: drawerColors.border }]}>
               <View style={styles.drawerProfile}>
                 <View style={[styles.drawerAvatar, { backgroundColor: drawerColors.avatarBackground }]}>
-                  <Text style={[styles.drawerAvatarText, { color: drawerColors.activeText }]}>
+                  <Text style={[styles.drawerAvatarText, { color: drawerColors.text }]}>
                     {String(ctx.profile?.full_name || 'T').charAt(0).toUpperCase()}
                   </Text>
                 </View>

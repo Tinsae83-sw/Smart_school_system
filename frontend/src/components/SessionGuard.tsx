@@ -98,6 +98,7 @@ export default function SessionGuard() {
     window.addEventListener("focus", handleFocus);
     window.addEventListener("storage", handleStorage);
     window.addEventListener("school-session-ended", scheduleExpiryCheck);
+    window.addEventListener("school-session-started", scheduleExpiryCheck);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     const serverCheckInterval = window.setInterval(() => void checkSession(), SERVER_CHECK_INTERVAL_MS);
@@ -110,6 +111,7 @@ export default function SessionGuard() {
       window.removeEventListener("focus", handleFocus);
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener("school-session-ended", scheduleExpiryCheck);
+      window.removeEventListener("school-session-started", scheduleExpiryCheck);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [checkSession]);

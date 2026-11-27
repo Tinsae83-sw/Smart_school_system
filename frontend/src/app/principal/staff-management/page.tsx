@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 
 type StaffMember = {
   user_id: number;
@@ -85,13 +86,13 @@ export default function StaffManagementPage() {
     try {
       const [seniorRes, teachersRes, deptsRes] = await Promise.all([
         fetch(`${PRINCIPAL_API_BASE}/staff/senior`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
         fetch(`${PRINCIPAL_API_BASE}/staff/teachers`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
         fetch(`${PRINCIPAL_API_BASE}/departments`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
       ]);
 
@@ -157,7 +158,7 @@ export default function StaffManagementPage() {
     try {
       const res = await fetch(`${PRINCIPAL_API_BASE}${endpoint}`, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
       });
 
       if (res.ok) {
@@ -249,7 +250,7 @@ export default function StaffManagementPage() {
         method,
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
+          Authorization: `Bearer ${getToken('PRINCIPAL')}`,
         },
         body: JSON.stringify(requestBody),
       });
@@ -458,7 +459,7 @@ export default function StaffManagementPage() {
                 <th className="px-6 py-3">{t.name}</th>
                 <th className="px-6 py-3">{t.employeeId}</th>
                 <th className="px-6 py-3">{t.role}</th>
-                <th className="px-6 py-3">{t.department}</th>
+                <th className="px-6 py-3">{language === "am" ? "ዲፓርትመንት" : "Department"}</th>
                 <th className="px-6 py-3">{t.email}</th>
                 <th className="px-6 py-3">{t.status}</th>
                 <th className="px-6 py-3">{t.actions}</th>

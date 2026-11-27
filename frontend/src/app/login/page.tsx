@@ -1,276 +1,189 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-
+import Image from "next/image";
 import Link from "next/link";
-
 import { useRouter } from "next/navigation";
-
-import { getRedirectPath, setAuth, AUTH_CONFIGS, getToken, getAuthenticatedRole } from "@/lib/auth";
+import { AUTH_CONFIGS, setAuth } from "@/lib/auth";
 import { API_BASE } from "@/lib/api";
 
-
-
 export default function LoginPage() {
-
   const router = useRouter();
-
   const [email, setEmail] = useState("");
-
   const [password, setPassword] = useState("");
-
+  const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
-
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
-
   const [requiresOtp, setRequiresOtp] = useState(false);
 
-  const [otp, setOtp] = useState("");
+  useEffect(() => {
+    const reason = new URLSearchParams(window.location.search).get("reason");
+    if (reason === "logged-out") setNotice("You have been logged out. Please sign in again.");
+    if (reason === "expired") setNotice("Your session ended or expired. Please sign in again.");
+  }, []);
 
+  function acceptLogin(data: { token?: string; user?: { role?: keyof typeof AUTH_CONFIGS } }) {
+    const role = data.user?.role;
+    if (!role || !AUTH_CONFIGS[role] || !data.token) {
+      setError("The server returned an invalid sign-in response.");
+      return;
+    }
+
+    setAuth(role, data.token, data.user);
+    router.replace(AUTH_CONFIGS[role].dashboardPath);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-
     event.preventDefault();
-
     setLoading(true);
-
     setError("");
-
-
+    setNotice("");
 
     try {
-
       const response = await fetch(`${API_BASE}/auth/login`, {
-
         method: "POST",
-
         headers: { "Content-Type": "application/json" },
-
-        body: JSON.stringify({ email, password }),
-
+        body: JSON.stringify({ email: email.trim(), password })
       });
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-
-        const payload = await response.json();
-
-        setError(payload.error || "Login failed.");
-
-        setLoading(false);
-
+        setError(data.error || "Login failed. Please try again.");
         return;
-
       }
-
-      const data = await response.json();
 
       if (data.requiresOtp) {
-
         setRequiresOtp(true);
-
-        setLoading(false);
-
         return;
-
       }
 
-      const role = data.user?.role as keyof typeof AUTH_CONFIGS;
-      
-      console.log('[Login] User role:', role);
-      console.log('[Login] Token received:', data.token ? 'Present' : 'Missing');
-      console.log('[Login] Token (first 20 chars):', data.token ? data.token.substring(0, 20) + '...' : 'N/A');
-      
-      if (role && AUTH_CONFIGS[role]) {
-        setAuth(role, data.token, data.user);
-        console.log('[Login] Auth set successfully for role:', role);
-        console.log('[Login] Dashboard path:', AUTH_CONFIGS[role].dashboardPath);
-        router.push(AUTH_CONFIGS[role].dashboardPath);
-      } else {
-        setError("Unknown user role.");
-        setLoading(false);
-      }
-
-    } catch (err) {
-
-      console.error("Login error:", err);
-
+      acceptLogin(data);
+    } catch {
       setError("Network error. Please try again.");
-
+    } finally {
       setLoading(false);
-
     }
-
   }
-
-
 
   async function handleOtpSubmit(event: FormEvent<HTMLFormElement>) {
-
     event.preventDefault();
-
     setLoading(true);
-
     setError("");
 
-
-
     try {
-
       const response = await fetch(`${API_BASE}/auth/verify-otp`, {
-
         method: "POST",
-
         headers: { "Content-Type": "application/json" },
-
-        body: JSON.stringify({ email, otp }),
-
+        body: JSON.stringify({ email: email.trim(), otp })
       });
-
-
+      const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-
-        const payload = await response.json();
-
-        setError(payload.error || "OTP verification failed.");
-
-        setLoading(false);
-
+        setError(data.error || "OTP verification failed.");
         return;
-
       }
 
-
-
-      const data = await response.json();
-
-
-
-      // Store token and redirect based on role
-      const role = data.user?.role as keyof typeof AUTH_CONFIGS;
-      
-      if (role && AUTH_CONFIGS[role]) {
-        setAuth(role, data.token, data.user);
-        router.push(AUTH_CONFIGS[role].dashboardPath);
-      } else {
-        setError("Unknown user role.");
-        setLoading(false);
-      }
-
-    } catch (err) {
-
+      acceptLogin(data);
+    } catch {
       setError("Unable to connect to the backend.");
-
     } finally {
-
       setLoading(false);
-
     }
-
   }
 
-
-
   return (
-
     <main className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-6 py-12">
-
       <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xl p-8">
-
         <div className="text-center mb-8">
-
           <div className="w-16 h-16 bg-gradient-to-br from-navy-500 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg overflow-hidden">
-            <img src="/school-logo.jpg" alt="School Logo" className="w-full h-full object-cover" />
+            <Image src="/school-logo.jpg" alt="School Logo" width={64} height={64} className="w-full h-full object-cover" priority />
           </div>
           <p className="text-sm uppercase tracking-[0.3em] text-navy-600 dark:text-teal-400 font-semibold">Yekatit 25/67 Secondary School</p>
-
-          <h1 className="mt-4 text-3xl font-bold text-slate-900 dark:text-slate-100">Sign in</h1>
-
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Access your dashboard, grades, attendance, and more.</p>
-
+          <h1 className="mt-4 text-3xl font-bold text-slate-900 dark:text-slate-100">
+            {requiresOtp ? "Verify code" : "Sign in"}
+          </h1>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            {requiresOtp ? "Enter the verification code to continue." : "Access your dashboard, grades, attendance, and more."}
+          </p>
         </div>
 
-
-
-        <form onSubmit={handleSubmit} className="space-y-6">
-
-          <div>
-
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Email</label>
-
-            <input
-
-              type="email"
-
-              value={email}
-
-              onChange={(event) => setEmail(event.target.value)}
-
-              className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
-
-              placeholder="your@email.com"
-
-              required
-
-            />
-
+        {notice ? (
+          <div role="status" className="mb-6 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-200">
+            {notice}
           </div>
+        ) : null}
 
-          <div>
-
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Password</label>
-
-            <input
-
-              type="password"
-
-              value={password}
-
-              onChange={(event) => setPassword(event.target.value)}
-
-              className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
-
-              placeholder="Password123!"
-
-              required
-
-            />
-
-          </div>
-
-
-
-          {error ? <div className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
-
-
-
-          <button
-
-            type="submit"
-
-            className="w-full rounded-2xl bg-navy-600 px-5 py-3 text-white font-semibold transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-slate-400"
-
-            disabled={loading}
-
-          >
-
-            {loading ? "Signing in..." : "Sign in"}
-
-          </button>
-
-        </form>
-
-        <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
-          Don&apos;t have an account?{" "}
-          <Link href="/register" className="font-semibold text-teal-600 dark:text-teal-400 hover:underline">
-            Create one
-          </Link>
-        </p>
-
+        {requiresOtp ? (
+          <form onSubmit={handleOtpSubmit} className="space-y-6">
+            <div>
+              <label htmlFor="otp" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Verification code</label>
+              <input
+                id="otp"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={otp}
+                onChange={(event) => setOtp(event.target.value)}
+                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                placeholder="6-digit code"
+                required
+              />
+            </div>
+            {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
+            <button
+              type="submit"
+              className="w-full rounded-2xl bg-navy-600 px-5 py-3 text-white font-semibold transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-slate-400"
+              disabled={loading}
+            >
+              {loading ? "Verifying..." : "Verify code"}
+            </button>
+            <button type="button" onClick={() => { setRequiresOtp(false); setError(""); }} className="w-full text-sm text-teal-700 hover:underline dark:text-teal-300">
+              Back to sign in
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-6">
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Email</label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                placeholder="your@email.com"
+                required
+              />
+            </div>
+            <div>
+              <div className="flex items-center justify-between gap-4">
+                <label htmlFor="password" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Password</label>
+                <Link href="/forgot-password" className="text-sm font-medium text-teal-700 hover:underline dark:text-teal-300">Forgot password?</Link>
+              </div>
+              <input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                placeholder="Password123!"
+                required
+              />
+            </div>
+            {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
+            <button
+              type="submit"
+              className="w-full rounded-2xl bg-navy-600 px-5 py-3 text-white font-semibold transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-slate-400"
+              disabled={loading}
+            >
+              {loading ? "Signing in..." : "Sign in"}
+            </button>
+          </form>
+        )}
       </div>
-
     </main>
-
   );
-
 }

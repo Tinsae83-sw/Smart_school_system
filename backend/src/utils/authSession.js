@@ -58,7 +58,7 @@ async function verifyAccessToken(token) {
   if (!user || !user.is_active) {
     const error = new Error('Invalid token or user not active');
     error.name = 'InvalidTokenError';
-    return Promise.reject(error);
+    throw error;
   }
 
   const session = await prisma.userSession.findUnique({

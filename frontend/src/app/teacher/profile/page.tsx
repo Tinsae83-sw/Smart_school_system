@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getToken, clearAuth } from "@/lib/auth";
+import { getToken } from "@/lib/auth";
+import { expireSession, logout as endSession } from "@/lib/session";
 import { API_BASE } from "../shared";
 
 export default function ProfilePage() {
@@ -50,8 +51,7 @@ export default function ProfilePage() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          clearAuth("TEACHER");
-          router.push("/login");
+          expireSession();
           return;
         }
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -71,8 +71,7 @@ export default function ProfilePage() {
   }
 
   function handleLogout() {
-    clearAuth("TEACHER");
-    router.push("/login");
+    endSession();
   }
 
   async function handleUpdateProfile(e: React.FormEvent) {
@@ -96,8 +95,7 @@ export default function ProfilePage() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          clearAuth("TEACHER");
-          router.push("/login");
+          expireSession();
           return;
         }
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -141,8 +139,7 @@ export default function ProfilePage() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          clearAuth("TEACHER");
-          router.push("/login");
+          expireSession();
           return;
         }
         throw new Error("Upload failed");
@@ -196,8 +193,7 @@ export default function ProfilePage() {
 
       if (!response.ok) {
         if (response.status === 401) {
-          clearAuth("TEACHER");
-          router.push("/login");
+          expireSession();
           return;
         }
         throw new Error(`HTTP error! status: ${response.status}`);

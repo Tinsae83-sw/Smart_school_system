@@ -173,6 +173,7 @@ export default function OnlineClassPage() {
             class_subject_id: parseInt(form.class_subject_id),
             title: form.title.trim(),
             description: `${form.description.trim()} [Platform: ${form.platform}] [Link: ${form.meeting_link.trim()}]`,
+            scheduled_start: scheduledDate.toISOString(),
             scheduled_date: scheduledDate.toISOString(),
             scheduled_time: scheduledDate.toISOString(),
             duration_minutes: parseInt(form.duration_minutes) || 60,

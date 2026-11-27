@@ -479,6 +479,7 @@ export default function GradePage() {
                   </th>
                   <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Percentage</th>
                   <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Letter Grade</th>
+                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Grade to Date (from 100)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
@@ -489,6 +490,35 @@ export default function GradePage() {
                   const pct = hasValue ? Math.round((numScore / maxScore) * 100) : null;
                   const letter = hasValue ? computeLetterGrade(numScore, maxScore) : "-";
                   const isInvalid = hasValue && (numScore < 0 || numScore > maxScore);
+
+                  // Calculate cumulative student grade to date from 100
+                  const studentMarkRecord = existingMarks.find((m: any) => m.student_id === st.student_id);
+                  const otherMarks = studentMarkRecord?.marks || {};
+                  let gradeToDateFrom100 = 0;
+                  let hasAnyMarks = false;
+
+                  if (studentMarkRecord?.total !== undefined && Number(studentMarkRecord.total) > 0) {
+                    gradeToDateFrom100 = Math.min(100, Math.round(Number(studentMarkRecord.total)));
+                    hasAnyMarks = true;
+                  } else {
+                    let totalAccumulated = 0;
+                    Object.keys(otherMarks).forEach((k) => {
+                      if (k !== selectedAssessmentType && typeof otherMarks[k] === "number") {
+                        totalAccumulated += otherMarks[k];
+                        hasAnyMarks = true;
+                      }
+                    });
+                    if (hasValue) {
+                      totalAccumulated += numScore;
+                      hasAnyMarks = true;
+                    }
+                    gradeToDateFrom100 = Math.min(100, Math.max(0, Math.round(totalAccumulated)));
+                  }
+
+                  if (gradeToDateFrom100 === 0 && hasValue && pct !== null) {
+                    gradeToDateFrom100 = pct;
+                    hasAnyMarks = true;
+                  }
 
                   return (
                     <tr key={st.student_id} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/40 transition">
@@ -544,6 +574,39 @@ export default function GradePage() {
                         >
                           {letter}
                         </span>
+                      </td>
+                      <td className="px-5 py-4 text-center">
+                        {hasAnyMarks ? (
+                          <div className="inline-flex flex-col items-center gap-1">
+                            <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
+                              gradeToDateFrom100 >= 80
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                : gradeToDateFrom100 >= 65
+                                ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                                : gradeToDateFrom100 >= 50
+                                ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                : "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300"
+                            }`}>
+                              {gradeToDateFrom100} / 100
+                            </span>
+                            <div className="w-16 h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  gradeToDateFrom100 >= 80
+                                    ? "bg-emerald-500"
+                                    : gradeToDateFrom100 >= 65
+                                    ? "bg-blue-500"
+                                    : gradeToDateFrom100 >= 50
+                                    ? "bg-amber-500"
+                                    : "bg-rose-500"
+                                }`}
+                                style={{ width: `${Math.min(100, Math.max(5, gradeToDateFrom100))}%` }}
+                              />
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400 font-medium">- / 100</span>
+                        )}
                       </td>
                     </tr>
                   );

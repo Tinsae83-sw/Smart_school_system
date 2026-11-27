@@ -136,6 +136,40 @@ export default function MaterialPage() {
     setSelectedFile(null);
   }
 
+  function getGradeLevel(className: string = ""): string {
+    const match = className.match(/Grade\s*(\d+)/i) || className.match(/(\d+)/);
+    return match ? match[1] : className;
+  }
+
+  function handleClassSelect(targetCls: any, isChecked: boolean) {
+    const targetClassName = targetCls.school_class?.class_name || targetCls.class_name || "";
+    const targetGrade = getGradeLevel(targetClassName);
+    const targetSubject = (targetCls.subject?.subject_name || targetCls.subject || "").toLowerCase().trim();
+    const targetSubjectId = targetCls.subject_id || targetCls.subject?.subject_id;
+
+    // Find every class of the same grade level with the same subject
+    const matchingClasses = classes.filter((c: any) => {
+      const cName = c.school_class?.class_name || c.class_name || "";
+      const cGrade = getGradeLevel(cName);
+      const cSubject = (c.subject?.subject_name || c.subject || "").toLowerCase().trim();
+      const cSubjectId = c.subject_id || c.subject?.subject_id;
+
+      const sameGrade = targetGrade && cGrade ? targetGrade === cGrade : targetClassName === cName;
+      const sameSubj = targetSubjectId && cSubjectId ? targetSubjectId === cSubjectId : targetSubject === cSubject;
+
+      return sameGrade && sameSubj;
+    });
+
+    const matchingIds = matchingClasses.map((c: any) => c.class_id || c.school_class?.class_id || c.class_subject_id);
+
+    if (isChecked) {
+      const newSelected = Array.from(new Set([...selectedClasses, ...matchingIds]));
+      setSelectedClasses(newSelected);
+    } else {
+      setSelectedClasses(selectedClasses.filter((id) => !matchingIds.includes(id)));
+    }
+  }
+
   async function handleUploadMaterial(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedFile) {
@@ -148,25 +182,30 @@ export default function MaterialPage() {
     setMessage({ text: "", type: "" });
 
     try {
-      const formDataToSend = new FormData();
-      formDataToSend.append("file", selectedFile);
-      formDataToSend.append("title", formData.title);
-      formDataToSend.append("description", formData.description);
-      formDataToSend.append("category", formData.category);
-      formDataToSend.append("file_type", formData.file_type);
-      formDataToSend.append("class_id", selectedClasses[0]?.toString() || "");
+      const uploadPromises = selectedClasses.map(async (classId) => {
+        const formDataToSend = new FormData();
+        formDataToSend.append("file", selectedFile);
+        formDataToSend.append("title", formData.title);
+        formDataToSend.append("description", formData.description);
+        formDataToSend.append("category", formData.category);
+        formDataToSend.append("file_type", formData.file_type);
+        formDataToSend.append("class_id", classId.toString());
 
-      const response = await fetch(`${API_BASE}/api/teacher/materials`, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${token}`
-        },
-        body: formDataToSend
+        const response = await fetch(`${API_BASE}/api/teacher/materials`, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${token}`
+          },
+          body: formDataToSend
+        });
+
+        if (!response.ok) throw new Error(`Upload failed for class ${classId}`);
+        return response.json();
       });
 
-      if (!response.ok) throw new Error("Upload failed");
+      await Promise.all(uploadPromises);
 
-      setMessage({ text: "Material uploaded successfully!", type: "success" });
+      setMessage({ text: `Material uploaded successfully across ${selectedClasses.length} class(es)!`, type: "success" });
       setShowUploadForm(false);
       setSelectedFile(null);
       setFormData({ title: "", description: "", category: "NOTES", file_type: "PDF" });
@@ -219,39 +258,49 @@ export default function MaterialPage() {
 
         {/* Class Selection */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 mb-6">
-          <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
-            <FolderOpen className="w-4 h-4" />
-            Select Classes
-          </label>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+            <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
+              <FolderOpen className="w-4 h-4 text-emerald-600" />
+              Target Classes (Auto-groups same grade & subject)
+            </label>
+            <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full">
+              ⚡ Auto-selects all sections for same grade & subject
+            </span>
+          </div>
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {classes.map((cls: any) => (
-              <label
-                key={cls.class_id}
-                className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  selectedClasses.includes(cls.class_id)
-                    ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30"
-                    : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 hover:border-emerald-300 dark:hover:border-emerald-500"
-                }`}
-              >
-                <input
-                  type="checkbox"
-                  checked={selectedClasses.includes(cls.class_id)}
-                  onChange={(e) => {
-                    if (e.target.checked) {
-                      setSelectedClasses([...selectedClasses, cls.class_id]);
-                    } else {
-                      setSelectedClasses(selectedClasses.filter(id => id !== cls.class_id));
-                    }
-                  }}
-                  className="w-5 h-5 rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500"
-                />
-                <div>
-                  <p className="font-medium text-slate-900 dark:text-white">
-                    {cls.school_class?.class_name || cls.class_name} - {cls.subject?.subject_name || cls.subject}
-                  </p>
-                </div>
-              </label>
-            ))}
+            {classes.map((cls: any) => {
+              const classId = cls.class_id || cls.school_class?.class_id || cls.class_subject_id;
+              const isSelected = selectedClasses.includes(classId);
+              const className = cls.school_class?.class_name || cls.class_name;
+              const subjectName = cls.subject?.subject_name || cls.subject;
+              const gradeLevel = getGradeLevel(className);
+
+              return (
+                <label
+                  key={classId}
+                  className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    isSelected
+                      ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 shadow-sm"
+                      : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 hover:border-emerald-300 dark:hover:border-emerald-500"
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={(e) => handleClassSelect(cls, e.target.checked)}
+                    className="w-5 h-5 rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <div>
+                    <p className="font-semibold text-slate-900 dark:text-white">
+                      {className} - {subjectName}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Grade {gradeLevel} · {subjectName}
+                    </p>
+                  </div>
+                </label>
+              );
+            })}
           </div>
         </div>
 

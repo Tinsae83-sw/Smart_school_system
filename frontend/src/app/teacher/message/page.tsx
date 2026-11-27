@@ -16,6 +16,10 @@ interface Contact {
   class_name?: string;
   student_number?: string;
   relationship?: string;
+  guardian_of?: string;
+  children?: string[];
+  guardian_name?: string;
+  guardians?: string[];
   type: "STUDENT" | "PARENT";
 }
 
@@ -336,7 +340,9 @@ export default function MessagePage() {
     const matchesSearch =
       c.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.student_number?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.class_name?.toLowerCase().includes(searchQuery.toLowerCase());
+      c.class_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.guardian_of?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      c.guardian_name?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesType && matchesSearch;
   });
 
@@ -466,25 +472,40 @@ export default function MessagePage() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                            contact.type === "STUDENT"
-                              ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
-                              : "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
-                          }`}
-                        >
-                          {contact.type}
-                        </span>
-                        {contact.class_name && (
-                          <span className="text-[11px] text-slate-400 truncate">
-                            {contact.class_name}
+                      <div className="flex flex-col gap-1 mt-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                              contact.type === "STUDENT"
+                                ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+                                : "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
+                            }`}
+                          >
+                            {contact.type}
                           </span>
+                          {contact.class_name && (
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
+                              {contact.class_name}
+                            </span>
+                          )}
+                          {contact.relationship && (
+                            <span className="text-[11px] text-purple-600 dark:text-purple-400 font-medium truncate">
+                              {contact.relationship}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Guardian Relationship Indicators */}
+                        {contact.type === "PARENT" && contact.guardian_of && (
+                          <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md truncate">
+                            <span className="font-bold">Guardian of:</span> {contact.guardian_of}
+                          </div>
                         )}
-                        {contact.relationship && (
-                          <span className="text-[11px] text-slate-400 truncate">
-                            {contact.relationship}
-                          </span>
+
+                        {contact.type === "STUDENT" && contact.guardian_name && (
+                          <div className="flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                            <span className="font-semibold text-slate-400">Guardian:</span> {contact.guardian_name}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -511,8 +532,8 @@ export default function MessagePage() {
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {selectedContact.type === "STUDENT"
-                        ? `Student ID: ${selectedContact.student_number || "N/A"} · ${selectedContact.class_name || ""}`
-                        : `Parent / Guardian · ${selectedContact.relationship || "Guardian"}`}
+                        ? `Student ID: ${selectedContact.student_number || "N/A"} · ${selectedContact.class_name || ""}${selectedContact.guardian_name ? ` · Guardian: ${selectedContact.guardian_name}` : ""}`
+                        : `Parent / Guardian of: ${selectedContact.guardian_of || selectedContact.relationship || "Guardian"}`}
                     </p>
                   </div>
                 </div>

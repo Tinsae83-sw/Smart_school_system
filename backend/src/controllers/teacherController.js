@@ -857,6 +857,9 @@ async function saveAttendance(req, res) {
 
     // Lock the session so it cannot be modified and close student self-marking
     const markVal = give_mark ? (parseFloat(mark_value) || 10.00) : null;
+    if (give_mark && (markVal < 1 || markVal > 100)) {
+      return res.status(400).json({ error: 'Attendance mark points must be between 1 and 100' });
+    }
     await prisma.attendanceSession.upsert({
       where: {
         class_id_date: {
@@ -930,6 +933,41 @@ async function saveAttendance(req, res) {
         } catch (markErr) {
           console.error(`Failed to automatically award mark for student ${entry.student_id}:`, markErr);
         }
+      }
+
+      // Feature: Send attendance marks to the Department Head to be reviewed and approved
+      try {
+        const teacherRecord = await prisma.teacher.findUnique({
+          where: { teacher_id: teacherId },
+          include: { user: true }
+        });
+        const teacherDept = teacherRecord?.department || classSubject.subject?.department || 'Mathematics';
+        const deptHead = await prisma.departmentHead.findFirst({
+          where: { department: teacherDept },
+          include: { user: true }
+        }) || await prisma.departmentHead.findFirst({ include: { user: true } });
+
+        if (deptHead?.user_id) {
+          await prisma.notification.create({
+            data: {
+              user_id: deptHead.user_id,
+              type: 'GRADE',
+              title: 'Attendance Marks Submitted for Approval',
+              content: `Teacher ${teacherRecord?.user?.full_name || 'Teacher'} has submitted attendance marks (${totalPoints} pts) for ${classSubject.school_class?.class_name || 'Class'} - ${classSubject.subject?.subject_name || 'Subject'} on ${attendanceDate.toISOString().split('T')[0]}. Pending your review and approval.`,
+              is_sent: true,
+              sent_at: new Date(),
+              metadata: {
+                type: 'ATTENDANCE_MARKS_APPROVAL',
+                teacher_id: teacherId,
+                class_subject_id: classSubject.class_subject_id,
+                date: attendanceDate.toISOString().split('T')[0],
+                mark_value: totalPoints
+              }
+            }
+          });
+        }
+      } catch (deptErr) {
+        console.error('Failed to notify department head of attendance marks:', deptErr);
       }
     }
 
@@ -2831,6 +2869,7 @@ async function createOnlineClass(req, res) {
       class_subject_id,
       title,
       description,
+      scheduled_start,
       scheduled_date,
       scheduled_time,
       duration_minutes
@@ -2851,7 +2890,7 @@ async function createOnlineClass(req, res) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    const startDate = new Date(scheduled_date || scheduled_time || new Date());
+    const startDate = new Date(scheduled_start || scheduled_date || scheduled_time || new Date());
     const duration = parseInt(duration_minutes) || 60;
     const endDate = new Date(startDate.getTime() + duration * 60000);
 
@@ -3627,9 +3666,10 @@ async function getRelatedContacts(req, res) {
       console.log(`Found ${students.length} students (fallback - all students)`);
     }
 
-    // Extract unique parents from students
+    // Extract unique parents from students with linked student/ward details
     const parentsMap = new Map();
     students.forEach(student => {
+      const childLabel = `${student.user?.full_name || 'Student'}${student.current_class?.class_name ? ` (${student.current_class.class_name})` : ''}`;
       student.student_parents.forEach(sp => {
         const parent = sp.parent;
         if (!parentsMap.has(parent.user_id)) {
@@ -3638,9 +3678,17 @@ async function getRelatedContacts(req, res) {
             full_name: parent.user.full_name,
             email: parent.user.email,
             phone_number: parent.user.phone_number,
-            relationship: sp.relationship,
+            relationship: sp.relationship || 'Guardian',
+            children: [childLabel],
+            guardian_of: childLabel,
             type: 'PARENT'
           });
+        } else {
+          const existing = parentsMap.get(parent.user_id);
+          if (!existing.children.includes(childLabel)) {
+            existing.children.push(childLabel);
+            existing.guardian_of = existing.children.join(', ');
+          }
         }
       });
     });
@@ -3648,16 +3696,24 @@ async function getRelatedContacts(req, res) {
     const parents = Array.from(parentsMap.values());
     console.log(`Found ${parents.length} unique parents`);
 
-    // Format students with type
-    const formattedStudents = students.map(student => ({
-      user_id: student.user.user_id,
-      full_name: student.user.full_name,
-      email: student.user.email,
-      phone_number: student.user.phone_number,
-      class_name: student.current_class?.class_name,
-      student_number: student.student_number,
-      type: 'STUDENT'
-    }));
+    // Format students with type and guardian details
+    const formattedStudents = students.map(student => {
+      const guardianNames = (student.student_parents || [])
+        .map(sp => `${sp.parent?.user?.full_name} (${sp.relationship || 'Guardian'})`)
+        .filter(Boolean);
+
+      return {
+        user_id: student.user.user_id,
+        full_name: student.user.full_name,
+        email: student.user.email,
+        phone_number: student.user.phone_number,
+        class_name: student.current_class?.class_name,
+        student_number: student.student_number,
+        guardians: guardianNames,
+        guardian_name: guardianNames[0] || null,
+        type: 'STUDENT'
+      };
+    });
 
     const result = {
       students: formattedStudents,

@@ -389,6 +389,12 @@ export default function AttendancePage() {
       errors.push("Some students do not have an attendance status assigned.");
     }
 
+    if (giveMark) {
+      if (isNaN(markValue) || markValue < 1 || markValue > 100) {
+        errors.push("Total mark points must be between 1 and 100.");
+      }
+    }
+
     setValidationErrors(errors);
     return errors.length === 0;
   }
@@ -425,8 +431,8 @@ export default function AttendancePage() {
       setIsLocked(true);
       setAllowStudentMark(false);
       showToast(
-        res.marks_awarded
-          ? "Attendance approved & locked! Attendance marks automatically awarded and parents notified."
+        giveMark
+          ? "Attendance recorded & marks submitted to Department Head for approval!"
           : "Attendance saved and locked successfully! Absent student parents notified.",
         "success"
       );
@@ -722,11 +728,14 @@ export default function AttendancePage() {
                       max={100}
                       disabled={isLocked}
                       value={markValue}
-                      onChange={(e) => setMarkValue(Math.max(1, Number(e.target.value)))}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        setMarkValue(Math.max(1, Math.min(100, isNaN(val) ? 1 : val)));
+                      }}
                       className="w-20 px-2 py-1 text-xs border rounded-lg bg-white dark:bg-slate-700 border-slate-300 dark:border-slate-600 text-slate-900 dark:text-white text-center font-bold"
                     />
                     <span className="text-xs text-slate-400">
-                      (Present: {markValue} pts · Late: {(markValue * 0.5).toFixed(1)} pts · Absent: 0 pts)
+                      (Max: 1-100 pts · Present: {markValue} pts · Late: {(markValue * 0.5).toFixed(1)} pts · Absent: 0 pts)
                     </span>
                   </div>
                 )}
@@ -807,6 +816,8 @@ export default function AttendancePage() {
                     </span>
                   ) : isLocked ? (
                     "Attendance Locked"
+                  ) : giveMark ? (
+                    "Submit Marks to Department Head"
                   ) : (
                     "Approve & Save Attendance"
                   )}

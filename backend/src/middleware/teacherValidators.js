@@ -443,6 +443,12 @@ function validateCourseMaterial(req, res, next) {
 
 function validateOnlineClass(req, res, next) {
   const errors = [];
+  
+  // Allow scheduled_start to come from scheduled_start, scheduled_datetime, scheduled_date, or scheduled_time
+  if (!req.body.scheduled_start) {
+    req.body.scheduled_start = req.body.scheduled_datetime || req.body.scheduled_date || req.body.scheduled_time;
+  }
+
   const { class_subject_id, title, scheduled_start, duration_minutes } = req.body;
 
   if (!class_subject_id || isNaN(parseInt(class_subject_id))) {

@@ -17,6 +17,7 @@ export default function PerformancePage() {
   const [performanceData, setPerformanceData] = useState<any>(null);
   const [studentMarks, setStudentMarks] = useState<Record<number, { test: number; mid: number; final: number; assignment: number; other: number; total: number }>>({});
   const [loading, setLoading] = useState(true);
+  const [riskFilter, setRiskFilter] = useState<"ALL" | "AT_RISK" | "AVERAGE" | "TOP">("ALL");
 
   useEffect(() => {
     const savedToken = getToken("TEACHER");
@@ -74,6 +75,38 @@ export default function PerformancePage() {
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white">Loading...</div>;
   }
+
+  const rawStudentList = performanceData?.student_marks || [];
+  const evaluatedStudents = rawStudentList.map((markData: any) => {
+    const marks = studentMarks[markData.student_id] || { test: 0, mid: 0, final: 0, assignment: 0, other: 0, total: 0 };
+    const total = marks.total || 0;
+    const average = total / 5;
+    const letterGrade = average >= 90 ? 'A' : average >= 80 ? 'B' : average >= 70 ? 'C' : average >= 60 ? 'D' : 'F';
+    const isAtRisk = total > 0 ? (average < 60 || letterGrade === 'D' || letterGrade === 'F') : false;
+    const isTop = average >= 80;
+    const isAverage = !isAtRisk && !isTop;
+    const riskLevel = average < 50 ? "HIGH_RISK" : average < 60 ? "MEDIUM_RISK" : "ON_TRACK";
+    return {
+      ...markData,
+      marks,
+      total,
+      average,
+      letterGrade,
+      isAtRisk,
+      isTop,
+      isAverage,
+      riskLevel
+    };
+  });
+
+  const atRiskStudents = evaluatedStudents.filter((s: any) => s.isAtRisk);
+
+  const displayedStudents = evaluatedStudents.filter((s: any) => {
+    if (riskFilter === "AT_RISK") return s.isAtRisk;
+    if (riskFilter === "TOP") return s.isTop;
+    if (riskFilter === "AVERAGE") return s.isAverage;
+    return true;
+  });
 
   return (
     <main className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800 p-8">
@@ -155,7 +188,7 @@ export default function PerformancePage() {
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Alert</span>
             </div>
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">At Risk Students</h3>
-            <p className="text-3xl font-bold text-red-600 dark:text-red-400">{performanceData?.at_risk_count || 0}</p>
+            <p className="text-3xl font-bold text-red-600 dark:text-red-400">{atRiskStudents.length}</p>
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 hover:shadow-md transition">
             <div className="flex items-center justify-between mb-4">
@@ -195,20 +228,123 @@ export default function PerformancePage() {
           </div>
         </div>
 
+        {/* At-Risk Students Early Intervention Alert */}
+        {atRiskStudents.length > 0 && (
+          <div className="bg-gradient-to-r from-red-50 to-orange-50 dark:from-red-950/40 dark:to-orange-950/30 border-2 border-red-200 dark:border-red-800 rounded-2xl p-6 shadow-sm">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/50 flex items-center justify-center text-red-600 dark:text-red-400 font-bold">
+                ⚠️
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-red-900 dark:text-red-200">
+                  Academic Intervention Alert ({atRiskStudents.length} Students At Risk)
+                </h2>
+                <p className="text-xs text-red-700 dark:text-red-300">
+                  The following students have an overall average below 60% or receiving failing marks (D/F) and require immediate support.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {atRiskStudents.map((st: any) => (
+                <div
+                  key={st.student_id}
+                  className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-red-200 dark:border-red-900/50 shadow-sm flex items-start justify-between"
+                >
+                  <div>
+                    <p className="font-bold text-sm text-slate-900 dark:text-white">
+                      {st.student?.user?.full_name || st.student?.full_name || `Student #${st.student_id}`}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                      {st.student?.student_number || `ID: ${st.student_id}`}
+                    </p>
+                    <div className="flex items-center gap-2 mt-2">
+                      <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300">
+                        Avg: {st.average.toFixed(1)}% ({st.letterGrade})
+                      </span>
+                      <span className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                        {st.average < 50 ? "High Risk" : "Moderate Risk"}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => router.push("/teacher/messages")}
+                    className="text-xs px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 font-semibold transition"
+                    title="Send message to parent/guardian"
+                  >
+                    Contact Parent
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Student Marks Table */}
         {performanceData?.student_marks && (
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                <svg className="w-5 h-5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
+                  <svg className="w-5 h-5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+                  </svg>
+                </div>
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Student Academic Performance</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Track scores, letter grades, and identify students at risk</p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Student Marks</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">View all student marks by assessment type</p>
+
+              {/* Filter Tabs */}
+              <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-700/60 p-1 rounded-xl text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setRiskFilter("ALL")}
+                  className={`px-3 py-1.5 rounded-lg transition ${
+                    riskFilter === "ALL"
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  All ({evaluatedStudents.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRiskFilter("AT_RISK")}
+                  className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${
+                    riskFilter === "AT_RISK"
+                      ? "bg-red-600 text-white shadow-sm"
+                      : "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+                  }`}
+                >
+                  ⚠️ At Risk ({atRiskStudents.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRiskFilter("AVERAGE")}
+                  className={`px-3 py-1.5 rounded-lg transition ${
+                    riskFilter === "AVERAGE"
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  Average ({evaluatedStudents.filter((s: any) => s.isAverage).length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRiskFilter("TOP")}
+                  className={`px-3 py-1.5 rounded-lg transition ${
+                    riskFilter === "TOP"
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+                      : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  Top ({evaluatedStudents.filter((s: any) => s.isTop).length})
+                </button>
               </div>
             </div>
+
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
@@ -221,21 +357,21 @@ export default function PerformancePage() {
                     <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Other</th>
                     <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Total</th>
                     <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-20">Grade</th>
+                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-28">Standing</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {performanceData.student_marks.map((markData: any) => {
-                    const marks = studentMarks[markData.student_id] || { test: 0, mid: 0, final: 0, assignment: 0, other: 0, total: 0 };
-                    const total = marks.total || 0;
-                    const average = total / 5;
-                    const letterGrade = average >= 90 ? 'A' : average >= 80 ? 'B' : average >= 70 ? 'C' : average >= 60 ? 'D' : 'F';
-                    const gradeColor = average >= 90 ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400' : average >= 80 ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : average >= 70 ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' : average >= 60 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400' : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400';
+                  {displayedStudents.map((markData: any) => {
+                    const marks = markData.marks;
+                    const total = markData.total;
+                    const letterGrade = markData.letterGrade;
+                    const gradeColor = markData.average >= 90 ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400' : markData.average >= 80 ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : markData.average >= 70 ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' : markData.average >= 60 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400' : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400';
 
                     return (
                       <tr key={markData.student_id} className="border-b border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
                         <td className="py-4 px-4 sticky left-0 bg-white dark:bg-slate-800 z-10">
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-purple-600 rounded-full flex items-center justify-center text-white font-semibold text-sm">
+                            <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold text-sm ${markData.isAtRisk ? 'bg-red-600' : 'bg-gradient-to-br from-purple-500 to-purple-600'}`}>
                               {(markData.student?.user?.full_name || markData.student?.full_name || "S").charAt(0)}
                             </div>
                             <div>
@@ -263,6 +399,21 @@ export default function PerformancePage() {
                             </span>
                           ) : (
                             <span className="text-slate-400 dark:text-slate-500">-</span>
+                          )}
+                        </td>
+                        <td className="py-4 px-4 text-center">
+                          {markData.isAtRisk ? (
+                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400">
+                              ⚠️ At Risk
+                            </span>
+                          ) : markData.isTop ? (
+                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
+                              ★ Top
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                              On Track
+                            </span>
                           )}
                         </td>
                       </tr>

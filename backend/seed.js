@@ -294,9 +294,17 @@ async function main() {
           });
 
           if (!existingClassSubject) {
-            // Assign Physics classes to sami teacher, others to default teacher
-            const assignedTeacherId = subject.subject_name === 'Physics' ? samiTeacher.teacher_id : teacher.teacher_id;
-            
+            // Assign Physics to samiTeacher, Grade 10 Math to Jane Doe, and other classes to demo teacher
+            let assignedTeacherId = samiTeacher.teacher_id;
+            if (subject.subject_name === 'Physics') {
+              assignedTeacherId = samiTeacher.teacher_id;
+            } else if (
+              (subject.subject_name === 'Mathematics' || subject.subject_code === 'MAT') &&
+              (className === 'Grade 10A' || className === 'Grade 10B')
+            ) {
+              assignedTeacherId = teacher.teacher_id;
+            }
+
             await prisma.classSubject.create({
               data: {
                 class_id: schoolClass.class_id,

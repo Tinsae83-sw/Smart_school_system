@@ -16,6 +16,7 @@ const {
 } = require('../middleware/apiValidation');
 
 router.use(parentAuth);
+router.param('childId', parentAuth.requireApprovedChild);
 
 // ---------- reusable param/body schemas ----------
 const childId = intParams('childId');

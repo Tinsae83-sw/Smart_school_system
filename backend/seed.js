@@ -15,6 +15,23 @@ function seedUserName(fullName) {
   };
 }
 
+// Parents only see children whose admission is approved, so every demo student
+// needs an approved application.
+async function seedApprovedAdmission(tx, student) {
+  await tx.admissionApplication.upsert({
+    where: { student_id: student.student_id },
+    update: {},
+    create: {
+      student_id: student.student_id,
+      application_number: `SEED-${student.student_number}`,
+      admission_type: 'NEW_ADMISSION',
+      status: 'ACTIVE',
+      declaration_accepted: true,
+      reviewed_at: new Date()
+    }
+  });
+}
+
 async function main() {
   assertDemoSeedAllowed();
   console.log('Seeding sample data...');
@@ -460,6 +477,7 @@ async function main() {
         gender: 'M'
       }
     });
+    await seedApprovedAdmission(tx, student);
     return { studentUser, student };
   });
 
@@ -541,6 +559,7 @@ async function main() {
         update: { user_id: sUser.user_id, first_name: sUser.first_name, middle_name: sUser.middle_name, last_name: sUser.last_name, current_class_id: cls?.class_id, gender: s.gender, emergency_contact_name: s.parentName, emergency_contact_phone: s.parentPhone },
         create: { user_id: sUser.user_id, first_name: sUser.first_name, middle_name: sUser.middle_name, last_name: sUser.last_name, student_number: s.studentNumber, enrollment_date: new Date('2026-09-01'), current_class_id: cls?.class_id, gender: s.gender, emergency_contact_name: s.parentName, emergency_contact_phone: s.parentPhone }
       });
+      await seedApprovedAdmission(tx, sStudent);
       return { sUser, sStudent };
     });
     const pUser = await prisma.user.upsert({

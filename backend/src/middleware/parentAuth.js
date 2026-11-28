@@ -34,17 +34,23 @@ const parentAuth = createRoleAuth('PARENT', async (req, res) => {
     .filter(relation => relation.student?.admission_application?.status === 'ACTIVE')
     .map(relation => relation.student_id);
 
-  const requestedChildId = req.params?.childId
-    ? Number(req.params.childId)
-    : null;
-  if (requestedChildId &&
-      !req.user.approved_student_ids.includes(requestedChildId)) {
-    res.status(403).json({
-      error: 'You cannot view records for a child whose admission is not approved.'
-    });
-    return false;
-  }
   return true;
 });
 
+/**
+ * Router param handler for ':childId'. Express fills req.params only once a
+ * route matches, so this check cannot live in parentAuth itself, which runs
+ * for the whole router. A malformed ID is left to the route's own validation.
+ */
+function requireApprovedChild(req, res, next, value) {
+  const childId = Number(value);
+  if (Number.isInteger(childId) && !req.user.approved_student_ids.includes(childId)) {
+    return res.status(403).json({
+      error: 'You cannot view records for a child whose admission is not approved.'
+    });
+  }
+  next();
+}
+
 module.exports = parentAuth;
+module.exports.requireApprovedChild = requireApprovedChild;

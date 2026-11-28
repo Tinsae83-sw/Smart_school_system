@@ -1443,8 +1443,14 @@ test('approved parent can log in but cannot view a pending child', async () => {
   assert.strictEqual(login.status, 200);
   const loginBody = await login.json();
 
-  const pendingRecords = await fetch(`${BASE}/api/parent/children/${pendingStudent.student_id}/grades`, {
+  for (const page of ['dashboard', 'grades', 'grade-distribution', 'transcript', 'attendance', 'assignments', 'conduct', 'quick-stats']) {
+    const pendingRecords = await fetch(`${BASE}/api/parent/children/${pendingStudent.student_id}/${page}`, {
+      headers: { Authorization: `Bearer ${loginBody.token}` },
+    });
+    assert.strictEqual(pendingRecords.status, 403, page);
+  }
+  const malformed = await fetch(`${BASE}/api/parent/children/abc/grades`, {
     headers: { Authorization: `Bearer ${loginBody.token}` },
   });
-  assert.strictEqual(pendingRecords.status, 403);
+  assert.strictEqual(malformed.status, 400);
 });

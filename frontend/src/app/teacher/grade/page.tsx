@@ -212,14 +212,23 @@ export default function GradePage() {
         class_id: selectedClassId,
       }));
 
+      const resolvedSubjectId = selectedClass?.subject_id || selectedClass?.subject?.subject_id || 1;
+      const marksArray = gradeEntries.map((g) => ({
+        student_id: g.student_id,
+        score: g.score,
+      }));
+
       await authFetch(
         "/api/teacher/grades/bulk",
         {
           method: "POST",
           body: JSON.stringify({
             class_id: selectedClassId,
+            subject_id: resolvedSubjectId,
+            type: selectedAssessmentType,
             submit_for_approval: submitForApproval,
             grades: gradeEntries,
+            marks: marksArray,
           }),
         },
         token

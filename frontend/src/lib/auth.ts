@@ -23,6 +23,14 @@ export interface AuthConfig {
   dashboardPath: string;
 }
 
+export interface PasswordChangeSession {
+  role: UserRole;
+  token: string;
+  user: Record<string, unknown>;
+}
+
+const PASSWORD_CHANGE_SESSION_KEY = 'password_change_session';
+
 export const AUTH_CONFIGS: Record<UserRole, AuthConfig> = {
   STUDENT: {
     tokenKey: 'student_token',
@@ -97,6 +105,42 @@ export const AUTH_CONFIGS: Record<UserRole, AuthConfig> = {
     dashboardPath: '/admin',
   },
 };
+
+export function setPasswordChangeSession(session: PasswordChangeSession): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(PASSWORD_CHANGE_SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // Session storage may be unavailable in private browsing modes.
+  }
+}
+
+export function getPasswordChangeSession(): PasswordChangeSession | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(PASSWORD_CHANGE_SESSION_KEY);
+    if (!raw) return null;
+    const session = JSON.parse(raw);
+    const role = session?.role as UserRole | undefined;
+    if (!role || typeof session?.token !== 'string' || !AUTH_CONFIGS[role]) return null;
+    return {
+      role,
+      token: session.token,
+      user: session.user && typeof session.user === 'object' ? session.user : {}
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPasswordChangeSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(PASSWORD_CHANGE_SESSION_KEY);
+  } catch {
+    // Session storage may be unavailable in private browsing modes.
+  }
+}
 
 /**
  * Read auth data from both localStorage and sessionStorage for a specific role.
@@ -254,6 +298,7 @@ export function clearAllAuth(): void {
     removeStorageValue(config.userKey);
   });
   removeStorageValue('token');
+  removeStorageValue(PASSWORD_CHANGE_SESSION_KEY);
 }
 
 /**

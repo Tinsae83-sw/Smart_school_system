@@ -51,7 +51,43 @@ async function sendPasswordResetEmail(email, resetUrl) {
   });
 }
 
+function getFrontendBaseUrl() {
+  const configuredUrl = (process.env.FRONTEND_URL || '').split(',')[0].trim();
+  return configuredUrl || process.env.APP_URL || 'http://localhost:3000';
+}
+
+async function sendTemporaryPasswordEmail(email, temporaryPassword, expiresAt) {
+  if (!isEmailConfigured()) {
+    throw new Error('SMTP is not configured');
+  }
+
+  const loginUrl = new URL('/login', getFrontendBaseUrl()).toString();
+  const expiryText = expiresAt
+    ? `This temporary password expires on ${expiresAt.toUTCString()}.`
+    : 'This temporary password expires soon.';
+
+  await getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
+    to: email,
+    subject: 'Your temporary Smart School Connect password',
+    text: `Your temporary password is: ${temporaryPassword}\n\n${expiryText}\n\nSign in at ${loginUrl} and you will be asked to choose a new password.\n\nIf you did not request this password reset, you can ignore this email.`,
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#16233E;line-height:1.6">
+        <h2>Your temporary password</h2>
+        <p>We received a request to reset your Smart School Connect password.</p>
+        <p>Sign in with this temporary password:</p>
+        <p><strong style="font-size:18px;letter-spacing:1px">${temporaryPassword}</strong></p>
+        <p>${expiryText}</p>
+        <p><a href="${loginUrl}" style="display:inline-block;background:#F4B942;color:#16233E;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Sign in</a></p>
+        <p>You will be required to choose a new password after signing in.</p>
+        <p>If you did not request this password reset, you can ignore this email.</p>
+      </div>
+    `
+  });
+}
+
 module.exports = {
   isEmailConfigured,
-  sendPasswordResetEmail
+  sendPasswordResetEmail,
+  sendTemporaryPasswordEmail
 };

@@ -3,13 +3,18 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/prisma');
 const { JWT_SECRET, JWT_EXPIRES_IN } = require('../config/jwt');
-const { isEmailConfigured, sendPasswordResetEmail } = require('../config/mailer');
+const { isEmailConfigured, sendTemporaryPasswordEmail } = require('../config/mailer');
 const { validateEmail, validatePassword } = require('../middleware/validators');
 const {
   createLoginSession,
   verifyAccessToken,
   revokeSession
 } = require('../utils/authSession');
+
+const configuredTemporaryPasswordTtl = Number(process.env.TEMPORARY_PASSWORD_EXPIRES_MINUTES || 30);
+const TEMPORARY_PASSWORD_TTL_MINUTES = Number.isFinite(configuredTemporaryPasswordTtl) && configuredTemporaryPasswordTtl > 0
+  ? configuredTemporaryPasswordTtl
+  : 30;
 
 /**
  * Generate JWT token
@@ -51,7 +56,9 @@ async function login(req, res) {
         phone_number: true,
         password_hash: true,
         role: true,
-        is_active: true
+        is_active: true,
+        must_change_password: true,
+        temporary_password_expires_at: true
       }
     });
 
@@ -71,6 +78,14 @@ async function login(req, res) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
+    if (
+      user.must_change_password &&
+      user.temporary_password_expires_at &&
+      user.temporary_password_expires_at.getTime() <= Date.now()
+    ) {
+      return res.status(401).json({ error: 'Temporary password expired. Please request a new one.' });
+    }
+
     // Generate a unique token and persist its server-side session
     const token = generateToken(user);
     await createLoginSession(user, token, req);
@@ -83,8 +98,10 @@ async function login(req, res) {
         email: user.email,
         full_name: user.full_name,
         role: user.role,
-        phone_number: user.phone_number
+        phone_number: user.phone_number,
+        must_change_password: Boolean(user.must_change_password)
       },
+      mustChangePassword: Boolean(user.must_change_password),
       requiresOtp: false
     });
   } catch (error) {
@@ -120,7 +137,8 @@ async function verifyToken(req, res) {
         user_id: user.user_id,
         email: user.email,
         full_name: user.full_name,
-        role: user.role
+        role: user.role,
+        must_change_password: Boolean(user.must_change_password)
       }
     });
   } catch (error) {
@@ -164,9 +182,8 @@ function passwordFingerprint(passwordHash) {
   return crypto.createHash('sha256').update(passwordHash).digest('hex');
 }
 
-function getFrontendBaseUrl() {
-  const configuredUrl = (process.env.FRONTEND_URL || '').split(',')[0].trim();
-  return configuredUrl || process.env.APP_URL || 'http://localhost:3000';
+function generateTemporaryPassword() {
+  return `Tmp-${crypto.randomBytes(8).toString('hex')}A9!`;
 }
 
 function invalidResetLink() {
@@ -176,7 +193,7 @@ function invalidResetLink() {
 }
 
 /**
- * FORGOT PASSWORD - Send a short-lived password reset link
+ * FORGOT PASSWORD - Email a temporary password that must be changed after login
  * POST /api/auth/forgot-password
  */
 async function forgotPassword(req, res) {
@@ -186,14 +203,16 @@ async function forgotPassword(req, res) {
       return res.status(400).json({ error: 'Enter a valid email address.' });
     }
 
-    const genericMessage = 'If an active account exists for that email, a reset link has been sent.';
+    const genericMessage = 'If an active account exists for that email, a temporary password has been sent.';
     const user = await prisma.user.findUnique({
       where: { email },
       select: {
         user_id: true,
         email: true,
         password_hash: true,
-        is_active: true
+        is_active: true,
+        must_change_password: true,
+        temporary_password_expires_at: true
       }
     });
 
@@ -201,34 +220,58 @@ async function forgotPassword(req, res) {
       return res.json({ success: true, message: genericMessage });
     }
 
-    const resetToken = jwt.sign(
-      {
-        userId: user.user_id,
-        email: user.email,
-        purpose: 'password_reset',
-        passwordFingerprint: passwordFingerprint(user.password_hash)
-      },
-      JWT_SECRET,
-      { expiresIn: '30m' }
-    );
+    const temporaryPassword = generateTemporaryPassword();
+    const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+    const expiresAt = new Date(Date.now() + TEMPORARY_PASSWORD_TTL_MINUTES * 60 * 1000);
 
-    const resetUrl = new URL('/reset-password', getFrontendBaseUrl());
-    resetUrl.searchParams.set('token', resetToken);
+    const updated = await prisma.$transaction(async (tx) => {
+      const result = await tx.user.updateMany({
+        where: {
+          user_id: user.user_id,
+          password_hash: user.password_hash
+        },
+        data: {
+          password_hash: passwordHash,
+          must_change_password: true,
+          temporary_password_expires_at: expiresAt
+        }
+      });
+
+      if (result.count !== 1) return false;
+      await tx.userSession.deleteMany({ where: { user_id: user.user_id } });
+      return true;
+    });
+
+    if (!updated) {
+      return res.json({ success: true, message: genericMessage });
+    }
 
     try {
-      await sendPasswordResetEmail(user.email, resetUrl.toString());
+      await sendTemporaryPasswordEmail(user.email, temporaryPassword, expiresAt);
     } catch (mailError) {
-      console.error('Password reset email failed:', mailError);
+      console.error('Temporary password email failed:', mailError);
       if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
         console.error('Configure SMTP_HOST/SMTP_URL and SMTP credentials to enable password reset emails.');
       }
+
+      try {
+        await prisma.user.updateMany({
+          where: {
+            user_id: user.user_id,
+            password_hash: passwordHash
+          },
+          data: {
+            password_hash: user.password_hash,
+            must_change_password: Boolean(user.must_change_password),
+            temporary_password_expires_at: user.temporary_password_expires_at
+          }
+        });
+      } catch (rollbackError) {
+        console.error('Temporary password rollback failed:', rollbackError);
+      }
     }
 
-    res.json({
-      success: true,
-      message: genericMessage,
-      ...(process.env.NODE_ENV !== 'production' && { resetUrl: resetUrl.toString() })
-    });
+    res.json({ success: true, message: genericMessage });
   } catch (error) {
     console.error('Forgot password error:', error);
     res.status(500).json({ error: 'Unable to process the password reset request.' });
@@ -289,7 +332,11 @@ async function resetPassword(req, res) {
           user_id: user.user_id,
           password_hash: user.password_hash
         },
-        data: { password_hash: passwordHash }
+        data: {
+          password_hash: passwordHash,
+          must_change_password: false,
+          temporary_password_expires_at: null
+        }
       });
 
       if (result.count !== 1) return false;
@@ -316,11 +363,96 @@ async function resetPassword(req, res) {
   }
 }
 
+/**
+ * CHANGE PASSWORD - Update the signed-in user's password
+ * POST /api/auth/change-password
+ */
+async function changePassword(req, res) {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (typeof currentPassword !== 'string' || !currentPassword) {
+      return res.status(400).json({ error: 'Current password is required.' });
+    }
+    if (typeof newPassword !== 'string' || !newPassword) {
+      return res.status(400).json({ error: 'New password is required.' });
+    }
+    if (confirmPassword !== undefined && confirmPassword !== newPassword) {
+      return res.status(400).json({ error: 'Passwords do not match.' });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ error: 'New password must be different from the current password.' });
+    }
+
+    const validation = validatePassword(newPassword);
+    if (!validation.isValid) {
+      return res.status(400).json({ error: validation.errors.join(' ') });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { user_id: req.user.user_id },
+      select: {
+        user_id: true,
+        password_hash: true,
+        is_active: true
+      }
+    });
+
+    if (!user || !user.is_active) {
+      return res.status(403).json({ error: 'Account is disabled. Please contact administrator.' });
+    }
+
+    const isValidPassword = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!isValidPassword) {
+      return res.status(400).json({ error: 'Current password is incorrect.' });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const otherSessions = await prisma.userSession.findMany({
+      where: {
+        user_id: user.user_id,
+        session_id: { not: req.authSession.session_id }
+      },
+      select: { session_id: true }
+    });
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { user_id: user.user_id },
+        data: {
+          password_hash: passwordHash,
+          must_change_password: false,
+          temporary_password_expires_at: null
+        }
+      });
+      await tx.userSession.deleteMany({
+        where: {
+          user_id: user.user_id,
+          session_id: { not: req.authSession.session_id }
+        }
+      });
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      otherSessions.forEach((session) => {
+        io.to(`session_${session.session_id}`).disconnectSockets(true);
+      });
+    }
+
+    res.json({ success: true, message: 'Password changed successfully.' });
+  } catch (error) {
+    console.error('Change password error:', error);
+    res.status(500).json({ error: 'Unable to change the password.' });
+  }
+}
+
 module.exports = {
   login,
   verifyOtp,
   verifyToken,
   logout,
   forgotPassword,
-  resetPassword
+  resetPassword,
+  changePassword
 };

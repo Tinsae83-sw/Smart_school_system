@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AUTH_CONFIGS, setAuth } from "@/lib/auth";
+import { AUTH_CONFIGS, setAuth, setPasswordChangeSession } from "@/lib/auth";
 import { API_BASE } from "@/lib/api";
 
 export default function LoginPage() {
@@ -50,6 +50,18 @@ export default function LoginPage() {
 
       if (!response.ok) {
         setError(data.error || "Login failed. Please try again.");
+        return;
+      }
+
+      const mustChangePassword = data.mustChangePassword || data.user?.must_change_password;
+      if (mustChangePassword) {
+        const role = data.user?.role as keyof typeof AUTH_CONFIGS | undefined;
+        if (!role || !AUTH_CONFIGS[role] || !data.token) {
+          setError("The server returned an invalid sign-in response.");
+          return;
+        }
+        setPasswordChangeSession({ role, token: data.token, user: data.user });
+        router.replace("/change-password");
         return;
       }
 

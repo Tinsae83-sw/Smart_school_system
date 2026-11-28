@@ -29,6 +29,14 @@ const resetPasswordLimiter = rateLimit({
   message: { error: 'Too many reset attempts. Please try again in 15 minutes.' }
 });
 
+const changePasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many password change attempts. Please try again in 15 minutes.' }
+});
+
 /**
  * AUTHENTICATION ROUTES
  * All routes are prefixed with /api/auth
@@ -42,13 +50,17 @@ router.post('/login', loginLimiter, authController.login);
 // POST /api/auth/verify-otp
 router.post('/verify-otp', authController.verifyOtp);
 
-// Forgot password - Send a reset link
+// Forgot password - Email a temporary password
 // POST /api/auth/forgot-password
 router.post('/forgot-password', forgotPasswordLimiter, authController.forgotPassword);
 
 // Reset password - Set a new password and revoke sessions
 // POST /api/auth/reset-password
 router.post('/reset-password', resetPasswordLimiter, authController.resetPassword);
+
+// Change password - Update the signed-in user's password
+// POST /api/auth/change-password
+router.post('/change-password', changePasswordLimiter, authenticate, authController.changePassword);
 
 // Verify Token - Verify JWT and server-side session validity
 // GET /api/auth/verify

@@ -90,6 +90,8 @@ model User {
   password_hash         String    @db.VarChar(255)
   role                  UserRole
   is_active             Boolean   @default(true)
+  must_change_password  Boolean   @default(false)
+  temporary_password_expires_at DateTime?
   created_at            DateTime  @default(now())
   last_login            DateTime?
   profile_picture_url   String?   @db.Text

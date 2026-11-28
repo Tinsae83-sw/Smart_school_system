@@ -19,6 +19,7 @@ import { useParentAuth } from '@/contexts/parent-auth';
 import { useStudentAuth } from '@/contexts/student-auth';
 import { useTeacherAuth } from '@/contexts/teacher-auth';
 import { API_BASE } from '@/lib/teacher-api';
+import { setPasswordChangeSession } from '@/lib/password-change-session';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -58,7 +59,8 @@ export default function LoginScreen() {
   type Portal = 'teacher' | 'parent' | 'student';
   type LoginResult = {
     token?: string;
-    user?: { role?: string };
+    user?: { role?: string; must_change_password?: boolean; [key: string]: unknown };
+    mustChangePassword?: boolean;
     requiresOtp?: boolean;
     error?: string;
     message?: string;
@@ -118,7 +120,22 @@ export default function LoginScreen() {
       }
       const authenticatedPortal = portalFromRole(result.user?.role);
       setPortal(authenticatedPortal);
-      if (result.requiresOtp) {
+      if (result.mustChangePassword || result.user?.must_change_password) {
+        if (!result.token) {
+          throw new Error('The server did not return a sign-in token.');
+        }
+        await Promise.all([
+          teacherAuth.signOut(),
+          parentAuth.signOut(),
+          studentAuth.signOut(),
+        ]);
+        await setPasswordChangeSession({
+          portal: authenticatedPortal,
+          token: result.token,
+          user: result.user as Record<string, unknown>,
+        });
+        router.replace('/change-password');
+      } else if (result.requiresOtp) {
         setRequiresOtp(true);
       } else {
         await getAuthForPortal(authenticatedPortal).saveSession(result);

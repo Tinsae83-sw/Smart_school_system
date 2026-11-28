@@ -250,6 +250,10 @@ io.use(async (socket, next) => {
 
     const { user, session } = await verifyAccessToken(rawToken);
 
+    if (user.must_change_password) {
+      return next(new Error('Password change required'));
+    }
+
     socket.user = {
       user_id: user.user_id,
       role: user.role,

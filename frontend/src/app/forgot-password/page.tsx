@@ -8,7 +8,6 @@ import { API_BASE } from "@/lib/api";
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
-  const [developmentResetUrl, setDevelopmentResetUrl] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -17,7 +16,6 @@ export default function ForgotPasswordPage() {
     setLoading(true);
     setError("");
     setMessage("");
-    setDevelopmentResetUrl("");
 
     try {
       const response = await fetch(`${API_BASE}/auth/forgot-password`, {
@@ -28,12 +26,11 @@ export default function ForgotPasswordPage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(data.error || "Unable to send the reset link. Please try again.");
+        setError(data.error || "Unable to send the temporary password. Please try again.");
         return;
       }
 
-      setMessage(data.message || "If an active account exists for that email, a reset link has been sent.");
-      if (data.resetUrl) setDevelopmentResetUrl(data.resetUrl);
+      setMessage(data.message || "If an active account exists for that email, a temporary password has been sent.");
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -50,7 +47,7 @@ export default function ForgotPasswordPage() {
           </div>
           <p className="text-sm uppercase tracking-[0.3em] text-navy-600 dark:text-teal-400 font-semibold">Yekatit 25/67 Secondary School</p>
           <h1 className="mt-4 text-3xl font-bold text-slate-900 dark:text-slate-100">Forgot password</h1>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Enter your account email and we will send a reset link if the account is active.</p>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Enter your account email and we will send a temporary password if the account is active. You will be asked to choose a new password after signing in.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -72,9 +69,6 @@ export default function ForgotPasswordPage() {
           {message ? (
             <div role="status" className="space-y-3 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-800 dark:border-teal-800 dark:bg-teal-950 dark:text-teal-200">
               <p>{message}</p>
-              {developmentResetUrl ? (
-                <a href={developmentResetUrl} className="font-semibold underline">Open development reset link</a>
-              ) : null}
             </div>
           ) : null}
 
@@ -83,7 +77,7 @@ export default function ForgotPasswordPage() {
             className="w-full rounded-2xl bg-navy-600 px-5 py-3 text-white font-semibold transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-slate-400"
             disabled={loading}
           >
-            {loading ? "Sending..." : "Send reset link"}
+            {loading ? "Sending..." : "Send temporary password"}
           </button>
           <Link href="/login" className="block text-center text-sm font-medium text-teal-700 hover:underline dark:text-teal-300">Back to sign in</Link>
         </form>

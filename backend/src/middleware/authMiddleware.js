@@ -1,5 +1,15 @@
 const { verifyAccessToken } = require('../utils/authSession');
 
+const PASSWORD_CHANGE_EXEMPT_PATHS = new Set([
+  '/api/auth/change-password',
+  '/api/auth/logout'
+]);
+
+function isPasswordChangeExempt(req) {
+  const path = (req.originalUrl || req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
+  return PASSWORD_CHANGE_EXEMPT_PATHS.has(path);
+}
+
 /**
  * General Authentication Middleware
  * Verifies the user's token and attaches user info to request
@@ -15,12 +25,20 @@ async function authenticate(req, res, next) {
 
     const { user, session } = await verifyAccessToken(authHeader.substring(7));
 
+    if (user.must_change_password && !isPasswordChangeExempt(req)) {
+      return res.status(403).set('Cache-Control', 'no-store').json({
+        error: 'Password change required. Please choose a new password before continuing.',
+        code: 'PASSWORD_CHANGE_REQUIRED'
+      });
+    }
+
     req.user = {
       user_id: user.user_id,
       id: user.user_id,
       full_name: user.full_name,
       email: user.email,
       role: user.role,
+      must_change_password: Boolean(user.must_change_password),
       profile_picture_url: user.profile_picture_url
     };
     req.user_id = user.user_id;

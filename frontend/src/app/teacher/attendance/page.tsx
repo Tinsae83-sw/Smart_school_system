@@ -271,6 +271,7 @@ export default function AttendancePage() {
     if (!selectedClassSubject || !selectedDate || isLocked) return;
     setToggleLoading(true);
     try {
+      const willClose = allowStudentMark;
       const res = await authFetch(
         "/api/teacher/attendance/session/toggle",
         {
@@ -284,6 +285,15 @@ export default function AttendancePage() {
         token
       );
       setAllowStudentMark(res.allow_student_mark);
+      if (willClose) {
+        // Optimistically mark unmarked students as ABSENT for teacher approval
+        setAttendance((prev) =>
+          prev.map((entry) => ({
+            ...entry,
+            status: entry.self_marked ? (entry.status || "PRESENT") : "ABSENT",
+          }))
+        );
+      }
       showToast(res.message, "success");
       await loadAttendance();
     } catch (e: any) {

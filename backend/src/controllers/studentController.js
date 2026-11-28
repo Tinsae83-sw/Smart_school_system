@@ -2326,8 +2326,8 @@ async function getStudentAttendanceSession(req, res) {
       return res.json({ isOpen: false, message: 'Not enrolled in any class' });
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const todayStr = req.query?.date || new Date().toISOString().split('T')[0];
+    const today = new Date(todayStr);
 
     const session = await prisma.attendanceSession.findUnique({
       where: {
@@ -2355,7 +2355,7 @@ async function getStudentAttendanceSession(req, res) {
     res.json({
       isOpen,
       isLocked,
-      hasMarked: Boolean(submission),
+      hasMarked: Boolean(submission && submission.status === 'PRESENT'),
       markedAt: submission?.marked_at || null,
       status: submission?.status || null,
       class_name: student.current_class?.class_name,
@@ -2384,8 +2384,8 @@ async function markStudentAttendance(req, res) {
       return res.status(400).json({ error: 'Student not assigned to an active class' });
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const todayStr = req.body?.date || req.query?.date || new Date().toISOString().split('T')[0];
+    const today = new Date(todayStr);
 
     const session = await prisma.attendanceSession.findUnique({
       where: {

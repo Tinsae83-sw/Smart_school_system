@@ -629,7 +629,7 @@ async function getAttendance(req, res) {
         remarks = record.remarks;
       } else if (submission) {
         status = submission.status || 'PRESENT';
-        self_marked = true;
+        self_marked = submission.status === 'PRESENT';
         marked_at = submission.marked_at;
       } else if (session && !session.allow_student_mark) {
         // When teacher closes self-marking, students who did not self-mark are considered ABSENT by default
@@ -747,8 +747,17 @@ async function toggleAttendanceSession(req, res) {
     }
 
     let summary = null;
-    if (!allow_student_mark) {
-      // Calculate attendance statistics across the class upon closing
+    if (allow_student_mark) {
+      // If reopening, remove any default ABSENT submissions so students can mark themselves
+      await prisma.studentAttendanceSubmission.deleteMany({
+        where: {
+          class_id: classSubject.class_id,
+          date: attendanceDate,
+          status: 'ABSENT'
+        }
+      });
+    } else {
+      // Find all students in this class
       const allClassStudents = await prisma.student.findMany({
         where: { current_class_id: classSubject.class_id }
       });
@@ -758,6 +767,35 @@ async function toggleAttendanceSession(req, res) {
       const daySubmissions = await prisma.studentAttendanceSubmission.findMany({
         where: { class_id: classSubject.class_id, date: attendanceDate }
       });
+      const submittedStudentIds = new Set(daySubmissions.map(s => s.student_id));
+
+      // For any student who did not mark their attendance, record their submission as ABSENT
+      for (const st of allClassStudents) {
+        if (!submittedStudentIds.has(st.student_id)) {
+          const defaultSub = await prisma.studentAttendanceSubmission.upsert({
+            where: {
+              student_id_class_id_date: {
+                student_id: st.student_id,
+                class_id: classSubject.class_id,
+                date: attendanceDate
+              }
+            },
+            update: {
+              status: 'ABSENT',
+              marked_at: new Date()
+            },
+            create: {
+              student_id: st.student_id,
+              class_id: classSubject.class_id,
+              date: attendanceDate,
+              status: 'ABSENT',
+              session_id: updatedSession.session_id,
+              marked_at: new Date()
+            }
+          });
+          daySubmissions.push(defaultSub);
+        }
+      }
 
       let presentCount = 0;
       let absentCount = 0;

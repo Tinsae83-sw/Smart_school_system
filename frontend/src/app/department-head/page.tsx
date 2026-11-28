@@ -187,6 +187,10 @@ export default function DepartmentHeadDashboardPage() {
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
             <h2 className="text-lg font-bold text-slate-900">Quick Actions</h2>
             <div className="mt-4 space-y-2">
+              <Link href="/department-head/grade-approvals" className="flex items-center gap-3 rounded-xl bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700 hover:bg-teal-100 transition">
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-2.48 7.234a9 9 0 1110.87-10.87A9.01 9.01 0 0117.52 17.984z" /></svg>
+                Grade Approvals
+              </Link>
               <Link href="/department-head/teachers" className="flex items-center gap-3 rounded-xl bg-orange-50 px-4 py-3 text-sm font-medium text-orange-700 hover:bg-orange-100 transition">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z" /></svg>
                 Manage teachers

@@ -51,6 +51,15 @@ const navigation: NavItem[] = [
     ),
   },
   {
+    label: "Grade Approvals",
+    href: "/department-head/grade-approvals",
+    icon: (
+      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-2.48 7.234a9 9 0 1110.87-10.87A9.01 9.01 0 0117.52 17.984z" />
+      </svg>
+    ),
+  },
+  {
     label: "Resources",
     href: "/department-head/resources",
     icon: (

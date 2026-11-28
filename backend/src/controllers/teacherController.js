@@ -1038,9 +1038,17 @@ async function saveAttendance(req, res) {
               metadata: {
                 type: 'ATTENDANCE_MARKS_APPROVAL',
                 teacher_id: teacherId,
+                teacher_name: teacherRecord?.user?.full_name || 'Teacher',
+                class_id: classSubject.class_id,
+                class_name: classSubject.school_class?.class_name || 'Class',
+                subject_name: classSubject.subject?.subject_name || 'Subject',
                 class_subject_id: classSubject.class_subject_id,
                 date: attendanceDate.toISOString().split('T')[0],
-                mark_value: totalPoints
+                assessment_type: 'ATTENDANCE',
+                mark_value: totalPoints,
+                student_count: entries.length,
+                status: 'PENDING',
+                submitted_at: new Date().toISOString()
               }
             }
           });
@@ -2222,11 +2230,17 @@ async function bulkEnterGrades(req, res) {
               is_read: false,
               is_sent: true,
               metadata: {
+                type: 'GRADE_APPROVAL',
                 class_id: classSubject.class_id,
+                class_name: className,
+                subject_name: subjectName,
                 class_subject_id: classSubject.class_subject_id,
                 teacher_id: teacherId,
+                teacher_name: teacher?.user?.full_name || 'Jane Doe',
                 assessment_type: typeName,
-                student_count: results.length
+                student_count: results.length,
+                status: 'PENDING',
+                submitted_at: new Date().toISOString()
               }
             }
           });

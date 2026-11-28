@@ -22,6 +22,12 @@ router.get('/teachers/:id/performance', departmentHeadController.getTeacherPerfo
 router.get('/lesson-plans', departmentHeadController.getLessonPlans);
 router.put('/lesson-plans/:id', departmentHeadController.reviewLessonPlan);
 
+// ==================== GRADE APPROVAL MANAGEMENT ====================
+
+router.get('/grade-approvals', departmentHeadController.getGradeApprovalSubmissions);
+router.get('/grade-approvals/:id/roster', departmentHeadController.getGradeApprovalRoster);
+router.put('/grade-approvals/:id/review', departmentHeadController.reviewGradeApprovalSubmission);
+
 // ==================== ACADEMIC MONITORING ====================
 
 router.get('/academics/grades', departmentHeadController.getDepartmentGrades);

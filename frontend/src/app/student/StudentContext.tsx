@@ -15,14 +15,17 @@ export function resolveBackendUrl(path: string) {
 type StudentContextType = {
   token: string;
   profile: any;
+  unreadCount: number;
   authFetch: (path: string, options?: RequestInit) => Promise<any>;
   logout: () => void;
   refreshProfile: () => void;
+  refreshUnreadCount: () => void;
 };
 
 const defaultContext: StudentContextType = {
   token: "",
   profile: null,
+  unreadCount: 0,
   authFetch: async (path: string, options?: RequestInit) => {
     const isFormData = typeof FormData !== "undefined" && options?.body instanceof FormData;
     const headers: Record<string, string> = isFormData ? {} : { "Content-Type": "application/json" };
@@ -38,6 +41,7 @@ const defaultContext: StudentContextType = {
   },
   logout: () => {},
   refreshProfile: () => {},
+  refreshUnreadCount: () => {},
 };
 
 export const StudentContext = createContext<StudentContextType>(defaultContext);

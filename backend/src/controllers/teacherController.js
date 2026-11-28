@@ -631,6 +631,9 @@ async function getAttendance(req, res) {
         status = submission.status || 'PRESENT';
         self_marked = true;
         marked_at = submission.marked_at;
+      } else if (session && !session.allow_student_mark) {
+        // When teacher closes self-marking, students who did not self-mark are considered ABSENT by default
+        status = 'ABSENT';
       }
 
       return {
@@ -743,11 +746,49 @@ async function toggleAttendanceSession(req, res) {
       });
     }
 
+    let summary = null;
+    if (!allow_student_mark) {
+      // Calculate attendance statistics across the class upon closing
+      const allClassStudents = await prisma.student.findMany({
+        where: { current_class_id: classSubject.class_id }
+      });
+      const dayRecords = await prisma.attendanceRecord.findMany({
+        where: { class_id: classSubject.class_id, date: attendanceDate }
+      });
+      const daySubmissions = await prisma.studentAttendanceSubmission.findMany({
+        where: { class_id: classSubject.class_id, date: attendanceDate }
+      });
+
+      let presentCount = 0;
+      let absentCount = 0;
+      let excusedCount = 0;
+      let lateCount = 0;
+
+      allClassStudents.forEach(st => {
+        const rec = dayRecords.find(r => r.student_id === st.student_id);
+        const sub = daySubmissions.find(s => s.student_id === st.student_id);
+        const stStatus = rec?.status || sub?.status || 'ABSENT';
+        if (stStatus === 'PRESENT') presentCount++;
+        else if (stStatus === 'ABSENT') absentCount++;
+        else if (stStatus === 'EXCUSED') excusedCount++;
+        else if (stStatus === 'LATE') lateCount++;
+      });
+
+      summary = {
+        present: presentCount,
+        absent: absentCount,
+        excused: excusedCount,
+        late: lateCount,
+        total: allClassStudents.length
+      };
+    }
+
     res.json({
       message: Boolean(allow_student_mark)
         ? 'Students are now allowed to fill their attendance for today.'
-        : 'Student attendance filling has been closed.',
-      allow_student_mark: Boolean(updatedSession.allow_student_mark)
+        : `Student attendance closed. Summary: ${summary?.present || 0} Present, ${summary?.absent || 0} Absent, ${summary?.excused || 0} Excused.`,
+      allow_student_mark: Boolean(updatedSession.allow_student_mark),
+      summary
     });
   } catch (error) {
     console.error('Error toggling attendance session:', error);
@@ -1361,8 +1402,8 @@ async function createAssignment(req, res) {
         }
 
         const itemMaxScore = item.max_score !== undefined ? parseFloat(item.max_score) : defaultMaxScore;
-        if (isNaN(itemMaxScore) || itemMaxScore <= 0 || itemMaxScore > 1000) {
-          return res.status(400).json({ error: 'Maximum score must be a number between 1 and 1000' });
+        if (isNaN(itemMaxScore) || itemMaxScore <= 0 || itemMaxScore > 100) {
+          return res.status(400).json({ error: 'Maximum score must be a number between 1 and 100' });
         }
 
         const itemTitle = (item.title || '').trim();
@@ -1446,8 +1487,8 @@ async function createAssignment(req, res) {
     }
 
     const parsedMaxScore = parseFloat(max_score);
-    if (isNaN(parsedMaxScore) || parsedMaxScore <= 0 || parsedMaxScore > 1000) {
-      return res.status(400).json({ error: 'Maximum score must be a number between 1 and 1000' });
+    if (isNaN(parsedMaxScore) || parsedMaxScore <= 0 || parsedMaxScore > 100) {
+      return res.status(400).json({ error: 'Maximum score must be a number between 1 and 100' });
     }
 
     if (allow_resubmission && resubmission_deadline) {
@@ -1569,8 +1610,8 @@ async function updateAssignment(req, res) {
     let parsedMaxScore;
     if (max_score !== undefined) {
       parsedMaxScore = parseFloat(max_score);
-      if (isNaN(parsedMaxScore) || parsedMaxScore <= 0 || parsedMaxScore > 1000) {
-        return res.status(400).json({ error: 'Maximum score must be a number between 1 and 1000' });
+      if (isNaN(parsedMaxScore) || parsedMaxScore <= 0 || parsedMaxScore > 100) {
+        return res.status(400).json({ error: 'Maximum score must be a number between 1 and 100' });
       }
     }
 
@@ -2043,7 +2084,7 @@ async function bulkEnterGrades(req, res) {
       return res.status(400).json({ error: 'At least one grade entry is required' });
     }
 
-    const classId = parseInt(grades[0]?.class_id);
+    const classId = parseInt(req.body.class_id || grades[0]?.class_id);
     if (!classId || isNaN(classId)) {
       return res.status(400).json({ error: 'A valid class_id must be provided for all grade entries' });
     }
@@ -2053,7 +2094,7 @@ async function bulkEnterGrades(req, res) {
       if (!g.student_id || isNaN(parseInt(g.student_id))) {
         return res.status(400).json({ error: 'Each grade entry must have a valid student_id' });
       }
-      if (!g.type || !validMarkTypes.includes(g.type)) {
+      if (!g.type || !validMarkTypes.includes(String(g.type).toUpperCase())) {
         return res.status(400).json({ error: `Invalid assessment type "${g.type}". Must be one of: ${validMarkTypes.join(', ')}` });
       }
       const parsedScore = parseFloat(g.score);
@@ -2062,13 +2103,30 @@ async function bulkEnterGrades(req, res) {
       }
     }
 
-    // Verify teacher has access to the class
-    const classSubject = await prisma.classSubject.findFirst({
+    // Verify teacher has access to the class (support matching either class_id or class_subject_id)
+    let classSubject = await prisma.classSubject.findFirst({
       where: {
         class_id: classId,
         teacher_id: teacherId
+      },
+      include: {
+        school_class: true,
+        subject: true
       }
     });
+
+    if (!classSubject) {
+      classSubject = await prisma.classSubject.findFirst({
+        where: {
+          class_subject_id: classId,
+          teacher_id: teacherId
+        },
+        include: {
+          school_class: true,
+          subject: true
+        }
+      });
+    }
 
     if (!classSubject) {
       return res.status(403).json({ error: 'Access denied to this class' });
@@ -2081,7 +2139,7 @@ async function bulkEnterGrades(req, res) {
           student_id_class_subject_id_type: {
             student_id: parseInt(g.student_id),
             class_subject_id: classSubject.class_subject_id,
-            type: g.type
+            type: String(g.type).toUpperCase()
           }
         },
         update: {
@@ -2092,12 +2150,53 @@ async function bulkEnterGrades(req, res) {
         create: {
           student_id: parseInt(g.student_id),
           class_subject_id: classSubject.class_subject_id,
-          type: g.type,
+          type: String(g.type).toUpperCase(),
           score: parsedScore,
           letter_grade: calculateLetterGrade(parsedScore)
         }
       });
     }));
+
+    const submitForApproval = Boolean(req.body.submit_for_approval || req.body.submitForApproval);
+    if (submitForApproval) {
+      try {
+        const teacher = await prisma.teacher.findUnique({
+          where: { teacher_id: teacherId },
+          include: { user: true }
+        });
+
+        // Find department head for this teacher
+        const deptHead = await prisma.departmentHead.findFirst({
+          where: teacher?.department ? { department: teacher.department } : {},
+          include: { user: true }
+        });
+
+        if (deptHead?.user_id) {
+          const typeName = grades[0]?.type || 'CA/Exam';
+          const className = classSubject.school_class?.class_name || 'Class';
+          const subjectName = classSubject.subject?.subject_name || 'Subject';
+          await prisma.notification.create({
+            data: {
+              user_id: deptHead.user_id,
+              type: 'GRADE',
+              title: `Grade Approval Request: ${className} - ${subjectName}`,
+              content: `Teacher ${teacher?.user?.full_name || 'Jane Doe'} has submitted ${typeName} grades (${results.length} students) for ${className} (${subjectName}) for department head approval.`,
+              is_read: false,
+              is_sent: true,
+              metadata: {
+                class_id: classSubject.class_id,
+                class_subject_id: classSubject.class_subject_id,
+                teacher_id: teacherId,
+                assessment_type: typeName,
+                student_count: results.length
+              }
+            }
+          });
+        }
+      } catch (notifErr) {
+        console.warn('Could not dispatch department head notification:', notifErr.message);
+      }
+    }
 
     res.json({ success: true, count: results.length });
   } catch (error) {

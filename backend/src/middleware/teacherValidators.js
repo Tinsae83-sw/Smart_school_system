@@ -41,8 +41,8 @@ function validateAssignmentCreation(req, res, next) {
     }
 
     const defaultMaxScore = max_score !== undefined ? parseFloat(max_score) : 100;
-    if (isNaN(defaultMaxScore) || defaultMaxScore <= 0 || defaultMaxScore > 1000) {
-      errors.push('Default max_score must be a number between 1 and 1000');
+    if (isNaN(defaultMaxScore) || defaultMaxScore <= 0 || defaultMaxScore > 100) {
+      errors.push('Default max_score must be a number between 1 and 100');
     }
 
     individual_assignments.forEach((item, index) => {
@@ -61,8 +61,8 @@ function validateAssignmentCreation(req, res, next) {
 
       if (item.max_score !== undefined) {
         const itemScore = parseFloat(item.max_score);
-        if (isNaN(itemScore) || itemScore <= 0 || itemScore > 1000) {
-          errors.push(`${itemPrefix}: Maximum score must be between 1 and 1000`);
+        if (isNaN(itemScore) || itemScore <= 0 || itemScore > 100) {
+          errors.push(`${itemPrefix}: Maximum score must be between 1 and 100`);
         }
       }
 
@@ -122,8 +122,8 @@ function validateAssignmentCreation(req, res, next) {
   }
 
   const parsedMaxScore = parseFloat(max_score);
-  if (isNaN(parsedMaxScore) || parsedMaxScore <= 0 || parsedMaxScore > 1000) {
-    errors.push('Maximum score must be a number between 1 and 1000');
+  if (isNaN(parsedMaxScore) || parsedMaxScore <= 0 || parsedMaxScore > 100) {
+    errors.push('Maximum score must be a number between 1 and 100');
   }
 
   if (allow_resubmission && resubmission_deadline) {
@@ -190,8 +190,8 @@ function validateAssignmentUpdate(req, res, next) {
 
   if (max_score !== undefined) {
     const parsedScore = parseFloat(max_score);
-    if (isNaN(parsedScore) || parsedScore <= 0 || parsedScore > 1000) {
-      errors.push('Maximum score must be a number between 1 and 1000');
+    if (isNaN(parsedScore) || parsedScore <= 0 || parsedScore > 100) {
+      errors.push('Maximum score must be a number between 1 and 100');
     }
   }
 
@@ -319,33 +319,53 @@ function validateAttendance(req, res, next) {
 
 function validateBulkMarks(req, res, next) {
   const errors = [];
-  const { class_id, subject_id, type, marks } = req.body;
-
-  if (!class_id || isNaN(parseInt(class_id))) {
-    errors.push('Valid class_id is required');
-  }
-
-  if (!subject_id || isNaN(parseInt(subject_id))) {
-    errors.push('Valid subject_id is required');
-  }
-
   const validTypes = ['TEST', 'MID', 'FINAL', 'ASSIGNMENT', 'OTHER'];
-  if (!type || !validTypes.includes(type.toUpperCase())) {
-    errors.push('Mark type must be one of: TEST, MID, FINAL, ASSIGNMENT, OTHER');
-  }
 
-  if (!marks || !Array.isArray(marks) || marks.length === 0) {
-    errors.push('Marks array must contain at least one student entry');
-  } else {
-    marks.forEach((m, idx) => {
-      if (!m.student_id || isNaN(parseInt(m.student_id))) {
+  if (req.body.grades && Array.isArray(req.body.grades)) {
+    const { grades, class_id } = req.body;
+    if (grades.length === 0) {
+      errors.push('At least one grade entry is required');
+    }
+    const resolvedClassId = parseInt(class_id || grades[0]?.class_id);
+    if (!resolvedClassId || isNaN(resolvedClassId)) {
+      errors.push('Valid class_id is required');
+    }
+    grades.forEach((g, idx) => {
+      if (!g.student_id || isNaN(parseInt(g.student_id))) {
         errors.push(`Row #${idx + 1}: Valid student_id is required`);
       }
-      const score = parseFloat(m.score);
+      if (!g.type || !validTypes.includes(String(g.type).toUpperCase())) {
+        errors.push(`Row #${idx + 1}: Mark type must be one of: ${validTypes.join(', ')}`);
+      }
+      const score = parseFloat(g.score);
       if (isNaN(score) || score < 0 || score > 100) {
         errors.push(`Row #${idx + 1}: Score must be a number between 0 and 100`);
       }
     });
+  } else {
+    const { class_id, subject_id, type, marks } = req.body;
+
+    if (!class_id || isNaN(parseInt(class_id))) {
+      errors.push('Valid class_id is required');
+    }
+
+    if (!type || !validTypes.includes(String(type).toUpperCase())) {
+      errors.push('Mark type must be one of: ' + validTypes.join(', '));
+    }
+
+    if (!marks || !Array.isArray(marks) || marks.length === 0) {
+      errors.push('Marks array must contain at least one student entry');
+    } else {
+      marks.forEach((m, idx) => {
+        if (!m.student_id || isNaN(parseInt(m.student_id))) {
+          errors.push(`Row #${idx + 1}: Valid student_id is required`);
+        }
+        const score = parseFloat(m.score);
+        if (isNaN(score) || score < 0 || score > 100) {
+          errors.push(`Row #${idx + 1}: Score must be a number between 0 and 100`);
+        }
+      });
+    }
   }
 
   if (errors.length > 0) {

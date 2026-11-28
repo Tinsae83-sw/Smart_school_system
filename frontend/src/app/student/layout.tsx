@@ -29,6 +29,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   const [profile, setProfile] = useState<any>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
   const isPublicEvaluationPage = pathname?.startsWith("/student/evaluation/") ?? false;
 
   // Redirect to login if no token
@@ -54,12 +55,13 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     }
   }, [isPublicEvaluationPage, router]);
 
-  // Load profile when token is set
+  // Load profile and unread notifications count when token or path changes
   useEffect(() => {
     if (token) {
       loadProfile();
+      loadUnreadCount();
     }
-  }, [token]);
+  }, [token, pathname]);
 
   async function doAuthFetch(path: string, options: RequestInit = {}) {
     if (!token) throw new Error("Not authenticated.");
@@ -108,6 +110,18 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     }
   }
 
+  async function loadUnreadCount() {
+    if (!token) return;
+    try {
+      const data = await doAuthFetch("/api/student/notifications");
+      if (Array.isArray(data)) {
+        setUnreadCount(data.filter((n: any) => !n.read).length);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   function logout() {
     setToken("");
     setProfile(null);
@@ -134,9 +148,11 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       value={{
         token,
         profile,
+        unreadCount,
         authFetch: doAuthFetch,
         logout,
         refreshProfile: loadProfile,
+        refreshUnreadCount: loadUnreadCount,
       }}
     >
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
@@ -170,9 +186,18 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
                 <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{profile?.full_name || "Student"}</p>
                 <p className="text-xs text-slate-500 dark:text-slate-400">{profile?.student_number || ""}</p>
               </div>
-              <div className="w-9 h-9 rounded-full bg-teal-100 dark:bg-teal-900 flex items-center justify-center text-teal-700 dark:text-teal-300 font-bold text-sm">
+              <Link
+                href="/student/notifications"
+                title="View Notifications"
+                className="relative flex items-center justify-center w-9 h-9 rounded-full bg-teal-100 dark:bg-teal-900 text-teal-700 dark:text-teal-300 font-bold text-sm hover:ring-2 hover:ring-teal-500 transition shadow-sm"
+              >
                 {profile?.full_name?.charAt(0) || "S"}
-              </div>
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-full bg-red-600 text-[10px] font-black text-white shadow ring-2 ring-white dark:ring-slate-800 animate-pulse">
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
+              </Link>
               <button
                 onClick={logout}
                 className="rounded-xl bg-slate-100 dark:bg-slate-700 px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition"

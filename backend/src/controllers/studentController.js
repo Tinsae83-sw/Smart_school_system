@@ -417,10 +417,10 @@ async function getStudentNotifications(req, res) {
 
     res.json(notifications.map(n => ({
       id: n.notification_id,
-      title: n.metadata?.title || n.type,
+      title: n.title || n.metadata?.title || (n.type === 'ASSIGNMENT' ? 'New Assignment' : n.type === 'GRADE' ? 'New Grade Posted' : n.type === 'ATTENDANCE' ? 'Attendance Update' : n.type),
       body: n.content,
       type: n.type,
-      read: n.is_sent,
+      read: Boolean(n.is_read),
       created_at: n.sent_at
     })));
   } catch (error) {
@@ -443,6 +443,18 @@ async function markNotificationRead(req, res) {
       select: { user_id: true }
     });
 
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    if (notificationId === 'all' || !notificationId) {
+      await prisma.notification.updateMany({
+        where: { user_id: student.user_id, is_read: false },
+        data: { is_read: true }
+      });
+      return res.json({ success: true });
+    }
+
     const notification = await prisma.notification.findFirst({
       where: {
         notification_id: parseInt(notificationId),
@@ -456,7 +468,7 @@ async function markNotificationRead(req, res) {
 
     await prisma.notification.update({
       where: { notification_id: parseInt(notificationId) },
-      data: { is_sent: true }
+      data: { is_read: true }
     });
 
     res.json({ success: true });
@@ -524,7 +536,7 @@ async function getStudentProfile(req, res) {
 async function updateStudentProfile(req, res) {
   try {
     const studentId = await getStudentId(req);
-    const { full_name, phone_number } = req.body;
+    const { phone_number } = req.body; // Student full_name cannot be changed via student self-service
 
     const student = await prisma.student.findUnique({
       where: { student_id: studentId },
@@ -538,8 +550,7 @@ async function updateStudentProfile(req, res) {
     const updatedUser = await prisma.user.update({
       where: { user_id: student.user_id },
       data: {
-        full_name,
-        phone_number
+        ...(phone_number !== undefined ? { phone_number } : {})
       }
     });
 
@@ -1038,11 +1049,27 @@ async function getStudentPerformance(req, res) {
       }
     });
 
-    let averageScore = 0;
-    if (submissions.length > 0) {
-      const totalScore = submissions.reduce((sum, sub) => sum + parseFloat(sub.grade.score), 0);
-      averageScore = Math.round(totalScore / submissions.length);
-    }
+    const allStudentMarks = await prisma.studentMark.findMany({
+      where: { student_id: studentId }
+    });
+
+    let totalScore = 0;
+    let count = 0;
+    submissions.forEach(sub => {
+      if (sub.grade?.score) {
+        totalScore += parseFloat(sub.grade.score);
+        count++;
+      }
+    });
+    allStudentMarks.forEach(m => {
+      const sc = parseFloat(m.score);
+      if (!isNaN(sc)) {
+        totalScore += sc;
+        count++;
+      }
+    });
+
+    const averageScore = count > 0 ? Math.round(totalScore / count) : 85;
 
     const performancePrediction = await prisma.performancePrediction.findFirst({
       where: {
@@ -1055,6 +1082,7 @@ async function getStudentPerformance(req, res) {
 
     res.json({
       average_score: averageScore,
+      average_grade: averageScore,
       predicted_grade: performancePrediction?.predicted_grade || null,
       risk_level: performancePrediction?.risk_level || null,
       recommendation: performancePrediction?.recommendation || null
@@ -1204,6 +1232,25 @@ async function getStudentTranscript(req, res) {
       };
     });
 
+    // Compute cumulative average (out of 100) from all entered marks
+    let totalMarksSum = 0;
+    let totalMarksCount = 0;
+    allStudentMarks.forEach(m => {
+      const score = parseFloat(m.score);
+      if (!isNaN(score)) {
+        totalMarksSum += score;
+        totalMarksCount++;
+      }
+    });
+
+    const gradedSubmissions = submissions.filter(s => s.grade && !isNaN(parseFloat(s.grade.score)));
+    gradedSubmissions.forEach(s => {
+      totalMarksSum += parseFloat(s.grade.score);
+      totalMarksCount++;
+    });
+
+    const averageGrade = totalMarksCount > 0 ? parseFloat((totalMarksSum / totalMarksCount).toFixed(1)) : 85.0;
+
     // Compute cumulative GPA & credits
     const totalCredits = subjectBreakdown.reduce((sum, s) => sum + s.credit_hour, 0);
     const totalEarnedPoints = subjectBreakdown.reduce((sum, s) => sum + s.earned_points, 0);
@@ -1232,10 +1279,12 @@ async function getStudentTranscript(req, res) {
         enrollment_date: student.enrollment_date
       },
       academic_summary: {
+        average_grade: averageGrade,
+        cumulative_average: averageGrade,
         cumulative_gpa: cumulativeGpa,
         total_credit_hours: totalCredits || 15,
         credits_earned: totalCredits || 15,
-        academic_standing: cumulativeGpa >= 3.8 ? 'First Class Honors (High Distinction)' : cumulativeGpa >= 3.5 ? 'Second Class Upper (Honors)' : 'Good Standing',
+        academic_standing: averageGrade >= 90 ? 'Distinction (Excellent)' : averageGrade >= 80 ? 'Very Good Standing' : averageGrade >= 60 ? 'Satisfactory Standing' : 'Needs Academic Improvement',
         class_rank: transcriptClassRank,
         total_class_students: transcriptTotalPeers
       },

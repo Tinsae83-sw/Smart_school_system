@@ -216,7 +216,11 @@ export default function GradePage() {
         "/api/teacher/grades/bulk",
         {
           method: "POST",
-          body: JSON.stringify({ grades: gradeEntries }),
+          body: JSON.stringify({
+            class_id: selectedClassId,
+            submit_for_approval: submitForApproval,
+            grades: gradeEntries,
+          }),
         },
         token
       );

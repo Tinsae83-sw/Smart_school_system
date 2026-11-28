@@ -285,6 +285,7 @@ export default function AttendancePage() {
       );
       setAllowStudentMark(res.allow_student_mark);
       showToast(res.message, "success");
+      await loadAttendance();
     } catch (e: any) {
       showToast(e.message || "Failed to update student self-marking setting", "error");
     } finally {
@@ -774,6 +775,26 @@ export default function AttendancePage() {
                 <p className="text-sm text-slate-500 dark:text-slate-400">
                   {formatDisplayDate(selectedDate)} · {attendance.length} students enrolled
                 </p>
+                <div className="flex items-center gap-2 mt-2">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    Present: {attendance.filter((a) => a.status === "PRESENT").length}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800">
+                    <span className="w-2 h-2 rounded-full bg-red-500"></span>
+                    Absent: {attendance.filter((a) => a.status === "ABSENT").length}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                    Excused: {attendance.filter((a) => a.status === "EXCUSED").length}
+                  </span>
+                  {attendance.some((a) => a.status === "LATE") && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                      <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                      Late: {attendance.filter((a) => a.status === "LATE").length}
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {!isLocked && (

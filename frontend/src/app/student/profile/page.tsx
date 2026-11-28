@@ -29,7 +29,6 @@ export default function StudentProfile() {
       await authFetch("/api/student/profile", {
         method: "PUT",
         body: JSON.stringify({
-          full_name: profileName,
           phone_number: profilePhone,
         }),
       });
@@ -142,12 +141,13 @@ export default function StudentProfile() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Name</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
               <input
-                value={profileName}
-                onChange={(e) => setProfileName(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900"
+                value={profile?.full_name || profileName}
+                disabled
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 cursor-not-allowed"
               />
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Full name cannot be changed from the student portal.</p>
             </div>
 
             <div>

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
 
 export default function StudentNotifications() {
-  const { authFetch } = useStudent();
+  const { authFetch, refreshUnreadCount } = useStudent();
   const [notifications, setNotifications] = useState<any[]>([]);
   const [filter, setFilter] = useState<"ALL" | "ASSIGNMENT" | "GRADE" | "ATTENDANCE" | "MESSAGE" | "SYSTEM" | "EVALUATION">("ALL");
 
@@ -15,7 +15,8 @@ export default function StudentNotifications() {
   async function loadNotifications() {
     try {
       const data = await authFetch("/api/student/notifications");
-      setNotifications(data);
+      setNotifications(Array.isArray(data) ? data : []);
+      refreshUnreadCount?.();
     } catch {
       setNotifications([]);
     }
@@ -27,16 +28,23 @@ export default function StudentNotifications() {
         method: "POST",
         body: JSON.stringify({ notificationId }),
       });
-      loadNotifications();
+      await loadNotifications();
+      refreshUnreadCount?.();
     } catch (error) {
       console.error(error);
     }
   }
 
   async function handleMarkAllRead() {
-    const unread = notifications.filter((n) => !n.read);
-    for (const n of unread) {
-      await handleMarkRead(n.id);
+    try {
+      await authFetch("/api/student/notifications/read", {
+        method: "POST",
+        body: JSON.stringify({ notificationId: "all" }),
+      });
+      await loadNotifications();
+      refreshUnreadCount?.();
+    } catch (error) {
+      console.error(error);
     }
   }
 

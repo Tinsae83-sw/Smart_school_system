@@ -281,8 +281,8 @@ export default function AssignmentPage() {
           }
           if (d.max_score) {
             const score = parseFloat(d.max_score);
-            if (isNaN(score) || score <= 0 || score > 1000) {
-              errors[`student_${d.student_id}_score`] = `Score for ${d.student_name} must be between 1 and 1000.`;
+            if (isNaN(score) || score <= 0 || score > 100) {
+              errors[`student_${d.student_id}_score`] = `Score for ${d.student_name} must be between 1 and 100.`;
             }
           }
         });
@@ -303,8 +303,8 @@ export default function AssignmentPage() {
 
     // Common max score
     const numMax = parseFloat(createForm.max_score);
-    if (!createForm.max_score || isNaN(numMax) || numMax <= 0 || numMax > 1000) {
-      errors.max_score = "Maximum score must be a number between 1 and 1000.";
+    if (!createForm.max_score || isNaN(numMax) || numMax <= 0 || numMax > 100) {
+      errors.max_score = "Maximum score must be a number between 1 and 100.";
     }
 
     // Resubmission deadline check
@@ -1195,7 +1195,7 @@ export default function AssignmentPage() {
                   <input
                     type="number"
                     min="1"
-                    max="1000"
+                    max="100"
                     required
                     value={createForm.max_score}
                     onBlur={() => setTouchedFields((prev) => ({ ...prev, max_score: true }))}
@@ -1211,7 +1211,7 @@ export default function AssignmentPage() {
                       {validationErrors.max_score}
                     </p>
                   ) : (
-                    <p className="text-xs text-slate-400 mt-1">Score scale (1 - 1000 points).</p>
+                    <p className="text-xs text-slate-400 mt-1">Score scale (1 - 100 points).</p>
                   )}
                 </div>
               </div>

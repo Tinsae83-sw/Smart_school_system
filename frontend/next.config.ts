@@ -1,3 +1,4 @@
+
 import type { NextConfig } from "next";
 
 const API_PROXY_TARGET = (
@@ -7,12 +8,15 @@ const API_PROXY_TARGET = (
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["169.254.120.109"],
+
   eslint: {
     ignoreDuringBuilds: true,
   },
+
   typescript: {
     ignoreBuildErrors: true,
   },
+
   async rewrites() {
     return [
       {

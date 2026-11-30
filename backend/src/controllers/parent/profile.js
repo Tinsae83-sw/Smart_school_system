@@ -1,4 +1,4 @@
-const { prisma, logError, getParentId } = require('./shared');
+const { prisma, logError, getParentId, getSchoolInfo } = require('./shared');
 const { validateSplitName, normalizeNamePart, buildFullName, validatePhone } = require('../../middleware/validators');
 
 // ============================================
@@ -198,12 +198,15 @@ exports.getAssociatedChildren = async (req, res) => {
       }
     });
 
+    const { school_name } = await getSchoolInfo();
+
     res.json({
       children: studentParents.map(sp => ({
         student_id: sp.student_id,
         full_name: sp.student.user?.full_name || 'Unknown',
         student_number: sp.student.student_number,
         class_name: sp.student.current_class?.class_name || 'Not assigned',
+        school_name,
         relationship: sp.relationship,
         linked_at: sp.linked_at
       }))

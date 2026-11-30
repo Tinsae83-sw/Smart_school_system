@@ -1,11 +1,17 @@
-const { prisma, logError, getParentId } = require('./shared');
+const {
+  prisma,
+  logError,
+  getParentId,
+  getLatestConductGrade,
+  getSchoolInfo
+} = require('./shared');
 const {
   attendanceRateOf,
   getGradedWork,
   getRecentAttendance,
   summarizeWork
 } = require('../../services/studentPerformance');
-const { roundOrNull } = require('../../utils/scores');
+const { monthlyAverages, roundOrNull } = require('../../utils/scores');
 
 // ============================================
 // 1. DASHBOARD & OVERVIEW
@@ -33,13 +39,16 @@ exports.getParentDashboard = async (req, res) => {
       }
     });
 
+    const { school_name } = await getSchoolInfo();
+
     const children = await Promise.all(studentParents.map(async (sp) => {
       const student = sp.student;
       
       // Calculate summary data for each child
-      const [work, attendanceRecords] = await Promise.all([
+      const [work, attendanceRecords, conductGrade] = await Promise.all([
         getGradedWork(student.student_id),
-        getRecentAttendance(student.student_id)
+        getRecentAttendance(student.student_id),
+        getLatestConductGrade(student.student_id)
       ]);
 
       const assignments = await prisma.assignment.findMany({
@@ -61,13 +70,13 @@ exports.getParentDashboard = async (req, res) => {
         full_name: student.user.full_name,
         student_number: student.student_number,
         class_name: student.current_class?.class_name || 'Not assigned',
-        school_name: 'Smart Valley Academy',
+        school_name,
         summary: {
           average_grade: roundOrNull(summarizeWork(work).average),
           attendance_rate: roundOrNull(attendanceRateOf(attendanceRecords)),
           assignments_submitted: submissions.length,
           total_assignments: assignments.length,
-          conduct_grade: 'Good'
+          conduct_grade: conductGrade
         }
       };
     }));
@@ -149,9 +158,11 @@ exports.getChildDashboard = async (req, res) => {
 
     const student = studentParent.student;
 
-    const [work, attendanceRecords] = await Promise.all([
+    const [work, attendanceRecords, conductGrade, { school_name }] = await Promise.all([
       getGradedWork(student.student_id),
-      getRecentAttendance(student.student_id)
+      getRecentAttendance(student.student_id),
+      getLatestConductGrade(student.student_id),
+      getSchoolInfo()
     ]);
 
     // Get assignments
@@ -198,7 +209,8 @@ exports.getChildDashboard = async (req, res) => {
     if (recentAbsences.length > 0) {
       alerts.push({
         type: 'ABSENCE',
-        message: `Recent absence recorded for your child on ${recentAbsences[0].date.toLocaleDateString()}.`
+        message: `Recent absence recorded for your child on ${recentAbsences[0].date.toISOString().slice(0, 10)}.`,
+        date: recentAbsences[0].date
       });
     }
 
@@ -229,14 +241,6 @@ exports.getChildDashboard = async (req, res) => {
         message: `Upcoming deadline: ${upcomingDeadlines[0].title}.`
       });
     }
-
-    // Performance trend (mock data - would be calculated from historical data)
-    const performanceTrend = [
-      { month: 'Aug', score: 72 },
-      { month: 'Sep', score: 78 },
-      { month: 'Oct', score: 85 },
-      { month: 'Nov', score: 82 }
-    ];
 
     // Get announcements (class/role announcements + principal school announcements)
     const [announcements, schoolAnnouncements] = await Promise.all([
@@ -284,19 +288,19 @@ exports.getChildDashboard = async (req, res) => {
         full_name: student.user.full_name,
         student_number: student.student_number,
         class_name: student.current_class?.class_name || 'Not assigned',
-        school_name: 'Smart Valley Academy'
+        school_name
       },
       summary: {
         average_grade: roundOrNull(summarizeWork(work).average),
         attendance_rate: roundOrNull(attendanceRateOf(attendanceRecords)),
         assignments_submitted: submittedAssignments,
         total_assignments: assignments.length,
-        conduct_grade: 'Good',
+        conduct_grade: conductGrade,
         pending_assignments: pendingAssignments,
         upcoming_exams: exams.length
       },
       alerts,
-      performance_trend: performanceTrend,
+      performance_trend: monthlyAverages(work),
       announcements: combinedAnnouncements
     });
   } catch (error) {
@@ -323,9 +327,10 @@ exports.getQuickStats = async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    const [work, attendanceRecords] = await Promise.all([
+    const [work, attendanceRecords, conductGrade] = await Promise.all([
       getGradedWork(parseInt(childId)),
-      getRecentAttendance(parseInt(childId))
+      getRecentAttendance(parseInt(childId)),
+      getLatestConductGrade(parseInt(childId))
     ]);
     const { average } = summarizeWork(work);
 
@@ -363,7 +368,7 @@ exports.getQuickStats = async (req, res) => {
     res.json({
       current_gpa: average === null ? null : (average / 25).toFixed(2), // Convert to 4.0 scale
       attendance_rate: roundOrNull(attendanceRateOf(attendanceRecords)),
-      conduct_grade: 'Good',
+      conduct_grade: conductGrade,
       pending_assignments: pendingAssignments,
       upcoming_exams: exams.length
     });
@@ -391,19 +396,23 @@ exports.getActivityFeed = async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    // Get recent activities (mock implementation)
+    const [work, attendanceRecords] = await Promise.all([
+      getGradedWork(parseInt(childId)),
+      getRecentAttendance(parseInt(childId))
+    ]);
+
     const activities = [
-      {
+      ...work.filter(item => item.percent !== null).map(item => ({
         type: 'GRADE_POSTED',
-        message: 'New grade posted for Quadratic Equations: 85/100',
-        timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-      },
-      {
+        message: `New grade posted for ${item.title} (${item.subject}): ${Math.round(item.percent)}%`,
+        timestamp: item.date
+      })),
+      ...attendanceRecords.map(record => ({
         type: 'ATTENDANCE_MARKED',
-        message: 'Attendance marked: Present',
-        timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString()
-      }
-    ];
+        message: `Attendance marked: ${record.status}`,
+        timestamp: record.date
+      }))
+    ].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
     res.json({ activities: activities.slice(0, parseInt(limit)) });
   } catch (error) {

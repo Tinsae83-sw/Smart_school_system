@@ -10,13 +10,20 @@ function getTransporter() {
   if (transporter) return transporter;
 
   if (process.env.SMTP_URL) {
-    transporter = nodemailer.createTransport(process.env.SMTP_URL);
+    transporter = nodemailer.createTransport(process.env.SMTP_URL, {
+      connectionTimeout: 20000,
+      greetingTimeout: 20000,
+      socketTimeout: 60000
+    });
   } else {
     const port = Number(process.env.SMTP_PORT || 587);
     transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
       port,
       secure: process.env.SMTP_SECURE === 'true' || port === 465,
+      connectionTimeout: 20000,
+      greetingTimeout: 20000,
+      socketTimeout: 60000,
       auth: process.env.SMTP_USER
         ? {
             user: process.env.SMTP_USER,
@@ -34,7 +41,7 @@ async function sendPasswordResetEmail(email, resetUrl) {
     throw new Error('SMTP is not configured');
   }
 
-  await getTransporter().sendMail({
+  return getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Reset your Smart School Connect password',
@@ -66,7 +73,7 @@ async function sendTemporaryPasswordEmail(email, temporaryPassword, expiresAt) {
     ? `This temporary password expires on ${expiresAt.toUTCString()}.`
     : 'This temporary password expires soon.';
 
-  await getTransporter().sendMail({
+  return getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Your temporary Smart School Connect password',

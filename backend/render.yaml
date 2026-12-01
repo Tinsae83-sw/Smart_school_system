@@ -4,7 +4,7 @@ services:
     env: node
     plan: free
     buildCommand: npm install && npx prisma generate
-    startCommand: npm start
+    startCommand: npm run db:transport && npm run seed && node src/server.js
     envVars:
       - key: NODE_ENV
         value: production

@@ -429,6 +429,7 @@ export default function StaffManagementPage() {
               role: "",
               employee_id: "",
               email: "",
+              password: "",
               phone_number: "",
               department: "",
               qualification: "",

@@ -93,8 +93,39 @@ async function sendTemporaryPasswordEmail(email, temporaryPassword, expiresAt) {
   });
 }
 
+async function sendCredentialsEmail(email, fullName, password, role) {
+  if (!isEmailConfigured()) {
+    throw new Error('SMTP is not configured');
+  }
+
+  const loginUrl = new URL('/login', getFrontendBaseUrl()).toString();
+  const roleLabel = String(role || 'STAFF').replace(/_/g, ' ');
+
+  return getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
+    to: email,
+    subject: 'Your Smart School Connect account credentials',
+    text: `Hello ${fullName},\n\nAn account has been created for you on Smart School Connect.\n\nRole: ${roleLabel}\nEmail: ${email}\nTemporary password: ${password}\n\nSign in at ${loginUrl}\n\nIf you did not expect this account, please contact your school administrator.`,
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#16233E;line-height:1.6">
+        <h2>Your account credentials</h2>
+        <p>Hello ${fullName},</p>
+        <p>An account has been created for you on Smart School Connect.</p>
+        <table style="border-collapse:collapse;margin:16px 0">
+          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Role</td><td><strong>${roleLabel}</strong></td></tr>
+          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Email</td><td><strong>${email}</strong></td></tr>
+          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Temporary password</td><td><strong style="font-size:16px;letter-spacing:1px">${password}</strong></td></tr>
+        </table>
+        <p><a href="${loginUrl}" style="display:inline-block;background:#F4B942;color:#16233E;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Sign in</a></p>
+        <p>If you did not expect this account, please contact your school administrator.</p>
+      </div>
+    `
+  });
+}
+
 module.exports = {
   isEmailConfigured,
   sendPasswordResetEmail,
-  sendTemporaryPasswordEmail
+  sendTemporaryPasswordEmail,
+  sendCredentialsEmail
 };

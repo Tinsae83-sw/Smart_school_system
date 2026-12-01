@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { sendCredentialsEmail, isEmailConfigured } = require('../config/mailer');
 
 /**
  * PRINCIPAL CONTROLLER
@@ -345,6 +346,11 @@ async function registerSeniorStaff(req, res) {
           });
         }
       }
+    }
+
+    if (isEmailConfigured()) {
+      sendCredentialsEmail(user.email, user.full_name, defaultPassword, role)
+        .catch(err => console.error('Failed to send staff credentials email:', err));
     }
 
     return res.status(201).json({
@@ -855,24 +861,39 @@ async function createTeacher(req, res) {
       hire_date
     } = req.body;
 
+    if (!full_name || !email || !employee_id) {
+      return res.status(400).json({ error: 'full_name, email, and employee_id are required.' });
+    }
+    if (String(employee_id).trim().length > 20) {
+      return res.status(400).json({ error: 'Employee ID must be 20 characters or fewer.' });
+    }
+
     // Check if email exists
     const existingUser = await prisma.user.findUnique({
-      where: { email: email.toLowerCase() }
+      where: { email: String(email).toLowerCase().trim() }
     });
 
     if (existingUser) {
       return res.status(409).json({ error: 'Email already registered' });
     }
 
-    // Hash password
+    const existingTeacher = await prisma.teacher.findUnique({
+      where: { employee_id: String(employee_id).trim() }
+    });
+    if (existingTeacher) {
+      return res.status(409).json({ error: 'Employee ID already in use' });
+    }
+
+    // Hash password (use default if not provided)
     const bcrypt = require('bcrypt');
-    const password_hash = await bcrypt.hash(password, 10);
+    const defaultPassword = password || 'ChangeMe123!';
+    const password_hash = await bcrypt.hash(defaultPassword, 10);
 
     // Create user
     const user = await prisma.user.create({
       data: {
-        full_name: full_name.trim(),
-        email: email.toLowerCase().trim(),
+        full_name: String(full_name).trim(),
+        email: String(email).toLowerCase().trim(),
         phone_number: phone_number || null,
         password_hash,
         role: 'TEACHER',
@@ -884,13 +905,18 @@ async function createTeacher(req, res) {
     const teacher = await prisma.teacher.create({
       data: {
         user_id: user.user_id,
-        employee_id: employee_id.trim(),
+        employee_id: String(employee_id).trim(),
         department: department || null,
         degree_level: qualification || null,
         experience_years: years_of_experience || 0,
         hire_date: hire_date ? new Date(hire_date) : null
       }
     });
+
+    if (isEmailConfigured()) {
+      sendCredentialsEmail(user.email, user.full_name, defaultPassword, 'TEACHER')
+        .catch(err => console.error('Failed to send teacher credentials email:', err));
+    }
 
     return res.status(201).json({
       message: 'Teacher created successfully',
@@ -900,7 +926,13 @@ async function createTeacher(req, res) {
     });
   } catch (error) {
     console.error('Create teacher error:', error);
-    return res.status(500).json({ error: 'Internal server error' });
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'Email or employee ID already exists' });
+    }
+    return res.status(500).json({
+      error: 'Internal server error',
+      ...(process.env.NODE_ENV !== 'production' && { details: error.message })
+    });
   }
 }
 

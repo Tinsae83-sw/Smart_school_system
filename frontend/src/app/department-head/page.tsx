@@ -3,6 +3,7 @@
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
+import { getToken } from "@/lib/auth";
 
 type DashboardMetrics = {
   total_teachers: number;
@@ -44,10 +45,12 @@ export default function DepartmentHeadDashboardPage() {
   async function fetchAll() {
     setLoading(true);
     try {
+      const token = getToken("DEPARTMENT_HEAD");
+      const headers = { Authorization: `Bearer ${token}` };
       const [dashboardRes, teachersRes, lessonPlansRes] = await Promise.all([
-        fetch(`${API_BASE}/dashboard`),
-        fetch(`${API_BASE}/teachers`),
-        fetch(`${API_BASE}/lesson-plans`),
+        fetch(`${API_BASE}/dashboard`, { headers }),
+        fetch(`${API_BASE}/teachers`, { headers }),
+        fetch(`${API_BASE}/lesson-plans`, { headers }),
       ]);
 
       if (!dashboardRes.ok || !teachersRes.ok || !lessonPlansRes.ok) {

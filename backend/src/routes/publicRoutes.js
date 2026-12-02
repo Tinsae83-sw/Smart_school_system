@@ -26,6 +26,10 @@ router.get('/contact-info', publicController.getContactInfo);
 // GET /api/public/classes
 router.get('/classes', publicController.getPublicClasses);
 
+// Get Department names (public endpoint for teacher registration form)
+// GET /api/public/departments
+router.get('/departments', publicController.getPublicDepartments);
+
 // Self-service registration for students and parents
 // POST /api/public/register
 router.post('/register', publicController.registerPublicUser);

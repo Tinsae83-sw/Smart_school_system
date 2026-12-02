@@ -571,7 +571,7 @@ async function terminateSeniorStaff(req, res) {
     await prisma.auditLog.create({
       data: {
         user_id: user_id,
-        action: 'TERMINATE_SENIOR_STAFF',
+        action: req.query.permanent === 'true' ? 'DELETE_SENIOR_STAFF' : 'TERMINATE_SENIOR_STAFF',
         details: {
           target_user_id: parseInt(id),
           reason,
@@ -579,6 +579,24 @@ async function terminateSeniorStaff(req, res) {
         }
       }
     });
+
+    if (req.query.permanent === 'true') {
+      try {
+        await prisma.user.delete({ where: { user_id: parseInt(id) } });
+      } catch (deleteError) {
+        if (deleteError.code === 'P2003' || deleteError.code === 'P2014') {
+          return res.status(409).json({
+            error: 'Cannot permanently delete this staff member because they are still referenced by other records (e.g. classes, departments). Reassign those records first or deactivate instead.'
+          });
+        }
+        throw deleteError;
+      }
+
+      return res.json({
+        message: 'Senior staff member deleted permanently',
+        user_id: parseInt(id)
+      });
+    }
 
     // Deactivate user
     await prisma.user.update({
@@ -1009,6 +1027,24 @@ async function deleteTeacher(req, res) {
 
     if (user.role !== 'TEACHER') {
       return res.status(403).json({ error: 'Can only delete teachers' });
+    }
+
+    if (req.query.permanent === 'true') {
+      try {
+        await prisma.user.delete({ where: { user_id: parseInt(id) } });
+      } catch (deleteError) {
+        if (deleteError.code === 'P2003' || deleteError.code === 'P2014') {
+          return res.status(409).json({
+            error: 'Cannot permanently delete this teacher because they are still referenced by other records (e.g. classes, subjects). Reassign those records first or deactivate instead.'
+          });
+        }
+        throw deleteError;
+      }
+
+      return res.json({
+        message: 'Teacher deleted permanently',
+        user_id: parseInt(id)
+      });
     }
 
     // Deactivate user instead of deleting

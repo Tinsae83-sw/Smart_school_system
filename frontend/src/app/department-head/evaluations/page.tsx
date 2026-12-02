@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
+import { toast } from "@/components/Toast";
 
 type Evaluation = {
   evaluation_id: number;
@@ -46,7 +47,8 @@ export default function EvaluationsPage() {
     student_id: "",
     evaluation_form_id: "",
     message: "",
-    form_type: "comprehensive" // "comprehensive" or "simplified"
+    form_type: "comprehensive", // "comprehensive" or "simplified"
+    send_to_all: false
   });
   const [directEvalData, setDirectEvalData] = useState({
     teacher_id: "",
@@ -112,7 +114,7 @@ export default function EvaluationsPage() {
       });
       if (res.ok) {
         const result = await res.json();
-        alert(`Evaluation submitted successfully!\nTeacher: ${result.evaluation.teacher_name}\nOverall Score: ${result.evaluation.overall_score}%`);
+        toast.success(`Evaluation submitted! Overall score: ${result.evaluation.overall_score}%`);
         // Reset form
         setDirectEvalData({
           teacher_id: "",
@@ -144,15 +146,32 @@ export default function EvaluationsPage() {
         });
       } else {
         const error = await res.json();
-        alert(`Failed to submit evaluation: ${error.error}`);
+        toast.error(`Failed to submit evaluation: ${error.error}`);
       }
     } catch (error) {
       console.error("Error submitting evaluation:", error);
-      alert("Failed to submit evaluation");
+      toast.error("Failed to submit evaluation");
     }
   }
   const [teachers, setTeachers] = useState<any[]>([]);
   const [students, setStudents] = useState<any[]>([]);
+  const [showFormModal, setShowFormModal] = useState(false);
+  const [creatingForm, setCreatingForm] = useState(false);
+  const [formTitle, setFormTitle] = useState("");
+  const [formDescription, setFormDescription] = useState("");
+  const [sectionsText, setSectionsText] = useState("");
+  const [useDefaultRating, setUseDefaultRating] = useState(true);
+  const [ratingScale, setRatingScale] = useState<{ value: string; description: string }[]>([
+    { value: "5", description: "Excellent" },
+    { value: "4", description: "Very Good" },
+    { value: "3", description: "Good" },
+    { value: "2", description: "Fair" },
+    { value: "1", description: "Poor" }
+  ]);
+  const [sources, setSources] = useState<{ source: string; weight: string }[]>([]);
+  const [additionalFields, setAdditionalFields] = useState("");
+  const [deletingFormId, setDeletingFormId] = useState<number | null>(null);
+  const [formToDelete, setFormToDelete] = useState<EvaluationForm | null>(null);
 
   async function fetchData() {
     setLoading(true);
@@ -188,6 +207,18 @@ export default function EvaluationsPage() {
 
   async function handleSendToStudent(e: React.FormEvent) {
     e.preventDefault();
+    if (!sendData.teacher_id) {
+      toast.error("Please select a teacher");
+      return;
+    }
+    if (!sendData.send_to_all && !sendData.student_id) {
+      toast.error("Please select a student or choose 'All Students'");
+      return;
+    }
+    if (sendData.form_type === "comprehensive" && !sendData.evaluation_form_id) {
+      toast.error("Please select an evaluation form");
+      return;
+    }
     try {
       const token = localStorage.getItem("dept_head_token");
       const res = await fetch(`${API_BASE}/evaluations/send-to-student`, {
@@ -196,17 +227,183 @@ export default function EvaluationsPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`
         },
-        body: JSON.stringify(sendData)
+        body: JSON.stringify({
+          ...sendData,
+          student_id: sendData.send_to_all ? "all" : sendData.student_id
+        })
       });
+      const result = await res.json();
       if (res.ok) {
-        const result = await res.json();
-        alert(`Evaluation link sent successfully!\nLink: ${result.evaluation_link}`);
+        if (sendData.send_to_all) {
+          toast.success(`Evaluation sent to ${result.sent_count || "all"} students!`);
+        } else {
+          toast.success(`Evaluation link sent! ${result.evaluation_link}`);
+        }
         setShowSendModal(false);
-        setSendData({ teacher_id: "", student_id: "", evaluation_form_id: "", message: "", form_type: "comprehensive" });
+        setSendData({ teacher_id: "", student_id: "", evaluation_form_id: "", message: "", form_type: "comprehensive", send_to_all: false });
+      } else {
+        toast.error(result.error || "Failed to send evaluation");
       }
     } catch (error) {
       console.error("Error sending evaluation:", error);
-      alert("Failed to send evaluation");
+      toast.error("Failed to send evaluation");
+    }
+  }
+
+  const DEFAULT_RATING_SCALE = [
+    { value: "5", description: "Excellent" },
+    { value: "4", description: "Very Good" },
+    { value: "3", description: "Good" },
+    { value: "2", description: "Fair" },
+    { value: "1", description: "Poor" }
+  ];
+
+  function resetFormBuilder() {
+    setFormTitle("");
+    setFormDescription("");
+    setSectionsText("");
+    setUseDefaultRating(true);
+    setRatingScale(DEFAULT_RATING_SCALE.map(r => ({ ...r })));
+    setSources([]);
+    setAdditionalFields("");
+  }
+
+  function closeFormModal() {
+    setShowFormModal(false);
+    resetFormBuilder();
+  }
+
+  function parseSectionsText(text: string) {
+    const sections: { name: string; weight: number; criteria: { id: string; name: string }[] }[] = [];
+    let current: { name: string; weight: number; criteria: { id: string; name: string }[] } | null = null;
+
+    const addCriteriaLine = (line: string) => {
+      if (!current) {
+        current = { name: "General", weight: 100, criteria: [] };
+        sections.push(current);
+      }
+      line.split(/[,;•]+/).map(c => c.trim()).filter(Boolean).forEach((name, j) => {
+        current!.criteria.push({
+          id: name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || `criterion_${current!.criteria.length + 1}`,
+          name
+        });
+      });
+    };
+
+    for (const rawLine of text.split("\n")) {
+      const line = rawLine.trim();
+      if (!line) continue;
+
+      // Section header: "# Name", "## Name", or "Name:" (optionally "Name (60%)")
+      const headerMatch = line.match(/^#{1,3}\s*(.+)$/) || line.match(/^(.+?)\s*[:：]\s*$/);
+      if (headerMatch) {
+        const headerText = headerMatch[1].trim();
+        const weightMatch = headerText.match(/^(.*?)\s*\((\d{1,3})%\)\s*$/);
+        current = {
+          name: weightMatch ? weightMatch[1].trim() : headerText,
+          weight: weightMatch ? parseInt(weightMatch[2]) : 0,
+          criteria: []
+        };
+        sections.push(current);
+        continue;
+      }
+
+      addCriteriaLine(line);
+    }
+
+    return sections;
+  }
+
+  function updateRating(index: number, field: "value" | "description", value: string) {
+    setRatingScale(prev => prev.map((r, i) => i === index ? { ...r, [field]: value } : r));
+  }
+
+  function updateSource(index: number, field: "source" | "weight", value: string) {
+    setSources(prev => prev.map((s, i) => i === index ? { ...s, [field]: value } : s));
+  }
+
+  async function handleCreateForm(e: React.FormEvent) {
+    e.preventDefault();
+    if (!formTitle.trim()) {
+      toast.error("Please enter a form title");
+      return;
+    }
+
+    const sections = parseSectionsText(sectionsText)
+      .map(s => ({ ...s, criteria: s.criteria.filter((c, i, arr) => arr.findIndex(x => x.id === c.id) === i) }))
+      .filter(s => s.criteria.length > 0);
+
+    if (sections.length === 0) {
+      toast.error("Add at least one section with criteria in the text box");
+      return;
+    }
+
+    const criteria = {
+      sections,
+      ratingScale: (useDefaultRating ? DEFAULT_RATING_SCALE : ratingScale)
+        .filter(r => r.value.trim() && r.description.trim())
+        .map(r => ({ value: parseInt(r.value) || 0, description: r.description.trim() })),
+      evaluationSources: sources
+        .filter(s => s.source.trim())
+        .map(s => ({ source: s.source.trim(), weight: parseInt(s.weight) || 0 })),
+      additionalFields: additionalFields
+        .split("\n")
+        .map(f => f.trim())
+        .filter(Boolean)
+    };
+
+    setCreatingForm(true);
+    try {
+      const token = localStorage.getItem("dept_head_token");
+      const res = await fetch(`${API_BASE}/evaluations/forms`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          title: formTitle.trim(),
+          description: formDescription.trim() || undefined,
+          criteria
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success("Evaluation form created");
+        closeFormModal();
+        fetchData();
+      } else {
+        toast.error(data.error || "Failed to create form");
+      }
+    } catch (error) {
+      console.error("Error creating evaluation form:", error);
+      toast.error("Failed to create form");
+    } finally {
+      setCreatingForm(false);
+    }
+  }
+
+  async function handleDeleteForm(formId: number) {
+    setDeletingFormId(formId);
+    try {
+      const token = localStorage.getItem("dept_head_token");
+      const res = await fetch(`${API_BASE}/evaluations/forms/${formId}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (res.ok) {
+        toast.success("Evaluation form deleted");
+        setForms(prev => prev.filter(f => f.form_id !== formId));
+        setFormToDelete(null);
+      } else {
+        const error = await res.json();
+        toast.error(error.error || "Failed to delete form");
+      }
+    } catch (error) {
+      console.error("Error deleting form:", error);
+      toast.error("Failed to delete form");
+    } finally {
+      setDeletingFormId(null);
     }
   }
 
@@ -220,6 +417,15 @@ export default function EvaluationsPage() {
             <p className="mt-2 text-slate-600">Manage teacher evaluations, create forms, and collect student feedback</p>
           </div>
           <div className="flex gap-3">
+            <button
+              onClick={() => { resetFormBuilder(); setShowFormModal(true); }}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition shadow-sm"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Create Form
+            </button>
             <button
               onClick={() => setShowSendModal(true)}
               className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:from-orange-700 hover:to-orange-600 transition shadow-md"
@@ -594,10 +800,30 @@ export default function EvaluationsPage() {
               </svg>
             </div>
             <h3 className="text-lg font-semibold text-slate-900">No evaluation forms found</h3>
-            <p className="mt-2 text-slate-600">Create a default form to get started</p>
+            <p className="mt-2 text-slate-600 mb-4">Create a form to start collecting evaluations</p>
+            <button
+              onClick={() => { resetFormBuilder(); setShowFormModal(true); }}
+              className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Create Form
+            </button>
           </div>
         ) : (
           <div className="space-y-6">
+            <div className="flex justify-end">
+              <button
+                onClick={() => { resetFormBuilder(); setShowFormModal(true); }}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                New Form
+              </button>
+            </div>
             {forms.map((form) => (
               <div key={form.form_id} className="rounded-2xl bg-white shadow-sm border border-slate-200 overflow-hidden">
                 <div className="flex items-start justify-between p-6 border-b border-slate-200">
@@ -619,6 +845,23 @@ export default function EvaluationsPage() {
                       Created {new Date(form.created_at).toLocaleDateString()}
                     </p>
                   </div>
+                  <button
+                    onClick={() => setFormToDelete(form)}
+                    disabled={deletingFormId === form.form_id}
+                    className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition disabled:opacity-50"
+                    title="Delete form"
+                  >
+                    {deletingFormId === form.form_id ? (
+                      <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                      </svg>
+                    ) : (
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                      </svg>
+                    )}
+                  </button>
                 </div>
                 
                 {form.criteria?.sections && (
@@ -745,32 +988,72 @@ export default function EvaluationsPage() {
                 </div>
               </div>
 
-              <h2 className="text-xl font-semibold text-blue-900 border-b border-slate-200 pb-2">Student Information</h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-2">Select Student</label>
-                  <select
-                    value={sendData.student_id}
-                    onChange={(e) => setSendData(prev => ({ ...prev, student_id: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                    required
-                  >
-                    <option value="">Select a student</option>
-                    {students.map(s => (
-                      <option key={s.student_id} value={s.student_id}>{s.full_name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-slate-700 mb-2">Student Number</label>
-                  <input
-                    type="text"
-                    value={sendData.student_id ? students.find(s => s.student_id === parseInt(sendData.student_id))?.student_number || '' : ''}
-                    readOnly
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50 text-slate-600"
-                  />
-                </div>
+              <h2 className="text-xl font-semibold text-blue-900 border-b border-slate-200 pb-2">Recipients</h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setSendData(prev => ({ ...prev, send_to_all: false }))}
+                  className={`rounded-xl border-2 p-4 text-left transition ${
+                    !sendData.send_to_all
+                      ? "border-orange-500 bg-orange-50"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <p className="text-sm font-bold text-slate-900">Single Student</p>
+                  <p className="text-xs text-slate-500 mt-1">Send to one student only</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSendData(prev => ({ ...prev, send_to_all: true }))}
+                  className={`rounded-xl border-2 p-4 text-left transition ${
+                    sendData.send_to_all
+                      ? "border-orange-500 bg-orange-50"
+                      : "border-slate-200 bg-white hover:border-slate-300"
+                  }`}
+                >
+                  <p className="text-sm font-bold text-slate-900">All Students</p>
+                  <p className="text-xs text-slate-500 mt-1">Send to every student at once ({students.length} students)</p>
+                </button>
               </div>
+
+              {!sendData.send_to_all ? (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">Select Student</label>
+                    <select
+                      value={sendData.student_id}
+                      onChange={(e) => setSendData(prev => ({ ...prev, student_id: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                      required
+                    >
+                      <option value="">Select a student</option>
+                      {students.map(s => (
+                        <option key={s.student_id} value={s.student_id}>{s.full_name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-bold text-slate-700 mb-2">Student Number</label>
+                    <input
+                      type="text"
+                      value={sendData.student_id ? students.find(s => s.student_id === parseInt(sendData.student_id))?.student_number || '' : ''}
+                      readOnly
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50 text-slate-600"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
+                  <div className="flex items-center gap-3">
+                    <svg className="w-5 h-5 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                    </svg>
+                    <p className="text-sm text-orange-800">
+                      Each of the <strong>{students.length}</strong> students will receive their own one-time evaluation link and a notification.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <h2 className="text-xl font-semibold text-blue-900 border-b border-slate-200 pb-2">Evaluation Form</h2>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -830,6 +1113,262 @@ export default function EvaluationsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create Evaluation Form Modal */}
+      {showFormModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 sticky top-0 bg-white z-10">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Create Evaluation Form</h2>
+                <p className="text-sm text-slate-500">Build a custom form for collecting evaluations</p>
+              </div>
+              <button
+                onClick={closeFormModal}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <form onSubmit={handleCreateForm} className="p-6 space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-2">Form Title *</label>
+                  <input
+                    type="text"
+                    value={formTitle}
+                    onChange={(e) => setFormTitle(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                    placeholder="e.g. End of Term Teacher Evaluation"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-bold text-slate-700 mb-2">Description</label>
+                  <input
+                    type="text"
+                    value={formDescription}
+                    onChange={(e) => setFormDescription(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                    placeholder="Optional description"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-2">Sections &amp; Criteria</label>
+                <textarea
+                  value={sectionsText}
+                  onChange={(e) => setSectionsText(e.target.value)}
+                  rows={10}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 resize-y font-mono"
+                  placeholder={"# Teaching Effectiveness (60%)\nLesson planning\nClassroom management\nStudent engagement\n\n# Professionalism (40%)\nPunctuality\nCommunication skills\nTeamwork\n\n# General\nParent communication\nSchool activity participation"}
+                />
+                <p className="mt-1.5 text-xs text-slate-400">
+                  Start a section with <code className="rounded bg-slate-100 px-1">#</code> or end the line with <code className="rounded bg-slate-100 px-1">:</code>. Add weight like <code className="rounded bg-slate-100 px-1">(60%)</code>. Each following line is a criterion (commas also work).
+                </p>
+              </div>
+
+              <div>
+                <label className="flex items-center gap-2 cursor-pointer mb-3">
+                  <input
+                    type="checkbox"
+                    checked={useDefaultRating}
+                    onChange={(e) => setUseDefaultRating(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+                  />
+                  <span className="text-sm font-bold text-slate-700">Use default rating scale (5 – 1)</span>
+                </label>
+                {useDefaultRating ? (
+                  <div className="flex gap-2">
+                    {DEFAULT_RATING_SCALE.map(r => (
+                      <div key={r.value} className="flex-1 rounded-lg bg-slate-50 border border-slate-200 p-2 text-center">
+                        <div className="text-sm font-bold text-orange-600">{r.value}</div>
+                        <div className="text-[11px] text-slate-500 leading-tight">{r.description}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between mb-3">
+                      <h3 className="text-sm font-bold text-slate-900">Custom Rating Scale</h3>
+                      <button
+                        type="button"
+                        onClick={() => setRatingScale(prev => [...prev, { value: "", description: "" }])}
+                        className="text-xs font-semibold text-orange-600 hover:text-orange-700"
+                      >
+                        + Add Rating
+                      </button>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {ratingScale.map((rating, index) => (
+                        <div key={index} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2">
+                          <input
+                            type="number"
+                            value={rating.value}
+                            onChange={(e) => updateRating(index, "value", e.target.value)}
+                            className="w-16 rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-orange-500 focus:outline-none"
+                            min={1}
+                            max={10}
+                          />
+                          <input
+                            type="text"
+                            value={rating.description}
+                            onChange={(e) => updateRating(index, "description", e.target.value)}
+                            className="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-orange-500 focus:outline-none"
+                            placeholder="Description"
+                          />
+                          {ratingScale.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setRatingScale(prev => prev.filter((_, i) => i !== index))}
+                              className="rounded p-1 text-slate-400 hover:text-rose-600 transition"
+                            >
+                              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-slate-900">Evaluation Sources <span className="font-normal text-slate-400">(optional)</span></h3>
+                  <button
+                    type="button"
+                    onClick={() => setSources(prev => [...prev, { source: "", weight: "" }])}
+                    className="text-xs font-semibold text-orange-600 hover:text-orange-700"
+                  >
+                    + Add Source
+                  </button>
+                </div>
+                {sources.length === 0 ? (
+                  <p className="text-xs text-slate-400">No sources added (e.g. Students, Peers, Self)</p>
+                ) : (
+                  <div className="space-y-2">
+                    {sources.map((s, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={s.source}
+                          onChange={(e) => updateSource(index, "source", e.target.value)}
+                          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
+                          placeholder="Source name"
+                        />
+                        <input
+                          type="number"
+                          value={s.weight}
+                          onChange={(e) => updateSource(index, "weight", e.target.value)}
+                          className="w-24 rounded-lg border border-slate-300 px-2 py-2 text-sm focus:border-orange-500 focus:outline-none"
+                          placeholder="Weight %"
+                          min={0}
+                          max={100}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setSources(prev => prev.filter((_, i) => i !== index))}
+                          className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
+                        >
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-slate-700 mb-2">Additional Fields <span className="font-normal text-slate-400">(optional, one per line)</span></label>
+                <textarea
+                  value={additionalFields}
+                  onChange={(e) => setAdditionalFields(e.target.value)}
+                  rows={2}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none resize-none"
+                  placeholder={"e.g.\nComments\nRecommendations"}
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={closeFormModal}
+                  className="flex-1 rounded-lg border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingForm}
+                  className="flex-1 rounded-lg bg-orange-600 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {creatingForm && (
+                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                  )}
+                  {creatingForm ? "Creating..." : "Create Form"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Form Confirmation Modal */}
+      {formToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50">
+                <svg className="w-6 h-6 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                </svg>
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Delete Form</h2>
+                <p className="text-xs text-slate-500">This action cannot be undone</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mb-6">
+              Are you sure you want to delete <span className="font-semibold text-slate-900">{formToDelete.title}</span>?
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setFormToDelete(null)}
+                disabled={deletingFormId !== null}
+                className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteForm(formToDelete.form_id)}
+                disabled={deletingFormId !== null}
+                className="flex-1 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {deletingFormId !== null && (
+                  <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                )}
+                {deletingFormId !== null ? "Deleting..." : "Delete"}
+              </button>
+            </div>
           </div>
         </div>
       )}

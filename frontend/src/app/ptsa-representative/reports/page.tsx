@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { ptsaFetch } from "@/lib/api";
+import { toast } from "@/components/Toast";
 
 type Report = {
   report_id: number;
@@ -36,8 +37,8 @@ export default function ReportsPage() {
     setLoading(true);
     try {
       const [reportsRes, activitiesRes] = await Promise.all([
-        fetch(`${API_BASE}/reports`),
-        fetch(`${API_BASE}/reports/ptsa-activities`),
+        ptsaFetch("/reports"),
+        ptsaFetch("/reports/ptsa-activities"),
       ]);
 
       if (reportsRes.ok) setReports(await reportsRes.json());
@@ -52,16 +53,16 @@ export default function ReportsPage() {
   async function generateSchoolReport() {
     setGeneratingReport(true);
     try {
-      const res = await fetch(`${API_BASE}/reports/school-performance`, {
+      const res = await ptsaFetch("/reports/school-performance", {
         method: "POST",
       });
       if (res.ok) {
-        alert("School performance report generated successfully!");
+        toast.success("School performance report generated successfully!");
         loadReportsData();
       }
     } catch (error) {
       console.error("Error generating report:", error);
-      alert("Failed to generate report. Please try again.");
+      toast.error("Failed to generate report. Please try again.");
     } finally {
       setGeneratingReport(false);
     }
@@ -70,16 +71,16 @@ export default function ReportsPage() {
   async function generatePTSAReport() {
     setGeneratingReport(true);
     try {
-      const res = await fetch(`${API_BASE}/reports/ptsa-activity`, {
+      const res = await ptsaFetch("/reports/ptsa-activity", {
         method: "POST",
       });
       if (res.ok) {
-        alert("PTSA activity report generated successfully!");
+        toast.success("PTSA activity report generated successfully!");
         loadReportsData();
       }
     } catch (error) {
       console.error("Error generating report:", error);
-      alert("Failed to generate report. Please try again.");
+      toast.error("Failed to generate report. Please try again.");
     } finally {
       setGeneratingReport(false);
     }
@@ -87,7 +88,7 @@ export default function ReportsPage() {
 
   async function downloadReport(reportId: number) {
     try {
-      const res = await fetch(`${API_BASE}/reports/${reportId}/download`);
+      const res = await ptsaFetch(`/reports/${reportId}/download`);
       if (res.ok) {
         const blob = await res.blob();
         const url = window.URL.createObjectURL(blob);
@@ -101,7 +102,7 @@ export default function ReportsPage() {
       }
     } catch (error) {
       console.error("Error downloading report:", error);
-      alert("Failed to download report. Please try again.");
+      toast.error("Failed to download report. Please try again.");
     }
   }
 

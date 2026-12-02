@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { ADMIN_API_BASE, vpAcademicApi } from "@/lib/api";
+import { vpAcademicApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
 
@@ -96,7 +96,7 @@ export default function AttendancePage() {
       if (activeTab === "students") {
         const [attendanceRes, classesRes, studentsRes] = await Promise.all([
           vpAcademicApi.get(`/academic/attendance?class_id=${selectedClass}&date=${selectedDate}`),
-          fetch(`${ADMIN_API_BASE}/classes`),
+          vpAcademicApi.get('/../admin/classes'),
           vpAcademicApi.get("/students"),
         ]);
 
@@ -114,7 +114,7 @@ export default function AttendancePage() {
         }
       } else if (activeTab === "classes") {
         const [classesRes, summaryRes] = await Promise.all([
-          fetch(`${ADMIN_API_BASE}/classes`),
+          vpAcademicApi.get('/../admin/classes'),
           vpAcademicApi.get(`/academic/attendance/summary?date=${selectedDate}`),
         ]);
 
@@ -160,7 +160,7 @@ export default function AttendancePage() {
         }
       } else if (activeTab === "teachers") {
         const [teachersRes, attendanceRes] = await Promise.all([
-          fetch(`${ADMIN_API}/admin/teachers`),
+          vpAcademicApi.get("/teachers"),
           vpAcademicApi.get(`/teachers/attendance?date=${selectedDate}`),
         ]);
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { ptsaFetch } from "@/lib/api";
 
 type DashboardMetrics = {
   total_students: number;
@@ -45,9 +45,9 @@ export default function PTSARepresentativeDashboardPage() {
     setLoading(true);
     try {
       const [dashboardRes, meetingsRes, feedbackRes] = await Promise.all([
-        fetch(`${API_BASE}/dashboard`),
-        fetch(`${API_BASE}/meetings`),
-        fetch(`${API_BASE}/feedback`),
+        ptsaFetch("/dashboard"),
+        ptsaFetch("/meetings"),
+        ptsaFetch("/feedback"),
       ]);
 
       if (!dashboardRes.ok || !meetingsRes.ok || !feedbackRes.ok) {

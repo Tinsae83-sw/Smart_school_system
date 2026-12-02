@@ -49,6 +49,7 @@ export default function StaffManagementPage() {
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deactivatingId, setDeactivatingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
@@ -182,6 +183,39 @@ export default function StaffManagementPage() {
       setStatusMessage({ type: "error", message: language === "am" ? "ሰራተኛውን ከስራ ማገድ አልተቻለም።" : "Failed to deactivate staff member." });
     } finally {
       setDeactivatingId(null);
+    }
+  }
+
+  async function handleDelete(staff: StaffMember) {
+    if (!confirm(language === "am"
+      ? `${staff.full_name}ን በቋሚነት መሰረዝ ይፈልጋሉ? ይህ እርምጃ መቀልበስ አይቻልም።`
+      : `Permanently delete ${staff.full_name}? This action cannot be undone.`)) return;
+
+    setDeletingId(staff.user_id);
+
+    const endpoint = activeTab === "senior" ? `/staff/senior/${staff.user_id}` : `/staff/teachers/${staff.user_id}`;
+
+    try {
+      const res = await fetch(`${PRINCIPAL_API_BASE}${endpoint}?permanent=true`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
+      });
+
+      if (res.ok) {
+        if (activeTab === "senior") {
+          setSeniorStaff(prev => prev.filter(s => s.user_id !== staff.user_id));
+        } else {
+          setTeachers(prev => prev.filter(s => s.user_id !== staff.user_id));
+        }
+        setStatusMessage({ type: "success", message: language === "am" ? "ሰራተኛው በቋሚነት ተሰርዟል።" : "Staff member deleted permanently." });
+      } else {
+        const errorData = await res.json().catch(() => null);
+        setStatusMessage({ type: "error", message: errorData?.error || (language === "am" ? "ሰራተኛውን መሰረዝ አልተቻለም።" : "Failed to delete staff member.") });
+      }
+    } catch (error) {
+      setStatusMessage({ type: "error", message: language === "am" ? "ሰራተኛውን መሰረዝ አልተቻለም።" : "Failed to delete staff member." });
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -496,6 +530,13 @@ export default function StaffManagementPage() {
                         className="text-sm text-rose-600 hover:text-rose-700 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {deactivatingId === staff.user_id ? t.deactivating : t.deactivate}
+                      </button>
+                      <button
+                        onClick={() => handleDelete(staff)}
+                        disabled={deletingId === staff.user_id}
+                        className="text-sm text-red-600 hover:text-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {deletingId === staff.user_id ? "..." : t.delete}
                       </button>
                     </div>
                   </td>

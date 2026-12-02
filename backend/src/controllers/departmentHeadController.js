@@ -719,13 +719,21 @@ async function getGradeDistribution(req, res) {
       select: { score: true, letter_grade: true }
     });
 
-    const distribution = {
-      A: grades.filter(g => g.letter_grade === 'A' || Number(g.score) >= 90).length,
-      B: grades.filter(g => g.letter_grade === 'B' || (Number(g.score) >= 80 && Number(g.score) < 90)).length,
-      C: grades.filter(g => g.letter_grade === 'C' || (Number(g.score) >= 70 && Number(g.score) < 80)).length,
-      D: grades.filter(g => g.letter_grade === 'D' || (Number(g.score) >= 60 && Number(g.score) < 70)).length,
-      F: grades.filter(g => g.letter_grade === 'F' || Number(g.score) < 60).length
+    const bucketFor = (g) => {
+      const letter = (g.letter_grade || '').trim().toUpperCase();
+      if (['A', 'B', 'C', 'D', 'F'].includes(letter)) return letter;
+      const score = Number(g.score);
+      if (score >= 90) return 'A';
+      if (score >= 80) return 'B';
+      if (score >= 70) return 'C';
+      if (score >= 60) return 'D';
+      return 'F';
     };
+
+    const distribution = { A: 0, B: 0, C: 0, D: 0, F: 0 };
+    grades.forEach(g => {
+      distribution[bucketFor(g)] += 1;
+    });
 
     const total = grades.length;
     const percentages = {};
@@ -760,13 +768,15 @@ async function getSubjectPerformance(req, res) {
       return res.status(404).json({ error: 'Department Head not found' });
     }
 
-    // Get current period grades (last 30 days)
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    // Current period = last 90 days, previous period = 90-180 days ago
+    const ninetyDaysAgo = new Date();
+    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
 
-    const currentGrades = await prisma.grade.findMany({
+    const oneHundredEightyDaysAgo = new Date();
+    oneHundredEightyDaysAgo.setDate(oneHundredEightyDaysAgo.getDate() - 180);
+
+    const grades = await prisma.grade.findMany({
       where: {
-        graded_at: { gte: thirtyDaysAgo },
         submission: {
           assignment: {
             class_subject: {
@@ -790,79 +800,37 @@ async function getSubjectPerformance(req, res) {
       }
     });
 
-    // Get previous period grades (30-60 days ago)
-    const sixtyDaysAgo = new Date();
-    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
+    const average = (scores) =>
+      scores.length > 0 ? scores.reduce((sum, s) => sum + s, 0) / scores.length : 0;
 
-    const previousGrades = await prisma.grade.findMany({
-      where: {
-        graded_at: {
-          gte: sixtyDaysAgo,
-          lt: thirtyDaysAgo
-        },
-        submission: {
-          assignment: {
-            class_subject: {
-              teacher: { department: deptHead.department }
-            }
-          }
-        }
-      },
-      include: {
-        submission: {
-          include: {
-            assignment: {
-              include: {
-                class_subject: {
-                  include: { subject: true }
-                }
-              }
-            }
-          }
-        }
-      }
-    });
-
-    // Group current grades by subject
-    const currentSubjectGrades = {};
-    currentGrades.forEach(g => {
+    // Group grades by subject and period
+    const subjectData = {};
+    grades.forEach(g => {
       const subjectName = g.submission.assignment.class_subject.subject.subject_name;
-      if (!currentSubjectGrades[subjectName]) {
-        currentSubjectGrades[subjectName] = [];
+      if (!subjectData[subjectName]) {
+        subjectData[subjectName] = { all: [], recent: [], previous: [] };
       }
-      currentSubjectGrades[subjectName].push(Number(g.score));
+      const score = Number(g.score);
+      const gradedAt = g.graded_at ? new Date(g.graded_at) : null;
+      subjectData[subjectName].all.push(score);
+      if (gradedAt && gradedAt >= ninetyDaysAgo) {
+        subjectData[subjectName].recent.push(score);
+      } else if (gradedAt && gradedAt >= oneHundredEightyDaysAgo) {
+        subjectData[subjectName].previous.push(score);
+      }
     });
 
-    // Group previous grades by subject
-    const previousSubjectGrades = {};
-    previousGrades.forEach(g => {
-      const subjectName = g.submission.assignment.class_subject.subject.subject_name;
-      if (!previousSubjectGrades[subjectName]) {
-        previousSubjectGrades[subjectName] = [];
-      }
-      previousSubjectGrades[subjectName].push(Number(g.score));
-    });
+    const performance = Object.keys(subjectData).map(subject => {
+      const data = subjectData[subject];
+      // Prefer the recent period; fall back to all-time when nothing is recent
+      const displayScores = data.recent.length > 0 ? data.recent : data.all;
+      const currentAvg = average(displayScores);
+      const previousAvg = average(data.previous);
 
-    // Calculate performance with trends
-    const performance = Object.keys(currentSubjectGrades).map(subject => {
-      const currentScores = currentSubjectGrades[subject];
-      const previousScores = previousSubjectGrades[subject] || [];
-      
-      const currentAvg = currentScores.length > 0 
-        ? currentScores.reduce((sum, s) => sum + s, 0) / currentScores.length 
-        : 0;
-      
-      const previousAvg = previousScores.length > 0 
-        ? previousScores.reduce((sum, s) => sum + s, 0) / previousScores.length 
-        : 0;
-      
-      // Calculate trend percentage
       let trend = "0%";
-      if (previousAvg > 0) {
+      if (data.recent.length > 0 && data.previous.length > 0 && previousAvg > 0) {
         const change = ((currentAvg - previousAvg) / previousAvg) * 100;
         trend = change >= 0 ? `+${Math.round(change)}%` : `${Math.round(change)}%`;
-      } else if (currentAvg > 0) {
-        trend = "+0%";
       }
 
       return {
@@ -936,7 +904,7 @@ async function getAttendanceTrends(req, res) {
         monthlyData[monthName] = { present: 0, total: 0 };
       }
       monthlyData[monthName].total++;
-      if (record.status === 'PRESENT') {
+      if (record.status === 'PRESENT' || record.status === 'LATE') {
         monthlyData[monthName].present++;
       }
     });
@@ -991,7 +959,9 @@ async function getResources(req, res) {
       description: r.description,
       quantity: r.quantity,
       status: r.status,
-      allocated: r.resource_allocations.length,
+      file_url: r.file_url,
+      file_name: r.file_name,
+      allocated: r.resource_allocations.filter(a => !a.returned_at).length,
       allocations: r.resource_allocations.map(a => ({
         teacher: a.teacher.user.full_name,
         quantity: a.quantity,
@@ -1014,6 +984,10 @@ async function addResource(req, res) {
     const user_id = await getDepartmentHeadId(req);
     const { name, type, description, quantity } = req.body;
 
+    if (!name || !type) {
+      return res.status(400).json({ error: 'Name and type are required' });
+    }
+
     const deptHead = await prisma.departmentHead.findUnique({
       where: { user_id }
     });
@@ -1027,8 +1001,10 @@ async function addResource(req, res) {
         name,
         type,
         description,
-        quantity: quantity || 1,
-        department: deptHead.department
+        quantity: parseInt(quantity) || 1,
+        department: deptHead.department,
+        file_url: req.file ? `/uploads/materials/${req.file.filename}` : null,
+        file_name: req.file ? req.file.originalname : null
       }
     });
 
@@ -1592,6 +1568,42 @@ async function createEvaluationForm(req, res) {
 }
 
 /**
+ * Delete Evaluation Form
+ * DELETE /api/department-head/evaluations/forms/:id
+ */
+async function deleteEvaluationForm(req, res) {
+  try {
+    const user_id = await getDepartmentHeadId(req);
+    const form_id = parseInt(req.params.id);
+
+    if (!form_id || isNaN(form_id)) {
+      return res.status(400).json({ error: 'Invalid form ID' });
+    }
+
+    const form = await prisma.peerEvaluationForm.findUnique({
+      where: { form_id }
+    });
+
+    if (!form) {
+      return res.status(404).json({ error: 'Form not found' });
+    }
+
+    if (form.created_by !== user_id) {
+      return res.status(403).json({ error: 'You can only delete forms you created' });
+    }
+
+    await prisma.peerEvaluationForm.delete({
+      where: { form_id }
+    });
+
+    res.json({ message: 'Evaluation form deleted' });
+  } catch (error) {
+    console.error('Error deleting evaluation form:', error);
+    res.status(500).json({ error: 'Failed to delete evaluation form' });
+  }
+}
+
+/**
  * Get Peer Evaluations
  * GET /api/department-head/evaluations
  */
@@ -1823,7 +1835,7 @@ async function submitEvaluationForm(req, res) {
 async function sendEvaluationToStudent(req, res) {
   try {
     const user_id = await getDepartmentHeadId(req);
-    const { teacher_id, student_id, evaluation_form_id, message, form_type } = req.body;
+    const { teacher_id, student_id, evaluation_form_id, message, form_type, send_to_all } = req.body;
 
     const deptHead = await prisma.departmentHead.findUnique({
       where: { user_id }
@@ -1843,14 +1855,27 @@ async function sendEvaluationToStudent(req, res) {
       return res.status(400).json({ error: 'Teacher not found in your department' });
     }
 
-    // Check student exists
-    const student = await prisma.student.findUnique({
-      where: { student_id: parseInt(student_id) },
-      include: { user: true }
-    });
+    const isBulk = send_to_all === true || send_to_all === 'true' || student_id === 'all' || student_id === 'ALL';
 
-    if (!student) {
-      return res.status(404).json({ error: 'Student not found' });
+    let students;
+    if (isBulk) {
+      students = await prisma.student.findMany({
+        include: { user: true }
+      });
+      if (students.length === 0) {
+        return res.status(404).json({ error: 'No students found' });
+      }
+    } else {
+      // Check student exists
+      const student = await prisma.student.findUnique({
+        where: { student_id: parseInt(student_id) },
+        include: { user: true }
+      });
+
+      if (!student) {
+        return res.status(404).json({ error: 'Student not found' });
+      }
+      students = [student];
     }
 
     let evaluationForm = null;
@@ -1869,55 +1894,68 @@ async function sendEvaluationToStudent(req, res) {
       formId = parseInt(evaluation_form_id);
     }
 
-    // Generate unique one-time token
+    // Generate unique one-time token per student
     const crypto = require('crypto');
-    const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 24); // Token expires in 24 hours
 
-    // Create evaluation link record
-    const evaluationLink = await prisma.evaluationLink.create({
-      data: {
-        token,
-        teacher_id: parseInt(teacher_id),
-        student_id: parseInt(student_id),
-        form_id: formId,
-        created_by: user_id,
-        expires_at: expiresAt,
-        used: false,
-        form_type: form_type || 'comprehensive'
-      }
-    });
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const results = [];
 
-    // Create notification for student with the link
-    const evaluationUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/student/evaluation/${token}`;
-    
-    const notification = await prisma.notification.create({
-      data: {
-        user_id: student.user_id,
-        title: 'Teacher Evaluation Request',
-        content: message || `Please complete the evaluation for ${teacher.user.full_name}.`,
-        type: 'EVALUATION',
-        is_read: false,
-        metadata: {
-          evaluation_url: evaluationUrl,
-          teacher_name: teacher.user.full_name,
-          expires_at: expiresAt
+    for (const student of students) {
+      const token = crypto.randomBytes(32).toString('hex');
+
+      // Create evaluation link record
+      await prisma.evaluationLink.create({
+        data: {
+          token,
+          teacher_id: parseInt(teacher_id),
+          student_id: student.student_id,
+          form_id: formId,
+          created_by: user_id,
+          expires_at: expiresAt,
+          used: false,
+          form_type: form_type || 'comprehensive'
         }
-      }
-    });
+      });
 
-    res.status(201).json({ 
-      message: 'Evaluation link sent to student successfully',
-      evaluation_link: evaluationUrl,
-      token,
-      expires_at: expiresAt,
-      notification,
-      student: {
+      const evaluationUrl = `${frontendUrl}/student/evaluation/${token}`;
+
+      // Create notification for student with the link
+      await prisma.notification.create({
+        data: {
+          user_id: student.user_id,
+          title: 'Teacher Evaluation Request',
+          content: message || `Please complete the evaluation for ${teacher.user.full_name}.`,
+          type: 'EVALUATION',
+          is_read: false,
+          metadata: {
+            evaluation_url: evaluationUrl,
+            teacher_name: teacher.user.full_name,
+            expires_at: expiresAt
+          }
+        }
+      });
+
+      results.push({
         student_id: student.student_id,
         name: student.user.full_name,
-        email: student.user.email
-      },
+        email: student.user.email,
+        evaluation_link: evaluationUrl,
+        token,
+        expires_at: expiresAt
+      });
+    }
+
+    res.status(201).json({
+      message: isBulk
+        ? `Evaluation sent to ${results.length} students successfully`
+        : 'Evaluation link sent to student successfully',
+      sent_count: results.length,
+      evaluation_link: results[0].evaluation_link,
+      token: results[0].token,
+      expires_at: expiresAt,
+      results,
       teacher: {
         teacher_id: teacher.teacher_id,
         name: teacher.user.full_name
@@ -2402,7 +2440,7 @@ async function getReportsOverview(req, res) {
 async function generateDepartmentReport(req, res) {
   try {
     const user_id = await getDepartmentHeadId(req);
-    const { format } = req.query; // json, csv
+    const { format, type = 'academic', term, grade_level } = req.query;
 
     const deptHead = await prisma.departmentHead.findUnique({
       where: { user_id }
@@ -2413,66 +2451,234 @@ async function generateDepartmentReport(req, res) {
     }
 
     const department = deptHead.department;
+    const reportType = ['academic', 'teacher', 'subject', 'attendance'].includes(type) ? type : 'academic';
+    const gradeLevel = grade_level && grade_level !== 'all' ? parseInt(grade_level) : null;
+    const termFilter = term && term !== 'current' ? term : null;
 
-    // Gather all department data
+    const classScope = gradeLevel ? { school_class: { grade_level: gradeLevel } } : {};
+
     const teachers = await prisma.teacher.findMany({
       where: { department },
-      include: { user: true }
+      include: {
+        user: { select: { full_name: true, email: true } },
+        class_subjects: {
+          where: classScope,
+          include: {
+            subject: { select: { subject_name: true } },
+            school_class: { select: { class_name: true, grade_level: true } }
+          }
+        },
+        lesson_plans: {
+          where: termFilter ? { term: termFilter } : {},
+          select: { status: true }
+        }
+      }
     });
 
-    const grades = await prisma.grade.findMany({
+    const teacherIds = teachers.map(t => t.teacher_id);
+    const classIds = [...new Set(teachers.flatMap(t => t.class_subjects.map(cs => cs.class_id)))];
+
+    const studentCount = classIds.length > 0
+      ? await prisma.student.count({ where: { current_class_id: { in: classIds } } })
+      : 0;
+
+    // Percentage score helper (score / assignment max_score)
+    const pctOf = (score, maxScore) => {
+      const s = Number(score);
+      const m = Number(maxScore) || 100;
+      return m > 0 ? Math.round((s / m) * 1000) / 10 : 0;
+    };
+
+    const gradeRows = await prisma.grade.findMany({
       where: {
         submission: {
           assignment: {
             class_subject: {
-              teacher: { department }
+              teacher_id: { in: teacherIds },
+              ...(gradeLevel ? { school_class: { grade_level: gradeLevel } } : {})
+            }
+          }
+        }
+      },
+      include: {
+        submission: {
+          include: {
+            assignment: {
+              include: {
+                class_subject: {
+                  include: {
+                    subject: { select: { subject_name: true } },
+                    school_class: { select: { class_name: true, grade_level: true } }
+                  }
+                }
+              }
             }
           }
         }
       }
     });
 
-    const attendance = await prisma.attendanceRecord.findMany({
+    const attendanceRows = await prisma.attendanceRecord.findMany({
       where: {
-        school_class: {
-          class_subjects: {
-            some: {
-              teacher: { department }
-            }
-          }
-        }
+        recorded_by: { in: teacherIds },
+        ...(gradeLevel ? { school_class: { grade_level: gradeLevel } } : {})
+      },
+      select: {
+        status: true,
+        date: true,
+        school_class: { select: { class_name: true } }
       }
+    });
+
+    // ---- Shared aggregates ----
+    const gradePcts = gradeRows.map(g => pctOf(g.score, g.submission.assignment.max_score));
+    const averageScore = gradePcts.length > 0
+      ? Math.round((gradePcts.reduce((a, b) => a + b, 0) / gradePcts.length) * 10) / 10
+      : 0;
+
+    const letterOf = (pct) => pct >= 90 ? 'A' : pct >= 80 ? 'B' : pct >= 70 ? 'C' : pct >= 60 ? 'D' : 'F';
+    const distribution = { A: 0, B: 0, C: 0, D: 0, F: 0 };
+    gradePcts.forEach(p => { distribution[letterOf(p)] += 1; });
+
+    const subjectMap = {};
+    gradeRows.forEach((g, i) => {
+      const name = g.submission.assignment.class_subject.subject.subject_name;
+      if (!subjectMap[name]) subjectMap[name] = { subject: name, graded: 0, totalPct: 0, teachers: new Set(), classes: new Set() };
+      subjectMap[name].graded += 1;
+      subjectMap[name].totalPct += gradePcts[i];
+      subjectMap[name].classes.add(g.submission.assignment.class_subject.school_class.class_name);
+    });
+    teachers.forEach(t => {
+      t.class_subjects.forEach(cs => {
+        const name = cs.subject.subject_name;
+        if (!subjectMap[name]) subjectMap[name] = { subject: name, graded: 0, totalPct: 0, teachers: new Set(), classes: new Set() };
+        subjectMap[name].teachers.add(t.user.full_name);
+        subjectMap[name].classes.add(cs.school_class.class_name);
+      });
+    });
+    const subjectPerformance = Object.values(subjectMap).map(s => ({
+      subject: s.subject,
+      teachers: [...s.teachers],
+      classes: s.classes.size,
+      graded_items: s.graded,
+      average_pct: s.graded > 0 ? Math.round((s.totalPct / s.graded) * 10) / 10 : null
+    })).sort((a, b) => a.subject.localeCompare(b.subject));
+
+    const present = attendanceRows.filter(a => a.status === 'PRESENT').length;
+    const absent = attendanceRows.filter(a => a.status === 'ABSENT').length;
+    const late = attendanceRows.filter(a => a.status === 'LATE').length;
+    const attendanceRate = attendanceRows.length > 0
+      ? Math.round(((present + late * 0.5) / attendanceRows.length) * 1000) / 10
+      : 0;
+
+    const byClassMap = {};
+    attendanceRows.forEach(a => {
+      const name = a.school_class.class_name;
+      if (!byClassMap[name]) byClassMap[name] = { class_name: name, total: 0, present: 0 };
+      byClassMap[name].total += 1;
+      if (a.status === 'PRESENT') byClassMap[name].present += 1;
+    });
+    const attendanceByClass = Object.values(byClassMap).map(c => ({
+      class_name: c.class_name,
+      total_records: c.total,
+      present: c.present,
+      rate_pct: c.total > 0 ? Math.round((c.present / c.total) * 1000) / 10 : 0
+    })).sort((a, b) => b.rate_pct - a.rate_pct);
+
+    const teacherSummaries = teachers.map(t => {
+      const lp = t.lesson_plans;
+      const teacherGradePcts = gradeRows
+        .filter(g => g.submission.assignment.class_subject.teacher_id === t.teacher_id)
+        .map((g, i) => pctOf(g.score, g.submission.assignment.max_score));
+      return {
+        name: t.user.full_name,
+        email: t.user.email,
+        subjects: [...new Set(t.class_subjects.map(cs => cs.subject.subject_name))],
+        classes: [...new Set(t.class_subjects.map(cs => cs.school_class.class_name))],
+        lesson_plans: {
+          total: lp.length,
+          approved: lp.filter(l => l.status === 'APPROVED').length,
+          pending: lp.filter(l => l.status === 'PENDING').length,
+          rejected: lp.filter(l => l.status === 'REJECTED').length
+        },
+        average_score_pct: teacherGradePcts.length > 0
+          ? Math.round((teacherGradePcts.reduce((a, b) => a + b, 0) / teacherGradePcts.length) * 10) / 10
+          : null
+      };
     });
 
     const reportData = {
       department,
       generated_at: new Date(),
+      report_type: reportType,
+      filters: {
+        term: termFilter || 'all',
+        grade_level: gradeLevel || 'all'
+      },
       summary: {
         total_teachers: teachers.length,
-        total_grades: grades.length,
-        total_attendance_records: attendance.length,
-        average_grade: grades.length > 0 
-          ? grades.reduce((sum, g) => sum + Number(g.score), 0) / grades.length 
-          : 0
-      },
-      teachers: teachers.map(t => ({
-        name: t.user.full_name,
-        subjects: t.subjects,
-        grade_levels: t.grade_levels
-      }))
+        total_classes: classIds.length,
+        total_students: studentCount,
+        graded_items: gradeRows.length,
+        attendance_records: attendanceRows.length,
+        average_score_pct: averageScore,
+        attendance_rate_pct: attendanceRate
+      }
     };
+
+    if (reportType === 'academic') {
+      reportData.grade_distribution = distribution;
+      reportData.subject_performance = subjectPerformance;
+      reportData.teachers = teacherSummaries;
+    } else if (reportType === 'teacher') {
+      reportData.teachers = teacherSummaries;
+    } else if (reportType === 'subject') {
+      reportData.subjects = subjectPerformance;
+    } else if (reportType === 'attendance') {
+      reportData.attendance = {
+        total_records: attendanceRows.length,
+        present,
+        absent,
+        late,
+        attendance_rate_pct: attendanceRate,
+        by_class: attendanceByClass
+      };
+    }
 
     if (format === 'csv') {
       res.setHeader('Content-Type', 'text/csv');
-      res.setHeader('Content-Disposition', `attachment; filename=department_report_${Date.now()}.csv`);
-      
-      let csv = 'Department,Generated At,Total Teachers,Total Grades,Average Grade\n';
-      csv += `${reportData.department},${reportData.generated_at},${reportData.summary.total_teachers},${reportData.summary.total_grades},${reportData.summary.average_grade}\n`;
-      csv += '\nTeacher Name,Subjects,Grade Levels\n';
-      reportData.teachers.forEach(t => {
-        csv += `${t.name},"${t.subjects.join(', ')}","${t.grade_levels.join(', ')}"\n`;
+      res.setHeader('Content-Disposition', `attachment; filename=department_${reportType}_report_${Date.now()}.csv`);
+
+      const escape = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      let csv = `Department Report (${reportType})\n`;
+      csv += `Department,${escape(department)}\n`;
+      csv += `Generated At,${reportData.generated_at}\n`;
+      csv += `Term,${reportData.filters.term}\n`;
+      csv += `Grade Level,${reportData.filters.grade_level}\n\n`;
+      csv += 'Summary\n';
+      Object.entries(reportData.summary).forEach(([k, v]) => {
+        csv += `${k},${v}\n`;
       });
-      
+      csv += '\nTeachers\n';
+      csv += 'Name,Email,Subjects,Classes,Lesson Plans,Avg Score %\n';
+      teacherSummaries.forEach(t => {
+        csv += `${escape(t.name)},${escape(t.email)},${escape(t.subjects.join('; '))},${escape(t.classes.join('; '))},${t.lesson_plans.total},${t.average_score_pct ?? ''}\n`;
+      });
+      if (subjectPerformance.length > 0) {
+        csv += '\nSubject Performance\n';
+        csv += 'Subject,Teachers,Classes,Graded Items,Average %\n';
+        subjectPerformance.forEach(s => {
+          csv += `${escape(s.subject)},${escape(s.teachers.join('; '))},${s.classes},${s.graded_items},${s.average_pct ?? ''}\n`;
+        });
+      }
+      if (attendanceByClass.length > 0) {
+        csv += '\nAttendance by Class\n';
+        csv += 'Class,Records,Present,Rate %\n';
+        attendanceByClass.forEach(c => {
+          csv += `${escape(c.class_name)},${c.total_records},${c.present},${c.rate_pct}\n`;
+        });
+      }
+
       return res.send(csv);
     }
 
@@ -3011,6 +3217,7 @@ module.exports = {
   // Peer Evaluations
   getEvaluationForms,
   createEvaluationForm,
+  deleteEvaluationForm,
   getPeerEvaluations,
   getDepartmentHeadEvaluations,
   submitEvaluationForm,

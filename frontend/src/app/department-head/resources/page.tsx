@@ -1,7 +1,14 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
+import { DEPARTMENT_HEAD_API_BASE as API_BASE, API_ORIGIN } from "@/lib/api";
+import { toast } from "@/components/Toast";
+
+type Teacher = {
+  teacher_id: number;
+  full_name: string;
+  email?: string;
+};
 
 type Resource = {
   resource_id: number;
@@ -10,6 +17,8 @@ type Resource = {
   description?: string;
   quantity: number;
   status: string;
+  file_url?: string;
+  file_name?: string;
   allocated: number;
   allocations: { teacher: string; quantity: number; allocated_at: string; returned_at?: string }[];
 };
@@ -21,6 +30,13 @@ export default function ResourcesPage() {
   const [showAllocateModal, setShowAllocateModal] = useState(false);
   const [showRequestModal, setShowRequestModal] = useState(false);
   const [selectedResource, setSelectedResource] = useState<Resource | null>(null);
+  const [resourceToDelete, setResourceToDelete] = useState<Resource | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [addingResource, setAddingResource] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const [loadingTeachers, setLoadingTeachers] = useState(false);
+  const [allocating, setAllocating] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState("ALL");
 
@@ -46,26 +62,136 @@ export default function ResourcesPage() {
     fetchResources();
   }, []);
 
+  useEffect(() => {
+    if (!showAllocateModal) return;
+    setLoadingTeachers(true);
+    const token = localStorage.getItem("dept_head_token");
+    fetch(`${API_BASE}/teachers`, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
+      .then(res => res.ok ? res.json() : [])
+      .then(data => setTeachers(Array.isArray(data) ? data : data.teachers || []))
+      .catch(error => {
+        console.error("Error fetching teachers:", error);
+        toast.error("Failed to load teachers");
+      })
+      .finally(() => setLoadingTeachers(false));
+  }, [showAllocateModal]);
+
   async function handleDelete(resourceId: number) {
-    if (!confirm("Are you sure you want to delete this resource? This action cannot be undone.")) return;
-    
+    setDeleting(true);
     try {
       const token = localStorage.getItem("dept_head_token");
       const res = await fetch(`${API_BASE}/resources/${resourceId}`, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${token}` }
       });
-      
+
       if (res.ok) {
         setResources(resources.filter(r => r.resource_id !== resourceId));
-        alert("Resource deleted successfully");
+        toast.success("Resource deleted successfully");
       } else {
         const error = await res.json();
-        alert(error.error || "Failed to delete resource");
+        toast.error(error.error || "Failed to delete resource");
       }
     } catch (error) {
       console.error("Error deleting resource:", error);
-      alert("Failed to delete resource");
+      toast.error("Failed to delete resource");
+    } finally {
+      setDeleting(false);
+      setResourceToDelete(null);
+    }
+  }
+
+  function closeAddModal() {
+    setShowAddModal(false);
+    setSelectedFile(null);
+  }
+
+  async function handleAddResource(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    if (selectedFile) {
+      formData.set("file", selectedFile);
+    }
+
+    setAddingResource(true);
+    try {
+      const token = localStorage.getItem("dept_head_token");
+      const res = await fetch(`${API_BASE}/resources`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success("Resource added successfully");
+        closeAddModal();
+        form.reset();
+        fetchResources();
+      } else {
+        toast.error(data.error || "Failed to add resource");
+      }
+    } catch (error) {
+      console.error("Error adding resource:", error);
+      toast.error("Failed to add resource");
+    } finally {
+      setAddingResource(false);
+    }
+  }
+
+  function closeAllocateModal() {
+    setShowAllocateModal(false);
+    setSelectedResource(null);
+  }
+
+  async function handleAllocate(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!selectedResource) return;
+    const formData = new FormData(e.currentTarget);
+    const payload = {
+      resource_id: selectedResource.resource_id,
+      teacher_id: parseInt(formData.get("teacher_id") as string),
+      quantity: parseInt(formData.get("quantity") as string) || 1,
+      notes: formData.get("notes") || undefined
+    };
+
+    if (!payload.teacher_id) {
+      toast.error("Please select a teacher");
+      return;
+    }
+
+    const available = selectedResource.quantity - selectedResource.allocated;
+    if (payload.quantity < 1 || payload.quantity > available) {
+      toast.error(`Quantity must be between 1 and ${available}`);
+      return;
+    }
+
+    setAllocating(true);
+    try {
+      const token = localStorage.getItem("dept_head_token");
+      const res = await fetch(`${API_BASE}/resources/allocate`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success("Resource allocated successfully");
+        closeAllocateModal();
+        fetchResources();
+      } else {
+        toast.error(data.error || "Failed to allocate resource");
+      }
+    } catch (error) {
+      console.error("Error allocating resource:", error);
+      toast.error("Failed to allocate resource");
+    } finally {
+      setAllocating(false);
     }
   }
 
@@ -259,9 +385,22 @@ export default function ResourcesPage() {
                   {resource.description && (
                     <p className="mt-2 text-xs text-slate-500 line-clamp-2">{resource.description}</p>
                   )}
+                  {resource.file_url && (
+                    <a
+                      href={`${API_ORIGIN}${resource.file_url}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-orange-600 hover:text-orange-700"
+                    >
+                      <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
+                      </svg>
+                      {resource.file_name || "View attachment"}
+                    </a>
+                  )}
                 </div>
                 <button
-                  onClick={() => handleDelete(resource.resource_id)}
+                  onClick={() => setResourceToDelete(resource)}
                   className="flex-shrink-0 rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition"
                   title="Delete resource"
                 >
@@ -326,7 +465,7 @@ export default function ResourcesPage() {
                 <h2 className="text-lg font-bold text-slate-900">Add New Resource</h2>
               </div>
               <button
-                onClick={() => setShowAddModal(false)}
+                onClick={closeAddModal}
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -334,14 +473,14 @@ export default function ResourcesPage() {
                 </svg>
               </button>
             </div>
-            <form className="space-y-4">
+            <form className="space-y-4" onSubmit={handleAddResource}>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Resource Name</label>
-                <input type="text" className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" placeholder="Enter resource name" />
+                <input name="name" type="text" required className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" placeholder="Enter resource name" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Type</label>
-                <select className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20">
+                <select name="type" required className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20">
                   <option value="">Select type</option>
                   <option value="TEXTBOOK">Textbook</option>
                   <option value="LAB_EQUIPMENT">Lab Equipment</option>
@@ -351,25 +490,63 @@ export default function ResourcesPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
-                <textarea className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" rows={3} placeholder="Enter description" />
+                <textarea name="description" className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" rows={3} placeholder="Enter description" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Quantity</label>
-                <input type="number" className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" placeholder="Enter quantity" defaultValue={1} min={1} />
+                <input name="quantity" type="number" className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" placeholder="Enter quantity" defaultValue={1} min={1} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Attachment (optional)</label>
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 px-4 py-5 text-center transition hover:border-orange-400 hover:bg-orange-50/50">
+                  <svg className="mb-2 h-8 w-8 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                  </svg>
+                  {selectedFile ? (
+                    <p className="text-sm font-medium text-slate-700 truncate max-w-full">{selectedFile.name}</p>
+                  ) : (
+                    <>
+                      <p className="text-sm font-medium text-slate-700">Click to upload a file</p>
+                      <p className="text-xs text-slate-400 mt-1">PDF, DOC, PPT, images, videos — max 50MB</p>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.txt,.csv,.zip"
+                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                  />
+                </label>
+                {selectedFile && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFile(null)}
+                    className="mt-2 text-xs font-medium text-rose-600 hover:text-rose-700"
+                  >
+                    Remove file
+                  </button>
+                )}
               </div>
               <div className="flex gap-3 pt-4 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => setShowAddModal(false)}
+                  onClick={closeAddModal}
                   className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  disabled={addingResource}
+                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  Add Resource
+                  {addingResource && (
+                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                  )}
+                  {addingResource ? "Adding..." : "Add Resource"}
                 </button>
               </div>
             </form>
@@ -394,7 +571,7 @@ export default function ResourcesPage() {
                 </div>
               </div>
               <button
-                onClick={() => { setShowAllocateModal(false); setSelectedResource(null); }}
+                onClick={closeAllocateModal}
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -402,37 +579,48 @@ export default function ResourcesPage() {
                 </svg>
               </button>
             </div>
-            <form className="space-y-4">
+            <form className="space-y-4" onSubmit={handleAllocate}>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Teacher</label>
-                <select className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20">
-                  <option value="">Select teacher</option>
-                  <option value="1">Teacher 1</option>
-                  <option value="2">Teacher 2</option>
+                <select name="teacher_id" required disabled={loadingTeachers} className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 disabled:bg-slate-50 disabled:text-slate-400">
+                  <option value="">{loadingTeachers ? "Loading teachers..." : "Select teacher"}</option>
+                  {teachers.map(t => (
+                    <option key={t.teacher_id} value={t.teacher_id}>{t.full_name}</option>
+                  ))}
                 </select>
+                {!loadingTeachers && teachers.length === 0 && (
+                  <p className="text-xs text-slate-400 mt-1">No teachers found in your department</p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Quantity</label>
-                <input type="number" className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" placeholder="Enter quantity" defaultValue={1} max={selectedResource.quantity} min={1} />
+                <input name="quantity" type="number" className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" placeholder="Enter quantity" defaultValue={1} max={selectedResource.quantity - selectedResource.allocated} min={1} />
                 <p className="text-xs text-slate-500 mt-1">Available: {selectedResource.quantity - selectedResource.allocated}</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Notes</label>
-                <textarea className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" rows={2} placeholder="Enter notes (optional)" />
+                <textarea name="notes" className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20" rows={2} placeholder="Enter notes (optional)" />
               </div>
               <div className="flex gap-3 pt-4 border-t border-slate-200">
                 <button
                   type="button"
-                  onClick={() => { setShowAllocateModal(false); setSelectedResource(null); }}
+                  onClick={closeAllocateModal}
                   className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  disabled={allocating || loadingTeachers}
+                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  Allocate
+                  {allocating && (
+                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                    </svg>
+                  )}
+                  {allocating ? "Allocating..." : "Allocate"}
                 </button>
               </div>
             </form>
@@ -504,6 +692,52 @@ export default function ResourcesPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {resourceToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50">
+                <svg className="w-6 h-6 text-rose-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                </svg>
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Delete Resource</h2>
+                <p className="text-xs text-slate-500">This action cannot be undone</p>
+              </div>
+            </div>
+            <p className="text-sm text-slate-600 mb-6">
+              Are you sure you want to delete <span className="font-semibold text-slate-900">{resourceToDelete.name}</span>? It will be permanently removed.
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => setResourceToDelete(null)}
+                disabled={deleting}
+                className="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDelete(resourceToDelete.resource_id)}
+                disabled={deleting}
+                className="flex-1 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {deleting && (
+                  <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                )}
+                {deleting ? "Deleting..." : "Delete"}
+              </button>
+            </div>
           </div>
         </div>
       )}

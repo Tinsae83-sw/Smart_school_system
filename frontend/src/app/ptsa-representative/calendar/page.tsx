@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { ptsaFetch } from "@/lib/api";
 
 type CalendarEvent = {
   event_id: number;
@@ -30,7 +30,7 @@ export default function CalendarPage() {
     try {
       const year = currentMonth.getFullYear();
       const month = currentMonth.getMonth() + 1;
-      const res = await fetch(`${API_BASE}/calendar?year=${year}&month=${month}`);
+      const res = await ptsaFetch(`/calendar?year=${year}&month=${month}`);
       if (res.ok) setEvents(await res.json());
     } catch (error) {
       console.error("Error loading calendar events:", error);

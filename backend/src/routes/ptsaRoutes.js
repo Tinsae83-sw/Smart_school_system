@@ -10,6 +10,7 @@ const {
   updatePtsaSettingsProfile,
   getPtsaSettingsPTSAProfile,
   updatePtsaSettingsPTSAProfile,
+  getAcademicClasses,
   getAcademicGradeSummaries,
   getGradeDistributions,
   getAttendanceSummaries,
@@ -32,6 +33,8 @@ const {
   createMeeting,
   uploadMeetingMinutes,
   sendMeetingInvitations,
+  deleteMeeting,
+  deleteMeetingMinutes,
   getReports,
   getPTSAActivities,
   generateSchoolPerformanceReport,
@@ -39,8 +42,12 @@ const {
   downloadReport,
   getFeedbackItems,
   submitFeedbackItem,
+  updateFeedbackItem,
+  deleteFeedbackItem,
   getAnnouncements,
   postAnnouncement,
+  updateAnnouncement,
+  deleteAnnouncement,
   getGrievances,
   escalateGrievance,
   getCalendarEvents,
@@ -99,12 +106,21 @@ router.post('/meetings/minutes', uploadMeetingMinutes);
 // POST /api/ptsa/meetings/:id/invite - Send meeting invitations
 router.post('/meetings/:id/invite', sendMeetingInvitations);
 
+// DELETE /api/ptsa/meetings/:id - Delete a meeting
+router.delete('/meetings/:id', deleteMeeting);
+
+// DELETE /api/ptsa/meetings/minutes/:id - Delete meeting minutes
+router.delete('/meetings/minutes/:id', deleteMeetingMinutes);
+
 // GET /api/ptsa/feedback - Get PTSA feedback
 router.get('/feedback', getPtsaFeedback);
 
 // ============================================================
 // ACADEMIC PERFORMANCE
 // ============================================================
+
+// GET /api/ptsa/academic/classes - Get available school classes
+router.get('/academic/classes', getAcademicClasses);
 
 // GET /api/ptsa/academic/grade-summaries - Get grade summaries
 router.get('/academic/grade-summaries', getAcademicGradeSummaries);
@@ -191,15 +207,29 @@ router.get('/feedback-items', getFeedbackItems);
 // POST /api/ptsa/feedback-items - Submit feedback
 router.post('/feedback-items', submitFeedbackItem);
 
+// PUT /api/ptsa/feedback-items/:id - Update own feedback
+router.put('/feedback-items/:id', updateFeedbackItem);
+
+// DELETE /api/ptsa/feedback-items/:id - Delete own feedback
+router.delete('/feedback-items/:id', deleteFeedbackItem);
+
 // GET /api/ptsa/ptsa-announcements - Get PTSA announcements
 router.get('/ptsa-announcements', getAnnouncements);
 
 // POST /api/ptsa/ptsa-announcements - Post announcement
 router.post('/ptsa-announcements', postAnnouncement);
 
+// PUT /api/ptsa/ptsa-announcements/:id - Update own announcement
+router.put('/ptsa-announcements/:id', updateAnnouncement);
+
+// DELETE /api/ptsa/ptsa-announcements/:id - Delete own announcement
+router.delete('/ptsa-announcements/:id', deleteAnnouncement);
+
 // Backward-compatible routes used by the PTSA representative pages
 router.get('/announcements', getAnnouncements);
 router.post('/announcements', postAnnouncement);
+router.put('/announcements/:id', updateAnnouncement);
+router.delete('/announcements/:id', deleteAnnouncement);
 
 // ============================================================
 // DISCUSSIONS

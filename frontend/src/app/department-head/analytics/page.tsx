@@ -25,9 +25,11 @@ export default function AnalyticsPage() {
   const [subjectPerformance, setSubjectPerformance] = useState<SubjectPerformance[]>([]);
   const [attendanceTrends, setAttendanceTrends] = useState<AttendanceTrend[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   async function fetchAnalytics() {
     setLoading(true);
+    setError("");
     try {
       const token = localStorage.getItem("dept_head_token");
       const [gradeRes, subjectRes, attendanceRes] = await Promise.all([
@@ -42,22 +44,20 @@ export default function AnalyticsPage() {
         })
       ]);
       
-      if (gradeRes.ok) {
-        const data = await gradeRes.json();
-        setGradeDistribution(data);
-      }
-      
-      if (subjectRes.ok) {
-        const data = await subjectRes.json();
-        setSubjectPerformance(data);
-      }
-      
-      if (attendanceRes.ok) {
-        const data = await attendanceRes.json();
-        setAttendanceTrends(data);
-      }
-    } catch (error) {
-      console.error("Error fetching analytics:", error);
+      const failed = [gradeRes, subjectRes, attendanceRes].find(r => !r.ok);
+      if (failed) throw new Error(`Analytics request failed (${failed.status})`);
+
+      const [gradeData, subjectData, attendanceData] = await Promise.all([
+        gradeRes.json(),
+        subjectRes.json(),
+        attendanceRes.json()
+      ]);
+      setGradeDistribution(gradeData);
+      setSubjectPerformance(subjectData);
+      setAttendanceTrends(attendanceData);
+    } catch (err) {
+      console.error("Error fetching analytics:", err);
+      setError("Unable to load analytics data. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -85,6 +85,10 @@ export default function AnalyticsPage() {
       {loading ? (
         <div className="flex items-center justify-center py-12">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+        </div>
+      ) : error ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
         </div>
       ) : (
         <div className="space-y-6">

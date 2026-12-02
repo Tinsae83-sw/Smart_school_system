@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { ptsaFetch } from "@/lib/api";
+import { toast } from "@/components/Toast";
 
 type Survey = {
   survey_id: number;
@@ -57,8 +58,8 @@ export default function SurveysPage() {
     setLoading(true);
     try {
       const [surveysRes, resultsRes] = await Promise.all([
-        fetch(`${API_BASE}/surveys`),
-        fetch(`${API_BASE}/surveys/results`),
+        ptsaFetch("/surveys"),
+        ptsaFetch("/surveys/results"),
       ]);
 
       if (surveysRes.ok) setSurveys(await surveysRes.json());
@@ -99,12 +100,12 @@ export default function SurveysPage() {
 
   async function createSurvey() {
     if (!newSurvey.title || !newSurvey.description || newSurvey.questions.length === 0) {
-      alert("Please fill in title, description, and add at least one question.");
+      toast.error("Please fill in title, description, and add at least one question.");
       return;
     }
     
     try {
-      await fetch(`${API_BASE}/surveys`, {
+      await ptsaFetch("/surveys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newSurvey),
@@ -112,22 +113,22 @@ export default function SurveysPage() {
       setNewSurvey({ title: "", description: "", target_audience: "ALL", questions: [] });
       setShowCreateForm(false);
       loadSurveysData();
-      alert("Survey created successfully!");
+      toast.success("Survey created successfully!");
     } catch (error) {
       console.error("Error creating survey:", error);
-      alert("Failed to create survey. Please try again.");
+      toast.error("Failed to create survey. Please try again.");
     }
   }
 
   async function sendSurvey(surveyId: number) {
     try {
-      await fetch(`${API_BASE}/surveys/${surveyId}/send`, {
+      await ptsaFetch(`/surveys/${surveyId}/send`, {
         method: "POST",
       });
-      alert("Survey sent successfully!");
+      toast.success("Survey sent successfully!");
     } catch (error) {
       console.error("Error sending survey:", error);
-      alert("Failed to send survey. Please try again.");
+      toast.error("Failed to send survey. Please try again.");
     }
   }
 

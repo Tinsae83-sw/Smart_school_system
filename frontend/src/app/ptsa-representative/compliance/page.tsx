@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { ptsaFetch } from "@/lib/api";
+import { toast } from "@/components/Toast";
 
 type WoredaReport = {
   report_id: number;
@@ -53,9 +54,9 @@ export default function CompliancePage() {
     setLoading(true);
     try {
       const [reportsRes, metricsRes, proposalsRes] = await Promise.all([
-        fetch(`${API_BASE}/compliance/woreda-reports`),
-        fetch(`${API_BASE}/compliance/public-metrics`),
-        fetch(`${API_BASE}/compliance/policy-proposals`),
+        ptsaFetch("/compliance/woreda-reports"),
+        ptsaFetch("/compliance/public-metrics"),
+        ptsaFetch("/compliance/policy-proposals"),
       ]);
 
       if (reportsRes.ok) setWoredaReports(await reportsRes.json());
@@ -70,12 +71,12 @@ export default function CompliancePage() {
 
   async function submitPolicyProposal() {
     if (!newProposal.title || !newProposal.description) {
-      alert("Please fill in title and description.");
+      toast.error("Please fill in title and description.");
       return;
     }
     
     try {
-      await fetch(`${API_BASE}/compliance/policy-proposals`, {
+      await ptsaFetch("/compliance/policy-proposals", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newProposal),
@@ -83,10 +84,10 @@ export default function CompliancePage() {
       setNewProposal({ title: "", description: "", category: "General" });
       setShowProposalForm(false);
       loadComplianceData();
-      alert("Policy proposal submitted successfully!");
+      toast.success("Policy proposal submitted successfully!");
     } catch (error) {
       console.error("Error submitting proposal:", error);
-      alert("Failed to submit proposal. Please try again.");
+      toast.error("Failed to submit proposal. Please try again.");
     }
   }
 

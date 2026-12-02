@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { DEPARTMENT_HEAD_API_BASE, VP_ACADEMIC_API_BASE as API_BASE } from "@/lib/api";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
 
 const STORAGE_TOKEN_KEY = "dept_head_token";
 
@@ -128,6 +128,7 @@ export default function ExamsPage() {
   const [showInvigilatorModal, setShowInvigilatorModal] = useState(false);
   const [selectedExam, setSelectedExam] = useState<Exam | null>(null);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
+  const teachersRef = useRef<Teacher[]>([]);
   const [invigilatorFormData, setInvigilatorFormData] = useState({
     selectedInvigilators: [] as number[]
   });
@@ -166,11 +167,11 @@ export default function ExamsPage() {
               return invigilator;
             }
             if (typeof invigilator === 'object' && invigilator.teacher_id) {
-              const teacher = teachers.find(t => t.teacher_id === invigilator.teacher_id);
+              const teacher = teachersRef.current.find(t => t.teacher_id === invigilator.teacher_id);
               return teacher ? teacher.full_name : null;
             }
             if (typeof invigilator === 'number') {
-              const teacher = teachers.find(t => t.teacher_id === invigilator);
+              const teacher = teachersRef.current.find(t => t.teacher_id === invigilator);
               return teacher ? teacher.full_name : null;
             }
             return null;
@@ -180,7 +181,7 @@ export default function ExamsPage() {
         return {
           exam_id: exam.exam_id,
           title: exam.title,
-          type: exam.exam_type,
+          type: exam.type ?? exam.exam_type,
           subject: exam.subject,
           subject_department: exam.subject_department,
           class: exam.class,
@@ -204,7 +205,7 @@ export default function ExamsPage() {
     } finally {
       setLoading(false);
     }
-  }, [teachers]);
+  }, []);
 
   const fetchTeachers = useCallback(async () => {
     try {
@@ -213,13 +214,14 @@ export default function ExamsPage() {
         throw new Error("Authentication token not found");
       }
 
-      const res = await fetch(`${DEPARTMENT_HEAD_API_BASE}/teachers`, {
+      const res = await fetch(`${API_BASE}/teachers`, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
       if (res.ok) {
         const data = await res.json();
-        setTeachers(data.teachers || []);
+        teachersRef.current = data.teachers || [];
+        setTeachers(teachersRef.current);
       }
     } catch (err) {
       console.error("Error fetching teachers:", err);

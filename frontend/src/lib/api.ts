@@ -96,6 +96,21 @@ export const financeApi = {
 };
 
 /**
+ * PTSA Representative API helper - authenticated fetch against /api/ptsa
+ */
+export function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  const url = `${PTSA_API_BASE}${endpoint}`;
+  const headers = createHeaders();
+  return fetch(url, {
+    ...options,
+    headers: {
+      ...headers,
+      ...(options.headers as Record<string, string> | undefined),
+    },
+  });
+}
+
+/**
  * Administrator (registrar) API helper
  */
 export const adminApi = {
@@ -108,6 +123,33 @@ export const adminApi = {
     method: 'PATCH',
     body: JSON.stringify(data),
   }),
+};
+
+/**
+ * Admissions API helper (multipart-aware)
+ */
+export const admissionsApi = {
+  get: (endpoint: string) => apiFetch(`/admissions${endpoint}`, { method: 'GET' }),
+  post: (endpoint: string, data?: unknown) => apiFetch(`/admissions${endpoint}`, {
+    method: 'POST',
+    body: data === undefined ? undefined : JSON.stringify(data),
+  }),
+  patch: (endpoint: string, data: unknown) => apiFetch(`/admissions${endpoint}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  }),
+  put: (endpoint: string, data: unknown) => apiFetch(`/admissions${endpoint}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
+  delete: (endpoint: string) => apiFetch(`/admissions${endpoint}`, { method: 'DELETE' }),
+  upload: async (endpoint: string, formData: FormData) => {
+    const token = getAuthToken();
+    const headers: HeadersInit = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    return fetch(`${API_BASE}/admissions${endpoint}`, { method: 'POST', headers, body: formData });
+  },
+  downloadUrl: (documentId: number) => `${API_BASE}/admissions/documents/${documentId}/download`,
 };
 
 /**

@@ -1195,89 +1195,6 @@ async function main() {
     }
   });
 
-  // Seed Budget
-  const budget = await prisma.budget.upsert({
-    where: { budget_id: 1 },
-    update: {},
-    create: {
-      budget_name: 'Annual Budget 2024/2025',
-      academic_year: '2024/2025',
-      total_amount: 5000000.00,
-      allocated_amount: 4500000.00,
-      spent_amount: 1200000.00,
-      remaining_amount: 3300000.00,
-      status: 'ACTIVE',
-      breakdown: {
-        salaries: 3000000,
-        materials: 800000,
-        infrastructure: 700000,
-        maintenance: 500000
-      }
-    }
-  });
-
-  // Seed Expenditure
-  await prisma.expenditure.create({
-    data: {
-      budget_id: budget.budget_id,
-      category: 'MATERIALS',
-      description: 'Purchase of mathematics textbooks and lab equipment',
-      amount: 150000.00,
-      expenditure_date: new Date(),
-      approved_by: principalUser.user_id,
-      status: 'APPROVED'
-    }
-  });
-
-  // Seed Income Transactions
-  await prisma.incomeTransaction.create({
-    data: {
-      budget_id: budget.budget_id,
-      income_source: 'GOVERNMENT_GRANT',
-      amount: 3500000.00,
-      description: 'Annual government education grant for the 2024/2025 academic year',
-      income_date: new Date('2024-09-01'),
-      received_by: principalUser.user_id,
-      reference: 'GRANT-2024-001'
-    }
-  });
-
-  await prisma.incomeTransaction.create({
-    data: {
-      budget_id: budget.budget_id,
-      income_source: 'SCHOOL_FEES',
-      amount: 1200000.00,
-      description: 'Tuition fees collected from students for the first semester',
-      income_date: new Date('2024-10-15'),
-      received_by: principalUser.user_id,
-      reference: 'FEES-2024-Q1'
-    }
-  });
-
-  await prisma.incomeTransaction.create({
-    data: {
-      budget_id: budget.budget_id,
-      income_source: 'PTSA_CONTRIBUTION',
-      amount: 250000.00,
-      description: 'PTSA contribution for school improvement projects',
-      income_date: new Date('2024-11-01'),
-      received_by: principalUser.user_id,
-      reference: 'PTSA-2024-001'
-    }
-  });
-
-  await prisma.incomeTransaction.create({
-    data: {
-      budget_id: budget.budget_id,
-      income_source: 'DONATION',
-      amount: 50000.00,
-      description: 'Donation from alumni association for library books',
-      income_date: new Date('2024-11-10'),
-      received_by: principalUser.user_id,
-      reference: 'DON-2024-ALUMNI'
-    }
-  });
-
   // Seed Asset Inventory
   await prisma.assetInventory.upsert({
     where: { asset_code: 'PRJ-001' },
@@ -1392,19 +1309,6 @@ async function main() {
       response: 'Thank you for the feedback. We will incorporate more practical examples.',
       responded_by: principalUser.user_id,
       responded_at: new Date()
-    }
-  });
-
-  // Seed Budget Advisory
-  await prisma.budgetAdvisory.create({
-    data: {
-      submitted_by: ptsaRepUser.user_id,
-      budget_id: budget.budget_id,
-      recommendation: 'Allocate additional funds for library books and reading materials',
-      priority: 'HIGH',
-      status: 'REVIEWED',
-      reviewed_by: vpAdminUser.user_id,
-      reviewed_at: new Date()
     }
   });
 
@@ -2305,38 +2209,6 @@ async function main() {
     }
   });
 
-  // Seed Purchase Request
-  await prisma.purchaseRequest.upsert({
-    where: { request_number: 'PR-2024-001' },
-    update: {
-      item_name: 'Microscope Slides',
-      item_description: 'Pack of 100 microscope slides for biology laboratory',
-      quantity: 50,
-      unit_cost: 500.00,
-      total_cost: 25000.00,
-      category: 'EQUIPMENT',
-      priority: 'MEDIUM',
-      requested_by: teacherUser.user_id,
-      supplier_id: supplier.supplier_id,
-      justification: 'Current stock depleted, needed for upcoming practical exams',
-      status: 'PENDING'
-    },
-    create: {
-      request_number: 'PR-2024-001',
-      item_name: 'Microscope Slides',
-      item_description: 'Pack of 100 microscope slides for biology laboratory',
-      quantity: 50,
-      unit_cost: 500.00,
-      total_cost: 25000.00,
-      category: 'EQUIPMENT',
-      priority: 'MEDIUM',
-      requested_by: teacherUser.user_id,
-      supplier_id: supplier.supplier_id,
-      justification: 'Current stock depleted, needed for upcoming practical exams',
-      status: 'PENDING'
-    }
-  });
-
   // Seed Inventory
   const inventory = await prisma.inventory.upsert({
     where: { item_code: 'INV-001' },
@@ -2397,19 +2269,6 @@ async function main() {
       action_taken: 'Equipment replaced, student counseled',
       resolved_by: vpAdminUser.user_id,
       resolved_at: new Date()
-    }
-  });
-
-  // Seed Income Transaction
-  await prisma.incomeTransaction.create({
-    data: {
-      budget_id: budget.budget_id,
-      income_source: 'SCHOOL_FEES',
-      amount: 15000.00,
-      description: 'Tuition fee payment from parent',
-      income_date: new Date(),
-      received_by: vpAdminUser.user_id,
-      reference: 'TXN-FEE-001'
     }
   });
 

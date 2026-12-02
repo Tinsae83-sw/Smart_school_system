@@ -96,7 +96,7 @@ async function registerUser(req, res) {
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
 
-    const validRoles = ['TEACHER', 'STUDENT', 'PARENT', 'ADMIN', 'SUPER_ADMIN'];
+    const validRoles = ['TEACHER', 'STUDENT', 'PARENT', 'ADMIN', 'SUPER_ADMIN', 'REGISTRAR'];
     if (!role || !validRoles.includes(role)) {
       return res.status(400).json({ error: 'Invalid role. Must be TEACHER, STUDENT, PARENT, ADMIN, or SUPER_ADMIN' });
     }

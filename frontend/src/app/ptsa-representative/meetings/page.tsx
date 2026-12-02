@@ -1,8 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { getAuthenticatedRole, getToken } from "@/lib/auth";
+import { toast } from "@/components/Toast";
+
+function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  const role = getAuthenticatedRole();
+  const token = role ? getToken(role) : null;
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (token) {
+    (headers as Record<string, string>).Authorization = `Bearer ${token}`;
+  }
+  return fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+}
 
 type Meeting = {
   meeting_id: number;
@@ -24,22 +38,22 @@ type MeetingMinutes = {
   created_at: string;
 };
 
-type MeetingAttendance = {
-  meeting_id: number;
-  attendee_name: string;
-  attended: boolean;
-  role: string;
+const STATUS_STYLES: Record<string, string> = {
+  Upcoming: "bg-emerald-50 text-emerald-700",
+  Completed: "bg-blue-50 text-blue-700",
+  SCHEDULED: "bg-emerald-50 text-emerald-700",
+  APPROVED: "bg-teal-50 text-teal-700",
+  CANCELLED: "bg-rose-50 text-rose-700",
 };
 
 export default function MeetingsPage() {
   const [meetings, setMeetings] = useState<Meeting[]>([]);
-  const [meetingMinutes, setMeetingMinutes] = useState<MeetingMinutes[]>([]);
-  const [attendance, setAttendance] = useState<MeetingAttendance[]>([]);
+  const [minutes, setMinutes] = useState<MeetingMinutes[]>([]);
   const [loading, setLoading] = useState(true);
+
   const [showScheduleForm, setShowScheduleForm] = useState(false);
   const [showMinutesForm, setShowMinutesForm] = useState(false);
   const [selectedMeeting, setSelectedMeeting] = useState<number | null>(null);
-  
   const [newMeeting, setNewMeeting] = useState({
     title: "",
     description: "",
@@ -48,28 +62,21 @@ export default function MeetingsPage() {
     location: "",
     agenda: "",
   });
-  
-  const [newMinutes, setNewMinutes] = useState({
-    content: "",
-    action_items: "",
-  });
+  const [newMinutes, setNewMinutes] = useState({ content: "", action_items: "" });
 
   useEffect(() => {
-    loadMeetingData();
+    loadData();
   }, []);
 
-  async function loadMeetingData() {
+  async function loadData() {
     setLoading(true);
     try {
-      const [meetingsRes, minutesRes, attendanceRes] = await Promise.all([
-        fetch(`${API_BASE}/meetings/all`),
-        fetch(`${API_BASE}/meetings/minutes`),
-        fetch(`${API_BASE}/meetings/attendance`),
+      const [meetingsRes, minutesRes] = await Promise.all([
+        ptsaFetch(`/meetings/all`),
+        ptsaFetch(`/meetings/minutes`),
       ]);
-
       if (meetingsRes.ok) setMeetings(await meetingsRes.json());
-      if (minutesRes.ok) setMeetingMinutes(await minutesRes.json());
-      if (attendanceRes.ok) setAttendance(await attendanceRes.json());
+      if (minutesRes.ok) setMinutes(await minutesRes.json());
     } catch (error) {
       console.error("Error loading meeting data:", error);
     } finally {
@@ -79,87 +86,109 @@ export default function MeetingsPage() {
 
   async function scheduleMeeting() {
     if (!newMeeting.title || !newMeeting.date || !newMeeting.time) {
-      alert("Please fill in all required fields.");
+      toast.error("Please fill in all required fields.");
       return;
     }
-    
     try {
-      await fetch(`${API_BASE}/meetings`, {
+      const res = await ptsaFetch(`/meetings`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...newMeeting,
-          agenda: newMeeting.agenda.split("\n").filter(item => item.trim()),
+          agenda: newMeeting.agenda.split("\n").filter((i) => i.trim()),
         }),
       });
+      if (!res.ok) throw new Error("Failed to schedule meeting");
       setNewMeeting({ title: "", description: "", date: "", time: "", location: "", agenda: "" });
       setShowScheduleForm(false);
-      loadMeetingData();
-      alert("Meeting scheduled successfully!");
+      loadData();
     } catch (error) {
       console.error("Error scheduling meeting:", error);
-      alert("Failed to schedule meeting. Please try again.");
+      toast.error("Failed to schedule meeting. Please try again.");
     }
   }
 
   async function uploadMinutes() {
     if (!selectedMeeting || !newMinutes.content) {
-      alert("Please select a meeting and provide minutes content.");
+      toast.error("Please select a meeting and provide minutes content.");
       return;
     }
-    
     try {
-      await fetch(`${API_BASE}/meetings/minutes`, {
+      const res = await ptsaFetch(`/meetings/minutes`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           meeting_id: selectedMeeting,
           content: newMinutes.content,
-          action_items: newMinutes.action_items.split("\n").filter(item => item.trim()),
+          action_items: newMinutes.action_items.split("\n").filter((i) => i.trim()),
         }),
       });
+      if (!res.ok) throw new Error("Failed to upload minutes");
       setNewMinutes({ content: "", action_items: "" });
       setShowMinutesForm(false);
       setSelectedMeeting(null);
-      loadMeetingData();
-      alert("Meeting minutes uploaded successfully!");
+      loadData();
     } catch (error) {
       console.error("Error uploading minutes:", error);
-      alert("Failed to upload minutes. Please try again.");
+      toast.error("Failed to upload minutes. Please try again.");
     }
   }
 
   async function sendInvitations(meetingId: number) {
     try {
-      await fetch(`${API_BASE}/meetings/${meetingId}/invite`, {
-        method: "POST",
-      });
-      alert("Invitations sent successfully!");
+      await ptsaFetch(`/meetings/${meetingId}/invite`, { method: "POST" });
+      toast.success("Invitations sent successfully!");
     } catch (error) {
       console.error("Error sending invitations:", error);
-      alert("Failed to send invitations. Please try again.");
+      toast.error("Failed to send invitations. Please try again.");
     }
   }
+
+  async function deleteMeeting(meetingId: number) {
+    if (!confirm("Are you sure you want to delete this meeting? This will also delete its minutes.")) return;
+    try {
+      const res = await ptsaFetch(`/meetings/${meetingId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete meeting");
+      loadData();
+    } catch (error) {
+      console.error("Error deleting meeting:", error);
+      toast.error("Failed to delete meeting. Please try again.");
+    }
+  }
+
+  async function deleteMinutes(minutesId: number) {
+    if (!confirm("Are you sure you want to delete these minutes?")) return;
+    try {
+      const res = await ptsaFetch(`/meetings/minutes/${minutesId}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete minutes");
+      loadData();
+    } catch (error) {
+      console.error("Error deleting minutes:", error);
+      toast.error("Failed to delete minutes. Please try again.");
+    }
+  }
+
+  function openMinutesForm(meetingId: number) {
+    setSelectedMeeting(meetingId);
+    setShowMinutesForm(true);
+  }
+
+  const minutesByMeeting = minutes.reduce<Record<number, MeetingMinutes[]>>((acc, m) => {
+    (acc[m.meeting_id] ||= []).push(m);
+    return acc;
+  }, {});
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">PTSA Meeting Management</h1>
-          <p className="text-sm text-slate-500 mt-1">Schedule, manage, and track PTSA meetings</p>
+          <h1 className="text-2xl font-bold text-slate-900">PTSA Meetings</h1>
+          <p className="text-sm text-slate-500 mt-1">Schedule and manage PTSA meetings</p>
         </div>
         <div className="flex gap-2">
           <button
-            onClick={() => setShowScheduleForm(true)}
+            onClick={() => setShowScheduleForm((v) => !v)}
             className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
           >
-            Schedule Meeting
-          </button>
-          <button
-            onClick={() => setShowMinutesForm(true)}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
-          >
-            Upload Minutes
+            {showScheduleForm ? "Cancel" : "Schedule Meeting"}
           </button>
         </div>
       </div>
@@ -173,7 +202,7 @@ export default function MeetingsPage() {
               <input
                 type="text"
                 value={newMeeting.title}
-                onChange={(e) => setNewMeeting({...newMeeting, title: e.target.value})}
+                onChange={(e) => setNewMeeting({ ...newMeeting, title: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
                 placeholder="Meeting title"
               />
@@ -183,7 +212,7 @@ export default function MeetingsPage() {
               <input
                 type="date"
                 value={newMeeting.date}
-                onChange={(e) => setNewMeeting({...newMeeting, date: e.target.value})}
+                onChange={(e) => setNewMeeting({ ...newMeeting, date: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
               />
             </div>
@@ -192,7 +221,7 @@ export default function MeetingsPage() {
               <input
                 type="time"
                 value={newMeeting.time}
-                onChange={(e) => setNewMeeting({...newMeeting, time: e.target.value})}
+                onChange={(e) => setNewMeeting({ ...newMeeting, time: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
               />
             </div>
@@ -201,7 +230,7 @@ export default function MeetingsPage() {
               <input
                 type="text"
                 value={newMeeting.location}
-                onChange={(e) => setNewMeeting({...newMeeting, location: e.target.value})}
+                onChange={(e) => setNewMeeting({ ...newMeeting, location: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
                 placeholder="Meeting location"
               />
@@ -210,7 +239,7 @@ export default function MeetingsPage() {
               <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
               <textarea
                 value={newMeeting.description}
-                onChange={(e) => setNewMeeting({...newMeeting, description: e.target.value})}
+                onChange={(e) => setNewMeeting({ ...newMeeting, description: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={2}
                 placeholder="Meeting description"
@@ -220,7 +249,7 @@ export default function MeetingsPage() {
               <label className="block text-sm font-medium text-slate-700 mb-1">Agenda (one item per line)</label>
               <textarea
                 value={newMeeting.agenda}
-                onChange={(e) => setNewMeeting({...newMeeting, agenda: e.target.value})}
+                onChange={(e) => setNewMeeting({ ...newMeeting, agenda: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={4}
                 placeholder="Agenda items..."
@@ -234,40 +263,21 @@ export default function MeetingsPage() {
             >
               Schedule Meeting
             </button>
-            <button
-              onClick={() => setShowScheduleForm(false)}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
-            >
-              Cancel
-            </button>
           </div>
         </div>
       )}
 
-      {showMinutesForm && (
+      {showMinutesForm && selectedMeeting && (
         <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">Upload Meeting Minutes</h2>
+          <h2 className="text-lg font-bold text-slate-900 mb-4">
+            Upload Minutes — {meetings.find((m) => m.meeting_id === selectedMeeting)?.title}
+          </h2>
           <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Select Meeting *</label>
-              <select
-                value={selectedMeeting || ""}
-                onChange={(e) => setSelectedMeeting(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
-              >
-                <option value="">Select a meeting</option>
-                {meetings.map((meeting) => (
-                  <option key={meeting.meeting_id} value={meeting.meeting_id}>
-                    {meeting.title} - {new Date(meeting.date).toLocaleDateString()}
-                  </option>
-                ))}
-              </select>
-            </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Minutes Content *</label>
               <textarea
                 value={newMinutes.content}
-                onChange={(e) => setNewMinutes({...newMinutes, content: e.target.value})}
+                onChange={(e) => setNewMinutes({ ...newMinutes, content: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={6}
                 placeholder="Meeting minutes content..."
@@ -277,7 +287,7 @@ export default function MeetingsPage() {
               <label className="block text-sm font-medium text-slate-700 mb-1">Action Items (one per line)</label>
               <textarea
                 value={newMinutes.action_items}
-                onChange={(e) => setNewMinutes({...newMinutes, action_items: e.target.value})}
+                onChange={(e) => setNewMinutes({ ...newMinutes, action_items: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={3}
                 placeholder="Action items..."
@@ -292,7 +302,7 @@ export default function MeetingsPage() {
               Upload Minutes
             </button>
             <button
-              onClick={() => setShowMinutesForm(false)}
+              onClick={() => { setShowMinutesForm(false); setSelectedMeeting(null); }}
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
             >
               Cancel
@@ -303,32 +313,30 @@ export default function MeetingsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <div className="text-slate-500">Loading meeting data...</div>
+          <div className="text-slate-500">Loading meetings...</div>
         </div>
       ) : (
-        <>
-          {/* Upcoming Meetings */}
-          <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Scheduled Meetings</h2>
-            <div className="space-y-3">
-              {meetings.map((meeting) => (
+        <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
+          <h2 className="text-lg font-bold text-slate-900 mb-4">Meetings</h2>
+          <div className="space-y-3">
+            {meetings.map((meeting) => {
+              const meetingMinutes = minutesByMeeting[meeting.meeting_id] || [];
+              return (
                 <div key={meeting.meeting_id} className="rounded-xl border border-slate-200 p-4 hover:border-teal-300 transition">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1">
                       <p className="font-medium text-slate-900 text-sm">{meeting.title}</p>
-                      <p className="text-xs text-slate-500 mt-1">{meeting.description}</p>
+                      {meeting.description && (
+                        <p className="text-xs text-slate-500 mt-1">{meeting.description}</p>
+                      )}
                       <div className="flex gap-4 mt-2 text-xs text-slate-400">
                         <span>{new Date(meeting.date).toLocaleDateString()}</span>
                         <span>{meeting.time}</span>
-                        <span>{meeting.location}</span>
+                        {meeting.location && <span>{meeting.location}</span>}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
-                        meeting.status === "Upcoming" ? "bg-emerald-50 text-emerald-700" :
-                        meeting.status === "Completed" ? "bg-blue-50 text-blue-700" :
-                        "bg-amber-50 text-amber-700"
-                      }`}>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[meeting.status] || "bg-slate-50 text-slate-700"}`}>
                         {meeting.status}
                       </span>
                       <button
@@ -337,100 +345,74 @@ export default function MeetingsPage() {
                       >
                         Send Invites
                       </button>
+                      <button
+                        onClick={() => openMinutesForm(meeting.meeting_id)}
+                        className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 transition"
+                      >
+                        Add Minutes
+                      </button>
+                      <button
+                        onClick={() => deleteMeeting(meeting.meeting_id)}
+                        className="rounded-lg bg-rose-50 px-3 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </div>
+
                   {meeting.agenda.length > 0 && (
                     <div className="mt-3 pt-3 border-t border-slate-100">
                       <p className="text-xs font-semibold text-slate-900 mb-1">Agenda:</p>
                       <ul className="list-disc list-inside space-y-1 text-xs text-slate-600">
-                        {meeting.agenda.map((item, index) => (
-                          <li key={index}>{item}</li>
+                        {meeting.agenda.map((item, i) => (
+                          <li key={i}>{item}</li>
                         ))}
                       </ul>
                     </div>
                   )}
-                </div>
-              ))}
-              {meetings.length === 0 && (
-                <p className="text-sm text-slate-400">No meetings scheduled.</p>
-              )}
-            </div>
-          </div>
 
-          {/* Meeting Minutes */}
-          <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Meeting Minutes Archive</h2>
-            <div className="space-y-3">
-              {meetingMinutes.map((minutes) => {
-                const meeting = meetings.find(m => m.meeting_id === minutes.meeting_id);
-                return (
-                  <div key={minutes.minutes_id} className="rounded-xl border border-slate-200 p-4 hover:border-teal-300 transition">
-                    <div className="flex items-start justify-between gap-3 mb-2">
-                      <div>
-                        <p className="font-medium text-slate-900 text-sm">{meeting?.title || "Unknown Meeting"}</p>
-                        <p className="text-xs text-slate-400 mt-1">{new Date(minutes.created_at).toLocaleDateString()}</p>
-                      </div>
+                  {meetingMinutes.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+                      {meetingMinutes.map((m) => (
+                        <div key={m.minutes_id} className="rounded-lg bg-slate-50 p-3">
+                          <div className="flex items-start justify-between gap-2 mb-1">
+                            <p className="text-xs font-semibold text-slate-700">
+                              Minutes — {new Date(m.created_at).toLocaleDateString()}
+                            </p>
+                            <button
+                              onClick={() => deleteMinutes(m.minutes_id)}
+                              className="text-xs text-rose-600 hover:text-rose-800 font-medium"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                          <p className="text-xs text-slate-600 whitespace-pre-wrap">{m.content}</p>
+                          {m.action_items.length > 0 && (
+                            <div className="mt-2">
+                              <p className="text-xs font-semibold text-slate-700 mb-1">Action Items:</p>
+                              <ul className="list-disc list-inside space-y-0.5 text-xs text-slate-600">
+                                {m.action_items.map((item, i) => (
+                                  <li key={i}>
+                                    {typeof item === "string"
+                                      ? item
+                                      : `${item.task || "Action item"}${item.deadline ? ` — Due ${item.deadline}` : ""}${item.assigned_to ? ` (${item.assigned_to})` : ""}`}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      ))}
                     </div>
-                    <p className="text-sm text-slate-600 mb-3">{minutes.content}</p>
-                    {minutes.action_items.length > 0 && (
-                      <div>
-                        <p className="text-xs font-semibold text-slate-900 mb-1">Action Items:</p>
-                        <ul className="list-disc list-inside space-y-1 text-xs text-slate-600">
-                          {minutes.action_items.map((item, index) => (
-                            <li key={index}>
-                              {typeof item === "string"
-                                ? item
-                                : `${item.task || "Action item"}${item.deadline ? ` — Due ${item.deadline}` : ""}${item.assigned_to ? ` (${item.assigned_to})` : ""}`}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {meetingMinutes.length === 0 && (
-                <p className="text-sm text-slate-400">No meeting minutes available.</p>
-              )}
-            </div>
+                  )}
+                </div>
+              );
+            })}
+            {meetings.length === 0 && (
+              <p className="text-sm text-slate-400">No meetings scheduled.</p>
+            )}
           </div>
-
-          {/* Meeting Attendance */}
-          <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Meeting Attendance</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-slate-200">
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">Meeting</th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">Attendee</th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">Role</th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attendance.map((record) => {
-                    const meeting = meetings.find(m => m.meeting_id === record.meeting_id);
-                    return (
-                      <tr key={`${record.meeting_id}-${record.attendee_name}`} className="border-b border-slate-100">
-                        <td className="py-3 px-4 text-sm text-slate-900">{meeting?.title || "Unknown"}</td>
-                        <td className="py-3 px-4 text-sm text-slate-600">{record.attendee_name}</td>
-                        <td className="py-3 px-4 text-sm text-slate-600">{record.role}</td>
-                        <td className="py-3 px-4">
-                          <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                            record.attended ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
-                          }`}>
-                            {record.attended ? "Attended" : "Absent"}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </>
+        </div>
       )}
     </div>
   );

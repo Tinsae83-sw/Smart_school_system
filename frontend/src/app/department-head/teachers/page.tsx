@@ -66,7 +66,10 @@ export default function TeachersPage() {
 
   async function fetchClasses() {
     try {
-      const res = await fetch(`${ADMIN_API_BASE}/classes`);
+      const token = localStorage.getItem("dept_head_token");
+      const res = await fetch(`${ADMIN_API_BASE}/classes`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       if (res.ok) {
         const data = await res.json();
         setClasses(data.classes || data);
@@ -78,7 +81,10 @@ export default function TeachersPage() {
 
   async function fetchSubjects() {
     try {
-      const res = await fetch(`${ADMIN_API_BASE}/subjects`);
+      const token = localStorage.getItem("dept_head_token");
+      const res = await fetch(`${ADMIN_API_BASE}/subjects`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       if (res.ok) {
         const data = await res.json();
         setSubjects(data.subjects || []);

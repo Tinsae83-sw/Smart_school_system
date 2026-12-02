@@ -34,14 +34,41 @@ type AuditLog = {
   details: string;
 };
 
+type AnnualReport = {
+  report_id: number;
+  academic_year: string;
+  submitted_to_woreda: boolean;
+  submission_date?: string;
+  created_at: string;
+  report_data: {
+    enrollment?: number;
+    staff_count?: number;
+    budget_summary?: { total_amount?: number; spent_amount?: number } | null;
+  };
+};
+
+type NationalExamReport = {
+  exam_report_id: number;
+  exam_name: string;
+  academic_year: string;
+  grade_level: number;
+  total_candidates: number;
+  passed_count: number;
+  pass_rate: number;
+};
+
 export default function ReportsPage() {
   const { language } = useLanguage();
   const t = principalTranslations[language];
   const [academicReports, setAcademicReports] = useState<AcademicReport[]>([]);
   const [complianceReports, setComplianceReports] = useState<ComplianceReport[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [annualReports, setAnnualReports] = useState<AnnualReport[]>([]);
+  const [nationalExamReports, setNationalExamReports] = useState<NationalExamReport[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"academic" | "compliance" | "audit">("academic");
+  const [activeTab, setActiveTab] = useState<"academic" | "compliance" | "annual" | "national" | "audit">("academic");
+  const [annualYearInput, setAnnualYearInput] = useState("2025-2026");
+  const [annualYearError, setAnnualYearError] = useState("");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const fetchReportsRef = useRef<{ isFetching: boolean }>({ isFetching: false });
@@ -60,7 +87,7 @@ export default function ReportsPage() {
     setLoading(true);
 
     try {
-      const [academicRes, complianceRes, auditRes] = await Promise.all([
+      const [academicRes, complianceRes, auditRes, annualRes, nationalRes] = await Promise.all([
         fetch(`${PRINCIPAL_API_BASE}/reports/academic`, {
           headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
@@ -70,22 +97,19 @@ export default function ReportsPage() {
         fetch(`${PRINCIPAL_API_BASE}/reports/audit-logs`, {
           headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
         }),
+        fetch(`${PRINCIPAL_API_BASE}/reports/annual`, {
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
+        }),
+        fetch(`${PRINCIPAL_API_BASE}/reports/national-exams`, {
+          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
+        }),
       ]);
 
-      if (academicRes.ok) {
-        const academicData = await academicRes.json();
-        setAcademicReports(academicData);
-      }
-
-      if (complianceRes.ok) {
-        const complianceData = await complianceRes.json();
-        setComplianceReports(complianceData);
-      }
-
-      if (auditRes.ok) {
-        const auditData = await auditRes.json();
-        setAuditLogs(auditData);
-      }
+      if (academicRes.ok) setAcademicReports(await academicRes.json());
+      if (complianceRes.ok) setComplianceReports(await complianceRes.json());
+      if (auditRes.ok) setAuditLogs(await auditRes.json());
+      if (annualRes.ok) setAnnualReports(await annualRes.json());
+      if (nationalRes.ok) setNationalExamReports(await nationalRes.json());
     } catch (error) {
       console.error(error);
       setStatusMessage({ type: "error", message: language === "am" ? "ሪፖርቶችን መጫን አልተቻለም።" : "Failed to load reports." });
@@ -134,28 +158,130 @@ export default function ReportsPage() {
       });
 
       if (res.ok) {
-        const data = await res.json();
+        const data: AuditLog[] = await res.json();
+        const escapeCell = (val: unknown) => `"${String(val ?? "").replace(/"/g, '""')}"`;
         const csv = [
           `${t.action},${t.performedBy},${t.timestamp},${t.details}`,
-          ...data.map((log: AuditLog) =>
-            `"${log.action}","${log.performed_by}","${new Date(log.timestamp).toLocaleString()}","${log.details.replace(/"/g, '""')}"`
-          )
+          ...data.map((log) =>
+            [
+              escapeCell(log.action || "SYSTEM"),
+              escapeCell(log.performed_by || "System"),
+              escapeCell(log.timestamp ? new Date(log.timestamp).toLocaleString() : ""),
+              escapeCell(typeof log.details === "object" ? JSON.stringify(log.details) : log.details || "No details"),
+            ].join(",")
+          ),
         ].join("\n");
 
-        const blob = new Blob([csv], { type: "text/csv" });
+        const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
         a.download = `audit-logs-${new Date().toISOString().split("T")[0]}.csv`;
+        document.body.appendChild(a);
         a.click();
+        document.body.removeChild(a);
         URL.revokeObjectURL(url);
 
         setStatusMessage({ type: "success", message: language === "am" ? "የኦዲት መዝገቦቹ ወደ ውጭ ተልከዋል።" : "Audit logs exported successfully." });
       } else {
         setStatusMessage({ type: "error", message: language === "am" ? "የኦዲት መዝገቦቹን ወደ ውጭ መላክ አልተቻለም።" : "Failed to export audit logs." });
       }
-    } catch (error) {
+    } catch {
       setStatusMessage({ type: "error", message: language === "am" ? "የኦዲት መዝገቦቹን ወደ ውጭ መላክ አልተቻለም።" : "Failed to export audit logs." });
+    }
+  }
+
+  async function handleDownloadFinanceReport() {
+    try {
+      const res = await fetch(`${PRINCIPAL_API_BASE}/financial/report`, {
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
+      });
+      if (!res.ok) {
+        setStatusMessage({ type: "error", message: "Failed to fetch finance report." });
+        return;
+      }
+      const report = await res.json();
+      const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const lines = [
+        `Smart School Connect - Finance Report`,
+        `Fiscal Year,${esc(report.fiscal_year)},Budget,${esc(report.budget_name)}`,
+        `Total Budget,Allocated,Spent,Remaining,Total Income`,
+        `${report.summary.total_budget},${report.summary.allocated_amount},${report.summary.spent_amount},${report.summary.remaining_amount},${report.summary.total_income}`,
+        ``,
+        `Category,Allocated,Spent,Remaining,Status,Note`,
+        ...(report.allocations || []).map((a: any) =>
+          [a.category, a.allocated_amount, a.spent_amount, a.remaining_amount, a.status, a.note || ""].map(esc).join(",")
+        ),
+        ``,
+        `Expenditure ID,Category,Description,Amount,Date,Status`,
+        ...(report.expenditures || []).map((ex: any) =>
+          [ex.expenditure_id, ex.category, ex.description, ex.amount, new Date(ex.date).toLocaleDateString(), ex.status].map(esc).join(",")
+        ),
+      ];
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `finance_report_${report.fiscal_year || "school"}_${new Date().toISOString().split("T")[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setStatusMessage({ type: "success", message: "Finance report downloaded successfully." });
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to download finance report." });
+    }
+  }
+
+  async function handleGenerateAnnualReport(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanYear = annualYearInput.trim();
+    if (!/^\d{4}(-\d{4})?$/.test(cleanYear)) {
+      setAnnualYearError("Enter a valid academic year (e.g. 2025-2026).");
+      return;
+    }
+    setAnnualYearError("");
+    if (isGenerating) return;
+    setIsGenerating(true);
+    try {
+      const res = await fetch(`${PRINCIPAL_API_BASE}/reports/annual`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken('PRINCIPAL')}`,
+        },
+        body: JSON.stringify({ academic_year: cleanYear }),
+      });
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "Annual report generated successfully." });
+        await fetchReports();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setStatusMessage({ type: "error", message: err.error || "Failed to generate annual report." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to generate annual report." });
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  async function handleSubmitToWoreda(reportId: number) {
+    if (!confirm("Submit this annual school report to the Woreda Education Office?")) return;
+    try {
+      const res = await fetch(`${PRINCIPAL_API_BASE}/reports/annual/${reportId}/submit`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
+      });
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "Annual report submitted to Woreda successfully." });
+        await fetchReports();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setStatusMessage({ type: "error", message: err.error || "Failed to submit report to Woreda." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to submit report to Woreda." });
     }
   }
 
@@ -215,69 +341,68 @@ export default function ReportsPage() {
   });
 
   const filteredAuditLogs = auditLogs.filter((log) => {
+    const safeAction = String(log.action || "").toLowerCase();
+    const safeBy = String(log.performed_by || "").toLowerCase();
+    const safeDetails = String(log.details || "").toLowerCase();
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      searchQuery === "" ||
-      log.action.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.performed_by.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      log.details.toLowerCase().includes(searchQuery.toLowerCase());
+      searchQuery === "" || safeAction.includes(q) || safeBy.includes(q) || safeDetails.includes(q);
 
-    const matchesDateRange =
-      dateRange.start === "" && dateRange.end === "" ||
-      (dateRange.start && new Date(log.timestamp) >= new Date(dateRange.start)) &&
-      (dateRange.end && new Date(log.timestamp) <= new Date(dateRange.end));
+    const logTime = new Date(log.timestamp).getTime();
+    const startOk = !dateRange.start || logTime >= new Date(dateRange.start).getTime();
+    const endOk = !dateRange.end || logTime <= new Date(`${dateRange.end}T23:59:59`).getTime();
 
-    return matchesSearch && matchesDateRange;
+    return matchesSearch && startOk && endOk;
   });
 
   return (
-    <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.reports}</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.reportsSubtitle}</p>
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-slate-900 dark:text-white">{t.reports}</h1>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{t.reportsSubtitle}</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleDownloadFinanceReport}
+          className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 self-start sm:self-auto"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+          </svg>
+          Download Finance Report (CSV)
+        </button>
       </div>
 
       {statusMessage && (
-        <div className={`mb-6 rounded-xl px-4 py-3 text-sm ${
-          statusMessage.type === "success" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800" : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+        <div className={`rounded-xl px-4 py-2.5 text-sm border ${
+          statusMessage.type === "success" ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800" : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800"
         }`}>
           {statusMessage.message}
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="mb-6 border-b border-slate-200 dark:border-slate-700">
-        <nav className="flex gap-8">
+      {/* Segmented Tabs */}
+      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 border border-slate-200 dark:border-slate-700">
+        {[
+          { key: "academic" as const, label: `${t.academicReportsTab} (${academicReports.length})` },
+          { key: "compliance" as const, label: `${t.complianceReports} (${complianceReports.length})` },
+          { key: "annual" as const, label: `Annual Reports (${annualReports.length})` },
+          { key: "national" as const, label: `National Exams (${nationalExamReports.length})` },
+          { key: "audit" as const, label: `${t.auditLogs} (${auditLogs.length})` },
+        ].map((tab) => (
           <button
-            onClick={() => setActiveTab("academic")}
-            className={`pb-3 text-sm font-medium transition ${
-              activeTab === "academic"
-                ? "border-b-2 border-orange-600 text-orange-600"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+              activeTab === tab.key
+                ? "bg-white dark:bg-slate-700 text-teal-700 dark:text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
-            {t.academicReportsTab} ({academicReports.length})
+            {tab.label}
           </button>
-          <button
-            onClick={() => setActiveTab("compliance")}
-            className={`pb-3 text-sm font-medium transition ${
-              activeTab === "compliance"
-                ? "border-b-2 border-orange-600 text-orange-600"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
-            }`}
-          >
-            {t.complianceReports} ({complianceReports.length})
-          </button>
-          <button
-            onClick={() => setActiveTab("audit")}
-            className={`pb-3 text-sm font-medium transition ${
-              activeTab === "audit"
-                ? "border-b-2 border-orange-600 text-orange-600"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
-            }`}
-          >
-            {t.auditLogs} ({auditLogs.length})
-          </button>
-        </nav>
+        ))}
       </div>
 
       {/* Filters */}
@@ -492,48 +617,180 @@ export default function ReportsPage() {
             </div>
           )}
 
-          {activeTab === "audit" && (
+          {activeTab === "annual" && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.auditLogs}</h2>
-                <button
-                  onClick={handleExportAuditLogs}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white hover:bg-orange-700 transition"
-                >
-                  {t.exportCsv}
-                </button>
-              </div>
+              <form onSubmit={handleGenerateAnnualReport} noValidate className="flex flex-wrap items-start justify-between gap-4 rounded-2xl bg-white dark:bg-slate-800 p-5 shadow-sm border border-slate-200 dark:border-slate-700">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">Annual School Reports (Woreda)</h2>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">Compile annual enrollment, staffing, and budget reports and submit to Woreda</p>
+                </div>
+                <div className="flex items-start gap-2">
+                  <div>
+                    <input
+                      type="text"
+                      value={annualYearInput}
+                      onChange={(e) => {
+                        setAnnualYearInput(e.target.value);
+                        if (annualYearError) setAnnualYearError("");
+                      }}
+                      placeholder="e.g. 2025-2026"
+                      className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm w-36"
+                    />
+                    {annualYearError && <p className="mt-1 text-xs text-rose-600">{annualYearError}</p>}
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isGenerating}
+                    className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                  >
+                    {isGenerating ? t.generating : "Generate Annual Report"}
+                  </button>
+                </div>
+              </form>
 
               <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+                {annualReports.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">No annual reports generated yet.</div>
+                ) : (
+                  <table className="min-w-full">
+                    <thead className="bg-slate-50 dark:bg-slate-700">
+                      <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <th className="px-6 py-3">Academic Year</th>
+                        <th className="px-6 py-3">Enrollment</th>
+                        <th className="px-6 py-3">Teachers</th>
+                        <th className="px-6 py-3">Generated</th>
+                        <th className="px-6 py-3">Woreda Status</th>
+                        <th className="px-6 py-3">{t.actions}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                      {annualReports.map((rep) => (
+                        <tr key={rep.report_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                          <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{rep.academic_year}</td>
+                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{rep.report_data?.enrollment ?? 0}</td>
+                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{rep.report_data?.staff_count ?? 0}</td>
+                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{new Date(rep.created_at).toLocaleDateString()}</td>
+                          <td className="px-6 py-4">
+                            <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                              rep.submitted_to_woreda
+                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                : "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
+                            }`}>
+                              {rep.submitted_to_woreda ? "Submitted to Woreda" : "Draft"}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4">
+                            {!rep.submitted_to_woreda && (
+                              <button
+                                onClick={() => handleSubmitToWoreda(rep.report_id)}
+                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                              >
+                                Submit to Woreda
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "national" && (
+            <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="p-6 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">National Exam Performance Reports</h2>
+              </div>
+              {nationalExamReports.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">No national exam reports recorded.</div>
+              ) : (
+                <table className="min-w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-700">
+                    <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="px-6 py-3">Exam</th>
+                      <th className="px-6 py-3">Academic Year</th>
+                      <th className="px-6 py-3">Grade</th>
+                      <th className="px-6 py-3">Candidates</th>
+                      <th className="px-6 py-3">Passed</th>
+                      <th className="px-6 py-3">Pass Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {nationalExamReports.map((exam) => (
+                      <tr key={exam.exam_report_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                        <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{exam.exam_name}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{exam.academic_year}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">Grade {exam.grade_level}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{exam.total_candidates}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{exam.passed_count}</td>
+                        <td className="px-6 py-4 text-sm font-semibold text-orange-600">{exam.pass_rate}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {activeTab === "audit" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-slate-900 dark:text-white">{t.auditLogs}</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Real-time system &amp; principal accountability trail ({filteredAuditLogs.length} entries)</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => fetchReports()}
+                    className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                  >
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportAuditLogs}
+                    className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                  >
+                    {t.exportCsv}
+                  </button>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
                 {filteredAuditLogs.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
                     {auditLogs.length === 0 ? t.noAuditLogs : t.noLogsMatch}
                   </div>
                 ) : (
+                  <div className="overflow-x-auto">
                   <table className="min-w-full">
-                    <thead className="bg-slate-50 dark:bg-slate-700">
-                      <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        <th className="px-6 py-3">{t.action}</th>
-                        <th className="px-6 py-3">{t.performedBy}</th>
-                        <th className="px-6 py-3">{t.timestamp}</th>
-                        <th className="px-6 py-3">{t.details}</th>
+                    <thead className="bg-slate-50 dark:bg-slate-700/70">
+                      <tr className="text-left">
+                        <th className="px-5">{t.action}</th>
+                        <th className="px-5">{t.performedBy}</th>
+                        <th className="px-5">{t.timestamp}</th>
+                        <th className="px-5">{t.details}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                       {filteredAuditLogs.map((log) => (
-                        <tr key={log.log_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
-                          <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-0.5 text-xs font-medium">
+                        <tr key={log.log_id}>
+                          <td className="px-5">
+                            <span className="inline-flex items-center rounded-full border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-2.5 py-0.5 text-[11px] font-semibold">
                               {log.action}
                             </span>
                           </td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{log.performed_by}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{new Date(log.timestamp).toLocaleString()}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400 max-w-md truncate">{log.details}</td>
+                          <td className="px-5 text-sm font-medium text-slate-800 dark:text-slate-200">{log.performed_by || "System"}</td>
+                          <td className="px-5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">{new Date(log.timestamp).toLocaleString()}</td>
+                          <td className="px-5 text-xs text-slate-600 dark:text-slate-300 max-w-md">{log.details || "Recorded action"}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 )}
               </div>
             </div>
@@ -605,7 +862,7 @@ export default function ReportsPage() {
                           <div className="grid grid-cols-4 gap-2">
                             {Object.entries(selectedReport.data.enrollment_by_grade || {}).map(([grade, count]) => (
                               <div key={grade} className="bg-white dark:bg-slate-800 rounded-lg p-3 text-center">
-                                <p className="text-xl font-bold text-slate-900 dark:text-white">{count}</p>
+                                <p className="text-xl font-bold text-slate-900 dark:text-white">{String(count)}</p>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">{t.grade} {grade}</p>
                               </div>
                             ))}
@@ -652,12 +909,15 @@ export default function ReportsPage() {
                         <div>
                           <h4 className="font-semibold text-slate-900 dark:text-white mb-2">{t.performanceByGrade}</h4>
                           <div className="grid grid-cols-4 gap-2">
-                            {Object.entries(selectedReport.data.performance_by_grade || {}).map(([grade, data]) => (
-                              <div key={grade} className="bg-white dark:bg-slate-800 rounded-lg p-3 text-center">
-                                <p className="text-xl font-bold text-slate-900 dark:text-white">{data.average || 0}</p>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">{t.grade} {grade}</p>
-                              </div>
-                            ))}
+                            {Object.entries(selectedReport.data.performance_by_grade || {}).map(([grade, data]) => {
+                              const gradeStats = data as { average?: number | string } | null;
+                              return (
+                                <div key={grade} className="bg-white dark:bg-slate-800 rounded-lg p-3 text-center">
+                                  <p className="text-xl font-bold text-slate-900 dark:text-white">{gradeStats?.average ?? 0}</p>
+                                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.grade} {grade}</p>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
 
@@ -666,7 +926,7 @@ export default function ReportsPage() {
                           <div className="grid grid-cols-5 gap-2">
                             {Object.entries(selectedReport.data.grade_distribution || {}).map(([grade, count]) => (
                               <div key={grade} className="bg-white dark:bg-slate-800 rounded-lg p-3 text-center">
-                                <p className="text-xl font-bold text-slate-900 dark:text-white">{count}</p>
+                                <p className="text-xl font-bold text-slate-900 dark:text-white">{String(count)}</p>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">{t.grade} {grade}</p>
                               </div>
                             ))}

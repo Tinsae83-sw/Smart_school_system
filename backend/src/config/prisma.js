@@ -11,10 +11,16 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   max: 10,                        // Neon free tier: keep connections low to avoid exhaustion
   min: 0,                         // Allow pool to drain when idle (Neon scales to zero)
-  idleTimeoutMillis: 10000,       // Release idle clients quickly
+  idleTimeoutMillis: 30000,       // Keep pooled connections alive longer between bursts
   connectionTimeoutMillis: 60000, // Up to 60 s to establish a connection (covers cold start)
   statement_timeout: 60000,       // 60 s per statement – cold start + query must fit here
   query_timeout: 60000,           // 60 s pool-level query timeout
+  keepAlive: true,
+  keepAliveInitialDelayMillis: 10000,
+});
+
+pool.on('error', (err) => {
+  console.error('⚠️ Unexpected PostgreSQL pool error:', err.message);
 });
 
 // Create adapter with pool

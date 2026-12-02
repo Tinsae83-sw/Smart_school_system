@@ -3,7 +3,8 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
-import { PRINCIPAL_API_BASE } from "@/lib/api";
+import { principalApi } from "@/lib/api";
+import { isDateAfter, triggerPrincipalNotificationRefresh } from "@/lib/principalValidation";
 
 type SIP = {
   sip_id: number;
@@ -50,6 +51,7 @@ export default function GovernancePage() {
   const t = principalTranslations[language];
   const [sips, setSips] = useState<SIP[]>([]);
   const [ptsaExecutives, setPtsaExecutives] = useState<PTSAExecutive[]>([]);
+  const [ptsaCandidates, setPtsaCandidates] = useState<Array<{ user_id: number; full_name: string; email: string; role: string }>>([]);
   const [feedback, setFeedback] = useState<PTSAFeedback[]>([]);
   const [stats, setStats] = useState<GovernanceStats>({
     pending_sip: 0,
@@ -61,12 +63,20 @@ export default function GovernancePage() {
   const [activeTab, setActiveTab] = useState<"overview" | "sip" | "ptsa" | "feedback">("overview");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [showModal, setShowModal] = useState(false);
-  const [modalType, setModalType] = useState<"response" | "approve" | null>(null);
+  const [modalType, setModalType] = useState<"response" | "approve" | "recognize" | null>(null);
   const [selectedItem, setSelectedItem] = useState<any>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fetchGovernanceDataRef = useRef<{ isFetching: boolean }>({ isFetching: false });
 
   const [responseText, setResponseText] = useState("");
+  const [responseError, setResponseError] = useState("");
+  const [ptsaForm, setPtsaForm] = useState({
+    user_id: "",
+    position: "PRESIDENT",
+    term_start: new Date().toISOString().split("T")[0],
+    term_end: "",
+  });
+  const [ptsaFormErrors, setPtsaFormErrors] = useState<Record<string, string>>({});
 
   const fetchGovernanceData = useCallback(async () => {
     // Prevent multiple simultaneous fetches
@@ -78,16 +88,11 @@ export default function GovernancePage() {
     setLoading(true);
 
     try {
-      const [sipRes, ptsaRes, feedbackRes] = await Promise.all([
-        fetch(`${PRINCIPAL_API_BASE}/governance/sip`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-        }),
-        fetch(`${PRINCIPAL_API_BASE}/governance/ptsa/executive`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-        }),
-        fetch(`${PRINCIPAL_API_BASE}/governance/ptsa/feedback`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-        }),
+      const [sipRes, ptsaRes, feedbackRes, candidatesRes] = await Promise.all([
+        principalApi.get("/governance/sip"),
+        principalApi.get("/governance/ptsa/executive"),
+        principalApi.get("/governance/ptsa/feedback"),
+        principalApi.get("/governance/ptsa/candidates"),
       ]);
 
       let sipData, ptsaData, feedbackData;
@@ -105,6 +110,10 @@ export default function GovernancePage() {
       if (feedbackRes.ok) {
         feedbackData = await feedbackRes.json();
         setFeedback(feedbackData);
+      }
+
+      if (candidatesRes.ok) {
+        setPtsaCandidates(await candidatesRes.json());
       }
 
       // Calculate stats from fetched data
@@ -137,16 +146,14 @@ export default function GovernancePage() {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch(`${PRINCIPAL_API_BASE}/governance/sip/${sipId}/approve`, {
-        method: "PUT",
-        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-      });
+      const res = await principalApi.put(`/governance/sip/${sipId}/approve`);
 
       if (res.ok) {
         setStatusMessage({ type: "success", message: language === "am" ? "የትምህርት ቤት ማሻሻያ ዕቅዱ ጸድቋል።" : "SIP approved successfully." });
         // Optimistically update local state
         setSips(prev => prev.map(s => s.sip_id === sipId ? { ...s, status: "APPROVED" } : s));
-        setStats(prev => ({ ...prev, pending_sip: prev.pending_sip - 1, approved_sip: prev.approved_sip + 1 }));
+        setStats(prev => ({ ...prev, pending_sip: Math.max(0, prev.pending_sip - 1), approved_sip: prev.approved_sip + 1 }));
+        triggerPrincipalNotificationRefresh();
       } else {
         const errorData = await res.json();
         setStatusMessage({ type: "error", message: errorData.error || (language === "am" ? "የትምህርት ቤት ማሻሻያ ዕቅዱን ማጽደቅ አልተቻለም።" : "Failed to approve SIP.") });
@@ -158,29 +165,63 @@ export default function GovernancePage() {
     }
   }
 
-  async function handleRespondToFeedback(feedbackId: number) {
-    if (!responseText.trim()) {
-      setStatusMessage({ type: "error", message: language === "am" ? "እባክዎ ምላሽዎን ያስገቡ።" : "Please enter a response." });
-      return;
+  async function handleRecognizePTSA(e: React.FormEvent) {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (!ptsaForm.user_id) errors.user_id = "Please select a member to recognize.";
+    if (!ptsaForm.position) errors.position = "Please select an executive position.";
+    if (!ptsaForm.term_start) errors.term_start = "Term start date is required.";
+    if (!ptsaForm.term_end) errors.term_end = "Term end date is required.";
+    else if (ptsaForm.term_start && !isDateAfter(ptsaForm.term_start, ptsaForm.term_end)) {
+      errors.term_end = "Term end date must be after term start date.";
     }
+    setPtsaFormErrors(errors);
+    if (Object.keys(errors).length > 0 || isSubmitting) return;
 
     setIsSubmitting(true);
     try {
-      const res = await fetch(`${PRINCIPAL_API_BASE}/governance/ptsa/feedback/${feedbackId}/respond`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}` },
-        body: JSON.stringify({ response: responseText }),
+      const res = await principalApi.post("/governance/ptsa/executive", {
+        user_id: Number(ptsaForm.user_id),
+        position: ptsaForm.position,
+        term_start: ptsaForm.term_start,
+        term_end: ptsaForm.term_end,
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "PTSA Executive recognized successfully." });
+        setShowModal(false);
+        setModalType(null);
+        await fetchGovernanceData();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to recognize PTSA Executive." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to recognize PTSA Executive." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleRespondToFeedback(feedbackId: number) {
+    const trimmed = responseText.trim();
+    if (trimmed.length < 3) {
+      setResponseError("Response must be at least 3 characters.");
+      return;
+    }
+    setResponseError("");
+
+    setIsSubmitting(true);
+    try {
+      const res = await principalApi.put(`/governance/ptsa/feedback/${feedbackId}/respond`, { response: trimmed });
 
       if (res.ok) {
         setStatusMessage({ type: "success", message: language === "am" ? "ምላሹ በተሳካ ሁኔታ ቀርቧል።" : "Response submitted successfully." });
         setShowModal(false);
         setResponseText("");
         // Optimistically update local state
-        setFeedback(prev => prev.map(f => f.feedback_id === feedbackId ? { ...f, status: "RESPONDED", response: responseText } : f));
-        setStats(prev => ({ ...prev, pending_feedback: prev.pending_feedback - 1 }));
+        setFeedback(prev => prev.map(f => f.feedback_id === feedbackId ? { ...f, status: "RESPONDED", response: trimmed } : f));
+        setStats(prev => ({ ...prev, pending_feedback: Math.max(0, prev.pending_feedback - 1) }));
+        triggerPrincipalNotificationRefresh();
       } else {
         const errorData = await res.json();
         setStatusMessage({ type: "error", message: errorData.error || (language === "am" ? "ምላሹን ማቅረብ አልተቻለም።" : "Failed to submit response.") });
@@ -471,9 +512,21 @@ export default function GovernancePage() {
           {activeTab === "ptsa" && (
             <div className="space-y-6">
               <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="p-6 border-b border-slate-200 dark:border-slate-700">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.ptsaExecutive}</h2>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.managePtsaLeadership}</p>
+                <div className="p-6 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.ptsaExecutive}</h2>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.managePtsaLeadership}</p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setPtsaFormErrors({});
+                      setModalType("recognize");
+                      setShowModal(true);
+                    }}
+                    className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  >
+                    Recognize PTSA Executive
+                  </button>
                 </div>
                 {ptsaExecutives.length === 0 ? (
                   <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noPtsaMembers}</div>
@@ -555,7 +608,7 @@ export default function GovernancePage() {
                               onClick={() => openResponseModal(item)}
                               className="text-sm text-navy-600 hover:text-navy-700"
                             >
-                              {item.status === "PENDING" ? t.respond : t.viewResponse}
+                              {item.status === "PENDING" ? (language === "am" ? "ምላሽ ስጥ" : "Respond") : t.viewResponse}
                             </button>
                           </td>
                         </tr>
@@ -595,11 +648,15 @@ export default function GovernancePage() {
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.yourResponse}</label>
               <textarea
                 value={responseText}
-                onChange={(e) => setResponseText(e.target.value)}
+                onChange={(e) => {
+                  setResponseText(e.target.value);
+                  if (responseError) setResponseError("");
+                }}
                 rows={4}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500 dark:focus:ring-navy-400"
                 placeholder={t.enterResponse}
               />
+              {responseError && <p className="mt-1 text-xs text-rose-600">{responseError}</p>}
             </div>
 
             {selectedItem?.response && (
@@ -628,6 +685,111 @@ export default function GovernancePage() {
                 {isSubmitting ? t.submitting : t.submitResponse}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Recognize PTSA Executive Modal */}
+      {showModal && modalType === "recognize" && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Recognize PTSA Executive</h2>
+              <button
+                onClick={() => {
+                  setShowModal(false);
+                  setModalType(null);
+                }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleRecognizePTSA} noValidate className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Member</label>
+                <select
+                  value={ptsaForm.user_id}
+                  onChange={(e) => {
+                    setPtsaForm({ ...ptsaForm, user_id: e.target.value });
+                    if (ptsaFormErrors.user_id) setPtsaFormErrors({ ...ptsaFormErrors, user_id: "" });
+                  }}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                >
+                  <option value="">Select PTSA / Parent member</option>
+                  {ptsaCandidates.map((c) => (
+                    <option key={c.user_id} value={c.user_id}>
+                      {c.full_name} ({c.role.replaceAll("_", " ")})
+                    </option>
+                  ))}
+                </select>
+                {ptsaFormErrors.user_id && <p className="mt-1 text-xs text-rose-600">{ptsaFormErrors.user_id}</p>}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Position</label>
+                <select
+                  value={ptsaForm.position}
+                  onChange={(e) => setPtsaForm({ ...ptsaForm, position: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                >
+                  <option value="PRESIDENT">President</option>
+                  <option value="VICE_PRESIDENT">Vice President</option>
+                  <option value="SECRETARY">Secretary</option>
+                  <option value="TREASURER">Treasurer</option>
+                  <option value="MEMBER">Executive Member</option>
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Term Start</label>
+                  <input
+                    type="date"
+                    value={ptsaForm.term_start}
+                    onChange={(e) => {
+                      setPtsaForm({ ...ptsaForm, term_start: e.target.value });
+                      if (ptsaFormErrors.term_start) setPtsaFormErrors({ ...ptsaFormErrors, term_start: "" });
+                    }}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                  />
+                  {ptsaFormErrors.term_start && <p className="mt-1 text-xs text-rose-600">{ptsaFormErrors.term_start}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Term End</label>
+                  <input
+                    type="date"
+                    value={ptsaForm.term_end}
+                    onChange={(e) => {
+                      setPtsaForm({ ...ptsaForm, term_end: e.target.value });
+                      if (ptsaFormErrors.term_end) setPtsaFormErrors({ ...ptsaFormErrors, term_end: "" });
+                    }}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                  />
+                  {ptsaFormErrors.term_end && <p className="mt-1 text-xs text-rose-600">{ptsaFormErrors.term_end}</p>}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowModal(false);
+                    setModalType(null);
+                  }}
+                  className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-300"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                >
+                  {isSubmitting ? t.submitting : "Recognize"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

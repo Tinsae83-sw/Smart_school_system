@@ -218,6 +218,14 @@ router.get('/exams', vpAcademicController.getAllExams);
 // POST /api/vp-academic/exams
 router.post('/exams', vpAcademicController.createExamSchedule);
 
+// Auto-Schedule Exams (Conflict-Free)
+// POST /api/vp-academic/exams/auto-schedule
+router.post('/exams/auto-schedule', vpAcademicController.autoScheduleExams);
+
+// Update Examination Schedule
+// PUT /api/vp-academic/exams/:id
+router.put('/exams/:id', vpAcademicController.updateExamSchedule);
+
 // Delete Exam
 // DELETE /api/vp-academic/exams/:exam_id
 router.delete('/exams/:exam_id', vpAcademicController.deleteExam);
@@ -260,6 +268,10 @@ router.get('/reports', vpAcademicController.getReportsOverview);
 // GET /api/vp-academic/academic/grades
 router.get('/academic/grades', vpAcademicController.getSchoolWideGrades);
 
+// View Student Grades List
+// GET /api/vp-academic/academic/student-grades
+router.get('/academic/student-grades', vpAcademicController.getSchoolWideStudentGrades);
+
 // View Grade Distribution Charts
 // GET /api/vp-academic/academic/grade-distribution
 router.get('/academic/grade-distribution', vpAcademicController.getGradeDistribution);
@@ -267,6 +279,10 @@ router.get('/academic/grade-distribution', vpAcademicController.getGradeDistribu
 // View Attendance Summary
 // GET /api/vp-academic/academic/attendance
 router.get('/academic/attendance', vpAcademicController.getAttendanceSummary);
+
+// View Student Attendance & Grade Details
+// GET /api/vp-academic/academic/attendance/students
+router.get('/academic/attendance/students', vpAcademicController.getStudentAttendanceAndGrades);
 
 // Identify At-Risk Students
 // GET /api/vp-academic/academic/at-risk
@@ -353,6 +369,10 @@ router.post('/settings/academic-calendar', vpAcademicController.manageAcademicCa
 // Manage Grading Rubrics
 // POST /api/vp-academic/settings/grading-scale
 router.post('/settings/grading-scale', vpAcademicController.manageGradingScale);
+
+// Get Personal Profile
+// GET /api/vp-academic/settings/profile
+router.get('/settings/profile', vpAcademicController.getProfile);
 
 // Update Personal Profile
 // PUT /api/vp-academic/settings/profile

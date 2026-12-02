@@ -3,8 +3,9 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
-import { PRINCIPAL_API_BASE } from "@/lib/api";
+import { PRINCIPAL_API_BASE, principalApi } from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { isDateAfter, isValidEmail, isValidPhone } from "@/lib/principalValidation";
 
 type SchoolSettings = {
   school_id: number;
@@ -23,6 +24,16 @@ type SchoolSettings = {
   vision_statement?: string;
 };
 
+type AcademicTerm = {
+  term_number: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+  exam_start_date?: string | null;
+  exam_end_date?: string | null;
+  break_periods?: string;
+};
+
 type AcademicCalendar = {
   calendar_id: number;
   academic_year: string;
@@ -31,6 +42,7 @@ type AcademicCalendar = {
   exam_period_start: string;
   exam_period_end: string;
   break_periods: string;
+  terms?: AcademicTerm[];
   status: string;
 };
 
@@ -42,22 +54,59 @@ type AcademicPolicy = {
   effective_date: string;
 };
 
+type AcademicYearItem = {
+  year_id: number;
+  year_name: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+};
+
+type GradingScaleItem = {
+  scale_id: number;
+  scale_name: string;
+  grade_level: number;
+  min_pass_score: number | string;
+};
+
+type SchoolFeeItem = {
+  fee_id: number;
+  fee_name: string;
+  fee_type: string;
+  grade_level: number;
+  amount: number | string;
+  academic_year: string;
+};
+
 export default function SchoolSettingsPage() {
   const { language } = useLanguage();
   const t = principalTranslations[language];
   const [settings, setSettings] = useState<SchoolSettings | null>(null);
   const [calendar, setCalendar] = useState<AcademicCalendar | null>(null);
   const [policies, setPolicies] = useState<AcademicPolicy[]>([]);
+  const [academicYears, setAcademicYears] = useState<AcademicYearItem[]>([]);
+  const [gradingScales, setGradingScales] = useState<GradingScaleItem[]>([]);
+  const [schoolFees, setSchoolFees] = useState<SchoolFeeItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"general" | "academic" | "policies">("general");
+  const [activeTab, setActiveTab] = useState<"general" | "academic" | "years" | "grading" | "fees" | "policies">("general");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
+  const [showYearModal, setShowYearModal] = useState(false);
+  const [showScaleModal, setShowScaleModal] = useState(false);
+  const [showFeeModal, setShowFeeModal] = useState(false);
 
   const [formData, setFormData] = useState<Partial<SchoolSettings>>({});
   const [calendarFormData, setCalendarFormData] = useState<Partial<AcademicCalendar>>({});
   const [policyFormData, setPolicyFormData] = useState<Partial<AcademicPolicy>>({});
+  const [yearForm, setYearForm] = useState({ year_name: "", start_date: "", end_date: "" });
+  const [scaleForm, setScaleForm] = useState({ scale_name: "", grade_level: "0", min_pass_score: "50" });
+  const [feeForm, setFeeForm] = useState({ fee_name: "", fee_type: "TUITION", grade_level: "0", amount: "", academic_year: "2025-2026", description: "" });
+  const [settingsErrors, setSettingsErrors] = useState<Record<string, string>>({});
+  const [calendarErrors, setCalendarErrors] = useState<Record<string, string>>({});
+  const [policyErrors, setPolicyErrors] = useState<Record<string, string>>({});
+  const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fetchSettingsRef = useRef<{ isFetching: boolean }>({ isFetching: false });
 
@@ -67,32 +116,21 @@ export default function SchoolSettingsPage() {
     setLoading(true);
 
     try {
-      const [settingsRes, calendarRes, policiesRes] = await Promise.all([
-        fetch(`${PRINCIPAL_API_BASE}/settings`, {
-          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
-        }),
-        fetch(`${PRINCIPAL_API_BASE}/academic-calendar`, {
-          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
-        }),
-        fetch(`${PRINCIPAL_API_BASE}/settings/policies`, {
-          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
-        }),
+      const [settingsRes, calendarRes, policiesRes, yearsRes, scalesRes, feesRes] = await Promise.all([
+        principalApi.get("/settings"),
+        principalApi.get("/academic-calendar"),
+        principalApi.get("/settings/policies"),
+        principalApi.get("/settings/academic-year"),
+        principalApi.get("/settings/grading-scale"),
+        principalApi.get("/settings/fees"),
       ]);
 
-      if (settingsRes.ok) {
-        const settingsData = await settingsRes.json();
-        setSettings(settingsData);
-      }
-
-      if (calendarRes.ok) {
-        const calendarData = await calendarRes.json();
-        setCalendar(calendarData);
-      }
-
-      if (policiesRes.ok) {
-        const policiesData = await policiesRes.json();
-        setPolicies(policiesData);
-      }
+      if (settingsRes.ok) setSettings(await settingsRes.json());
+      if (calendarRes.ok) setCalendar(await calendarRes.json());
+      if (policiesRes.ok) setPolicies(await policiesRes.json());
+      if (yearsRes.ok) setAcademicYears(await yearsRes.json());
+      if (scalesRes.ok) setGradingScales(await scalesRes.json());
+      if (feesRes.ok) setSchoolFees(await feesRes.json());
     } catch (error) {
       console.error(error);
       setStatusMessage({ type: "error", message: language === "am" ? "የትምህርት ቤት ቅንብሮችን መጫን አልተቻለም።" : "Failed to load school settings." });
@@ -113,9 +151,39 @@ export default function SchoolSettingsPage() {
     }
   }
 
+  function buildDefaultTerms(cal: AcademicCalendar | null): AcademicTerm[] {
+    const raw = Array.isArray(cal?.terms) ? cal!.terms! : [];
+    const t1 = raw.find((item) => Number(item.term_number) === 1) || raw[0];
+    const t2 = raw.find((item) => Number(item.term_number) === 2) || raw[1];
+    return [
+      {
+        term_number: 1,
+        name: t1?.name || "Term 1 (Semester 1)",
+        start_date: (t1?.start_date || cal?.term_start_date || "").split("T")[0],
+        end_date: (t1?.end_date || "").split("T")[0],
+        exam_start_date: (t1?.exam_start_date || "").split("T")[0],
+        exam_end_date: (t1?.exam_end_date || "").split("T")[0],
+        break_periods: t1?.break_periods || "",
+      },
+      {
+        term_number: 2,
+        name: t2?.name || "Term 2 (Semester 2)",
+        start_date: (t2?.start_date || "").split("T")[0],
+        end_date: (t2?.end_date || cal?.term_end_date || "").split("T")[0],
+        exam_start_date: (t2?.exam_start_date || cal?.exam_period_start || "").split("T")[0],
+        exam_end_date: (t2?.exam_end_date || cal?.exam_period_end || "").split("T")[0],
+        break_periods: t2?.break_periods || "",
+      },
+    ];
+  }
+
   function handleEditCalendar() {
     if (calendar) {
-      setCalendarFormData(calendar);
+      setCalendarErrors({});
+      setCalendarFormData({
+        ...calendar,
+        terms: buildDefaultTerms(calendar),
+      });
       setShowCalendarModal(true);
     }
   }
@@ -150,8 +218,17 @@ export default function SchoolSettingsPage() {
 
   function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (!formData.school_name || formData.school_name.trim().length < 2) errors.school_name = "School name must be at least 2 characters.";
+    if (!formData.principal_name || formData.principal_name.trim().length < 2) errors.principal_name = "Principal name must be at least 2 characters.";
+    if (!formData.address || formData.address.trim().length < 3) errors.address = "Address must be at least 3 characters.";
+    if (!formData.phone || !isValidPhone(formData.phone)) errors.phone = "Enter a valid phone number.";
+    if (!formData.email || !isValidEmail(formData.email)) errors.email = "Enter a valid email address.";
+    const cap = Number(formData.student_capacity || 0);
+    if (!Number.isInteger(cap) || cap < 1 || cap > 100000) errors.student_capacity = "Capacity must be between 1 and 100,000.";
+    setSettingsErrors(errors);
+    if (Object.keys(errors).length > 0 || isSubmitting) return;
 
-    if (isSubmitting) return;
     setIsSubmitting(true);
 
     // Optimistic update
@@ -189,14 +266,48 @@ export default function SchoolSettingsPage() {
 
   function handleSaveCalendar(e: React.FormEvent) {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+    const terms = buildDefaultTerms(calendarFormData as AcademicCalendar);
+    const [term1, term2] = terms;
 
-    if (isSubmitting) return;
+    if (!calendarFormData.academic_year || !calendarFormData.academic_year.trim()) {
+      errors.academic_year = "Academic year is required.";
+    }
+    if (!term1.start_date) errors.t1_start = "Term 1 start date is required.";
+    if (!term1.end_date) errors.t1_end = "Term 1 end date is required.";
+    else if (term1.start_date && !isDateAfter(term1.start_date, term1.end_date)) {
+      errors.t1_end = "Term 1 end date must be after Term 1 start date.";
+    }
+    if (term1.exam_start_date && term1.exam_end_date && !isDateAfter(term1.exam_start_date, term1.exam_end_date, true)) {
+      errors.t1_exam = "Term 1 exam end cannot be before exam start.";
+    }
+
+    if (!term2.start_date) errors.t2_start = "Term 2 start date is required.";
+    else if (term1.end_date && !isDateAfter(term1.end_date, term2.start_date, true)) {
+      errors.t2_start = "Term 2 start date cannot be earlier than Term 1 end date.";
+    }
+    if (!term2.end_date) errors.t2_end = "Term 2 end date is required.";
+    else if (term2.start_date && !isDateAfter(term2.start_date, term2.end_date)) {
+      errors.t2_end = "Term 2 end date must be after Term 2 start date.";
+    }
+    if (term2.exam_start_date && term2.exam_end_date && !isDateAfter(term2.exam_start_date, term2.exam_end_date, true)) {
+      errors.t2_exam = "Term 2 exam end cannot be before exam start.";
+    }
+
+    setCalendarErrors(errors);
+    if (Object.keys(errors).length > 0 || isSubmitting) return;
+
     setIsSubmitting(true);
 
-    // Optimistic update
-    if (calendar) {
-      setCalendar({ ...calendar, ...calendarFormData } as AcademicCalendar);
-    }
+    const payload = {
+      academic_year: calendarFormData.academic_year?.trim(),
+      term_start_date: term1.start_date,
+      term_end_date: term2.end_date,
+      exam_period_start: term2.exam_start_date || term2.end_date,
+      exam_period_end: term2.exam_end_date || term2.end_date,
+      break_periods: calendarFormData.break_periods || `${term1.break_periods || ""} ${term2.break_periods || ""}`.trim(),
+      terms,
+    };
 
     fetch(`${PRINCIPAL_API_BASE}/academic-calendar`, {
       method: "PUT",
@@ -204,22 +315,22 @@ export default function SchoolSettingsPage() {
         "Content-Type": "application/json",
         Authorization: `Bearer ${getToken('PRINCIPAL')}`,
       },
-      body: JSON.stringify(calendarFormData),
+      body: JSON.stringify(payload),
     })
       .then(async (res) => {
         if (res.ok) {
-          setStatusMessage({ type: "success", message: language === "am" ? "የትምህርት ዘመን ቀን መቁጠሪያው ተዘምኗል።" : "Academic calendar updated successfully." });
+          setStatusMessage({ type: "success", message: language === "am" ? "የትምህርት ዘመን ቀን መቁጠሪያው ተዘምኗል።" : "2-Term Academic calendar updated successfully." });
           setShowCalendarModal(false);
           await fetchSettings();
         } else {
           const errorData = await res.json();
           setStatusMessage({ type: "error", message: errorData.error || (language === "am" ? "የትምህርት ዘመን ቀን መቁጠሪያውን ማዘመን አልተቻለም።" : "Failed to update academic calendar.") });
-          await fetchSettings(); // Revert on error
+          await fetchSettings();
         }
       })
-      .catch(async (error) => {
+      .catch(async () => {
         setStatusMessage({ type: "error", message: language === "am" ? "የትምህርት ዘመን ቀን መቁጠሪያውን ማዘመን አልተቻለም።" : "Failed to update academic calendar." });
-        await fetchSettings(); // Revert on error
+        await fetchSettings();
       })
       .finally(() => {
         setIsSubmitting(false);
@@ -228,8 +339,22 @@ export default function SchoolSettingsPage() {
 
   function handleSavePolicy(e: React.FormEvent) {
     e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (!policyFormData.policy_name || policyFormData.policy_name.trim().length < 3) {
+      errors.policy_name = "Policy name must be at least 3 characters.";
+    }
+    if (!policyFormData.policy_type) {
+      errors.policy_type = "Policy type is required.";
+    }
+    if (!policyFormData.content || policyFormData.content.trim().length < 10) {
+      errors.content = "Policy content must be at least 10 characters.";
+    }
+    if (!policyFormData.effective_date) {
+      errors.effective_date = "Effective date is required.";
+    }
+    setPolicyErrors(errors);
+    if (Object.keys(errors).length > 0 || isSubmitting) return;
 
-    if (isSubmitting) return;
     setIsSubmitting(true);
 
     const url = policyFormData.policy_id
@@ -271,6 +396,124 @@ export default function SchoolSettingsPage() {
       .finally(() => {
         setIsSubmitting(false);
       });
+  }
+
+  async function handleSaveAcademicYear(e: React.FormEvent) {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (!/^\d{4}(-\d{4})?$/.test(yearForm.year_name.trim())) {
+      errors.year_name = "Enter a valid year format (e.g. 2025-2026).";
+    }
+    if (!yearForm.start_date) errors.start_date = "Start date is required.";
+    if (!yearForm.end_date) errors.end_date = "End date is required.";
+    else if (yearForm.start_date && !isDateAfter(yearForm.start_date, yearForm.end_date)) {
+      errors.end_date = "End date must be after start date.";
+    }
+    setExtraErrors(errors);
+    if (Object.keys(errors).length > 0 || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await principalApi.post("/settings/academic-year", {
+        year_name: yearForm.year_name.trim(),
+        start_date: yearForm.start_date,
+        end_date: yearForm.end_date,
+        terms: [],
+        breaks: [],
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "Academic year configured successfully." });
+        setShowYearModal(false);
+        setYearForm({ year_name: "", start_date: "", end_date: "" });
+        await fetchSettings();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to create academic year." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to create academic year." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleSaveGradingScale(e: React.FormEvent) {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (scaleForm.scale_name.trim().length < 2) errors.scale_name = "Scale name must be at least 2 characters.";
+    const gl = Number(scaleForm.grade_level);
+    if (!Number.isInteger(gl) || gl < 0 || gl > 12) errors.grade_level = "Grade level must be 0 (all) or 1–12.";
+    const passScore = Number(scaleForm.min_pass_score);
+    if (!Number.isFinite(passScore) || passScore < 0 || passScore > 100) errors.min_pass_score = "Minimum pass score must be 0–100.";
+    setExtraErrors(errors);
+    if (Object.keys(errors).length > 0 || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await principalApi.post("/settings/grading-scale", {
+        scale_name: scaleForm.scale_name.trim(),
+        grade_level: gl,
+        min_pass_score: passScore,
+        grading_criteria: [
+          { min: 90, max: 100, letter: "A", description: "Excellent" },
+          { min: 80, max: 89, letter: "B", description: "Very Good" },
+          { min: 70, max: 79, letter: "C", description: "Good" },
+          { min: 50, max: 69, letter: "D", description: "Satisfactory" },
+          { min: 0, max: 49, letter: "F", description: "Fail" },
+        ],
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "Grading scale saved successfully." });
+        setShowScaleModal(false);
+        setScaleForm({ scale_name: "", grade_level: "0", min_pass_score: "50" });
+        await fetchSettings();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to save grading scale." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to save grading scale." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleSaveFee(e: React.FormEvent) {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    if (feeForm.fee_name.trim().length < 2) errors.fee_name = "Fee name must be at least 2 characters.";
+    const gl = Number(feeForm.grade_level);
+    if (!Number.isInteger(gl) || gl < 0 || gl > 12) errors.grade_level = "Grade level must be 0 (all) or 1–12.";
+    const amt = Number(feeForm.amount);
+    if (!Number.isFinite(amt) || amt <= 0) errors.amount = "Fee amount must be greater than 0.";
+    if (!feeForm.academic_year.trim()) errors.academic_year = "Academic year is required.";
+    setExtraErrors(errors);
+    if (Object.keys(errors).length > 0 || isSubmitting) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await principalApi.post("/settings/fees", {
+        fee_name: feeForm.fee_name.trim(),
+        fee_type: feeForm.fee_type,
+        grade_level: gl,
+        amount: amt,
+        academic_year: feeForm.academic_year.trim(),
+        description: feeForm.description.trim(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "School fee saved successfully." });
+        setShowFeeModal(false);
+        setFeeForm({ fee_name: "", fee_type: "TUITION", grade_level: "0", amount: "", academic_year: "2025-2026", description: "" });
+        await fetchSettings();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to save school fee." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to save school fee." });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function getStatusLabel(status: string) {
@@ -327,11 +570,11 @@ export default function SchoolSettingsPage() {
       )}
 
       {/* Tabs */}
-      <div className="mb-6 border-b border-slate-200 dark:border-slate-700">
+      <div className="mb-6 border-b border-slate-200 dark:border-slate-700 overflow-x-auto">
         <nav className="flex gap-8">
           <button
             onClick={() => setActiveTab("general")}
-            className={`pb-3 text-sm font-medium transition ${
+            className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "general"
                 ? "border-b-2 border-orange-600 text-orange-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
@@ -341,7 +584,7 @@ export default function SchoolSettingsPage() {
           </button>
           <button
             onClick={() => setActiveTab("academic")}
-            className={`pb-3 text-sm font-medium transition ${
+            className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "academic"
                 ? "border-b-2 border-orange-600 text-orange-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
@@ -350,8 +593,38 @@ export default function SchoolSettingsPage() {
             {t.academicCalendar}
           </button>
           <button
+            onClick={() => setActiveTab("years")}
+            className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
+              activeTab === "years"
+                ? "border-b-2 border-orange-600 text-orange-600"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            }`}
+          >
+            Academic Years ({academicYears.length})
+          </button>
+          <button
+            onClick={() => setActiveTab("grading")}
+            className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
+              activeTab === "grading"
+                ? "border-b-2 border-orange-600 text-orange-600"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            }`}
+          >
+            Grading Scales ({gradingScales.length})
+          </button>
+          <button
+            onClick={() => setActiveTab("fees")}
+            className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
+              activeTab === "fees"
+                ? "border-b-2 border-orange-600 text-orange-600"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            }`}
+          >
+            School Fees ({schoolFees.length})
+          </button>
+          <button
             onClick={() => setActiveTab("policies")}
-            className={`pb-3 text-sm font-medium transition ${
+            className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "policies"
                 ? "border-b-2 border-orange-600 text-orange-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
@@ -446,51 +719,175 @@ export default function SchoolSettingsPage() {
           )}
 
           {activeTab === "academic" && calendar && (
-            <div className="space-y-6">
-              <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                <div className="mb-6 flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.academicCalendar} - {calendar.academic_year}</h2>
+            <div className="space-y-4">
+              <div className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.academicCalendar} — {calendar.academic_year}</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">2-Term academic year schedule shared with VP Academic for semester planning</p>
+                  </div>
                   <div className="flex items-center gap-3">
-                    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                      calendar.status === "ACTIVE" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" : "bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                    <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      calendar.status === "ACTIVE" ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300" : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
                     }`}>
                       {getStatusLabel(calendar.status)}
                     </span>
                     <button
                       onClick={handleEditCalendar}
-                      className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                      className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition"
                     >
                       {t.editCalendar}
                     </button>
                   </div>
                 </div>
 
-                <div className="grid gap-6 md:grid-cols-2">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.termStartDate}</label>
-                    <p className="text-sm text-slate-900 dark:text-white">{new Date(calendar.term_start_date).toLocaleDateString()}</p>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.termEndDate}</label>
-                    <p className="text-sm text-slate-900 dark:text-white">{new Date(calendar.term_end_date).toLocaleDateString()}</p>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.examPeriodStart}</label>
-                    <p className="text-sm text-slate-900 dark:text-white">{new Date(calendar.exam_period_start).toLocaleDateString()}</p>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.examPeriodEnd}</label>
-                    <p className="text-sm text-slate-900 dark:text-white">{new Date(calendar.exam_period_end).toLocaleDateString()}</p>
-                  </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {buildDefaultTerms(calendar).map((term) => (
+                    <div key={term.term_number} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 p-4 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-bold text-teal-800 dark:text-teal-300">{term.name}</span>
+                        <span className="rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          Term {term.term_number}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3 text-xs">
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 block">Start Date</span>
+                          <span className="font-semibold text-slate-900 dark:text-white">{term.start_date ? new Date(term.start_date).toLocaleDateString() : "Not set"}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 block">End Date</span>
+                          <span className="font-semibold text-slate-900 dark:text-white">{term.end_date ? new Date(term.end_date).toLocaleDateString() : "Not set"}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 block">Exam Period</span>
+                          <span className="font-medium text-slate-800 dark:text-slate-200">
+                            {term.exam_start_date ? new Date(term.exam_start_date).toLocaleDateString() : "—"} – {term.exam_end_date ? new Date(term.exam_end_date).toLocaleDateString() : "—"}
+                          </span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 block">Breaks</span>
+                          <span className="font-medium text-slate-800 dark:text-slate-200">{term.break_periods || "None listed"}</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-
-                {calendar.break_periods && (
-                  <div className="mt-6">
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.breakPeriods}</label>
-                    <p className="text-sm text-slate-900 dark:text-white">{calendar.break_periods}</p>
-                  </div>
-                )}
               </div>
+            </div>
+          )}
+
+          {activeTab === "years" && (
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Academic Years</h2>
+                <button
+                  onClick={() => { setExtraErrors({}); setShowYearModal(true); }}
+                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                >
+                  Add Academic Year
+                </button>
+              </div>
+              {academicYears.length === 0 ? (
+                <p className="text-sm text-slate-500 py-6 text-center">No academic years configured.</p>
+              ) : (
+                <table className="min-w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-700">
+                    <tr className="text-left text-xs uppercase text-slate-500">
+                      <th className="px-4 py-3">Year</th>
+                      <th className="px-4 py-3">Start Date</th>
+                      <th className="px-4 py-3">End Date</th>
+                      <th className="px-4 py-3">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {academicYears.map((y) => (
+                      <tr key={y.year_id}>
+                        <td className="px-4 py-3 text-sm font-medium">{y.year_name}</td>
+                        <td className="px-4 py-3 text-sm text-slate-500">{new Date(y.start_date).toLocaleDateString()}</td>
+                        <td className="px-4 py-3 text-sm text-slate-500">{new Date(y.end_date).toLocaleDateString()}</td>
+                        <td className="px-4 py-3 text-xs font-medium">{y.is_current ? "Current" : "Past"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {activeTab === "grading" && (
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Grading Scales</h2>
+                <button
+                  onClick={() => { setExtraErrors({}); setShowScaleModal(true); }}
+                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                >
+                  Add Grading Scale
+                </button>
+              </div>
+              {gradingScales.length === 0 ? (
+                <p className="text-sm text-slate-500 py-6 text-center">No grading scales configured.</p>
+              ) : (
+                <table className="min-w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-700">
+                    <tr className="text-left text-xs uppercase text-slate-500">
+                      <th className="px-4 py-3">Scale Name</th>
+                      <th className="px-4 py-3">Grade Level</th>
+                      <th className="px-4 py-3">Min Pass Score</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {gradingScales.map((s) => (
+                      <tr key={s.scale_id}>
+                        <td className="px-4 py-3 text-sm font-medium">{s.scale_name}</td>
+                        <td className="px-4 py-3 text-sm text-slate-500">{s.grade_level === 0 ? "All Grades" : `Grade ${s.grade_level}`}</td>
+                        <td className="px-4 py-3 text-sm text-slate-500">{String(s.min_pass_score)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {activeTab === "fees" && (
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">School Fees</h2>
+                <button
+                  onClick={() => { setExtraErrors({}); setShowFeeModal(true); }}
+                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                >
+                  Add School Fee
+                </button>
+              </div>
+              {schoolFees.length === 0 ? (
+                <p className="text-sm text-slate-500 py-6 text-center">No school fees configured.</p>
+              ) : (
+                <table className="min-w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-700">
+                    <tr className="text-left text-xs uppercase text-slate-500">
+                      <th className="px-4 py-3">Fee Name</th>
+                      <th className="px-4 py-3">Type</th>
+                      <th className="px-4 py-3">Grade</th>
+                      <th className="px-4 py-3">Amount (ETB)</th>
+                      <th className="px-4 py-3">Academic Year</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {schoolFees.map((f) => (
+                      <tr key={f.fee_id}>
+                        <td className="px-4 py-3 text-sm font-medium">{f.fee_name}</td>
+                        <td className="px-4 py-3 text-sm text-slate-500">{f.fee_type}</td>
+                        <td className="px-4 py-3 text-sm text-slate-500">{f.grade_level === 0 ? "All Grades" : `Grade ${f.grade_level}`}</td>
+                        <td className="px-4 py-3 text-sm font-medium">{Number(f.amount).toLocaleString()} ETB</td>
+                        <td className="px-4 py-3 text-sm text-slate-500">{f.academic_year}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           )}
 
@@ -558,7 +955,12 @@ export default function SchoolSettingsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveSettings} className="space-y-4">
+            <form onSubmit={handleSaveSettings} noValidate className="space-y-4">
+              {Object.values(settingsErrors).filter(Boolean).length > 0 && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+                  {Object.values(settingsErrors).find(Boolean)}
+                </div>
+              )}
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.schoolName}</label>
@@ -721,72 +1123,111 @@ export default function SchoolSettingsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveCalendar} className="space-y-4">
+            <form onSubmit={handleSaveCalendar} noValidate className="space-y-4">
+              {Object.values(calendarErrors).filter(Boolean).length > 0 && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+                  {Object.values(calendarErrors).find(Boolean)}
+                </div>
+              )}
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.academicYear}</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.academicYear} *</label>
                 <input
                   type="text"
                   required
                   value={calendarFormData.academic_year || ""}
                   onChange={(e) => setCalendarFormData({ ...calendarFormData, academic_year: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                   placeholder={t.academicYearExample}
                 />
               </div>
 
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.termStartDate}</label>
-                  <input
-                    type="date"
-                    required
-                    value={calendarFormData.term_start_date ? calendarFormData.term_start_date.split('T')[0] : ""}
-                    onChange={(e) => setCalendarFormData({ ...calendarFormData, term_start_date: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
-                  />
+              {buildDefaultTerms(calendarFormData as AcademicCalendar).map((term, termIdx) => (
+                <div key={term.term_number} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-3 bg-slate-50/60 dark:bg-slate-900/30">
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="text"
+                      value={term.name}
+                      onChange={(e) => {
+                        const next = buildDefaultTerms(calendarFormData as AcademicCalendar);
+                        next[termIdx] = { ...next[termIdx], name: e.target.value };
+                        setCalendarFormData({ ...calendarFormData, terms: next });
+                      }}
+                      className="font-semibold text-sm text-teal-800 dark:text-teal-300 bg-transparent border-b border-transparent focus:border-teal-500 focus:outline-none"
+                    />
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Term {term.term_number}</span>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Term {term.term_number} Start Date *</label>
+                      <input
+                        type="date"
+                        required
+                        value={term.start_date}
+                        onChange={(e) => {
+                          const next = buildDefaultTerms(calendarFormData as AcademicCalendar);
+                          next[termIdx] = { ...next[termIdx], start_date: e.target.value };
+                          setCalendarFormData({ ...calendarFormData, terms: next });
+                        }}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Term {term.term_number} End Date *</label>
+                      <input
+                        type="date"
+                        required
+                        value={term.end_date}
+                        onChange={(e) => {
+                          const next = buildDefaultTerms(calendarFormData as AcademicCalendar);
+                          next[termIdx] = { ...next[termIdx], end_date: e.target.value };
+                          setCalendarFormData({ ...calendarFormData, terms: next });
+                        }}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Exam Period Start</label>
+                      <input
+                        type="date"
+                        value={term.exam_start_date || ""}
+                        onChange={(e) => {
+                          const next = buildDefaultTerms(calendarFormData as AcademicCalendar);
+                          next[termIdx] = { ...next[termIdx], exam_start_date: e.target.value };
+                          setCalendarFormData({ ...calendarFormData, terms: next });
+                        }}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Exam Period End</label>
+                      <input
+                        type="date"
+                        value={term.exam_end_date || ""}
+                        onChange={(e) => {
+                          const next = buildDefaultTerms(calendarFormData as AcademicCalendar);
+                          next[termIdx] = { ...next[termIdx], exam_end_date: e.target.value };
+                          setCalendarFormData({ ...calendarFormData, terms: next });
+                        }}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Term {term.term_number} Break Periods</label>
+                    <input
+                      type="text"
+                      value={term.break_periods || ""}
+                      placeholder="e.g. Mid-semester break Nov 15-17"
+                      onChange={(e) => {
+                        const next = buildDefaultTerms(calendarFormData as AcademicCalendar);
+                        next[termIdx] = { ...next[termIdx], break_periods: e.target.value };
+                        setCalendarFormData({ ...calendarFormData, terms: next });
+                      }}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-sm"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.termEndDate}</label>
-                  <input
-                    type="date"
-                    required
-                    value={calendarFormData.term_end_date ? calendarFormData.term_end_date.split('T')[0] : ""}
-                    onChange={(e) => setCalendarFormData({ ...calendarFormData, term_end_date: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.examPeriodStart}</label>
-                  <input
-                    type="date"
-                    required
-                    value={calendarFormData.exam_period_start ? calendarFormData.exam_period_start.split('T')[0] : ""}
-                    onChange={(e) => setCalendarFormData({ ...calendarFormData, exam_period_start: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.examPeriodEnd}</label>
-                  <input
-                    type="date"
-                    required
-                    value={calendarFormData.exam_period_end ? calendarFormData.exam_period_end.split('T')[0] : ""}
-                    onChange={(e) => setCalendarFormData({ ...calendarFormData, exam_period_end: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.breakPeriods}</label>
-                <textarea
-                  rows={3}
-                  value={calendarFormData.break_periods || ""}
-                  onChange={(e) => setCalendarFormData({ ...calendarFormData, break_periods: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
-                  placeholder={t.breakPeriodsExample}
-                />
-              </div>
+              ))}
 
               <div className="flex justify-end gap-3 pt-4">
                 <button
@@ -824,7 +1265,12 @@ export default function SchoolSettingsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSavePolicy} className="space-y-4">
+            <form onSubmit={handleSavePolicy} noValidate className="space-y-4">
+              {Object.values(policyErrors).filter(Boolean).length > 0 && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+                  {Object.values(policyErrors).find(Boolean)}
+                </div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.policyName}</label>
                 <input
@@ -892,6 +1338,135 @@ export default function SchoolSettingsPage() {
                 >
                   {policyFormData.policy_id ? t.updatePolicy : t.createPolicy}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Academic Year Modal */}
+      {showYearModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold">Add Academic Year</h2>
+              <button onClick={() => setShowYearModal(false)} className="text-slate-400">✕</button>
+            </div>
+            <form onSubmit={handleSaveAcademicYear} noValidate className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Academic Year</label>
+                <input
+                  type="text"
+                  placeholder="2025-2026"
+                  value={yearForm.year_name}
+                  onChange={(e) => setYearForm({ ...yearForm, year_name: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+                {extraErrors.year_name && <p className="mt-1 text-xs text-rose-600">{extraErrors.year_name}</p>}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Start Date</label>
+                  <input type="date" value={yearForm.start_date} onChange={(e) => setYearForm({ ...yearForm, start_date: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  {extraErrors.start_date && <p className="mt-1 text-xs text-rose-600">{extraErrors.start_date}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">End Date</label>
+                  <input type="date" value={yearForm.end_date} onChange={(e) => setYearForm({ ...yearForm, end_date: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  {extraErrors.end_date && <p className="mt-1 text-xs text-rose-600">{extraErrors.end_date}</p>}
+                </div>
+              </div>
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setShowYearModal(false)} className="rounded-lg border px-4 py-2 text-sm">{t.cancel}</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Grading Scale Modal */}
+      {showScaleModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold">Add Grading Scale</h2>
+              <button onClick={() => setShowScaleModal(false)} className="text-slate-400">✕</button>
+            </div>
+            <form onSubmit={handleSaveGradingScale} noValidate className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Scale Name</label>
+                <input type="text" value={scaleForm.scale_name} onChange={(e) => setScaleForm({ ...scaleForm, scale_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                {extraErrors.scale_name && <p className="mt-1 text-xs text-rose-600">{extraErrors.scale_name}</p>}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Grade Level (0 = All)</label>
+                  <input type="number" min="0" max="12" value={scaleForm.grade_level} onChange={(e) => setScaleForm({ ...scaleForm, grade_level: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  {extraErrors.grade_level && <p className="mt-1 text-xs text-rose-600">{extraErrors.grade_level}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Min Pass Score (%)</label>
+                  <input type="number" min="0" max="100" value={scaleForm.min_pass_score} onChange={(e) => setScaleForm({ ...scaleForm, min_pass_score: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  {extraErrors.min_pass_score && <p className="mt-1 text-xs text-rose-600">{extraErrors.min_pass_score}</p>}
+                </div>
+              </div>
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setShowScaleModal(false)} className="rounded-lg border px-4 py-2 text-sm">{t.cancel}</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* School Fee Modal */}
+      {showFeeModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold">Add School Fee</h2>
+              <button onClick={() => setShowFeeModal(false)} className="text-slate-400">✕</button>
+            </div>
+            <form onSubmit={handleSaveFee} noValidate className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1">Fee Name</label>
+                <input type="text" value={feeForm.fee_name} onChange={(e) => setFeeForm({ ...feeForm, fee_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                {extraErrors.fee_name && <p className="mt-1 text-xs text-rose-600">{extraErrors.fee_name}</p>}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Fee Type</label>
+                  <select value={feeForm.fee_type} onChange={(e) => setFeeForm({ ...feeForm, fee_type: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <option value="TUITION">Tuition</option>
+                    <option value="REGISTRATION">Registration</option>
+                    <option value="LAB">Lab</option>
+                    <option value="LIBRARY">Library</option>
+                    <option value="EXTRACURRICULAR">Extracurricular</option>
+                    <option value="OTHER">Other</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Grade Level (0 = All)</label>
+                  <input type="number" min="0" max="12" value={feeForm.grade_level} onChange={(e) => setFeeForm({ ...feeForm, grade_level: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  {extraErrors.grade_level && <p className="mt-1 text-xs text-rose-600">{extraErrors.grade_level}</p>}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium mb-1">Amount (ETB)</label>
+                  <input type="number" min="1" step="0.01" value={feeForm.amount} onChange={(e) => setFeeForm({ ...feeForm, amount: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  {extraErrors.amount && <p className="mt-1 text-xs text-rose-600">{extraErrors.amount}</p>}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1">Academic Year</label>
+                  <input type="text" value={feeForm.academic_year} onChange={(e) => setFeeForm({ ...feeForm, academic_year: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  {extraErrors.academic_year && <p className="mt-1 text-xs text-rose-600">{extraErrors.academic_year}</p>}
+                </div>
+              </div>
+              <div className="flex justify-end gap-3">
+                <button type="button" onClick={() => setShowFeeModal(false)} className="rounded-lg border px-4 py-2 text-sm">{t.cancel}</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
               </div>
             </form>
           </div>

@@ -3,8 +3,8 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
-import { PRINCIPAL_API_BASE } from "@/lib/api";
-import { getToken } from "@/lib/auth";
+import { principalApi } from "@/lib/api";
+import { triggerPrincipalNotificationRefresh } from "@/lib/principalValidation";
 
 type Grievance = {
   grievance_id: number;
@@ -33,20 +33,48 @@ type DisciplineRecord = {
   status: string;
 };
 
+type LeaveRequest = {
+  leave_id: number;
+  leave_type: string;
+  start_date: string;
+  end_date: string;
+  total_days: number;
+  reason: string;
+  status: string;
+  rejection_reason?: string;
+  user?: { full_name: string; role: string; email: string } | null;
+};
+
+type StaffTransfer = {
+  transfer_id: number;
+  transfer_type: string;
+  from_department?: string;
+  to_department?: string;
+  from_school?: string;
+  to_school?: string;
+  effective_date: string;
+  reason: string;
+  status: string;
+  user?: { full_name: string; role: string; email: string } | null;
+};
+
 export default function GrievancesPage() {
   const { language } = useLanguage();
   const t = principalTranslations[language];
   const [grievances, setGrievances] = useState<Grievance[]>([]);
   const [disciplineRecords, setDisciplineRecords] = useState<DisciplineRecord[]>([]);
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
+  const [transfers, setTransfers] = useState<StaffTransfer[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"grievances" | "discipline">("grievances");
+  const [activeTab, setActiveTab] = useState<"grievances" | "discipline" | "leave" | "transfers">("grievances");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [selectedGrievance, setSelectedGrievance] = useState<Grievance | null>(null);
-
-  const [resolutionForm, setResolutionForm] = useState({
-    resolution: "",
-  });
+  const [resolutionForm, setResolutionForm] = useState({ resolution: "" });
+  const [resolutionError, setResolutionError] = useState("");
+  const [rejectingLeave, setRejectingLeave] = useState<LeaveRequest | null>(null);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [rejectionError, setRejectionError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fetchDataRef = useRef<{ isFetching: boolean }>({ isFetching: false });
 
@@ -56,27 +84,23 @@ export default function GrievancesPage() {
     setLoading(true);
 
     try {
-      const [grievancesRes, disciplineRes] = await Promise.all([
-        fetch(`${PRINCIPAL_API_BASE}/grievances`, {
-          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
-        }),
-        fetch(`${PRINCIPAL_API_BASE}/discipline`, {
-          headers: { Authorization: `Bearer ${getToken('PRINCIPAL')}` },
-        }),
+      const [grievancesRes, disciplineRes, leaveRes, transfersRes] = await Promise.all([
+        principalApi.get("/grievances"),
+        principalApi.get("/discipline"),
+        principalApi.get("/staff/leave"),
+        principalApi.get("/staff/transfers"),
       ]);
 
-      if (grievancesRes.ok) {
-        const grievancesData = await grievancesRes.json();
-        setGrievances(grievancesData);
-      }
-
-      if (disciplineRes.ok) {
-        const disciplineData = await disciplineRes.json();
-        setDisciplineRecords(disciplineData);
-      }
+      if (grievancesRes.ok) setGrievances(await grievancesRes.json());
+      if (disciplineRes.ok) setDisciplineRecords(await disciplineRes.json());
+      if (leaveRes.ok) setLeaveRequests(await leaveRes.json());
+      if (transfersRes.ok) setTransfers(await transfersRes.json());
     } catch (error) {
       console.error(error);
-      setStatusMessage({ type: "error", message: language === "am" ? "መረጃውን መጫን አልተቻለም።" : "Failed to load data." });
+      setStatusMessage({
+        type: "error",
+        message: language === "am" ? "መረጃውን መጫን አልተቻለም።" : "Failed to load data.",
+      });
     } finally {
       setLoading(false);
       fetchDataRef.current.isFetching = false;
@@ -90,52 +114,159 @@ export default function GrievancesPage() {
   function handleResolveGrievance(grievance: Grievance) {
     setSelectedGrievance(grievance);
     setResolutionForm({ resolution: grievance.resolution || "" });
+    setResolutionError("");
     setShowModal(true);
   }
 
-  function handleSubmitResolution(e: React.FormEvent) {
+  async function handleSubmitResolution(e: React.FormEvent) {
     e.preventDefault();
-
+    const trimmed = resolutionForm.resolution.trim();
+    if (trimmed.length < 5) {
+      setResolutionError("Resolution details must be at least 5 characters.");
+      return;
+    }
     if (!selectedGrievance || isSubmitting) return;
     setIsSubmitting(true);
 
-    // Optimistic update
-    const updatedGrievances = grievances.map(g =>
-      g.grievance_id === selectedGrievance.grievance_id
-        ? { ...g, status: "RESOLVED", resolution: resolutionForm.resolution }
-        : g
-    );
-    setGrievances(updatedGrievances);
-
-    fetch(`${PRINCIPAL_API_BASE}/grievances/${selectedGrievance.grievance_id}/resolve`, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${getToken('PRINCIPAL')}`,
-      },
-      body: JSON.stringify(resolutionForm),
-    })
-      .then(async (res) => {
-        if (res.ok) {
-          setStatusMessage({ type: "success", message: language === "am" ? "ቅሬታው በተሳካ ሁኔታ ተፈትቷል።" : "Grievance resolved successfully." });
-          setShowModal(false);
-          setSelectedGrievance(null);
-          await fetchData();
-        } else {
-          const errorData = await res.json();
-          setStatusMessage({ type: "error", message: errorData.error || (language === "am" ? "ቅሬታውን መፍታት አልተቻለም።" : "Failed to resolve grievance.") });
-          // Revert optimistic update on error
-          await fetchData();
-        }
-      })
-      .catch(async (error) => {
-        setStatusMessage({ type: "error", message: language === "am" ? "ቅሬታውን መፍታት አልተቻለም።" : "Failed to resolve grievance." });
-        // Revert optimistic update on error
-        await fetchData();
-      })
-      .finally(() => {
-        setIsSubmitting(false);
+    try {
+      const res = await principalApi.put(`/grievances/${selectedGrievance.grievance_id}/resolve`, {
+        resolution: trimmed,
       });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({
+          type: "success",
+          message: language === "am" ? "ቅሬታው በተሳካ ሁኔታ ተፈትቷል።" : "Grievance resolved successfully.",
+        });
+        setShowModal(false);
+        setSelectedGrievance(null);
+        triggerPrincipalNotificationRefresh();
+        await fetchData();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to resolve grievance." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to resolve grievance." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleEscalateGrievance(grievanceId: number) {
+    if (!confirm("Escalate this grievance to Woreda?")) return;
+    setIsSubmitting(true);
+    try {
+      const res = await principalApi.put(`/grievances/${grievanceId}/escalate`);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "Grievance escalated to Woreda successfully." });
+        triggerPrincipalNotificationRefresh();
+        await fetchData();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to escalate grievance." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to escalate grievance." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleDisciplineDecision(recordId: number, approval: boolean) {
+    if (!confirm(`Are you sure you want to ${approval ? "approve" : "cancel"} this disciplinary action?`)) return;
+    setIsSubmitting(true);
+    try {
+      const res = await principalApi.put(`/discipline/${recordId}/approve`, { approval });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({
+          type: "success",
+          message: `Disciplinary action ${approval ? "approved" : "cancelled"} successfully.`,
+        });
+        triggerPrincipalNotificationRefresh();
+        await fetchData();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to update disciplinary action." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to update disciplinary action." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleApproveLeave(leaveId: number) {
+    if (!confirm("Approve this leave request?")) return;
+    setIsSubmitting(true);
+    try {
+      const res = await principalApi.put(`/staff/leave/${leaveId}/approve`, { approval: true });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "Leave request approved successfully." });
+        triggerPrincipalNotificationRefresh();
+        await fetchData();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to approve leave request." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to approve leave request." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleRejectLeaveSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = rejectionReason.trim();
+    if (trimmed.length < 3) {
+      setRejectionError("Rejection reason must be at least 3 characters.");
+      return;
+    }
+    if (!rejectingLeave || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const res = await principalApi.put(`/staff/leave/${rejectingLeave.leave_id}/approve`, {
+        approval: false,
+        rejection_reason: trimmed,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "Leave request rejected successfully." });
+        setRejectingLeave(null);
+        setRejectionReason("");
+        triggerPrincipalNotificationRefresh();
+        await fetchData();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to reject leave request." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to reject leave request." });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleTransferDecision(transferId: number, approval: boolean) {
+    if (!confirm(`Are you sure you want to ${approval ? "approve" : "reject"} this staff transfer?`)) return;
+    setIsSubmitting(true);
+    try {
+      const res = await principalApi.put(`/staff/transfers/${transferId}/approve`, { approval });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({
+          type: "success",
+          message: `Staff transfer ${approval ? "approved" : "rejected"} successfully.`,
+        });
+        triggerPrincipalNotificationRefresh();
+        await fetchData();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to update staff transfer." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to update staff transfer." });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   function getLabel(value: string) {
@@ -157,41 +288,43 @@ export default function GrievancesPage() {
     <div>
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.grievancesTitle}</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.grievancesSubtitle}</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {t.grievancesSubtitle} &amp; Staff Leave / Transfer Approvals
+        </p>
       </div>
 
       {statusMessage && (
-        <div className={`mb-6 rounded-xl px-4 py-3 text-sm ${
-          statusMessage.type === "success" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800" : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
-        }`}>
+        <div
+          className={`mb-6 rounded-xl px-4 py-3 text-sm ${
+            statusMessage.type === "success"
+              ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800"
+              : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+          }`}
+        >
           {statusMessage.message}
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="mb-6 border-b border-slate-200 dark:border-slate-700">
-        <nav className="flex gap-8">
+      {/* Segmented Tabs */}
+      <div className="mb-5 inline-flex flex-wrap gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 border border-slate-200 dark:border-slate-700 overflow-x-auto">
+        {[
+          { key: "grievances" as const, label: `${t.grievancesTab} (${grievances.length})` },
+          { key: "discipline" as const, label: `${t.disciplineRecords} (${disciplineRecords.length})` },
+          { key: "leave" as const, label: `Leave Requests (${leaveRequests.length})` },
+          { key: "transfers" as const, label: `Staff Transfers (${transfers.length})` },
+        ].map((tab) => (
           <button
-            onClick={() => setActiveTab("grievances")}
-            className={`pb-3 text-sm font-medium transition ${
-              activeTab === "grievances"
-                ? "border-b-2 border-orange-600 text-orange-600"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+              activeTab === tab.key
+                ? "bg-white dark:bg-slate-700 text-teal-700 dark:text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
-            {t.grievancesTab} ({grievances.length})
+            {tab.label}
           </button>
-          <button
-            onClick={() => setActiveTab("discipline")}
-            className={`pb-3 text-sm font-medium transition ${
-              activeTab === "discipline"
-                ? "border-b-2 border-orange-600 text-orange-600"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
-            }`}
-          >
-            {t.disciplineRecords} ({disciplineRecords.length})
-          </button>
-        </nav>
+        ))}
       </div>
 
       {loading ? (
@@ -201,129 +334,334 @@ export default function GrievancesPage() {
       ) : (
         <>
           {activeTab === "grievances" && (
-            <div className="space-y-6">
-              <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="p-6 border-b border-slate-200 dark:border-slate-700">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.grievancesTab}</h2>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.complaintsSubtitle}</p>
-                </div>
-                {grievances.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noGrievances}</div>
-                ) : (
-                  <table className="min-w-full">
-                    <thead className="bg-slate-50 dark:bg-slate-700">
-                      <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        <th className="px-6 py-3">{t.complainant}</th>
-                        <th className="px-6 py-3">{t.type}</th>
-                        <th className="px-6 py-3">{t.subject}</th>
-                        <th className="px-6 py-3">{t.category}</th>
-                        <th className="px-6 py-3">{t.priority}</th>
-                        <th className="px-6 py-3">{t.submittedDate}</th>
-                        <th className="px-6 py-3">{t.status}</th>
-                        <th className="px-6 py-3">{t.actions}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                      {grievances.map((grievance) => (
-                        <tr key={grievance.grievance_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
-                          <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{grievance.complainant_name}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{grievance.complainant_type}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{grievance.subject}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{grievance.category}</td>
-                          <td className="px-6 py-4">
-                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                              grievance.priority === "HIGH" ? "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300" :
-                              grievance.priority === "MEDIUM" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" :
-                              "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300"
-                            }`}>
-                              {getLabel(grievance.priority)}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{new Date(grievance.submitted_date).toLocaleDateString()}</td>
-                          <td className="px-6 py-4">
-                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                              grievance.status === "RESOLVED" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" :
-                              grievance.status === "IN_PROGRESS" ? "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300" :
-                              "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
-                            }`}>
-                              {getLabel(grievance.status)}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4">
+            <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="p-6 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.grievancesTab}</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.complaintsSubtitle}</p>
+              </div>
+              {grievances.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noGrievances}</div>
+              ) : (
+                <table className="min-w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-700">
+                    <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="px-6 py-3">{t.complainant}</th>
+                      <th className="px-6 py-3">{t.type}</th>
+                      <th className="px-6 py-3">{t.subject}</th>
+                      <th className="px-6 py-3">{t.category}</th>
+                      <th className="px-6 py-3">{t.priority}</th>
+                      <th className="px-6 py-3">{t.submittedDate}</th>
+                      <th className="px-6 py-3">{t.status}</th>
+                      <th className="px-6 py-3">{t.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {grievances.map((grievance) => (
+                      <tr key={grievance.grievance_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                        <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{grievance.complainant_name}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{grievance.complainant_type}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{grievance.subject}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{grievance.category}</td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                              grievance.priority === "HIGH"
+                                ? "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
+                                : grievance.priority === "MEDIUM"
+                                ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
+                                : "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300"
+                            }`}
+                          >
+                            {getLabel(grievance.priority)}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
+                          {new Date(grievance.submitted_date).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                              grievance.status === "RESOLVED"
+                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                : grievance.status === "ESCALATED"
+                                ? "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
+                                : grievance.status === "IN_PROGRESS"
+                                ? "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300"
+                                : "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
+                            }`}
+                          >
+                            {getLabel(grievance.status)}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
                             {grievance.status !== "RESOLVED" && (
                               <button
                                 onClick={() => handleResolveGrievance(grievance)}
-                                className="text-sm text-orange-600 hover:text-orange-700 dark:hover:text-orange-400"
+                                disabled={isSubmitting}
+                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
                               >
                                 {t.resolve}
                               </button>
                             )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
+                            {grievance.status !== "RESOLVED" && grievance.status !== "ESCALATED" && (
+                              <button
+                                onClick={() => handleEscalateGrievance(grievance.grievance_id)}
+                                disabled={isSubmitting}
+                                className="text-xs font-medium text-rose-600 hover:text-rose-700"
+                              >
+                                Escalate
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           )}
 
           {activeTab === "discipline" && (
-            <div className="space-y-6">
-              <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="p-6 border-b border-slate-200 dark:border-slate-700">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.disciplineRecords}</h2>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.studentDisciplineSubtitle}</p>
-                </div>
-                {disciplineRecords.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noDisciplineRecords}</div>
-                ) : (
-                  <table className="min-w-full">
-                    <thead className="bg-slate-50 dark:bg-slate-700">
-                      <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        <th className="px-6 py-3">{t.student}</th>
-                        <th className="px-6 py-3">{t.studentId}</th>
-                        <th className="px-6 py-3">{t.infraction}</th>
-                        <th className="px-6 py-3">{t.severity}</th>
-                        <th className="px-6 py-3">{t.actionTaken}</th>
-                        <th className="px-6 py-3">{t.actionDate}</th>
-                        <th className="px-6 py-3">{t.reportedBy}</th>
-                        <th className="px-6 py-3">{t.status}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
-                      {disciplineRecords.map((record) => (
-                        <tr key={record.record_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
-                          <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{record.student_name}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{record.student_id}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{record.infraction}</td>
-                          <td className="px-6 py-4">
-                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                              record.severity === "HIGH" ? "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300" :
-                              record.severity === "MEDIUM" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" :
-                              "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300"
-                            }`}>
-                              {getLabel(record.severity)}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{record.action_taken}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{new Date(record.action_date).toLocaleDateString()}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{record.reported_by}</td>
-                          <td className="px-6 py-4">
-                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                              record.status === "CLOSED" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" :
-                              record.status === "ACTIVE" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" :
-                              "bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
-                            }`}>
-                              {getLabel(record.status)}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
+            <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="p-6 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.disciplineRecords}</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.studentDisciplineSubtitle}</p>
               </div>
+              {disciplineRecords.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noDisciplineRecords}</div>
+              ) : (
+                <table className="min-w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-700">
+                    <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="px-6 py-3">{t.student}</th>
+                      <th className="px-6 py-3">{t.studentId}</th>
+                      <th className="px-6 py-3">{t.infraction}</th>
+                      <th className="px-6 py-3">{t.severity}</th>
+                      <th className="px-6 py-3">{t.actionDate}</th>
+                      <th className="px-6 py-3">{t.reportedBy}</th>
+                      <th className="px-6 py-3">{t.status}</th>
+                      <th className="px-6 py-3">{t.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {disciplineRecords.map((record) => (
+                      <tr key={record.record_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                        <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{record.student_name}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{record.student_id}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{record.infraction}</td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                              record.severity === "HIGH"
+                                ? "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
+                                : record.severity === "MEDIUM"
+                                ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
+                                : "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300"
+                            }`}
+                          >
+                            {getLabel(record.severity)}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
+                          {new Date(record.action_date).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{record.reported_by}</td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                              record.status === "APPROVED" || record.status === "CLOSED"
+                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                : record.status === "PENDING"
+                                ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
+                                : "bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            {getLabel(record.status)}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          {record.status === "PENDING" && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => handleDisciplineDecision(record.record_id, true)}
+                                disabled={isSubmitting}
+                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                              >
+                                {t.approve}
+                              </button>
+                              <button
+                                onClick={() => handleDisciplineDecision(record.record_id, false)}
+                                disabled={isSubmitting}
+                                className="text-xs font-medium text-rose-600 hover:text-rose-700"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {activeTab === "leave" && (
+            <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="p-6 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Staff Leave Requests</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Approve or reject senior staff &amp; teacher leave requests</p>
+              </div>
+              {leaveRequests.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">No leave requests found.</div>
+              ) : (
+                <table className="min-w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-700">
+                    <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="px-6 py-3">Staff</th>
+                      <th className="px-6 py-3">Leave Type</th>
+                      <th className="px-6 py-3">Dates</th>
+                      <th className="px-6 py-3">Days</th>
+                      <th className="px-6 py-3">Reason</th>
+                      <th className="px-6 py-3">{t.status}</th>
+                      <th className="px-6 py-3">{t.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {leaveRequests.map((reqItem) => (
+                      <tr key={reqItem.leave_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                        <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
+                          {reqItem.user?.full_name || "Unknown"}
+                          <span className="block text-xs text-slate-400">{reqItem.user?.role?.replaceAll("_", " ")}</span>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{reqItem.leave_type}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
+                          {new Date(reqItem.start_date).toLocaleDateString()} – {new Date(reqItem.end_date).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{reqItem.total_days}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400 max-w-xs truncate">{reqItem.reason}</td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                              reqItem.status === "APPROVED"
+                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                : reqItem.status === "PENDING"
+                                ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
+                                : "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
+                            }`}
+                          >
+                            {reqItem.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          {reqItem.status === "PENDING" && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => handleApproveLeave(reqItem.leave_id)}
+                                disabled={isSubmitting}
+                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                              >
+                                {t.approve}
+                              </button>
+                              <button
+                                onClick={() => {
+                                  setRejectingLeave(reqItem);
+                                  setRejectionReason("");
+                                  setRejectionError("");
+                                }}
+                                disabled={isSubmitting}
+                                className="text-xs font-medium text-rose-600 hover:text-rose-700"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          )}
+
+          {activeTab === "transfers" && (
+            <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="p-6 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Staff Transfers</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Review and approve department or school transfer requests</p>
+              </div>
+              {transfers.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">No staff transfer requests found.</div>
+              ) : (
+                <table className="min-w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-700">
+                    <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      <th className="px-6 py-3">Staff</th>
+                      <th className="px-6 py-3">Type</th>
+                      <th className="px-6 py-3">From → To</th>
+                      <th className="px-6 py-3">Effective Date</th>
+                      <th className="px-6 py-3">Reason</th>
+                      <th className="px-6 py-3">{t.status}</th>
+                      <th className="px-6 py-3">{t.actions}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {transfers.map((tr) => (
+                      <tr key={tr.transfer_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
+                        <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">
+                          {tr.user?.full_name || "Unknown"}
+                          <span className="block text-xs text-slate-400">{tr.user?.role?.replaceAll("_", " ")}</span>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{tr.transfer_type.replaceAll("_", " ")}</td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
+                          {(tr.from_department || tr.from_school || "—")} → {(tr.to_department || tr.to_school || "—")}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
+                          {new Date(tr.effective_date).toLocaleDateString()}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400 max-w-xs truncate">{tr.reason}</td>
+                        <td className="px-6 py-4">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                              tr.status === "COMPLETED" || tr.status === "APPROVED"
+                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                : tr.status === "PENDING"
+                                ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
+                                : "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
+                            }`}
+                          >
+                            {tr.status}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          {tr.status === "PENDING" && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => handleTransferDecision(tr.transfer_id, true)}
+                                disabled={isSubmitting}
+                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                              >
+                                {t.approve}
+                              </button>
+                              <button
+                                onClick={() => handleTransferDecision(tr.transfer_id, false)}
+                                disabled={isSubmitting}
+                                className="text-xs font-medium text-rose-600 hover:text-rose-700"
+                              >
+                                Reject
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           )}
         </>
@@ -331,7 +669,7 @@ export default function GrievancesPage() {
 
       {/* Resolution Modal */}
       {showModal && selectedGrievance && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.resolveGrievance}</h2>
@@ -346,32 +684,26 @@ export default function GrievancesPage() {
               </button>
             </div>
 
-            <div className="mb-4 space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.complainant}</label>
-                <p className="text-sm text-slate-900 dark:text-white">{selectedGrievance.complainant_name}</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.subject}</label>
-                <p className="text-sm text-slate-900 dark:text-white">{selectedGrievance.subject}</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.description}</label>
-                <p className="text-sm text-slate-600 dark:text-slate-400">{selectedGrievance.description}</p>
-              </div>
+            <div className="mb-4 space-y-2">
+              <p className="text-sm text-slate-900 dark:text-white font-medium">{selectedGrievance.complainant_name} — {selectedGrievance.subject}</p>
+              <p className="text-sm text-slate-600 dark:text-slate-400">{selectedGrievance.description}</p>
             </div>
 
-            <form onSubmit={handleSubmitResolution} className="space-y-4">
+            <form onSubmit={handleSubmitResolution} noValidate className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.resolution}</label>
                 <textarea
                   rows={4}
                   required
                   value={resolutionForm.resolution}
-                  onChange={(e) => setResolutionForm({ resolution: e.target.value })}
+                  onChange={(e) => {
+                    setResolutionForm({ resolution: e.target.value });
+                    if (resolutionError) setResolutionError("");
+                  }}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   placeholder={t.enterResolution}
                 />
+                {resolutionError && <p className="mt-1 text-xs text-rose-600">{resolutionError}</p>}
               </div>
 
               <div className="flex justify-end gap-3 pt-4">
@@ -387,9 +719,54 @@ export default function GrievancesPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                  disabled={isSubmitting}
+                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
                 >
-                  {t.submitResolution}
+                  {isSubmitting ? t.submitting : t.submitResolution}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Leave Rejection Modal */}
+      {rejectingLeave && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Reject Leave Request</h2>
+              <button onClick={() => setRejectingLeave(null)} className="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            <form onSubmit={handleRejectLeaveSubmit} noValidate className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Rejection Reason</label>
+                <textarea
+                  rows={3}
+                  value={rejectionReason}
+                  onChange={(e) => {
+                    setRejectionReason(e.target.value);
+                    if (rejectionError) setRejectionError("");
+                  }}
+                  placeholder="Enter reason for rejecting leave request"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                />
+                {rejectionError && <p className="mt-1 text-xs text-rose-600">{rejectionError}</p>}
+              </div>
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setRejectingLeave(null)}
+                  className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  {isSubmitting ? t.submitting : "Reject Leave"}
                 </button>
               </div>
             </form>

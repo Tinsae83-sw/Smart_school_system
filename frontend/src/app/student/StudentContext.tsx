@@ -55,5 +55,3 @@ export function authHeaders(token: string) {
   if (token) headers.Authorization = `Bearer ${token}`;
   return headers;
 }
-
-export { BACKEND_URL };

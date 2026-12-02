@@ -3,6 +3,16 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { vpAcademicApi } from "@/lib/api";
 
+type AcademicTerm = {
+  term_number: number;
+  name: string;
+  start_date: string;
+  end_date: string;
+  exam_start_date?: string | null;
+  exam_end_date?: string | null;
+  break_periods?: string;
+};
+
 type SemesterEvent = {
   event_id?: number;
   event_type: "mid-term" | "test" | "final" | "meeting" | "other";
@@ -14,6 +24,8 @@ type SemesterEvent = {
   class_name?: string;
   subject_name?: string;
   location?: string;
+  term_number?: number;
+  term_name?: string;
   is_active: boolean;
 };
 
@@ -71,7 +83,14 @@ const PERIODS = [1, 2, 3, 4, 5, 6, 7];
 const PERIOD_DURATION = 42; // minutes
 
 export default function TimetablesPage() {
-  const [activeTab, setActiveTab] = useState<"semester" | "schedule">("semester");
+  const [activeTab, setActiveTab] = useState<"semester" | "schedule" | "conflicts">("semester");
+  const [calendarTerms, setCalendarTerms] = useState<AcademicTerm[]>([]);
+  const [academicYearName, setAcademicYearName] = useState("");
+  const [selectedTermFilter, setSelectedTermFilter] = useState<string>("");
+  const [conflicts, setConflicts] = useState<any[]>([]);
+  const [substitutes, setSubstitutes] = useState<any[]>([]);
+  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [formError, setFormError] = useState("");
   const [events, setEvents] = useState<SemesterEvent[]>([]);
   const [schedules, setSchedules] = useState<ClassSchedule[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -89,6 +108,7 @@ export default function TimetablesPage() {
   const [selectedClass, setSelectedClass] = useState<string>("");
   const fetchDataRef = useRef<{ isFetching: boolean }>({ isFetching: false });
   const [formData, setFormData] = useState({
+    term_number: 1,
     event_type: "test" as SemesterEvent["event_type"],
     title: "",
     description: "",
@@ -113,12 +133,15 @@ export default function TimetablesPage() {
     fetchDataRef.current.isFetching = true;
     setLoading(true);
     try {
-      const [eventsRes, schedulesRes, classesRes, subjectsRes, teachersRes] = await Promise.all([
+      const [eventsRes, schedulesRes, classesRes, subjectsRes, teachersRes, calendarRes, conflictsRes, subsRes] = await Promise.all([
         vpAcademicApi.get('/semester-events'),
         vpAcademicApi.get(`/timetable/individual/class/${selectedClass || "all"}`),
         vpAcademicApi.get(`/../admin/classes`),
         vpAcademicApi.get(`/../admin/subjects`),
         vpAcademicApi.get('/teachers'),
+        vpAcademicApi.get('/academic-calendar'),
+        vpAcademicApi.get('/timetable/conflicts'),
+        vpAcademicApi.get('/timetable/substitutes'),
       ]);
 
       if (eventsRes.ok) {
@@ -141,6 +164,21 @@ export default function TimetablesPage() {
         const data = await teachersRes.json();
         setTeachers(data || []);
       }
+      if (calendarRes.ok) {
+        const cal = await calendarRes.json();
+        if (cal) {
+          setAcademicYearName(cal.year_name || "");
+          setCalendarTerms(Array.isArray(cal.terms) ? cal.terms : []);
+        }
+      }
+      if (conflictsRes.ok) {
+        const cData = await conflictsRes.json();
+        setConflicts(Array.isArray(cData) ? cData : (cData.conflicts || []));
+      }
+      if (subsRes.ok) {
+        const sData = await subsRes.json();
+        setSubstitutes(Array.isArray(sData) ? sData : (sData.substitutes || []));
+      }
     } catch (error) {
       console.error("Failed to fetch data:", error);
     } finally {
@@ -155,23 +193,53 @@ export default function TimetablesPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setFormError("");
     if (isSubmitting) return;
+
+    if (!formData.title.trim() || formData.title.trim().length < 2) {
+      setFormError("Event title must be at least 2 characters.");
+      return;
+    }
+    if (!formData.event_date) {
+      setFormError("Event date is required.");
+      return;
+    }
+    if (!formData.start_time || !formData.end_time || formData.end_time <= formData.start_time) {
+      setFormError("End time must be after start time.");
+      return;
+    }
+    const chosenTerm = calendarTerms.find((t) => Number(t.term_number) === Number(formData.term_number));
+    if (chosenTerm?.start_date && chosenTerm?.end_date) {
+      if (formData.event_date < chosenTerm.start_date || formData.event_date > chosenTerm.end_date) {
+        setFormError(
+          `Date must fall inside ${chosenTerm.name} (${chosenTerm.start_date} to ${chosenTerm.end_date}).`
+        );
+        return;
+      }
+    }
+
     setIsSubmitting(true);
     try {
       const res = await vpAcademicApi.post('/semester-events', {
+        term_number: formData.term_number,
         event_type: formData.event_type,
-        title: formData.title,
-        description: formData.description,
+        title: formData.title.trim(),
+        description: formData.description.trim(),
         event_date: formData.event_date,
         start_time: formData.start_time,
         end_time: formData.end_time,
         class_name: formData.class_name || null,
         subject_name: formData.subject_name || null,
-        location: formData.location || null,
+        location: formData.location.trim() || null,
       });
-      if (!res.ok) throw new Error("Failed to create event");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setFormError(err.error || "Failed to create semester event.");
+        return;
+      }
       setShowModal(false);
       setFormData({
+        term_number: 1,
         event_type: "test",
         title: "",
         description: "",
@@ -182,10 +250,11 @@ export default function TimetablesPage() {
         subject_name: "",
         location: "",
       });
+      setStatusMessage({ type: "success", message: "Semester event added to the academic calendar." });
       await fetchData();
     } catch (error) {
       console.error("Failed to create event:", error);
-      alert("Failed to create event.");
+      setFormError("Network error while creating event.");
     } finally {
       setIsSubmitting(false);
     }
@@ -193,11 +262,16 @@ export default function TimetablesPage() {
 
   async function handleScheduleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setFormError("");
     if (isSubmitting) return;
+    if (!scheduleFormData.class_id || !scheduleFormData.subject_id || !scheduleFormData.teacher_id) {
+      setFormError("Class, Subject, and Teacher are all required.");
+      return;
+    }
     setIsSubmitting(true);
     try {
       const startHour = 8;
-      const startMinute = (parseInt(scheduleFormData.period) - 1) * PERIOD_DURATION;
+      const startMinute = (Number(scheduleFormData.period) - 1) * PERIOD_DURATION;
       const endMinute = startMinute + PERIOD_DURATION;
 
       const formatTime = (hour: number, minutes: number) => {
@@ -212,12 +286,16 @@ export default function TimetablesPage() {
         subject_id: parseInt(scheduleFormData.subject_id),
         teacher_id: parseInt(scheduleFormData.teacher_id),
         day_of_week: scheduleFormData.day_of_week,
-        period: parseInt(scheduleFormData.period),
-        room_number: scheduleFormData.room_number,
+        period: Number(scheduleFormData.period),
+        room_number: scheduleFormData.room_number.trim(),
         start_time: formatTime(startHour, startMinute),
         end_time: formatTime(startHour, endMinute),
       });
-      if (!res.ok) throw new Error("Failed to create schedule");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setFormError(err.error || "Failed to assign class schedule.");
+        return;
+      }
       setShowModal(false);
       setScheduleFormData({
         class_id: "",
@@ -227,10 +305,11 @@ export default function TimetablesPage() {
         period: 1,
         room_number: "",
       });
+      setStatusMessage({ type: "success", message: "Class schedule saved successfully." });
       await fetchData();
     } catch (error) {
       console.error("Failed to create schedule:", error);
-      alert("Failed to create schedule.");
+      setFormError("Network error while creating schedule.");
     } finally {
       setIsSubmitting(false);
     }
@@ -316,9 +395,51 @@ export default function TimetablesPage() {
       (event.subject_name && event.subject_name.toLowerCase().includes(searchQuery.toLowerCase()));
     
     const matchesType = !filterType || event.event_type === filterType;
+    const matchesTerm = !selectedTermFilter || String(event.term_number || 1) === selectedTermFilter;
     
-    return matchesSearch && matchesType;
+    return matchesSearch && matchesType && matchesTerm;
   });
+
+  async function handleExportTimetable() {
+    try {
+      const res = await vpAcademicApi.get("/timetable/export");
+      const data = await res.json();
+      if (!res.ok) {
+        setStatusMessage({ type: "error", message: data.error || "Failed to export timetable." });
+        return;
+      }
+      const rows = Array.isArray(data) ? data : (data.schedules || schedules);
+      const csv = [
+        "Day,Period,Start,End,Class,Subject,Teacher,Room",
+        ...rows.map((r: any) =>
+          [
+            r.day_of_week || "",
+            r.period || "",
+            r.start_time || "",
+            r.end_time || "",
+            r.school_class?.class_name || r.class_id || "",
+            r.subject?.subject_name || r.subject_id || "",
+            r.teacher?.user?.full_name || r.teacher_id || "",
+            r.room_number || "",
+          ]
+            .map((v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`)
+            .join(",")
+        ),
+      ].join("\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `master_timetable_${new Date().toISOString().split("T")[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setStatusMessage({ type: "success", message: "Timetable exported successfully." });
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to export timetable." });
+    }
+  }
 
   // Sort events by date
   const sortedEvents = [...filteredEvents].sort((a, b) => 
@@ -341,43 +462,147 @@ export default function TimetablesPage() {
   };
 
   return (
-    <div>
-      <div className="mb-8">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">Timetable Management</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage semester plans and class schedules</p>
+          <h1 className="text-slate-900 dark:text-white">Timetable &amp; 2-Term Semester Plan</h1>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+            Plan term events inside the Principal&apos;s academic calendar and manage master class schedules
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={handleExportTimetable}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+        >
+          Export Timetable (CSV)
+        </button>
       </div>
 
-      {/* Tabs */}
-      <div className="mb-6">
-        <div className="border-b border-slate-200 dark:border-slate-700">
-          <nav className="-mb-px flex space-x-8">
-            <button
-              onClick={() => setActiveTab("semester")}
-              className={`py-4 px-1 border-b-2 font-medium text-sm transition ${
-                activeTab === "semester"
-                  ? "border-orange-500 text-orange-600 dark:text-orange-400"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
-              }`}
-            >
-              Semester Plan
-            </button>
-            <button
-              onClick={() => setActiveTab("schedule")}
-              className={`py-4 px-1 border-b-2 font-medium text-sm transition ${
-                activeTab === "schedule"
-                  ? "border-orange-500 text-orange-600 dark:text-orange-400"
-                  : "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-300"
-              }`}
-            >
-              Class Schedule
-            </button>
-          </nav>
+      {statusMessage && (
+        <div
+          className={`rounded-xl px-4 py-2.5 text-sm border ${
+            statusMessage.type === "success"
+              ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800"
+              : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800"
+          }`}
+        >
+          {statusMessage.message}
         </div>
+      )}
+
+      {/* Principal's 2-Term Academic Calendar Strip */}
+      {calendarTerms.length > 0 && (
+        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-teal-700 dark:text-teal-300">
+              Principal Academic Calendar ({academicYearName}) — Filter by Term
+            </p>
+            {selectedTermFilter && (
+              <button
+                type="button"
+                onClick={() => setSelectedTermFilter("")}
+                className="text-xs font-semibold text-teal-700 hover:underline"
+              >
+                Show Both Terms
+              </button>
+            )}
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {calendarTerms.map((term) => {
+              const isSelected = selectedTermFilter === String(term.term_number);
+              return (
+                <button
+                  key={term.term_number}
+                  type="button"
+                  onClick={() => setSelectedTermFilter(isSelected ? "" : String(term.term_number))}
+                  className={`text-left rounded-xl border p-3 transition ${
+                    isSelected
+                      ? "border-teal-600 bg-teal-50/70 dark:bg-teal-900/30"
+                      : "border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40 hover:border-teal-400"
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">{term.name}</span>
+                    <span className="text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                      {term.start_date} → {term.end_date}
+                    </span>
+                  </div>
+                  {term.break_periods && (
+                    <p className="text-[11px] text-slate-500 mt-1">Breaks: {term.break_periods}</p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Segmented Tabs */}
+      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 border border-slate-200 dark:border-slate-700">
+        {[
+          { key: "semester" as const, label: `Semester Plan (${filteredEvents.length})` },
+          { key: "schedule" as const, label: "Class Schedule" },
+          { key: "conflicts" as const, label: `Conflicts (${conflicts.length}) & Substitutes (${substitutes.length})` },
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+              activeTab === tab.key
+                ? "bg-white dark:bg-slate-700 text-teal-700 dark:text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {activeTab === "semester" ? (
+      {activeTab === "conflicts" ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
+              <h2 className="text-slate-900 dark:text-white">Timetable Conflict Detection</h2>
+            </div>
+            {conflicts.length === 0 ? (
+              <div className="p-8 text-center text-sm text-emerald-700 dark:text-emerald-300">
+                No teacher, room, or class conflicts detected in current timetable.
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-700">
+                {conflicts.map((c, idx) => (
+                  <div key={idx} className="p-4 text-xs text-rose-700 dark:text-rose-300">
+                    <p className="font-semibold">{c.type || "CONFLICT"} — {c.day_of_week} Period {c.period}</p>
+                    <p className="text-slate-600 dark:text-slate-400 mt-0.5">{c.message || JSON.stringify(c)}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
+              <h2 className="text-slate-900 dark:text-white">Substitute Teacher Assignments</h2>
+            </div>
+            {substitutes.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">No substitute teacher assignments logged.</div>
+            ) : (
+              <div className="divide-y divide-slate-100 dark:divide-slate-700">
+                {substitutes.map((s: any, idx: number) => (
+                  <div key={s.substitute_id || idx} className="p-4 text-xs">
+                    <p className="font-semibold text-slate-900 dark:text-white">
+                      {s.substitute_teacher?.user?.full_name || "Substitute"} covering {s.original_teacher?.user?.full_name || "Teacher"}
+                    </p>
+                    <p className="text-slate-500 mt-0.5">
+                      {s.date ? new Date(s.date).toLocaleDateString() : ""} · {s.status || "ASSIGNED"}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : activeTab === "semester" ? (
         <>
           <div className="mb-8">
             <div>
@@ -495,6 +720,7 @@ export default function TimetablesPage() {
         <button
           onClick={() => {
             setFormData({
+              term_number: Number(selectedTermFilter) || 1,
               event_type: "test",
               title: "",
               description: "",
@@ -505,9 +731,10 @@ export default function TimetablesPage() {
               subject_name: "",
               location: "",
             });
+            setFormError("");
             setShowModal(true);
           }}
-          className="rounded-xl bg-orange-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-lg shadow-orange-200"
+          className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition"
         >
           Add Event
         </button>
@@ -541,6 +768,9 @@ export default function TimetablesPage() {
                           <div className="flex items-center gap-3 mb-2">
                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${colors.bg} ${colors.text} dark:${colors.darkBg} dark:${colors.darkText}`}>
                               {getEventLabel(event.event_type)}
+                            </span>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                              Term {event.term_number || 1}
                             </span>
                             <h3 className={`text-base font-semibold ${colors.text} dark:${colors.darkText}`}>{event.title}</h3>
                           </div>
@@ -648,7 +878,7 @@ export default function TimetablesPage() {
                   });
                   setShowModal(true);
                 }}
-                className="rounded-xl bg-orange-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-lg shadow-orange-200"
+                className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition"
               >
                 Add Schedule
               </button>
@@ -758,7 +988,32 @@ export default function TimetablesPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
+              {formError && (
+                <div className="rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                  {formError}
+                </div>
+              )}
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Academic Term (from Principal Calendar) *</label>
+                <select
+                  value={formData.term_number}
+                  onChange={(e) => setFormData({ ...formData, term_number: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm dark:bg-slate-700 dark:text-white"
+                >
+                  {(calendarTerms.length > 0
+                    ? calendarTerms
+                    : [
+                        { term_number: 1, name: "Term 1 (Semester 1)", start_date: "", end_date: "" },
+                        { term_number: 2, name: "Term 2 (Semester 2)", start_date: "", end_date: "" },
+                      ]
+                  ).map((term) => (
+                    <option key={term.term_number} value={term.term_number}>
+                      {term.name} {term.start_date ? `(${term.start_date} – ${term.end_date})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Event Type *</label>
                 <select

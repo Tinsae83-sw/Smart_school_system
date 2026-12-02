@@ -26,4 +26,23 @@ async function getLatestConductGrade(studentId) {
   return conduct?.grade || null;
 }
 
-module.exports = { prisma, logError, getParentId, getLatestConductGrade, getSchoolInfo };
+/**
+ * Filter for the assignments a student has to do: those for the whole class and
+ * those given to this student alone. Work given to another student is private.
+ */
+function assignmentsForStudent({ student_id, current_class_id }) {
+  if (!current_class_id) return { student_id };
+  return {
+    class_subject: { class_id: current_class_id },
+    OR: [{ student_id: null }, { student_id }]
+  };
+}
+
+module.exports = {
+  prisma,
+  logError,
+  assignmentsForStudent,
+  getParentId,
+  getLatestConductGrade,
+  getSchoolInfo
+};

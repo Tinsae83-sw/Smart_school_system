@@ -1,6 +1,7 @@
 const {
   prisma,
   logError,
+  assignmentsForStudent,
   getParentId,
   getLatestConductGrade,
   getSchoolInfo
@@ -52,17 +53,8 @@ exports.getParentDashboard = async (req, res) => {
       ]);
 
       const assignments = await prisma.assignment.findMany({
-        where: {
-          class_subject: {
-            class_id: student.current_class_id
-          }
-        }
-      });
-
-      const submissions = await prisma.submission.findMany({
-        where: {
-          student_id: student.student_id
-        }
+        where: assignmentsForStudent(student),
+        select: { submissions: { where: { student_id: student.student_id }, select: { submission_id: true } } }
       });
 
       return {
@@ -74,7 +66,7 @@ exports.getParentDashboard = async (req, res) => {
         summary: {
           average_grade: roundOrNull(summarizeWork(work).average),
           attendance_rate: roundOrNull(attendanceRateOf(attendanceRecords)),
-          assignments_submitted: submissions.length,
+          assignments_submitted: assignments.filter(a => a.submissions.length > 0).length,
           total_assignments: assignments.length,
           conduct_grade: conductGrade
         }
@@ -167,11 +159,7 @@ exports.getChildDashboard = async (req, res) => {
 
     // Get assignments
     const assignments = await prisma.assignment.findMany({
-      where: {
-        class_subject: {
-          class_id: student.current_class_id
-        }
-      },
+      where: assignmentsForStudent(student),
       include: {
         submissions: {
           where: { student_id: student.student_id }
@@ -187,7 +175,7 @@ exports.getChildDashboard = async (req, res) => {
     }).length;
 
     // Get upcoming exams
-    const exams = await prisma.exam.findMany({
+    const exams = !student.current_class_id ? [] : await prisma.exam.findMany({
       where: {
         class_subject: {
           class_id: student.current_class_id
@@ -232,13 +220,15 @@ exports.getChildDashboard = async (req, res) => {
       const dueDate = new Date(a.due_date);
       const now = new Date();
       const daysUntilDue = Math.ceil((dueDate - now) / (1000 * 60 * 60 * 24));
-      return daysUntilDue <= 3 && daysUntilDue > 0;
-    });
+      return a.submissions.length === 0 && daysUntilDue <= 3 && daysUntilDue > 0;
+    }).sort((a, b) => new Date(a.due_date) - new Date(b.due_date));
 
     if (upcomingDeadlines.length > 0) {
       alerts.push({
         type: 'DEADLINE',
-        message: `Upcoming deadline: ${upcomingDeadlines[0].title}.`
+        message: `Upcoming deadline: ${upcomingDeadlines[0].title}.`,
+        title: upcomingDeadlines[0].title,
+        date: upcomingDeadlines[0].due_date
       });
     }
 
@@ -335,11 +325,7 @@ exports.getQuickStats = async (req, res) => {
     const { average } = summarizeWork(work);
 
     const assignments = await prisma.assignment.findMany({
-      where: {
-        class_subject: {
-          class_id: studentParent.student.current_class_id
-        }
-      },
+      where: assignmentsForStudent(studentParent.student),
       include: {
         submissions: {
           where: { student_id: parseInt(childId) }
@@ -353,7 +339,7 @@ exports.getQuickStats = async (req, res) => {
       return dueDate > now && a.submissions.length === 0;
     }).length;
 
-    const exams = await prisma.exam.findMany({
+    const exams = !studentParent.student.current_class_id ? [] : await prisma.exam.findMany({
       where: {
         class_subject: {
           class_id: studentParent.student.current_class_id

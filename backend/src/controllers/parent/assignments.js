@@ -1,4 +1,5 @@
-const { prisma, logError, getParentId } = require('./shared');
+const { prisma, logError, assignmentsForStudent, getParentId } = require('./shared');
+const { roundOrNull, toPercentage } = require('../../utils/scores');
 
 // ============================================
 // 6. VIEW CHILD'S ASSIGNMENTS & SUBMISSIONS (READ-ONLY)
@@ -30,14 +31,10 @@ exports.getCurrentAssignments = async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    const whereClause = {
-      class_subject: {
-        class_id: studentParent.student.current_class_id
-      }
-    };
+    const whereClause = assignmentsForStudent(studentParent.student);
 
     if (subject_id) {
-      whereClause.class_subject.subject_id = parseInt(subject_id);
+      whereClause.class_subject = { ...whereClause.class_subject, subject_id: parseInt(subject_id) };
     }
 
     const assignments = await prisma.assignment.findMany({
@@ -57,7 +54,8 @@ exports.getCurrentAssignments = async (req, res) => {
           where: { student_id: parseInt(childId) },
           include: {
             grade: true
-          }
+          },
+          orderBy: { resubmission_number: 'desc' }
         }
       },
       orderBy: { due_date: 'asc' }
@@ -101,11 +99,13 @@ exports.getCurrentAssignments = async (req, res) => {
         due_date: a.due_date,
         max_score: parseFloat(a.max_score),
         description: a.description || null,
+        attachments: a.attachments,
         status: assignmentStatus,
         submission: submission ? {
           submitted_at: submission.submitted_at,
           is_late: submission.is_late,
           score: submission.grade ? parseFloat(submission.grade.score) : null,
+          percent: submission.grade ? roundOrNull(toPercentage(submission.grade.score, a.max_score)) : null,
           grade: submission.grade?.letter_grade || null,
           feedback: submission.grade?.feedback || null,
           file_url: submission.file_url || null
@@ -149,9 +149,7 @@ exports.getAssignmentDeadlines = async (req, res) => {
 
     const assignments = await prisma.assignment.findMany({
       where: {
-        class_subject: {
-          class_id: studentParent.student.current_class_id
-        },
+        ...assignmentsForStudent(studentParent.student),
         due_date: {
           gte: startDate,
           lte: endDate
@@ -333,12 +331,9 @@ exports.getMissingAssignments = async (req, res) => {
     }
 
     const assignments = await prisma.assignment.findMany({
-      where: {
-        class_subject: {
-          class_id: studentParent.student.current_class_id
-        }
-      },
+      where: assignmentsForStudent(studentParent.student),
       include: {
+        class_subject: { include: { subject: true } },
         submissions: {
           where: { student_id: parseInt(childId) }
         }

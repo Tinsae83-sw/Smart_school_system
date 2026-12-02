@@ -773,6 +773,68 @@ test('assignment files open only for the students, parents and teacher they belo
   }
 });
 
+test('parents see their own child\'s assignments with the latest attempt, not work given to a classmate', async () => {
+  const [student, classmate] = await Promise.all(
+    ['john.student@school.edu', 'kenenisa.bekele@school.edu']
+      .map((email) => prisma.student.findFirst({ where: { user: { email } } }))
+  );
+  assert.strictEqual(student.current_class_id, classmate.current_class_id);
+  const classSubject = await prisma.classSubject.findFirst({ where: { class_id: student.current_class_id } });
+  const headers = { Authorization: `Bearer ${await loginAs('mary.parent@school.edu')}` };
+  const child = `${BASE}/api/parent/children/${student.student_id}`;
+  const read = async (path) => {
+    const response = await fetch(`${child}/${path}`, { headers });
+    assert.strictEqual(response.status, 200, path);
+    return response.json();
+  };
+  const totalBefore = (await read('dashboard')).summary.total_assignments;
+
+  const base = {
+    class_subject_id: classSubject.class_subject_id,
+    due_date: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
+    max_score: 50
+  };
+  const shared = await prisma.assignment.create({ data: { ...base, title: 'Whole class essay' } });
+  const secret = await prisma.assignment.create({
+    data: { ...base, title: 'Extra help for a classmate', student_id: classmate.student_id }
+  });
+
+  try {
+    const first = await prisma.submission.create({
+      data: { assignment_id: shared.assignment_id, student_id: student.student_id, file_url: '/uploads/assignments/first.pdf' }
+    });
+    const second = await prisma.submission.create({
+      data: {
+        assignment_id: shared.assignment_id,
+        student_id: student.student_id,
+        file_url: '/uploads/assignments/second.pdf',
+        resubmission_number: 1,
+        parent_submission_id: first.submission_id
+      }
+    });
+    await prisma.grade.create({
+      data: { submission_id: second.submission_id, score: 45, letter_grade: 'A', graded_by: classSubject.teacher_id }
+    });
+
+    const assignments = await read('assignments');
+    assert.ok(!assignments.some((item) => item.assignment_id === secret.assignment_id));
+    const essay = assignments.find((item) => item.assignment_id === shared.assignment_id);
+    assert.strictEqual(essay.status, 'GRADED');
+    assert.strictEqual(essay.submission.file_url, '/uploads/assignments/second.pdf');
+    assert.strictEqual(essay.submission.percent, 90);
+
+    const dashboard = await read('dashboard');
+    assert.strictEqual(dashboard.summary.total_assignments, totalBefore + 1);
+    const grades = await read('grades');
+    assert.strictEqual(grades.assignment_grades.find((item) => item.submission_id === second.submission_id).percent, 90);
+    assert.ok((await read('assignments/missing')).missing.every((item) => item.assignment_id !== secret.assignment_id));
+  } finally {
+    await prisma.assignment.deleteMany({
+      where: { assignment_id: { in: [shared.assignment_id, secret.assignment_id] } }
+    });
+  }
+});
+
 test('parent and vice principal read endpoints do not fail', async () => {
   const parent = await prisma.studentParent.findFirst({
     where: { parent: { user: { email: 'mary.parent@school.edu' } }, student: { current_class_id: { not: null } } },
@@ -1449,6 +1511,18 @@ test('approved parent can log in but cannot view a pending child', async () => {
     });
     assert.strictEqual(pendingRecords.status, 403, page);
   }
+
+  // A child with no class and no grades yet: nothing is known, so nothing is claimed.
+  const newChild = await fetch(`${BASE}/api/parent/children/${approvedStudent.student_id}/dashboard`, {
+    headers: { Authorization: `Bearer ${loginBody.token}` },
+  });
+  assert.strictEqual(newChild.status, 200);
+  const newChildBody = await newChild.json();
+  assert.strictEqual(newChildBody.summary.average_grade, null);
+  assert.strictEqual(newChildBody.summary.attendance_rate, null);
+  assert.strictEqual(newChildBody.summary.conduct_grade, null);
+  assert.deepStrictEqual(newChildBody.performance_trend, []);
+
   const malformed = await fetch(`${BASE}/api/parent/children/abc/grades`, {
     headers: { Authorization: `Bearer ${loginBody.token}` },
   });

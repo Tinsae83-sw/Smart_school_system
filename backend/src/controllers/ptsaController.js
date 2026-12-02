@@ -1,8 +1,81 @@
+const path = require('path');
+const fs = require('fs');
+const PDFDocument = require('pdfkit');
 const prisma = require('../config/prisma');
+
+const reportsDir = path.join(__dirname, '../../reports');
+if (!fs.existsSync(reportsDir)) {
+  fs.mkdirSync(reportsDir, { recursive: true });
+}
+
+/**
+ * Build a PDF file from structured sections.
+ * sections: [{ heading: string, lines: string[] }]
+ * Returns the absolute file path.
+ */
+function buildPdfFile({ title, subtitle, sections, fileName }) {
+  return new Promise((resolve, reject) => {
+    const filePath = path.join(reportsDir, fileName);
+    const doc = new PDFDocument({ margin: 50, size: 'A4' });
+    const stream = fs.createWriteStream(filePath);
+    doc.pipe(stream);
+
+    doc.fontSize(18).fillColor('#1e3a5f').text(title, { align: 'center' });
+    doc.moveDown(0.3);
+    doc.fontSize(11).fillColor('#475569').text(subtitle || '', { align: 'center' });
+    doc.moveDown(1);
+    doc.moveTo(50, doc.y).lineTo(545, doc.y).strokeColor('#cbd5e1').stroke();
+    doc.moveDown(1);
+
+    for (const section of sections) {
+      doc.fontSize(13).fillColor('#0f766e').text(section.heading);
+      doc.moveDown(0.3);
+      doc.fontSize(10).fillColor('#334155');
+      for (const line of section.lines) {
+        doc.text(`• ${line}`);
+      }
+      doc.moveDown(0.8);
+    }
+
+    doc.moveDown(1);
+    doc.fontSize(9).fillColor('#64748b')
+      .text(`Generated on ${new Date().toLocaleString()} by Smart School Connect`, { align: 'center' });
+
+    doc.end();
+    stream.on('finish', () => resolve(filePath));
+    stream.on('error', reject);
+  });
+}
 
 // ============================================================
 // PTSA REPRESENTATIVE CONTROLLER
 // ============================================================
+
+const DEFAULT_PTSA_NOTIFICATION_PREFERENCES = {
+  email_notifications: true,
+  sms_notifications: false,
+  in_app_notifications: true,
+  meeting_reminders: true,
+  announcement_alerts: true,
+  grievance_updates: true
+};
+
+function isValidNotificationPreferences(value) {
+  return value !== null &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(([key, preference]) =>
+      Object.prototype.hasOwnProperty.call(DEFAULT_PTSA_NOTIFICATION_PREFERENCES, key) &&
+      typeof preference === 'boolean'
+    );
+}
+
+function normalizeNotificationPreferences(value) {
+  return {
+    ...DEFAULT_PTSA_NOTIFICATION_PREFERENCES,
+    ...(isValidNotificationPreferences(value) ? value : {})
+  };
+}
 
 // Helper function to get PTSA representative ID (with or without authentication)
 async function getPtsaRepId(req) {
@@ -46,16 +119,34 @@ async function getPtsaDashboard(req, res) {
       where: { status: 'PENDING' }
     });
 
-    // Get active discussions (using meeting count as proxy)
-    const activeDiscussions = await prisma.pTSAMeeting.count({
-      where: { status: 'SCHEDULED' }
-    });
+    // Get active discussions
+    const activeDiscussions = await prisma.discussion?.count
+      ? await prisma.discussion.count({ where: { status: 'ACTIVE' } })
+      : await prisma.pTSAMeeting.count({ where: { status: 'SCHEDULED' } });
 
-    // Calculate school progress score (mock calculation)
-    const schoolProgressScore = 75;
+    // Parent participation: % of students linked to at least one parent
+    const [linkedStudents, totalStudentsCount] = await Promise.all([
+      prisma.studentParent.groupBy({ by: ['student_id'] }).then(r => r.length),
+      prisma.student.count()
+    ]);
+    const parentParticipation = totalStudentsCount > 0
+      ? Math.round((linkedStudents / totalStudentsCount) * 100)
+      : 0;
 
-    // Calculate parent participation (mock calculation)
-    const parentParticipation = 68;
+    // School progress score: average of attendance rate and feedback resolution rate
+    const [attendanceGroups, feedbackGroups] = await Promise.all([
+      prisma.attendanceRecord.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.pTSAFeedback.groupBy({ by: ['status'], _count: { _all: true } })
+    ]);
+    const attendanceTotal = attendanceGroups.reduce((s, a) => s + a._count._all, 0);
+    const present = attendanceGroups.find(a => a.status === 'PRESENT')?._count._all || 0;
+    const attendanceRate = attendanceTotal > 0 ? (present / attendanceTotal) * 100 : 0;
+    const feedbackTotal = feedbackGroups.reduce((s, f) => s + f._count._all, 0);
+    const feedbackResolved = feedbackGroups
+      .filter(f => ['RESPONDED', 'RESOLVED'].includes(f.status))
+      .reduce((s, f) => s + f._count._all, 0);
+    const feedbackRate = feedbackTotal > 0 ? (feedbackResolved / feedbackTotal) * 100 : 100;
+    const schoolProgressScore = Math.round((attendanceRate + feedbackRate) / 2);
 
     res.json({
       total_students: totalStudents,
@@ -233,14 +324,24 @@ async function getPtsaSettingsPTSAProfile(req, res) {
   try {
     const rep = await prisma.pTSARepresentative.findUnique({
       where: { user_id: req.user.user_id },
-      select: { ptsa_rep_id: true, position: true, term_start: true, term_end: true }
+      select: {
+        ptsa_rep_id: true,
+        position: true,
+        term_start: true,
+        term_end: true,
+        notification_preferences: true
+      }
     });
 
     if (!rep) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
-    res.json({ ...rep, position: rep.position || '' });
+    res.json({
+      ...rep,
+      position: rep.position || '',
+      notification_preferences: normalizeNotificationPreferences(rep.notification_preferences)
+    });
   } catch (error) {
     console.error('Error fetching PTSA group profile:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA group profile' });
@@ -249,7 +350,7 @@ async function getPtsaSettingsPTSAProfile(req, res) {
 
 async function updatePtsaSettingsPTSAProfile(req, res) {
   try {
-    const { position, term_start, term_end } = req.body;
+    const { position, term_start, term_end, notification_preferences } = req.body;
     const parseDate = (value) => {
       if (value === undefined) return undefined;
       if (value === null || value === '') return null;
@@ -263,22 +364,46 @@ async function updatePtsaSettingsPTSAProfile(req, res) {
     if (
       (position !== undefined && typeof position !== 'string') ||
       startDate === false ||
-      endDate === false
+      endDate === false ||
+      (notification_preferences !== undefined && !isValidNotificationPreferences(notification_preferences))
     ) {
       return res.status(400).json({ error: 'Invalid PTSA profile data' });
     }
+
+    const currentProfile = notification_preferences === undefined
+      ? null
+      : await prisma.pTSARepresentative.findUnique({
+        where: { user_id: req.user.user_id },
+        select: { notification_preferences: true }
+      });
 
     const rep = await prisma.pTSARepresentative.update({
       where: { user_id: req.user.user_id },
       data: {
         ...(position !== undefined && { position: position.trim() }),
         ...(startDate !== undefined && { term_start: startDate }),
-        ...(endDate !== undefined && { term_end: endDate })
+        ...(endDate !== undefined && { term_end: endDate }),
+        ...(notification_preferences !== undefined && {
+          notification_preferences: {
+            ...normalizeNotificationPreferences(currentProfile?.notification_preferences),
+            ...notification_preferences
+          }
+        })
       },
-      select: { ptsa_rep_id: true, position: true, term_start: true, term_end: true }
+      select: {
+        ptsa_rep_id: true,
+        position: true,
+        term_start: true,
+        term_end: true,
+        notification_preferences: true
+      }
     });
 
-    res.json({ ...rep, position: rep.position || '' });
+    res.json({
+      ...rep,
+      position: rep.position || '',
+      notification_preferences: normalizeNotificationPreferences(rep.notification_preferences)
+    });
   } catch (error) {
     if (error.code === 'P2025') {
       return res.status(404).json({ error: 'PTSA representative not found' });
@@ -289,52 +414,100 @@ async function updatePtsaSettingsPTSAProfile(req, res) {
 }
 
 /**
+ * Get available academic classes
+ * GET /api/ptsa/academic/classes
+ */
+async function getAcademicClasses(req, res) {
+  try {
+    const classes = await prisma.schoolClass.findMany({
+      select: {
+        class_id: true,
+        class_name: true,
+        grade_level: true,
+        academic_year: true
+      },
+      orderBy: [
+        { academic_year: 'desc' },
+        { class_name: 'asc' }
+      ]
+    });
+
+    res.json(classes);
+  } catch (error) {
+    console.error('Error fetching academic classes:', error);
+    res.status(500).json({ error: 'Failed to fetch academic classes' });
+  }
+}
+
+function getAcademicClassId(req, res) {
+  if (req.query.class_id === undefined) {
+    return null;
+  }
+
+  const classId = Number(req.query.class_id);
+  if (!Number.isInteger(classId) || classId <= 0) {
+    res.status(400).json({ error: 'class_id must be a positive integer' });
+    return undefined;
+  }
+
+  return classId;
+}
+
+/**
  * Get Academic Grade Summaries
  * GET /api/ptsa/academic/grade-summaries
  */
 async function getAcademicGradeSummaries(req, res) {
   try {
+    const classId = getAcademicClassId(req, res);
+    if (classId === undefined) return;
+
     const grades = await prisma.studentMark.findMany({
+      where: classId ? { class_subject: { class_id: classId } } : undefined,
       include: {
-        student: {
-          include: {
-            current_class: true
-          }
-        },
         class_subject: {
           include: {
-            subject: true
+            subject: true,
+            school_class: true
           }
         }
       }
     });
 
-    const summaries = [];
+    const summaries = new Map();
 
     grades.forEach(mark => {
-      const gradeLevel = mark.student.grade_level;
+      const schoolClass = mark.class_subject.school_class;
+      const gradeLevel = schoolClass.grade_level;
       const subjectName = mark.class_subject.subject.subject_name;
       const score = parseFloat(mark.score);
+      const key = `${schoolClass.class_id}:${subjectName}`;
 
-      const existing = summaries.find(s => s.grade_level === gradeLevel && s.subject === subjectName);
+      const existing = summaries.get(key);
       if (existing) {
         existing.total_score += score;
         existing.count += 1;
+        existing.students.add(mark.student_id);
       } else {
-        summaries.push({
+        summaries.set(key, {
+          class_id: schoolClass.class_id,
+          class_name: schoolClass.class_name,
           grade_level: gradeLevel,
           subject: subjectName,
           total_score: score,
-          count: 1
+          count: 1,
+          students: new Set([mark.student_id])
         });
       }
     });
 
-    const result = summaries.map(s => ({
+    const result = Array.from(summaries.values()).map(s => ({
+      class_id: s.class_id,
+      class_name: s.class_name,
       grade_level: s.grade_level,
       subject: s.subject,
       average_grade: s.count > 0 ? s.total_score / s.count : 0,
-      student_count: s.count
+      student_count: s.students.size
     }));
 
     res.json(result);
@@ -350,16 +523,18 @@ async function getAcademicGradeSummaries(req, res) {
  */
 async function getGradeDistributions(req, res) {
   try {
+    const classId = getAcademicClassId(req, res);
+    if (classId === undefined) return;
+
     const grades = await prisma.studentMark.findMany({
-      include: {
-        student: true
-      }
+      where: classId ? { class_subject: { class_id: classId } } : undefined,
+      include: { class_subject: { include: { school_class: true } } }
     });
 
-    const distributions = {};
+    const distributions = new Map();
 
     grades.forEach(mark => {
-      const gradeLevel = mark.student.grade_level;
+      const schoolClass = mark.class_subject.school_class;
       const score = parseFloat(mark.score);
       let letterGrade = 'F';
 
@@ -368,23 +543,28 @@ async function getGradeDistributions(req, res) {
       else if (score >= 70) letterGrade = 'C';
       else if (score >= 60) letterGrade = 'D';
 
-      if (!distributions[gradeLevel]) {
-        distributions[gradeLevel] = { a_count: 0, b_count: 0, c_count: 0, d_count: 0, f_count: 0 };
+      if (!distributions.has(schoolClass.class_id)) {
+        distributions.set(schoolClass.class_id, {
+          class_id: schoolClass.class_id,
+          class_name: schoolClass.class_name,
+          grade_level: schoolClass.grade_level,
+          a_count: 0,
+          b_count: 0,
+          c_count: 0,
+          d_count: 0,
+          f_count: 0
+        });
       }
 
-      if (letterGrade === 'A') distributions[gradeLevel].a_count++;
-      else if (letterGrade === 'B') distributions[gradeLevel].b_count++;
-      else if (letterGrade === 'C') distributions[gradeLevel].c_count++;
-      else if (letterGrade === 'D') distributions[gradeLevel].d_count++;
-      else distributions[gradeLevel].f_count++;
+      const distribution = distributions.get(schoolClass.class_id);
+      if (letterGrade === 'A') distribution.a_count++;
+      else if (letterGrade === 'B') distribution.b_count++;
+      else if (letterGrade === 'C') distribution.c_count++;
+      else if (letterGrade === 'D') distribution.d_count++;
+      else distribution.f_count++;
     });
 
-    const result = Object.entries(distributions).map(([gradeLevel, counts]) => ({
-      grade_level: parseInt(gradeLevel),
-      ...counts
-    }));
-
-    res.json(result);
+    res.json(Array.from(distributions.values()));
   } catch (error) {
     console.error('Error fetching grade distributions:', error);
     res.status(500).json({ error: 'Failed to fetch grade distributions' });
@@ -397,28 +577,43 @@ async function getGradeDistributions(req, res) {
  */
 async function getAttendanceSummaries(req, res) {
   try {
+    const classId = getAcademicClassId(req, res);
+    if (classId === undefined) return;
+
     const attendance = await prisma.attendanceRecord.findMany({
+      where: classId ? { class_id: classId } : undefined,
       include: {
-        student: true
+        student: true,
+        school_class: true
       }
     });
 
-    const summaries = {};
+    const summaries = new Map();
 
     attendance.forEach(record => {
-      const gradeLevel = record.student.grade_level;
-      if (!summaries[gradeLevel]) {
-        summaries[gradeLevel] = { present: 0, total: 0, students: new Set() };
+      const schoolClass = record.school_class;
+      if (!summaries.has(schoolClass.class_id)) {
+        summaries.set(schoolClass.class_id, {
+          class_id: schoolClass.class_id,
+          class_name: schoolClass.class_name,
+          grade_level: schoolClass.grade_level,
+          present: 0,
+          total: 0,
+          students: new Set()
+        });
       }
-      summaries[gradeLevel].total++;
+      const summary = summaries.get(schoolClass.class_id);
+      summary.total++;
       if (record.status === 'PRESENT') {
-        summaries[gradeLevel].present++;
+        summary.present++;
       }
-      summaries[gradeLevel].students.add(record.student.student_id);
+      summary.students.add(record.student.student_id);
     });
 
-    const result = Object.entries(summaries).map(([gradeLevel, data]) => ({
-      grade_level: parseInt(gradeLevel),
+    const result = Array.from(summaries.values()).map(data => ({
+      class_id: data.class_id,
+      class_name: data.class_name,
+      grade_level: data.grade_level,
       attendance_rate: data.total > 0 ? (data.present / data.total) * 100 : 0,
       total_students: data.students.size
     }));
@@ -436,37 +631,42 @@ async function getAttendanceSummaries(req, res) {
  */
 async function getConductSummaries(req, res) {
   try {
+    const classId = getAcademicClassId(req, res);
+    if (classId === undefined) return;
+
     const conduct = await prisma.conductGrade.findMany({
+      where: classId ? { student: { is: { current_class_id: classId } } } : undefined,
       include: {
-        student: true
+        student: { include: { current_class: true } }
       }
     });
 
-    const summaries = {};
+    const summaries = new Map();
 
     conduct.forEach(record => {
-      const gradeLevel = record.student?.grade_level;
+      const schoolClass = record.student?.current_class;
       const grade = typeof record.grade === 'string' ? record.grade.trim().toUpperCase() : '';
 
-      if (!Number.isInteger(gradeLevel) || !grade) {
-        return;
-      }
+      if (!schoolClass || !grade) return;
 
-      if (!summaries[gradeLevel]) {
-        summaries[gradeLevel] = { excellent_count: 0, good_count: 0, needs_improvement_count: 0 };
+      if (!summaries.has(schoolClass.class_id)) {
+        summaries.set(schoolClass.class_id, {
+          class_id: schoolClass.class_id,
+          class_name: schoolClass.class_name,
+          grade_level: schoolClass.grade_level,
+          excellent_count: 0,
+          good_count: 0,
+          needs_improvement_count: 0
+        });
       }
+      const summary = summaries.get(schoolClass.class_id);
 
-      if (grade === 'EXCELLENT') summaries[gradeLevel].excellent_count++;
-      else if (grade === 'GOOD' || grade === 'SATISFACTORY') summaries[gradeLevel].good_count++;
-      else summaries[gradeLevel].needs_improvement_count++;
+      if (grade === 'EXCELLENT') summary.excellent_count++;
+      else if (grade === 'GOOD' || grade === 'SATISFACTORY') summary.good_count++;
+      else summary.needs_improvement_count++;
     });
 
-    const result = Object.entries(summaries).map(([gradeLevel, counts]) => ({
-      grade_level: parseInt(gradeLevel),
-      ...counts
-    }));
-
-    res.json(result);
+    res.json(Array.from(summaries.values()));
   } catch (error) {
     console.error('Error fetching conduct summaries:', error);
     res.status(500).json({ error: 'Failed to fetch conduct summaries' });
@@ -481,15 +681,38 @@ async function getNationalExamResults(req, res) {
   try {
     const examResults = await prisma.nationalExamResult.findMany({
       orderBy: { exam_year: 'desc' },
-      take: 10
+      select: {
+        exam_type: true,
+        exam_year: true,
+        percentage: true
+      }
     });
 
-    const result = examResults.map(exam => ({
+    const summaries = new Map();
+    examResults.forEach(exam => {
+      const key = `${exam.exam_type}:${exam.exam_year}`;
+      const summary = summaries.get(key) || {
+        exam_type: exam.exam_type,
+        year: exam.exam_year,
+        total_percentage: 0,
+        student_count: 0,
+        passing_count: 0
+      };
+      const percentage = exam.percentage === null ? null : Number(exam.percentage);
+      if (percentage !== null && Number.isFinite(percentage)) {
+        summary.total_percentage += percentage;
+        summary.student_count++;
+        if (percentage >= 50) summary.passing_count++;
+      }
+      summaries.set(key, summary);
+    });
+
+    const result = Array.from(summaries.values()).map(exam => ({
       exam_type: exam.exam_type,
-      year: exam.exam_year,
-      school_average: exam.percentage ? parseFloat(exam.percentage) : 0,
-      national_average: 65,
-      pass_rate: exam.percentage && parseFloat(exam.percentage) >= 50 ? 100 : 0
+      year: exam.year,
+      school_average: exam.student_count ? exam.total_percentage / exam.student_count : 0,
+      national_average: null,
+      pass_rate: exam.student_count ? (exam.passing_count / exam.student_count) * 100 : 0
     }));
 
     res.json(result);
@@ -506,43 +729,58 @@ async function getNationalExamResults(req, res) {
 async function getPerformanceTrends(req, res) {
   try {
     const currentYear = new Date().getFullYear();
+    const classId = getAcademicClassId(req, res);
+    if (classId === undefined) return;
+
     const grades = await prisma.studentMark.findMany({
+      where: {
+        ...(classId ? { class_subject: { class_id: classId } } : {}),
+        graded_at: { gte: new Date(currentYear - 2, 0, 1) }
+      },
       include: {
-        student: true,
         class_subject: {
           include: {
-            subject: true
+            subject: true,
+            school_class: true
           }
         }
       }
     });
 
-    const trends = {};
+    const trends = new Map();
 
     grades.forEach(mark => {
+      const schoolClass = mark.class_subject.school_class;
       const subjectName = mark.class_subject.subject.subject_name;
       const score = parseFloat(mark.score);
-      const year = currentYear;
+      const year = mark.graded_at.getFullYear();
+      const key = `${schoolClass.class_id}:${subjectName}`;
 
-      if (!trends[subjectName]) {
-        trends[subjectName] = {};
+      if (!trends.has(key)) {
+        trends.set(key, {
+          class_id: schoolClass.class_id,
+          class_name: schoolClass.class_name,
+          subject: subjectName,
+          years: new Map()
+        });
       }
 
-      if (!trends[subjectName][year]) {
-        trends[subjectName][year] = { total: 0, count: 0 };
-      }
-
-      trends[subjectName][year].total += score;
-      trends[subjectName][year].count += 1;
+      const trend = trends.get(key);
+      const yearSummary = trend.years.get(year) || { total: 0, count: 0 };
+      yearSummary.total += score;
+      yearSummary.count += 1;
+      trend.years.set(year, yearSummary);
     });
 
     const result = [];
 
-    Object.entries(trends).forEach(([subject, years]) => {
-      Object.entries(years).forEach(([year, data]) => {
+    trends.forEach(trend => {
+      trend.years.forEach((data, year) => {
         result.push({
-          subject: subject,
-          year: parseInt(year),
+          class_id: trend.class_id,
+          class_name: trend.class_name,
+          subject: trend.subject,
+          year,
           average_score: data.count > 0 ? data.total / data.count : 0
         });
       });
@@ -894,7 +1132,7 @@ async function getAnnualReports(req, res) {
         academic_summary: reportData.academic_summary || 'Academic performance data available',
         financial_summary: reportData.financial_summary || 'Financial data available',
         infrastructure_summary: reportData.infrastructure_summary || 'Infrastructure data available',
-        recommendations: report.recommendations ? (Array.isArray(report.recommendations) ? report.recommendations : []) : [],
+        recommendations: reportData.recommendations ? (Array.isArray(reportData.recommendations) ? reportData.recommendations : [reportData.recommendations]) : [],
         generated_at: report.created_at
       };
     });
@@ -993,6 +1231,7 @@ async function getMeetingMinutes(req, res) {
     const result = minutes.map(m => ({
       minutes_id: m.minutes_id,
       meeting_id: m.meeting_id,
+      meeting_title: m.meeting.title,
       content: m.content,
       action_items: m.action_items ? (Array.isArray(m.action_items) ? m.action_items : []) : [],
       created_at: m.created_at
@@ -1134,6 +1373,61 @@ async function sendMeetingInvitations(req, res) {
 }
 
 /**
+ * Delete Meeting
+ * DELETE /api/ptsa/meetings/:id
+ */
+async function deleteMeeting(req, res) {
+  try {
+    const { id } = req.params;
+    const meetingId = parseInt(id);
+
+    const meeting = await prisma.pTSAMeeting.findUnique({
+      where: { meeting_id: meetingId }
+    });
+
+    if (!meeting) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+
+    // Delete related records first (minutes and attendees cascade via schema, but be explicit)
+    await prisma.pTSAMeetingMinutes.deleteMany({ where: { meeting_id: meetingId } });
+    await prisma.pTSAMeetingAttendee.deleteMany({ where: { meeting_id: meetingId } });
+    await prisma.pTSAMeeting.delete({ where: { meeting_id: meetingId } });
+
+    res.json({ success: true, message: 'Meeting deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting meeting:', error);
+    res.status(500).json({ error: 'Failed to delete meeting' });
+  }
+}
+
+/**
+ * Delete Meeting Minutes
+ * DELETE /api/ptsa/meetings/minutes/:id
+ */
+async function deleteMeetingMinutes(req, res) {
+  try {
+    const { id } = req.params;
+    const minutesId = parseInt(id);
+
+    const minutes = await prisma.pTSAMeetingMinutes.findUnique({
+      where: { minutes_id: minutesId }
+    });
+
+    if (!minutes) {
+      return res.status(404).json({ error: 'Meeting minutes not found' });
+    }
+
+    await prisma.pTSAMeetingMinutes.delete({ where: { minutes_id: minutesId } });
+
+    res.json({ success: true, message: 'Meeting minutes deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting meeting minutes:', error);
+    res.status(500).json({ error: 'Failed to delete meeting minutes' });
+  }
+}
+
+/**
  * Get Reports
  * GET /api/ptsa/reports
  */
@@ -1147,10 +1441,11 @@ async function getReports(req, res) {
     const result = reports.map(r => ({
       report_id: r.report_id,
       title: r.title,
-      type: 'PDF',
-      description: 'Generated report',
+      type: r.data?.type === 'ptsa_activity' ? 'PTSA Activity' : 'School Performance',
+      description: r.data?.academic_year ? `Academic year ${r.data.academic_year}` : 'Generated report',
       generated_at: r.generated_at,
-      file_url: r.pdf_url
+      has_file: Boolean(r.data?.file_path),
+      file_url: r.data?.file_path ? `/api/ptsa/reports/${r.report_id}/download` : null
     }));
 
     res.json(result);
@@ -1224,6 +1519,73 @@ async function generateSchoolPerformanceReport(req, res) {
 
     const currentYear = new Date().getFullYear();
     const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const generatedAt = new Date();
+
+    // --- Gather real data ---
+    const [students, classes, attendance, marks] = await Promise.all([
+      prisma.student.count(),
+      prisma.schoolClass.findMany({
+        select: { class_name: true, grade_level: true, academic_year: true, _count: { select: { students: true } } },
+        orderBy: { class_id: 'asc' }
+      }),
+      prisma.attendanceRecord.groupBy({
+        by: ['status'],
+        _count: { _all: true }
+      }),
+      prisma.studentMark.findMany({
+        select: { score: true, letter_grade: true, class_subject: { select: { subject: { select: { subject_name: true } } } } }
+      })
+    ]);
+
+    const attendanceTotal = attendance.reduce((s, a) => s + a._count._all, 0);
+    const present = attendance.find(a => a.status === 'PRESENT')?._count._all || 0;
+    const attendanceRate = attendanceTotal > 0 ? ((present / attendanceTotal) * 100).toFixed(1) : '0.0';
+
+    const marksBySubject = {};
+    for (const m of marks) {
+      const name = m.class_subject?.subject?.subject_name || 'Unknown';
+      marksBySubject[name] = marksBySubject[name] || { total: 0, count: 0 };
+      marksBySubject[name].total += parseFloat(m.score);
+      marksBySubject[name].count += 1;
+    }
+    const subjectLines = Object.entries(marksBySubject)
+      .map(([name, v]) => `${name}: avg ${(v.total / v.count).toFixed(1)} (${v.count} marks)`)
+      .sort();
+
+    const classLines = classes.map(c =>
+      `${c.class_name} (${c.academic_year}) — Grade ${c.grade_level ?? 'N/A'}: ${c._count.students} students`
+    );
+
+    const fileName = `school-performance-${Date.now()}.pdf`;
+    const filePath = await buildPdfFile({
+      title: 'School Performance Report',
+      subtitle: `${fiscalYear} · Generated ${generatedAt.toLocaleDateString()}`,
+      fileName,
+      sections: [
+        {
+          heading: 'Enrollment Overview',
+          lines: [
+            `Total students: ${students}`,
+            `Total classes: ${classes.length}`,
+            ...classLines.slice(0, 30)
+          ]
+        },
+        {
+          heading: 'Attendance Summary',
+          lines: [
+            `Overall attendance rate: ${attendanceRate}%`,
+            `Total attendance records: ${attendanceTotal}`,
+            ...attendance.map(a => `${a.status}: ${a._count._all} records`)
+          ]
+        },
+        {
+          heading: 'Academic Performance',
+          lines: subjectLines.length > 0
+            ? subjectLines
+            : ['No marks recorded yet.']
+        }
+      ]
+    });
 
     await prisma.report.create({
       data: {
@@ -1232,7 +1594,9 @@ async function generateSchoolPerformanceReport(req, res) {
         data: {
           type: 'school_performance',
           academic_year: fiscalYear,
-          generated_at: new Date().toISOString()
+          generated_at: generatedAt.toISOString(),
+          file_path: fileName,
+          summary: { students, classes: classes.length, attendance_rate: attendanceRate }
         }
       }
     });
@@ -1260,6 +1624,64 @@ async function generatePTSAActivityReport(req, res) {
 
     const currentYear = new Date().getFullYear();
     const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const generatedAt = new Date();
+
+    // --- Gather real data ---
+    const [meetings, feedback, transactions, announcements] = await Promise.all([
+      prisma.pTSAMeeting.findMany({
+        orderBy: { scheduled_date: 'desc' },
+        take: 25,
+        include: { _count: { select: { attendees: true } } }
+      }),
+      prisma.pTSAFeedback.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.pTSAFundTransaction.findMany({ orderBy: { transaction_date: 'desc' } }),
+      prisma.pTSAAnnouncement.count({ where: { is_active: true } })
+    ]);
+
+    const contributions = transactions.filter(t => t.transaction_type === 'CONTRIBUTION').reduce((s, t) => s + Number(t.amount), 0);
+    const expenses = transactions.filter(t => t.transaction_type === 'EXPENSE').reduce((s, t) => s + Number(t.amount), 0);
+    const balance = contributions - expenses;
+
+    const meetingLines = meetings.map(m =>
+      `${m.scheduled_date.toISOString().slice(0, 10)} — ${m.title} (${m.status}, ${m._count.attendees} attendees)`
+    );
+
+    const feedbackLines = feedback.map(f => `${f.status}: ${f._count._all} items`);
+
+    const txLines = transactions.slice(0, 25).map(t =>
+      `${t.transaction_date.toISOString().slice(0, 10)} — ${t.transaction_type}: ${Number(t.amount).toFixed(2)} — ${t.description.slice(0, 80)}`
+    );
+
+    const fileName = `ptsa-activity-${Date.now()}.pdf`;
+    const filePath = await buildPdfFile({
+      title: 'PTSA Activity Report',
+      subtitle: `${fiscalYear} · Generated ${generatedAt.toLocaleDateString()}`,
+      fileName,
+      sections: [
+        {
+          heading: 'Meetings',
+          lines: meetingLines.length > 0 ? meetingLines : ['No meetings recorded.']
+        },
+        {
+          heading: 'Parent Feedback',
+          lines: feedbackLines.length > 0 ? feedbackLines : ['No feedback submitted.']
+        },
+        {
+          heading: 'Fund Summary',
+          lines: [
+            `Total contributions: ${contributions.toFixed(2)}`,
+            `Total expenses: ${expenses.toFixed(2)}`,
+            `Balance: ${balance.toFixed(2)}`,
+            `Transactions recorded: ${transactions.length}`,
+            `Active announcements: ${announcements}`
+          ]
+        },
+        {
+          heading: 'Recent Transactions',
+          lines: txLines.length > 0 ? txLines : ['No transactions recorded.']
+        }
+      ]
+    });
 
     await prisma.report.create({
       data: {
@@ -1268,7 +1690,15 @@ async function generatePTSAActivityReport(req, res) {
         data: {
           type: 'ptsa_activity',
           academic_year: fiscalYear,
-          generated_at: new Date().toISOString()
+          generated_at: generatedAt.toISOString(),
+          file_path: fileName,
+          summary: {
+            meetings: meetings.length,
+            contributions,
+            expenses,
+            balance,
+            announcements
+          }
         }
       }
     });
@@ -1296,13 +1726,19 @@ async function downloadReport(req, res) {
       return res.status(404).json({ error: 'Report not found' });
     }
 
-    // In a real implementation, this would return the actual PDF file
-    // For now, we'll return a placeholder response
-    res.json({ 
-      success: true, 
-      message: 'Report download would be implemented here',
-      report_url: report.pdf_url 
-    });
+    const fileName = report.data?.file_path;
+    if (!fileName) {
+      return res.status(404).json({ error: 'No file is available for this report.' });
+    }
+
+    const filePath = path.join(reportsDir, path.basename(fileName));
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Report file is missing from storage.' });
+    }
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${report.title.replace(/[^\w\- ]+/g, '')}.pdf"`);
+    fs.createReadStream(filePath).pipe(res);
   } catch (error) {
     console.error('Error downloading report:', error);
     res.status(500).json({ error: 'Failed to download report' });
@@ -1386,6 +1822,83 @@ async function submitFeedbackItem(req, res) {
 }
 
 /**
+ * Update Feedback Item
+ * PUT /api/ptsa/feedback-items/:id
+ */
+async function updateFeedbackItem(req, res) {
+  try {
+    const feedbackId = parseInt(req.params.id);
+    const { subject, message, category } = req.body;
+
+    if (!subject || !message) {
+      return res.status(400).json({ error: 'Subject and message are required' });
+    }
+
+    const feedback = await prisma.pTSAFeedback.findUnique({
+      where: { feedback_id: feedbackId }
+    });
+
+    if (!feedback) {
+      return res.status(404).json({ error: 'Feedback not found' });
+    }
+
+    if (feedback.submitted_by !== req.user.user_id) {
+      return res.status(403).json({ error: 'You can only edit your own feedback' });
+    }
+
+    const updated = await prisma.pTSAFeedback.update({
+      where: { feedback_id: feedbackId },
+      data: {
+        subject,
+        feedback: message,
+        category: category || feedback.category
+      }
+    });
+
+    res.json({
+      feedback_id: updated.feedback_id,
+      subject: updated.subject,
+      message: updated.feedback,
+      category: updated.category,
+      status: updated.status,
+      submitted_date: updated.submitted_at
+    });
+  } catch (error) {
+    console.error('Error updating feedback:', error);
+    res.status(500).json({ error: 'Failed to update feedback' });
+  }
+}
+
+/**
+ * Delete Feedback Item
+ * DELETE /api/ptsa/feedback-items/:id
+ */
+async function deleteFeedbackItem(req, res) {
+  try {
+    const feedbackId = parseInt(req.params.id);
+
+    const feedback = await prisma.pTSAFeedback.findUnique({
+      where: { feedback_id: feedbackId }
+    });
+
+    if (!feedback) {
+      return res.status(404).json({ error: 'Feedback not found' });
+    }
+
+    if (feedback.submitted_by !== req.user.user_id) {
+      return res.status(403).json({ error: 'You can only delete your own feedback' });
+    }
+
+    await prisma.pTSAFeedback.delete({ where: { feedback_id: feedbackId } });
+
+    res.json({ success: true, message: 'Feedback deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting feedback:', error);
+    res.status(500).json({ error: 'Failed to delete feedback' });
+  }
+}
+
+/**
  * Get Announcements
  * GET /api/ptsa/announcements
  */
@@ -1450,6 +1963,72 @@ async function postAnnouncement(req, res) {
   } catch (error) {
     console.error('Error posting announcement:', error);
     res.status(500).json({ error: 'Failed to post announcement' });
+  }
+}
+
+/**
+ * Update Announcement
+ * PUT /api/ptsa/announcements/:id
+ */
+async function updateAnnouncement(req, res) {
+  try {
+    const announcementId = parseInt(req.params.id);
+    const { title, message } = req.body;
+
+    if (!title || !message) {
+      return res.status(400).json({ error: 'Title and message are required' });
+    }
+
+    const announcement = await prisma.pTSAAnnouncement.findUnique({
+      where: { announcement_id: announcementId }
+    });
+
+    if (!announcement) {
+      return res.status(404).json({ error: 'Announcement not found' });
+    }
+
+    if (announcement.created_by !== req.user.user_id) {
+      return res.status(403).json({ error: 'You can only edit your own announcements' });
+    }
+
+    const updated = await prisma.pTSAAnnouncement.update({
+      where: { announcement_id: announcementId },
+      data: { title, content: message }
+    });
+
+    res.json({ success: true, announcement_id: updated.announcement_id });
+  } catch (error) {
+    console.error('Error updating announcement:', error);
+    res.status(500).json({ error: 'Failed to update announcement' });
+  }
+}
+
+/**
+ * Delete Announcement
+ * DELETE /api/ptsa/announcements/:id
+ */
+async function deleteAnnouncement(req, res) {
+  try {
+    const announcementId = parseInt(req.params.id);
+
+    const announcement = await prisma.pTSAAnnouncement.findUnique({
+      where: { announcement_id: announcementId }
+    });
+
+    if (!announcement) {
+      return res.status(404).json({ error: 'Announcement not found' });
+    }
+
+    if (announcement.created_by !== req.user.user_id) {
+      return res.status(403).json({ error: 'You can only delete your own announcements' });
+    }
+
+    await prisma.pTSAAnnouncement.delete({ where: { announcement_id: announcementId } });
+
+    res.json({ success: true, message: 'Announcement deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting announcement:', error);
+    res.status(500).json({ error: 'Failed to delete announcement' });
   }
 }
 
@@ -2063,6 +2642,7 @@ module.exports = {
   updatePtsaSettingsProfile,
   getPtsaSettingsPTSAProfile,
   updatePtsaSettingsPTSAProfile,
+  getAcademicClasses,
   getAcademicGradeSummaries,
   getGradeDistributions,
   getAttendanceSummaries,
@@ -2085,6 +2665,8 @@ module.exports = {
   createMeeting,
   uploadMeetingMinutes,
   sendMeetingInvitations,
+  deleteMeeting,
+  deleteMeetingMinutes,
   getReports,
   getPTSAActivities,
   generateSchoolPerformanceReport,
@@ -2092,8 +2674,12 @@ module.exports = {
   downloadReport,
   getFeedbackItems,
   submitFeedbackItem,
+  updateFeedbackItem,
+  deleteFeedbackItem,
   getAnnouncements,
   postAnnouncement,
+  updateAnnouncement,
+  deleteAnnouncement,
   getGrievances,
   escalateGrievance,
   getCalendarEvents,

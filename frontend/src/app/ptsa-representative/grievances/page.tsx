@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { ptsaFetch } from "@/lib/api";
+import { toast } from "@/components/Toast";
 
 type Grievance = {
   grievance_id: number;
@@ -29,7 +30,7 @@ export default function GrievancesPage() {
   async function loadGrievances() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/grievances`);
+      const res = await ptsaFetch("/grievances");
       if (res.ok) setGrievances(await res.json());
     } catch (error) {
       console.error("Error loading grievances:", error);
@@ -43,16 +44,16 @@ export default function GrievancesPage() {
     if (!escalateTo) return;
     
     try {
-      await fetch(`${API_BASE}/grievances/${grievanceId}/escalate`, {
+      await ptsaFetch(`/grievances/${grievanceId}/escalate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ escalated_to: escalateTo }),
       });
       loadGrievances();
-      alert("Grievance escalated successfully!");
+      toast.success("Grievance escalated successfully!");
     } catch (error) {
       console.error("Error escalating grievance:", error);
-      alert("Failed to escalate grievance. Please try again.");
+      toast.error("Failed to escalate grievance. Please try again.");
     }
   }
 

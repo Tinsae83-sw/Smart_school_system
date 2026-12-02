@@ -213,6 +213,9 @@ app.use('/api/ptsa', ptsaRoutes);
 const publicRoutes = require('./routes/publicRoutes');
 app.use('/api/public', publicRoutes);
 
+const admissionRoutes = require('./routes/admissionRoutes');
+app.use('/api/admissions', admissionRoutes);
+
 // app.use('/api/admin/classes', classRoutes);
 // app.use('/api/admin/attendance', attendanceRoutes);
 // etc.

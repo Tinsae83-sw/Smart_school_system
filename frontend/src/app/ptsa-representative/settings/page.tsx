@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { PTSA_API_BASE as API_BASE } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 
@@ -19,6 +18,7 @@ type PTSAProfile = {
   position: string;
   term_start: string | null;
   term_end: string | null;
+  notification_preferences: NotificationPreferences;
 };
 
 type NotificationPreferences = {
@@ -30,7 +30,6 @@ type NotificationPreferences = {
   grievance_updates: boolean;
 };
 
-const NOTIFICATION_PREFERENCES_KEY = "ptsa_notification_preferences";
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   email_notifications: true,
   sms_notifications: false,
@@ -40,11 +39,20 @@ const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   grievance_updates: true,
 };
 
+type MeetingMinutes = {
+  minutes_id: number;
+  meeting_id: number;
+  meeting_title: string;
+  content: string;
+  action_items: string[];
+  created_at: string;
+};
+
 function formatDateInput(value: string | null): string | null {
   return value ? value.slice(0, 10) : null;
 }
 
-function getSettingsHeaders(includeJson = false): HeadersInit {
+function getSettingsHeaders(includeJson = false): Record<string, string> {
   const token = getToken("PTSA_REPRESENTATIVE");
   return {
     ...(includeJson && { "Content-Type": "application/json" }),
@@ -56,56 +64,84 @@ export default function SettingsPage() {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [ptsaProfile, setPTSAProfile] = useState<PTSAProfile | null>(null);
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
+  const [meetingMinutes, setMeetingMinutes] = useState<MeetingMinutes[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState("profile");
+  const [loadError, setLoadError] = useState("");
+  const [ptsaProfileError, setPTSAProfileError] = useState("");
+  const [documentsError, setDocumentsError] = useState("");
+  const [saveMessage, setSaveMessage] = useState("");
+  const [saveError, setSaveError] = useState("");
 
   useEffect(() => {
-    loadSettingsData();
-  }, []);
+    let cancelled = false;
+    async function loadSettingsData() {
+      setLoading(true);
+      setLoadError("");
+      setPTSAProfileError("");
+      setDocumentsError("");
 
-  async function loadSettingsData() {
-    setLoading(true);
-    try {
-      const [userRes, ptsaRes] = await Promise.all([
-        fetch(`${API_BASE}/settings/profile`, { headers: getSettingsHeaders() }),
-        fetch(`${API_BASE}/settings/ptsa-profile`, { headers: getSettingsHeaders() }),
-      ]);
+      try {
+        const [userRes, ptsaRes, minutesRes] = await Promise.all([
+          fetch(`${API_BASE}/settings/profile`, { headers: getSettingsHeaders() }),
+          fetch(`${API_BASE}/settings/ptsa-profile`, { headers: getSettingsHeaders() }),
+          fetch(`${API_BASE}/meetings/minutes`, { headers: getSettingsHeaders() }),
+        ]);
 
-      if (userRes.ok) setUserProfile(await userRes.json());
-      if (ptsaRes.ok) {
-        const profile: PTSAProfile = await ptsaRes.json();
-        setPTSAProfile({
-          ...profile,
-          term_start: formatDateInput(profile.term_start),
-          term_end: formatDateInput(profile.term_end),
-        });
-      }
-
-      const savedPreferences = window.localStorage.getItem(NOTIFICATION_PREFERENCES_KEY);
-      if (savedPreferences) {
-        const parsed: unknown = JSON.parse(savedPreferences);
-        if (parsed && typeof parsed === "object") {
-          setNotificationPrefs({
-            ...DEFAULT_NOTIFICATION_PREFERENCES,
-            ...Object.fromEntries(
-              Object.entries(parsed).filter(([key, value]) =>
-                key in DEFAULT_NOTIFICATION_PREFERENCES && typeof value === "boolean"
-              )
-            ),
-          });
+        if (!userRes.ok) {
+          throw new Error(`Account profile request failed (${userRes.status})`);
         }
+        const user: UserProfile = await userRes.json();
+        if (cancelled) return;
+        setUserProfile(user);
+
+        if (ptsaRes.ok) {
+          const profile: PTSAProfile = await ptsaRes.json();
+          if (!cancelled) {
+            setPTSAProfile({
+              ...profile,
+              term_start: formatDateInput(profile.term_start),
+              term_end: formatDateInput(profile.term_end),
+              notification_preferences: {
+                ...DEFAULT_NOTIFICATION_PREFERENCES,
+                ...profile.notification_preferences,
+              },
+            });
+            setNotificationPrefs({
+              ...DEFAULT_NOTIFICATION_PREFERENCES,
+              ...profile.notification_preferences,
+            });
+          }
+        } else if (!cancelled) {
+          setPTSAProfileError(`Unable to load PTSA profile (${ptsaRes.status}).`);
+        }
+
+        if (minutesRes.ok) {
+          const minutes: MeetingMinutes[] = await minutesRes.json();
+          if (!cancelled) setMeetingMinutes(minutes);
+        } else if (!cancelled) {
+          setDocumentsError(`Unable to load meeting minutes (${minutesRes.status}).`);
+        }
+      } catch (error) {
+        console.error("Error loading PTSA settings:", error);
+        if (!cancelled) setLoadError("Unable to load your settings from the database. Please try again.");
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-    } catch (error) {
-      console.error("Error loading settings:", error);
-    } finally {
-      setLoading(false);
     }
-  }
+
+    void loadSettingsData();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function saveUserProfile() {
     if (!userProfile) return;
     setSaving(true);
+    setSaveMessage("");
+    setSaveError("");
     try {
       const response = await fetch(`${API_BASE}/settings/profile`, {
         method: "PUT",
@@ -114,10 +150,10 @@ export default function SettingsPage() {
       });
       if (!response.ok) throw new Error(`Profile update failed (${response.status})`);
       setUserProfile(await response.json());
-      alert("Profile updated successfully!");
+      setSaveMessage("Profile updated successfully.");
     } catch (error) {
       console.error("Error updating profile:", error);
-      alert("Failed to update profile. Please try again.");
+      setSaveError("Failed to update profile. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -126,6 +162,8 @@ export default function SettingsPage() {
   async function savePTSAProfile() {
     if (!ptsaProfile) return;
     setSaving(true);
+    setSaveMessage("");
+    setSaveError("");
     try {
       const response = await fetch(`${API_BASE}/settings/ptsa-profile`, {
         method: "PUT",
@@ -139,23 +177,45 @@ export default function SettingsPage() {
         term_start: formatDateInput(profile.term_start),
         term_end: formatDateInput(profile.term_end),
       });
-      alert("PTSA profile updated successfully!");
+      setSaveMessage("PTSA profile updated successfully.");
     } catch (error) {
       console.error("Error updating PTSA profile:", error);
-      alert("Failed to update PTSA profile. Please try again.");
+      setSaveError("Failed to update PTSA profile. Please try again.");
     } finally {
       setSaving(false);
     }
   }
 
   async function saveNotificationPreferences() {
+    if (!ptsaProfile) return;
     setSaving(true);
+    setSaveMessage("");
+    setSaveError("");
     try {
-      window.localStorage.setItem(NOTIFICATION_PREFERENCES_KEY, JSON.stringify(notificationPrefs));
-      alert("Notification preferences saved successfully!");
+      const response = await fetch(`${API_BASE}/settings/ptsa-profile`, {
+        method: "PUT",
+        headers: getSettingsHeaders(true),
+        body: JSON.stringify({ notification_preferences: notificationPrefs }),
+      });
+      if (!response.ok) throw new Error(`Notification preference update failed (${response.status})`);
+      const profile: PTSAProfile = await response.json();
+      setPTSAProfile({
+        ...profile,
+        term_start: formatDateInput(profile.term_start),
+        term_end: formatDateInput(profile.term_end),
+        notification_preferences: {
+          ...DEFAULT_NOTIFICATION_PREFERENCES,
+          ...profile.notification_preferences,
+        },
+      });
+      setNotificationPrefs({
+        ...DEFAULT_NOTIFICATION_PREFERENCES,
+        ...profile.notification_preferences,
+      });
+      setSaveMessage("Notification preferences saved to your account.");
     } catch (error) {
       console.error("Error saving notification preferences:", error);
-      alert("Failed to save preferences. Please try again.");
+      setSaveError("Failed to save notification preferences. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -167,6 +227,22 @@ export default function SettingsPage() {
         <h1 className="text-2xl font-bold text-slate-900">Settings & Profile</h1>
         <p className="text-sm text-slate-500 mt-1">Manage your account and PTSA settings</p>
       </div>
+
+      {loadError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {loadError}
+        </div>
+      )}
+      {saveError && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {saveError}
+        </div>
+      )}
+      {saveMessage && (
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+          {saveMessage}
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-2 border-b border-slate-200">
@@ -319,9 +395,20 @@ export default function SettingsPage() {
             </div>
           )}
 
+          {activeTab === "ptsa" && ptsaProfileError && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+              {ptsaProfileError} Contact the school administrator if your PTSA representative record is missing.
+            </div>
+          )}
+
           {activeTab === "notifications" && (
             <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
               <h2 className="text-lg font-bold text-slate-900 mb-4">Notification Preferences</h2>
+              {!ptsaProfile && (
+                <p role="alert" className="mb-4 text-sm text-red-700">
+                  Notification preferences are unavailable because your PTSA profile could not be loaded.
+                </p>
+              )}
               <div className="space-y-4">
                 {[
                   { key: "email_notifications", label: "Email Notifications" },
@@ -347,6 +434,7 @@ export default function SettingsPage() {
                       <input
                         type="checkbox"
                         checked={notificationPrefs[pref.key as keyof NotificationPreferences]}
+                        disabled={!ptsaProfile}
                         onChange={(e) => setNotificationPrefs({
                           ...notificationPrefs,
                           [pref.key]: e.target.checked
@@ -361,7 +449,7 @@ export default function SettingsPage() {
               <div className="mt-4">
                 <button
                   onClick={saveNotificationPreferences}
-                  disabled={saving}
+                  disabled={saving || !ptsaProfile}
                   className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
                 >
                   {saving ? "Saving..." : "Save Preferences"}
@@ -372,63 +460,27 @@ export default function SettingsPage() {
 
           {activeTab === "documents" && (
             <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">PTSA Documents</h2>
-              <div className="space-y-3">
-                <div className="rounded-xl border border-slate-200 p-4 hover:border-teal-300 transition">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center">
-                        <svg className="w-5 h-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a1.125 1.125 0 00-1.125-1.125h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <p className="font-medium text-slate-900 text-sm">PTSA Constitution</p>
-                        <p className="text-xs text-slate-500">Governing document</p>
-                      </div>
-                    </div>
-                    <button className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 hover:bg-teal-100 transition">
-                      View
-                    </button>
-                  </div>
+              <h2 className="text-lg font-bold text-slate-900 mb-4">PTSA Meeting Minutes</h2>
+              {documentsError && (
+                <p role="alert" className="mb-4 text-sm text-red-700">{documentsError}</p>
+              )}
+              {meetingMinutes.length === 0 && !documentsError ? (
+                <p className="text-sm text-slate-500">No meeting minutes are available.</p>
+              ) : (
+                <div className="space-y-3">
+                  {meetingMinutes.map((minutes) => (
+                    <details key={minutes.minutes_id} className="rounded-xl border border-slate-200 p-4">
+                      <summary className="cursor-pointer font-medium text-slate-900">
+                        {minutes.meeting_title || `PTSA Meeting ${minutes.meeting_id}`}
+                        <span className="ml-2 text-xs font-normal text-slate-500">
+                          {new Date(minutes.created_at).toLocaleDateString()}
+                        </span>
+                      </summary>
+                      <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{minutes.content}</p>
+                    </details>
+                  ))}
                 </div>
-                <div className="rounded-xl border border-slate-200 p-4 hover:border-teal-300 transition">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center">
-                        <svg className="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a1.125 1.125 0 00-1.125-1.125h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <p className="font-medium text-slate-900 text-sm">PTSA Bylaws</p>
-                        <p className="text-xs text-slate-500">Operational guidelines</p>
-                      </div>
-                    </div>
-                    <button className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 hover:bg-teal-100 transition">
-                      View
-                    </button>
-                  </div>
-                </div>
-                <div className="rounded-xl border border-slate-200 p-4 hover:border-teal-300 transition">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center">
-                        <svg className="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a1.125 1.125 0 00-1.125-1.125h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5z" />
-                        </svg>
-                      </div>
-                      <div>
-                        <p className="font-medium text-slate-900 text-sm">Meeting Guidelines</p>
-                        <p className="text-xs text-slate-500">Procedures and protocols</p>
-                      </div>
-                    </div>
-                    <button className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 hover:bg-teal-100 transition">
-                      View
-                    </button>
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
           )}
         </>

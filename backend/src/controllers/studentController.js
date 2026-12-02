@@ -1961,6 +1961,40 @@ async function getBookAccessLog(req, res) {
 }
 
 /**
+ * Get Student Evaluation Links
+ * GET /api/student/evaluations
+ */
+async function getStudentEvaluationLinks(req, res) {
+  try {
+    const studentId = await getStudentId(req);
+
+    const links = await prisma.evaluationLink.findMany({
+      where: { student_id: studentId },
+      include: {
+        teacher: { include: { user: { select: { full_name: true } } } },
+        form: { select: { form_id: true, title: true, description: true } }
+      },
+      orderBy: { created_at: 'desc' }
+    });
+
+    res.json(links.map(l => ({
+      link_id: l.link_id,
+      token: l.token,
+      teacher_name: l.teacher.user.full_name,
+      form_title: l.form_type === 'simplified' ? 'Teacher Evaluation Form' : (l.form?.title || 'Evaluation'),
+      form_type: l.form_type,
+      expires_at: l.expires_at,
+      used: l.used,
+      used_at: l.used_at,
+      created_at: l.created_at
+    })));
+  } catch (error) {
+    console.error('Error fetching student evaluation links:', error);
+    res.status(500).json({ error: 'Failed to fetch evaluations' });
+  }
+}
+
+/**
  * Get Teacher Evaluation by Token
  * GET /api/student/evaluation/:token
  */
@@ -2033,7 +2067,7 @@ async function getTeacherEvaluationByToken(req, res) {
 async function submitTeacherEvaluation(req, res) {
   try {
     const { token } = req.params;
-    const { scores, comments } = req.body;
+    const { scores, comments, additional_data } = req.body;
 
     // Find and validate the evaluation link
     const evaluationLink = await prisma.evaluationLink.findUnique({
@@ -2059,20 +2093,61 @@ async function submitTeacherEvaluation(req, res) {
       return res.status(400).json({ error: 'This evaluation link has expired' });
     }
 
-    // Calculate overall score
-    const scoreValues = Object.values(scores).map(s => Number(s));
-    const overallScore = scoreValues.length > 0 
-      ? scoreValues.reduce((sum, s) => sum + s, 0) / scoreValues.length 
+    // Calculate overall score (numeric values only)
+    const scoreValues = Object.values(scores || {}).map(s => Number(s)).filter(n => !isNaN(n));
+    const overallScore = scoreValues.length > 0
+      ? scoreValues.reduce((sum, s) => sum + s, 0) / scoreValues.length
       : 0;
+
+    // teacher_evaluations.form_id is required — simplified links have none,
+    // so attach them to a shared fallback form record
+    let formId = evaluationLink.form_id;
+    if (!formId) {
+      let fallbackForm = await prisma.peerEvaluationForm.findFirst({
+        where: { title: 'Simplified Teacher Evaluation' }
+      });
+      if (!fallbackForm) {
+        fallbackForm = await prisma.peerEvaluationForm.create({
+          data: {
+            title: 'Simplified Teacher Evaluation',
+            description: 'Simplified 15-criteria teacher evaluation form',
+            criteria: {
+              sections: [],
+              ratingScale: [
+                { value: 5, description: 'Excellent' },
+                { value: 4, description: 'Very Good' },
+                { value: 3, description: 'Good' },
+                { value: 2, description: 'Needs Improvement' },
+                { value: 1, description: 'Unsatisfactory' }
+              ],
+              additionalFields: []
+            },
+            created_by: evaluationLink.created_by
+          }
+        });
+      }
+      formId = fallbackForm.form_id;
+    }
+
+    // Merge free-text additional fields into comments
+    let commentText = comments || '';
+    if (additional_data && typeof additional_data === 'object') {
+      const parts = Object.entries(additional_data)
+        .filter(([, v]) => typeof v === 'string' && v.trim())
+        .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${v}`);
+      if (parts.length > 0) {
+        commentText = [commentText, parts.join('\n')].filter(Boolean).join('\n\n');
+      }
+    }
 
     // Create the teacher evaluation record
     const teacherEvaluation = await prisma.teacherEvaluation.create({
       data: {
         teacher_id: evaluationLink.teacher_id,
         student_id: evaluationLink.student_id,
-        form_id: evaluationLink.form_id,
-        scores,
-        comments,
+        form_id: formId,
+        scores: scores || {},
+        comments: commentText || null,
         overall_score: overallScore,
         submitted_at: new Date()
       },
@@ -2094,9 +2169,9 @@ async function submitTeacherEvaluation(req, res) {
       data: {
         user_id: evaluationLink.created_by,
         title: 'Teacher Evaluation Submitted',
-        message: `${evaluationLink.student.user.full_name} has submitted an evaluation for ${evaluationLink.teacher.user.full_name}.`,
+        content: `${evaluationLink.student.user.full_name} has submitted an evaluation for ${evaluationLink.teacher.user.full_name}.`,
         type: 'EVALUATION',
-        read: false
+        is_read: false
       }
     });
 
@@ -2549,6 +2624,7 @@ module.exports = {
   getStudentBooks,
   accessBook,
   getBookAccessLog,
+  getStudentEvaluationLinks,
   getTeacherEvaluationByToken,
   submitTeacherEvaluation,
   getStudentContacts,

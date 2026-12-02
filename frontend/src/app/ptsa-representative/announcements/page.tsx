@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { ptsaFetch } from "@/lib/api";
 
 type Announcement = {
   announcement_id: number;
@@ -28,7 +28,7 @@ export default function AnnouncementsPage() {
   async function loadAnnouncements() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/announcements`);
+      const res = await ptsaFetch("/announcements");
       if (res.ok) setAnnouncements(await res.json());
     } catch (error) {
       console.error("Error loading announcements:", error);

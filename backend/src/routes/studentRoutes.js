@@ -33,6 +33,7 @@ const {
   getStudentBooks,
   accessBook,
   getBookAccessLog,
+  getStudentEvaluationLinks,
   getTeacherEvaluationByToken,
   submitTeacherEvaluation,
   getStudentContacts,
@@ -179,7 +180,10 @@ router.get('/exams/schedule', authenticateStudent, getStudentExamSchedule);
 // GET /api/student/exams/results - Get student personal exam results
 router.get('/exams/results', authenticateStudent, getStudentExamResults);
 
-// POST /api/student/evaluation/:token - Submit teacher evaluation using one-time link
+// GET /api/student/evaluations - List evaluation links assigned to the student
+router.get('/evaluations', authenticateStudent, getStudentEvaluationLinks);
+
+// GET /api/student/evaluation/:token - Get teacher evaluation form by one-time link
 router.get('/evaluation/:token', getTeacherEvaluationByToken);
 router.post('/evaluation/:token', submitTeacherEvaluation);
 

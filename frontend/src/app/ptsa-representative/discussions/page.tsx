@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { ptsaFetch } from "@/lib/api";
+import { toast } from "@/components/Toast";
 
 type Discussion = {
   discussion_id: number;
@@ -52,7 +53,7 @@ export default function DiscussionsPage() {
   async function loadDiscussions() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/discussions`);
+      const res = await ptsaFetch("/discussions");
       if (res.ok) setDiscussions(await res.json());
     } catch (error) {
       console.error("Error loading discussions:", error);
@@ -63,7 +64,7 @@ export default function DiscussionsPage() {
 
   async function loadMessages(discussionId: number) {
     try {
-      const res = await fetch(`${API_BASE}/discussions/${discussionId}/messages`);
+      const res = await ptsaFetch(`/discussions/${discussionId}/messages`);
       if (res.ok) setMessages(await res.json());
     } catch (error) {
       console.error("Error loading messages:", error);
@@ -72,12 +73,12 @@ export default function DiscussionsPage() {
 
   async function createDiscussion() {
     if (!newDiscussion.title || !newDiscussion.description) {
-      alert("Please fill in title and description.");
+      toast.error("Please fill in title and description.");
       return;
     }
     
     try {
-      await fetch(`${API_BASE}/discussions`, {
+      await ptsaFetch("/discussions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newDiscussion),
@@ -85,10 +86,10 @@ export default function DiscussionsPage() {
       setNewDiscussion({ title: "", description: "", category: "General" });
       setShowCreateForm(false);
       loadDiscussions();
-      alert("Discussion created successfully!");
+      toast.success("Discussion created successfully!");
     } catch (error) {
       console.error("Error creating discussion:", error);
-      alert("Failed to create discussion. Please try again.");
+      toast.error("Failed to create discussion. Please try again.");
     }
   }
 
@@ -96,7 +97,7 @@ export default function DiscussionsPage() {
     if (!newMessage.trim() || !selectedDiscussion) return;
     
     try {
-      await fetch(`${API_BASE}/discussions/${selectedDiscussion.discussion_id}/messages`, {
+      await ptsaFetch(`/discussions/${selectedDiscussion.discussion_id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content: newMessage }),
@@ -105,7 +106,7 @@ export default function DiscussionsPage() {
       loadMessages(selectedDiscussion.discussion_id);
     } catch (error) {
       console.error("Error sending message:", error);
-      alert("Failed to send message. Please try again.");
+      toast.error("Failed to send message. Please try again.");
     }
   }
 

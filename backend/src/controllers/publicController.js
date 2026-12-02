@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
+const { sendCredentialsEmail, isEmailConfigured } = require('../config/mailer');
 const {
   validateEmail,
   validatePassword,
@@ -244,6 +245,30 @@ exports.getPublicClasses = async (req, res) => {
 };
 
 /**
+ * Get Department names for the public registration form
+ * GET /api/public/departments
+ */
+exports.getPublicDepartments = async (req, res) => {
+  try {
+    const departments = await prisma.department.findMany({
+      select: { name: true },
+      orderBy: { name: 'asc' }
+    });
+
+    res.json({
+      success: true,
+      data: departments.map(d => d.name)
+    });
+  } catch (error) {
+    console.error('Error fetching public departments:', error);
+    res.status(500).json({
+      success: false,
+      error: 'Failed to fetch departments'
+    });
+  }
+};
+
+/**
  * Register a new Student or Parent account without authentication
  * POST /api/public/register
  */
@@ -271,8 +296,11 @@ exports.registerPublicUser = async (req, res) => {
       return res.status(400).json({ error: 'full_name, email, password, and role are required.' });
     }
 
-    if (!['STUDENT', 'PARENT'].includes(normalizedRole)) {
-      return res.status(400).json({ error: 'Public registration is only available for students and parents.' });
+    const SENIOR_STAFF_ROLES = ['VP_ACADEMIC', 'VP_ADMINISTRATION', 'DEPARTMENT_HEAD'];
+    const isSeniorStaff = SENIOR_STAFF_ROLES.includes(normalizedRole);
+
+    if (!['STUDENT', 'PARENT', 'TEACHER', ...SENIOR_STAFF_ROLES].includes(normalizedRole)) {
+      return res.status(400).json({ error: 'Public registration is only available for students, parents, teachers, and senior staff.' });
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
@@ -299,7 +327,11 @@ exports.registerPublicUser = async (req, res) => {
 
     const roleData = normalizedRole === 'STUDENT'
       ? await buildStudentData(req.body)
-      : await buildParentData(req.body);
+      : normalizedRole === 'TEACHER'
+        ? await buildTeacherData(req.body)
+        : isSeniorStaff
+          ? await buildSeniorStaffData(req.body, normalizedRole)
+          : await buildParentData(req.body);
 
     if (roleData.error) {
       return res.status(400).json({ error: roleData.error });
@@ -329,6 +361,33 @@ exports.registerPublicUser = async (req, res) => {
             gender: roleData.gender
           }
         });
+      } else if (normalizedRole === 'TEACHER') {
+        await tx.teacher.create({
+          data: {
+            user_id: created.user_id,
+            employee_id: roleData.employee_id,
+            department: roleData.department,
+            degree_level: roleData.degree_level,
+            gender: roleData.gender,
+            age: roleData.age,
+            hire_date: new Date()
+          }
+        });
+      } else if (isSeniorStaff) {
+        const staffData = {
+          user: { connect: { user_id: created.user_id } },
+          employee_id: roleData.employee_id,
+          appointment_date: new Date()
+        };
+        if (normalizedRole === 'VP_ACADEMIC') {
+          await tx.vPAcademic.create({ data: staffData });
+        } else if (normalizedRole === 'VP_ADMINISTRATION') {
+          await tx.vPAdministration.create({ data: staffData });
+        } else {
+          await tx.departmentHead.create({
+            data: { ...staffData, department: roleData.department }
+          });
+        }
       } else {
         await tx.parent.create({
           data: {
@@ -342,6 +401,12 @@ exports.registerPublicUser = async (req, res) => {
 
       return created;
     });
+
+    const credentialRoles = ['TEACHER', 'VP_ACADEMIC', 'VP_ADMINISTRATION', 'DEPARTMENT_HEAD'];
+    if (credentialRoles.includes(normalizedRole) && isEmailConfigured()) {
+      sendCredentialsEmail(user.email, user.full_name, password, normalizedRole)
+        .catch(err => console.error('Failed to send teacher credentials email:', err));
+    }
 
     res.status(201).json({
       success: true,
@@ -410,6 +475,83 @@ async function buildStudentData(body) {
     current_class_id: currentClassId,
     date_of_birth: dateOfBirth,
     gender
+  };
+}
+
+async function buildTeacherData(body) {
+  const employeeId = typeof body.employee_id === 'string' ? body.employee_id.trim() : '';
+  if (!employeeId) {
+    return { error: 'Employee ID is required for teacher registration.' };
+  }
+  if (employeeId.length > 20) {
+    return { error: 'Employee ID must be 20 characters or fewer.' };
+  }
+
+  const existingTeacher = await prisma.teacher.findUnique({
+    where: { employee_id: employeeId },
+    select: { teacher_id: true }
+  });
+  if (existingTeacher) {
+    return { error: 'That employee ID is already in use.' };
+  }
+
+  const department = body.department ? String(body.department).trim() : null;
+
+  const allowedDegrees = ['BACHELOR', 'MASTER', 'PHD', 'DIPLOMA', 'OTHER'];
+  const degreeLevel = body.qualification
+    ? String(body.qualification).toUpperCase()
+    : null;
+  if (degreeLevel && !allowedDegrees.includes(degreeLevel)) {
+    return { error: 'Select a valid qualification.' };
+  }
+
+  const gender = body.gender ? String(body.gender).toUpperCase() : null;
+  if (gender && !['MALE', 'FEMALE', 'OTHER'].includes(gender)) {
+    return { error: 'Select a valid gender.' };
+  }
+
+  const age = body.age ? Number(body.age) : null;
+  if (age !== null && (!Number.isInteger(age) || age < 18 || age > 100)) {
+    return { error: 'Enter a valid age.' };
+  }
+
+  return {
+    employee_id: employeeId,
+    department: department || null,
+    degree_level: degreeLevel,
+    gender,
+    age
+  };
+}
+
+async function buildSeniorStaffData(body, role) {
+  const employeeId = typeof body.employee_id === 'string' ? body.employee_id.trim() : '';
+  if (!employeeId) {
+    return { error: 'Employee ID is required for staff registration.' };
+  }
+  if (employeeId.length > 20) {
+    return { error: 'Employee ID must be 20 characters or fewer.' };
+  }
+
+  const model = role === 'VP_ACADEMIC'
+    ? prisma.vPAcademic
+    : role === 'VP_ADMINISTRATION'
+      ? prisma.vPAdministration
+      : prisma.departmentHead;
+
+  const existing = await model.findUnique({
+    where: { employee_id: employeeId },
+    select: { user_id: true }
+  });
+  if (existing) {
+    return { error: 'That employee ID is already in use.' };
+  }
+
+  return {
+    employee_id: employeeId,
+    department: role === 'DEPARTMENT_HEAD' && body.department
+      ? String(body.department).trim()
+      : null
   };
 }
 

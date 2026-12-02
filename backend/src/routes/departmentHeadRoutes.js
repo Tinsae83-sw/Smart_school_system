@@ -38,7 +38,16 @@ router.get('/academics/attendance-trends', departmentHeadController.getAttendanc
 // ==================== RESOURCE MANAGEMENT ====================
 
 router.get('/resources', departmentHeadController.getResources);
-router.post('/resources', departmentHeadController.addResource);
+router.post('/resources', (req, res, next) => {
+  const upload = req.upload;
+  if (!upload) return res.status(500).json({ error: 'Upload middleware not configured' });
+  upload.single('file')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message || 'File upload failed' });
+    }
+    next();
+  });
+}, departmentHeadController.addResource);
 router.delete('/resources/:id', departmentHeadController.deleteResource);
 router.post('/resources/allocate', departmentHeadController.allocateResource);
 router.post('/resources/request', departmentHeadController.requestResource);
@@ -61,6 +70,7 @@ router.put('/exams/:id', departmentHeadController.updateExam);
 
 router.get('/evaluations/forms', departmentHeadController.getEvaluationForms);
 router.post('/evaluations/forms', departmentHeadController.createEvaluationForm);
+router.delete('/evaluations/forms/:id', departmentHeadController.deleteEvaluationForm);
 router.get('/evaluations', departmentHeadController.getPeerEvaluations);
 router.get('/evaluations/direct', departmentHeadController.getDepartmentHeadEvaluations);
 router.post('/evaluations/submit', departmentHeadController.submitEvaluationForm);

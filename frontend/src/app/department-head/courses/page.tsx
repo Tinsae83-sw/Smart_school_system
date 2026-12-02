@@ -66,10 +66,11 @@ export default function CoursesPage() {
     try {
       const token = localStorage.getItem("dept_head_token");
       
+      const authHeaders = { Authorization: `Bearer ${token}` };
       const [classSubjectsRes, subjectsRes, classesRes, teachersRes, deptRes] = await Promise.all([
-        fetch(`${ADMIN_API_BASE}/class-subject`),
-        fetch(`${ADMIN_API_BASE}/subjects`),
-        fetch(`${ADMIN_API_BASE}/classes`),
+        fetch(`${ADMIN_API_BASE}/class-subject`, { headers: authHeaders }),
+        fetch(`${ADMIN_API_BASE}/subjects`, { headers: authHeaders }),
+        fetch(`${ADMIN_API_BASE}/classes`, { headers: authHeaders }),
         fetch(`${API_BASE}/teachers`, {
           headers: { Authorization: `Bearer ${token}` }
         }),
@@ -161,8 +162,10 @@ export default function CoursesPage() {
   async function handleDelete(classSubjectId: number) {
     if (!confirm("Are you sure you want to remove this course assignment?")) return;
     try {
+      const token = localStorage.getItem("dept_head_token");
       const res = await fetch(`${ADMIN_API_BASE}/class-subject/${classSubjectId}`, {
         method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (!res.ok) throw new Error("Failed to delete course");
       fetchData();

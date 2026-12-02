@@ -14,7 +14,8 @@ export type UserRole =
   | 'SIC_MEMBER'
   | 'FINANCIAL_OFFICER'
   | 'ADMIN'
-  | 'SUPER_ADMIN';
+  | 'SUPER_ADMIN'
+  | 'REGISTRAR';
 
 export interface AuthConfig {
   tokenKey: string;
@@ -96,13 +97,19 @@ export const AUTH_CONFIGS: Record<UserRole, AuthConfig> = {
     tokenKey: 'admin_token',
     userKey: 'admin_user',
     loginPath: '/login',
-    dashboardPath: '/admin',
+    dashboardPath: '/registeral',
   },
   SUPER_ADMIN: {
     tokenKey: 'super_admin_token',
     userKey: 'super_admin_user',
     loginPath: '/login',
-    dashboardPath: '/admin',
+    dashboardPath: '/registeral',
+  },
+  REGISTRAR: {
+    tokenKey: 'registrar_token',
+    userKey: 'registrar_user',
+    loginPath: '/login',
+    dashboardPath: '/registeral',
   },
 };
 

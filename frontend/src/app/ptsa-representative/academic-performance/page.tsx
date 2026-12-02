@@ -1,18 +1,35 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { getAuthenticatedRole, getToken } from "@/lib/auth";
+
+function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  const role = getAuthenticatedRole();
+  const token = role ? getToken(role) : null;
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (token) {
+    (headers as Record<string, string>).Authorization = `Bearer ${token}`;
+  }
+  return fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+}
 
 type GradeSummary = {
-  grade_level: number;
+  class_id: number;
+  class_name: string;
+  grade_level: number | null;
   subject: string;
   average_grade: number;
   student_count: number;
 };
 
 type GradeDistribution = {
-  grade_level: number;
+  class_id: number;
+  class_name: string;
+  grade_level: number | null;
   a_count: number;
   b_count: number;
   c_count: number;
@@ -21,13 +38,17 @@ type GradeDistribution = {
 };
 
 type AttendanceSummary = {
-  grade_level: number;
+  class_id: number;
+  class_name: string;
+  grade_level: number | null;
   attendance_rate: number;
   total_students: number;
 };
 
 type ConductSummary = {
-  grade_level: number;
+  class_id: number;
+  class_name: string;
+  grade_level: number | null;
   excellent_count: number;
   good_count: number;
   needs_improvement_count: number;
@@ -37,11 +58,20 @@ type NationalExamResult = {
   exam_type: string;
   year: number;
   school_average: number;
-  national_average: number;
+  national_average: number | null;
   pass_rate: number;
 };
 
+type AcademicClass = {
+  class_id: number;
+  class_name: string;
+  grade_level: number | null;
+  academic_year: string;
+};
+
 type PerformanceTrend = {
+  class_id: number;
+  class_name: string;
   subject: string;
   year: number;
   average_score: number;
@@ -54,97 +84,121 @@ export default function AcademicPerformancePage() {
   const [conductSummaries, setConductSummaries] = useState<ConductSummary[]>([]);
   const [nationalExamResults, setNationalExamResults] = useState<NationalExamResult[]>([]);
   const [performanceTrends, setPerformanceTrends] = useState<PerformanceTrend[]>([]);
+  const [classes, setClasses] = useState<AcademicClass[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedGrade, setSelectedGrade] = useState<number | null>(null);
+  const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const [classError, setClassError] = useState("");
 
   useEffect(() => {
-    loadAcademicData();
+    let cancelled = false;
+    async function loadClasses() {
+      try {
+        const response = await ptsaFetch("/academic/classes");
+        if (!response.ok) throw new Error(`Classes request failed (${response.status})`);
+        const data: AcademicClass[] = await response.json();
+        if (!cancelled) setClasses(data);
+      } catch (loadError) {
+        console.error("Error loading academic classes:", loadError);
+        if (!cancelled) setClassError("Unable to load classes. Please try again.");
+      }
+    }
+
+    void loadClasses();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  async function loadAcademicData() {
-    setLoading(true);
-    try {
-      const [gradesRes, distributionsRes, attendanceRes, conductRes, examsRes, trendsRes] = await Promise.all([
-        fetch(`${API_BASE}/academic/grade-summaries`),
-        fetch(`${API_BASE}/academic/grade-distributions`),
-        fetch(`${API_BASE}/academic/attendance-summaries`),
-        fetch(`${API_BASE}/academic/conduct-summaries`),
-        fetch(`${API_BASE}/academic/national-exam-results`),
-        fetch(`${API_BASE}/academic/performance-trends`),
-      ]);
+  useEffect(() => {
+    let cancelled = false;
+    async function loadAcademicData() {
+      setLoading(true);
+      setError("");
+      try {
+        const classQuery = selectedClassId === null ? "" : `?class_id=${selectedClassId}`;
+        const [gradesRes, distributionsRes, attendanceRes, conductRes, examsRes, trendsRes] = await Promise.all([
+          ptsaFetch(`/academic/grade-summaries${classQuery}`),
+          ptsaFetch(`/academic/grade-distributions${classQuery}`),
+          ptsaFetch(`/academic/attendance-summaries${classQuery}`),
+          ptsaFetch(`/academic/conduct-summaries${classQuery}`),
+          ptsaFetch("/academic/national-exam-results"),
+          ptsaFetch(`/academic/performance-trends${classQuery}`),
+        ]);
 
-      if (gradesRes.ok) setGradeSummaries(await gradesRes.json());
-      if (distributionsRes.ok) setGradeDistributions(await distributionsRes.json());
-      if (attendanceRes.ok) setAttendanceSummaries(await attendanceRes.json());
-      if (conductRes.ok) setConductSummaries(await conductRes.json());
-      if (examsRes.ok) setNationalExamResults(await examsRes.json());
-      if (trendsRes.ok) setPerformanceTrends(await trendsRes.json());
-    } catch (error) {
-      console.error("Error loading academic data:", error);
-    } finally {
-      setLoading(false);
+        const responses = [gradesRes, distributionsRes, attendanceRes, conductRes, examsRes, trendsRes];
+        const failedResponse = responses.find(response => !response.ok);
+        if (failedResponse) throw new Error(`Academic data request failed (${failedResponse.status})`);
+
+        const [grades, distributions, attendance, conduct, exams, trends] = await Promise.all(
+          responses.map(response => response.json())
+        );
+        if (cancelled) return;
+        setGradeSummaries(grades);
+        setGradeDistributions(distributions);
+        setAttendanceSummaries(attendance);
+        setConductSummaries(conduct);
+        setNationalExamResults(exams);
+        setPerformanceTrends(trends);
+      } catch (loadError) {
+        console.error("Error loading academic data:", loadError);
+        if (!cancelled) setError("Unable to load academic performance data. Please try again.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-  }
 
-  const filteredGrades = selectedGrade 
-    ? gradeSummaries.filter(g => g.grade_level === selectedGrade)
-    : gradeSummaries;
+    void loadAcademicData();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedClassId]);
 
-  const filteredAttendance = selectedGrade
-    ? attendanceSummaries.filter(a => a.grade_level === selectedGrade)
-    : attendanceSummaries;
-
-  const filteredConduct = selectedGrade
-    ? conductSummaries.filter(c => c.grade_level === selectedGrade)
-    : conductSummaries;
+  const selectedClass = classes.find(schoolClass => schoolClass.class_id === selectedClassId);
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Academic Performance Monitoring</h1>
-          <p className="text-sm text-slate-500 mt-1">School-wide academic overview</p>
+          <p className="text-sm text-slate-500 mt-1">
+            {selectedClassId === null
+              ? "School-wide academic overview"
+              : `Academic overview for ${selectedClass ? `${selectedClass.class_name} (${selectedClass.academic_year})` : "selected class"}`}
+          </p>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setSelectedGrade(null)}
-            className={`px-4 py-2 rounded-xl text-sm font-medium transition ${
-              selectedGrade === null
-                ? "bg-teal-600 text-white"
-                : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-            }`}
-          >
-            All Grades
-          </button>
-          {[9, 10, 11, 12].map((grade) => (
-            <button
-              key={grade}
-              onClick={() => setSelectedGrade(grade)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition ${
-                selectedGrade === grade
-                  ? "bg-teal-600 text-white"
-                  : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-              }`}
-            >
-              Grade {grade}
-            </button>
+        <select
+          value={selectedClassId ?? ""}
+          onChange={(event) => setSelectedClassId(event.target.value === "" ? null : Number(event.target.value))}
+          aria-label="Filter academic performance by class"
+          className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 focus:border-teal-500 focus:ring-2 focus:ring-teal-200 focus:outline-none"
+        >
+          <option value="">All Classes</option>
+          {classes.map((schoolClass) => (
+            <option key={schoolClass.class_id} value={schoolClass.class_id}>
+              {schoolClass.class_name} ({schoolClass.academic_year})
+            </option>
           ))}
-        </div>
+        </select>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
           <div className="text-slate-500">Loading academic data...</div>
         </div>
+      ) : error || classError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error || classError}
+        </div>
       ) : (
         <>
-          {/* Grade Summary Cards */}
+          {/* Class and subject summary cards */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {filteredGrades.map((summary) => (
-              <div key={`${summary.grade_level}-${summary.subject}`} className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+            {gradeSummaries.map((summary) => (
+              <div key={`${summary.class_id}-${summary.subject}`} className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
-                    Grade {summary.grade_level}
+                    {summary.class_name}
                   </span>
                   <span className="text-xs text-slate-400">{summary.student_count} students</span>
                 </div>
@@ -158,10 +212,10 @@ export default function AcademicPerformancePage() {
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
             <h2 className="text-lg font-bold text-slate-900 mb-4">Grade Distribution</h2>
             <div className="space-y-4">
-              {gradeDistributions.filter(d => !selectedGrade || d.grade_level === selectedGrade).map((dist) => (
-                <div key={dist.grade_level} className="space-y-2">
+              {gradeDistributions.map((dist) => (
+                <div key={dist.class_id} className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-slate-900">Grade {dist.grade_level}</span>
+                    <span className="font-medium text-slate-900">{dist.class_name}</span>
                     <span className="text-sm text-slate-500">
                       Total: {dist.a_count + dist.b_count + dist.c_count + dist.d_count + dist.f_count}
                     </span>
@@ -207,9 +261,9 @@ export default function AcademicPerformancePage() {
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
             <h2 className="text-lg font-bold text-slate-900 mb-4">Attendance Summary</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {filteredAttendance.map((summary) => (
-                <div key={summary.grade_level} className="rounded-xl bg-slate-50 p-4 border border-slate-200">
-                  <p className="text-sm font-medium text-slate-600">Grade {summary.grade_level}</p>
+              {attendanceSummaries.map((summary) => (
+                <div key={summary.class_id} className="rounded-xl bg-slate-50 p-4 border border-slate-200">
+                  <p className="text-sm font-medium text-slate-600">{summary.class_name}</p>
                   <p className="text-2xl font-bold text-slate-900 mt-2">{summary.attendance_rate?.toFixed(1) ?? "N/A"}%</p>
                   <p className="text-xs text-slate-500 mt-1">{summary.total_students} students</p>
                   <div className="mt-3 h-2 bg-slate-200 rounded-full overflow-hidden">
@@ -227,10 +281,10 @@ export default function AcademicPerformancePage() {
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
             <h2 className="text-lg font-bold text-slate-900 mb-4">Conduct Summary</h2>
             <div className="space-y-4">
-              {filteredConduct.map((summary) => (
-                <div key={summary.grade_level} className="rounded-xl bg-slate-50 p-4 border border-slate-200">
+              {conductSummaries.map((summary) => (
+                <div key={summary.class_id} className="rounded-xl bg-slate-50 p-4 border border-slate-200">
                   <div className="flex items-center justify-between mb-3">
-                    <p className="font-medium text-slate-900">Grade {summary.grade_level}</p>
+                    <p className="font-medium text-slate-900">{summary.class_name}</p>
                     <div className="flex gap-4 text-sm">
                       <span className="text-emerald-600 font-medium">Excellent: {summary.excellent_count}</span>
                       <span className="text-blue-600 font-medium">Good: {summary.good_count}</span>
@@ -282,7 +336,9 @@ export default function AcademicPerformancePage() {
                       <td className="py-3 px-4 text-sm text-slate-900">{result.exam_type}</td>
                       <td className="py-3 px-4 text-sm text-slate-600">{result.year}</td>
                       <td className="py-3 px-4 text-sm font-medium text-teal-600">{result.school_average?.toFixed(1) ?? "N/A"}%</td>
-                      <td className="py-3 px-4 text-sm text-slate-600">{result.national_average?.toFixed(1) ?? "N/A"}%</td>
+                      <td className="py-3 px-4 text-sm text-slate-600">
+                        {result.national_average === null ? "N/A" : `${result.national_average.toFixed(1)}%`}
+                      </td>
                       <td className="py-3 px-4 text-sm font-medium text-emerald-600">{result.pass_rate?.toFixed(1) ?? "N/A"}%</td>
                     </tr>
                   ))}
@@ -297,9 +353,9 @@ export default function AcademicPerformancePage() {
             <div className="space-y-4">
               {Object.entries(
                 performanceTrends.reduce((acc: Record<string, PerformanceTrend[]>, trend: PerformanceTrend) => {
-                  const subject = trend.subject;
-                  if (!acc[subject]) acc[subject] = [];
-                  acc[subject].push(trend);
+                  const key = `${trend.class_name} - ${trend.subject}`;
+                  if (!acc[key]) acc[key] = [];
+                  acc[key].push(trend);
                   return acc;
                 }, {})
               ).map(([subject, trends]: [string, PerformanceTrend[]]) => (
@@ -307,7 +363,7 @@ export default function AcademicPerformancePage() {
                   <p className="font-medium text-slate-900 mb-3">{subject}</p>
                   <div className="space-y-2">
                     {trends.map((trend) => (
-                      <div key={`${subject}-${trend.year}`} className="flex items-center gap-4">
+                      <div key={`${trend.class_id}-${trend.subject}-${trend.year}`} className="flex items-center gap-4">
                         <span className="w-16 text-sm text-slate-600">{trend.year}</span>
                         <div className="flex-1 h-6 bg-slate-200 rounded-full overflow-hidden">
                           <div 

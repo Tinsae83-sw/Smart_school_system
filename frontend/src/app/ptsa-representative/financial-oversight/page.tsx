@@ -3,6 +3,21 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { PTSA_API_BASE as API_BASE } from "@/lib/api";
+import { getAuthenticatedRole, getToken } from "@/lib/auth";
+import { toast } from "@/components/Toast";
+
+function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  const role = getAuthenticatedRole();
+  const token = role ? getToken(role) : null;
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (token) {
+    (headers as Record<string, string>).Authorization = `Bearer ${token}`;
+  }
+  return fetch(`${API_BASE}${endpoint}`, { ...options, headers });
+}
 
 type BudgetSummary = {
   fiscal_year: string;
@@ -53,10 +68,10 @@ export default function FinancialOversightPage() {
     setLoading(true);
     try {
       const [budgetRes, expenditureRes, fundsRes, procurementRes] = await Promise.all([
-        fetch(`${API_BASE}/financial/budget-summary`),
-        fetch(`${API_BASE}/financial/expenditure-breakdown`),
-        fetch(`${API_BASE}/financial/ptsa-funds`),
-        fetch(`${API_BASE}/financial/procurement-reports`),
+        ptsaFetch("/financial/budget-summary"),
+        ptsaFetch("/financial/expenditure-breakdown"),
+        ptsaFetch("/financial/ptsa-funds"),
+        ptsaFetch("/financial/procurement-reports"),
       ]);
 
       if (budgetRes.ok) setBudgetSummary(await budgetRes.json());
@@ -74,17 +89,16 @@ export default function FinancialOversightPage() {
     if (!advisoryText.trim()) return;
     
     try {
-      await fetch(`${API_BASE}/financial/budget-advisory`, {
+      await ptsaFetch("/financial/budget-advisory", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ advisory: advisoryText }),
       });
       setAdvisoryText("");
       setShowAdvisoryForm(false);
-      alert("Budget advisory submitted successfully!");
+      toast.success("Budget advisory submitted successfully!");
     } catch (error) {
       console.error("Error submitting advisory:", error);
-      alert("Failed to submit advisory. Please try again.");
+      toast.error("Failed to submit advisory. Please try again.");
     }
   }
 

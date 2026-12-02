@@ -123,7 +123,35 @@ async function assignTeacherToClassSubject(req, res) {
   }
 }
 
+async function deleteClassSubject(req, res) {
+  try {
+    const classSubjectId = Number(req.params.id);
+
+    if (Number.isNaN(classSubjectId) || classSubjectId <= 0) {
+      return res.status(400).json({ error: 'A valid class subject id is required.' });
+    }
+
+    const existing = await prisma.classSubject.findUnique({
+      where: { class_subject_id: classSubjectId }
+    });
+
+    if (!existing) {
+      return res.status(404).json({ error: 'Class subject assignment not found.' });
+    }
+
+    await prisma.classSubject.delete({
+      where: { class_subject_id: classSubjectId }
+    });
+
+    return res.status(200).json({ message: 'Class subject assignment deleted.' });
+  } catch (error) {
+    console.error('Error deleting class subject:', error);
+    return res.status(500).json({ error: 'Unable to delete class subject assignment.' });
+  }
+}
+
 module.exports = {
   getAllClassSubjects,
-  assignTeacherToClassSubject
+  assignTeacherToClassSubject,
+  deleteClassSubject
 };

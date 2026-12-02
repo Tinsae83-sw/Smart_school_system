@@ -32,3 +32,7 @@ coverage/
 # Temporary files
 *.tmp
 *.temp
+
+# Uploaded documents & generated reports
+private-documents/
+reports/

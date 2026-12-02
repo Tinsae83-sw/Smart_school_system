@@ -2,13 +2,42 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { isAuthenticated, getUser } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
+import { principalApi } from "@/lib/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
+
+type NotificationSummary = {
+  total: number;
+  counts: {
+    financial_total?: number;
+    governance_total?: number;
+    grievances_total?: number;
+    expenditures?: number;
+    allocations?: number;
+    facility_bookings?: number;
+    purchase_requests?: number;
+    sips?: number;
+    ptsa_feedback?: number;
+    grievances?: number;
+    discipline?: number;
+    leave_requests?: number;
+    transfers?: number;
+  };
+  items: {
+    id: string;
+    category: string;
+    title: string;
+    description: string;
+    href: string;
+    count: number;
+    priority: string;
+  }[];
+};
 
 type NavItem = {
   labelKey: keyof typeof principalTranslations.en;
@@ -110,6 +139,20 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [principalUser, setPrincipalUser] = useState<{ full_name: string; role: string } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [notifications, setNotifications] = useState<NotificationSummary | null>(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
+
+  const fetchNotifications = useCallback(async () => {
+    try {
+      const res = await principalApi.get("/notifications/summary");
+      if (res.ok) {
+        setNotifications(await res.json());
+      }
+    } catch {
+      // Keep UI responsive even if polling transiently fails
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -126,7 +169,39 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
       setPrincipalUser(user);
     }
     setLoading(false);
-  }, [router]);
+    fetchNotifications();
+
+    const interval = window.setInterval(fetchNotifications, 30000);
+    const onRefresh = () => fetchNotifications();
+    const onOutsideClick = (e: MouseEvent) => {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    window.addEventListener("principal:refresh-notifications", onRefresh);
+    window.addEventListener("focus", onRefresh);
+    document.addEventListener("mousedown", onOutsideClick);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("principal:refresh-notifications", onRefresh);
+      window.removeEventListener("focus", onRefresh);
+      document.removeEventListener("mousedown", onOutsideClick);
+    };
+  }, [router, fetchNotifications]);
+
+  function getNavBadgeCount(labelKey: NavItem["labelKey"]): number {
+    if (!notifications?.counts) return 0;
+    switch (labelKey) {
+      case "financialOversight":
+        return notifications.counts.financial_total || 0;
+      case "governance":
+        return notifications.counts.governance_total || 0;
+      case "grievances":
+        return notifications.counts.grievances_total || 0;
+      default:
+        return 0;
+    }
+  }
 
   function handleLogout() {
     endSession();
@@ -167,11 +242,11 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
               </svg>
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Yekatit 25/67</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{t.principalPanel}</p>
+              <p className="text-sm font-bold !text-white">Yekatit 25/67</p>
+              <p className="text-xs !text-teal-100/80">{t.principalPanel}</p>
             </div>
             <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
-              <svg className="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="w-5 h-5 text-white/75" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -180,34 +255,42 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
           <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
             {navigation.map((item) => {
               const isActive = pathname === item.href || (item.href !== "/principal" && pathname.startsWith(item.href));
+              const badgeCount = getNavBadgeCount(item.labelKey);
               return (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                  className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
                     isActive
-                      ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
+                      ? "bg-teal-50 dark:bg-teal-900/30 !text-white"
                       : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
                   }`}
                 >
-                  <span className={isActive ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500"}>{item.icon}</span>
-                  {t[item.labelKey]}
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className={isActive ? "!text-amber-300" : "text-slate-400 dark:text-slate-500"}>{item.icon}</span>
+                    <span className="truncate">{t[item.labelKey]}</span>
+                  </span>
+                  {badgeCount > 0 && (
+                    <span className="inline-flex min-w-[1.35rem] items-center justify-center rounded-full bg-amber-400 px-1.5 py-0.5 text-[11px] font-bold text-slate-900 shadow-sm">
+                      {badgeCount > 99 ? "99+" : badgeCount}
+                    </span>
+                  )}
                 </Link>
               );
             })}
           </nav>
 
-          <div className="border-t border-slate-200 dark:border-slate-700 px-4 py-4">
-            <div className="flex items-center gap-3 rounded-xl bg-slate-50 dark:bg-slate-700 px-3 py-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-100 dark:bg-teal-900 text-teal-700 dark:text-teal-300 text-sm font-bold">
+          <div className="border-t border-white/15 px-4 py-4">
+            <div className="flex items-center gap-3 rounded-xl bg-white/10 border border-white/15 px-3 py-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-400/20 border border-amber-300/35 !text-amber-200 text-sm font-bold">
                 {principalUser?.full_name?.charAt(0)?.toUpperCase() || "P"}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{principalUser?.full_name || "Principal"}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{principalUser?.role || "PRINCIPAL"}</p>
+                <p className="text-sm font-semibold !text-white truncate">{principalUser?.full_name || "Principal"}</p>
+                <p className="text-[11px] font-medium !text-teal-100/80 uppercase tracking-wide">{principalUser?.role || "PRINCIPAL"}</p>
               </div>
-              <button onClick={handleLogout} title="Sign out" className="text-slate-400 dark:text-slate-500 hover:text-rose-500 transition">
+              <button onClick={handleLogout} title="Sign out" className="!text-teal-100/80 hover:!text-rose-300 transition p-1 rounded-lg hover:bg-white/10">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
                 </svg>
@@ -219,21 +302,101 @@ export default function PrincipalLayout({ children }: { children: React.ReactNod
 
       {/* Main content */}
       <div className="lg:pl-72">
-        <header data-app-navbar className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md px-6">
+        <header data-app-navbar className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-800/90 backdrop-blur-md px-5">
           <button className="lg:hidden" onClick={() => setSidebarOpen(true)}>
             <svg className="w-6 h-6 text-slate-600 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
             </svg>
           </button>
+          <div className="hidden md:flex items-center gap-2 text-xs text-slate-300">
+            <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
+            <span className="font-medium text-white/90">{principalUser?.full_name || "Principal"}</span>
+          </div>
           <div className="flex-1" />
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            {/* Notification Bell */}
+            <div ref={notifRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setNotifOpen((prev) => !prev)}
+                aria-label="Principal notifications"
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white transition"
+              >
+                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+                </svg>
+                {(notifications?.total || 0) > 0 && (
+                  <span className="absolute -top-1 -right-1 inline-flex min-w-[1.2rem] items-center justify-center rounded-full bg-amber-400 px-1 py-0.5 text-[10px] font-extrabold text-slate-900 shadow">
+                    {notifications!.total > 99 ? "99+" : notifications!.total}
+                  </span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden z-50 text-slate-900 dark:text-slate-100">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50">
+                    <div>
+                      <p className="text-sm font-semibold !text-slate-900 dark:!text-slate-100">Pending Requests & Alerts</p>
+                      <p className="text-xs !text-slate-500 dark:!text-slate-400">
+                        {notifications?.total || 0} item{(notifications?.total || 0) === 1 ? "" : "s"} needing Principal action
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fetchNotifications()}
+                      className="text-xs font-medium px-2.5 py-1 rounded-md bg-teal-50 dark:bg-teal-900/40 !text-teal-700 dark:!text-teal-300 hover:bg-teal-100"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+
+                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
+                    {!notifications?.items || notifications.items.length === 0 ? (
+                      <div className="px-4 py-8 text-center">
+                        <p className="text-sm font-medium !text-slate-700 dark:!text-slate-300">All caught up!</p>
+                        <p className="text-xs !text-slate-500 dark:!text-slate-400 mt-1">No pending requests require action right now.</p>
+                      </div>
+                    ) : (
+                      notifications.items.map((item) => (
+                        <Link
+                          key={item.id}
+                          href={item.href}
+                          onClick={() => setNotifOpen(false)}
+                          className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold uppercase tracking-wide !text-teal-700 dark:!text-teal-300">
+                              {item.category}
+                            </p>
+                            <p className="text-sm font-medium !text-slate-900 dark:!text-slate-100 mt-0.5">
+                              {item.title}
+                            </p>
+                            <p className="text-xs !text-slate-500 dark:!text-slate-400 mt-0.5">
+                              {item.description}
+                            </p>
+                          </div>
+                          <span className={`shrink-0 inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                            item.priority === "HIGH"
+                              ? "bg-rose-100 !text-rose-700 dark:bg-rose-900/40 dark:!text-rose-300"
+                              : "bg-amber-100 !text-amber-700 dark:bg-amber-900/40 dark:!text-amber-300"
+                          }`}>
+                            {item.count}
+                          </span>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <LanguageToggle />
             <ThemeToggle />
-            <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>
+            <span className="hidden lg:inline text-xs text-slate-300">{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span>
           </div>
         </header>
 
-        <main className="p-6">{children}</main>
+        <main data-principal-content data-app-content className="max-w-7xl mx-auto px-4 py-5 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>
   );

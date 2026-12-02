@@ -20,31 +20,34 @@ const {
  */
 exports.getSchoolInfo = async (req, res) => {
   try {
-    // Get school profile from database
-    const schoolProfile = await prisma.schoolProfile.findFirst();
-
-    // Get basic school statistics
-    const totalStudents = await prisma.student.count();
-    const totalTeachers = await prisma.teacher.count();
-    const totalClasses = await prisma.schoolClass.count();
-    const totalDepartments = await prisma.department.count();
-
-    // Get departments
-    const departments = await prisma.department.findMany({
-      where: { is_active: true },
-      select: {
-        department_id: true,
-        name: true,
-        code: true,
-        description: true
-      }
-    });
-
-    // Get grade levels (unique grade levels from students)
-    const students = await prisma.student.findMany({
-      select: { grade_level: true },
-      distinct: ['grade_level']
-    });
+    const [
+      schoolProfile,
+      totalStudents,
+      totalTeachers,
+      totalClasses,
+      totalDepartments,
+      departments,
+      students
+    ] = await Promise.all([
+      prisma.schoolProfile.findFirst(),
+      prisma.student.count(),
+      prisma.teacher.count(),
+      prisma.schoolClass.count(),
+      prisma.department.count(),
+      prisma.department.findMany({
+        where: { is_active: true },
+        select: {
+          department_id: true,
+          name: true,
+          code: true,
+          description: true
+        }
+      }),
+      prisma.student.findMany({
+        select: { grade_level: true },
+        distinct: ['grade_level']
+      })
+    ]);
 
     const gradeLevels = students
       .map(s => s.grade_level)

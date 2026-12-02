@@ -10,8 +10,6 @@ import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000/api/vp-administration";
-
 type NavItem = {
   label: string;
   href: string;

@@ -4,7 +4,9 @@
   "description": "RESTful API for Smart School Connect - User Registration and Management System",
   "main": "src/server.js",
   "scripts": {
+    "prestart": "npm run db:generate",
     "start": "npm run db:transport && node src/server.js",
+    "predev": "npm run db:generate",
     "dev": "nodemon src/server.js",
     "seed": "node seed.js",
     "seed:finance": "node seedFinancialOfficer.js",

@@ -156,14 +156,45 @@ export default function ExamsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showAutoModal, setShowAutoModal] = useState(false);
+  const [showInvigilatorModal, setShowInvigilatorModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showResultsModal, setShowResultsModal] = useState(false);
   const [selectedExam, setSelectedExam] = useState<Exam | null>(null);
   const [classSubjects, setClassSubjects] = useState<ClassSubject[]>([]);
+  const [teachersList, setTeachersList] = useState<Array<{ teacher_id: number; user: { full_name: string } }>>([]);
+  const [selectedInvigilatorIds, setSelectedInvigilatorIds] = useState<number[]>([]);
+  const [activeExamTab, setActiveExamTab] = useState<"schedules" | "national">("schedules");
+  const [sourceFilter, setSourceFilter] = useState<"" | "auto" | "manual">("");
+  const [examResultsData, setExamResultsData] = useState<{ results: any[]; analysis: any } | null>(null);
+  const [nationalComparison, setNationalComparison] = useState<any[]>([]);
+  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [modalError, setModalError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const fetchDataRef = useRef<{ isFetching: boolean }>({ isFetching: false });
+  const [autoForm, setAutoForm] = useState({
+    title_prefix: "Midterm Exam",
+    exam_type: "MIDTERM",
+    start_date: "",
+    end_date: "",
+    slots_per_day: 2,
+    first_slot_time: "09:00",
+    second_slot_time: "13:30",
+    duration_minutes: "90",
+    total_marks: "100",
+    rooms: "Hall A, Hall B, Room 101, Room 102, Room 201",
+    assign_invigilators: true,
+    auto_approve: false,
+  });
+  const [nationalForm, setNationalForm] = useState({
+    exam_name: "EGSECE / ESSLCE",
+    academic_year: `${new Date().getFullYear() - 1}-${new Date().getFullYear()}`,
+    grade_level: "12",
+    total_candidates: "",
+    passed_count: "",
+  });
   const [formData, setFormData] = useState<ExamFormData>({
     title: "",
     exam_type: "MIDTERM",
@@ -224,15 +255,24 @@ export default function ExamsPage() {
 
   const fetchAllClassSubjects = useCallback(async () => {
     try {
-      const res = await vpAcademicApi.get(`/../admin/class-subject`);
+      const [csRes, teachRes, compRes] = await Promise.all([
+        vpAcademicApi.get(`/../admin/class-subject`),
+        vpAcademicApi.get('/teachers'),
+        vpAcademicApi.get('/exams/comparison'),
+      ]);
 
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.error || errorData.message || "Failed to fetch class subjects");
+      if (csRes.ok) {
+        const data = await csRes.json();
+        setClassSubjects(data.class_subjects || []);
       }
-
-      const data = await res.json();
-      setClassSubjects(data.class_subjects || []);
+      if (teachRes.ok) {
+        const tData = await teachRes.json();
+        setTeachersList(Array.isArray(tData) ? tData : (tData.teachers || []));
+      }
+      if (compRes.ok) {
+        const cData = await compRes.json();
+        setNationalComparison(Array.isArray(cData) ? cData : (cData.comparison || cData.results || []));
+      }
     } catch (err) {
       console.error("Error fetching class subjects:", err);
     }
@@ -271,47 +311,236 @@ export default function ExamsPage() {
 
   const handleCreateExam = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError("");
     if (isSubmitting) return;
-    if (formData.selected_class_subjects.length === 0) {
-      alert(t.selectAtLeastOne);
+    if (!formData.title.trim() || formData.title.trim().length < 3) {
+      setModalError("Exam title must be at least 3 characters.");
       return;
     }
-    
+    if (!formData.exam_date) {
+      setModalError("Exam date is required.");
+      return;
+    }
+    const dur = parseInt(formData.duration_minutes);
+    const marks = parseInt(formData.total_marks);
+    if (!Number.isInteger(dur) || dur < 15 || dur > 360) {
+      setModalError("Duration must be between 15 and 360 minutes.");
+      return;
+    }
+    if (!Number.isInteger(marks) || marks < 1 || marks > 500) {
+      setModalError("Total marks must be between 1 and 500.");
+      return;
+    }
+    if (formData.selected_class_subjects.length === 0) {
+      setModalError(t.selectAtLeastOne);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const examPromises = formData.selected_class_subjects.map(class_subject_id =>
-        vpAcademicApi.post('/exams', {
+      for (const class_subject_id of formData.selected_class_subjects) {
+        const res = await vpAcademicApi.post('/exams', {
           class_subject_id,
-          title: formData.title,
+          title: formData.title.trim(),
           exam_type: formData.exam_type,
           exam_date: formData.exam_date,
-          exam_time: formData.exam_time,
-          duration_minutes: parseInt(formData.duration_minutes),
-          total_marks: parseInt(formData.total_marks),
-          room: formData.room,
-          coordinator: formData.coordinator
-        })
-      );
-
-      const results = await Promise.all(examPromises);
-      
-      const failed = results.filter(res => !res.ok);
-      if (failed.length > 0) {
-        const errorData = await failed[0].json();
-        throw new Error(errorData.error || errorData.message || "Failed to create some exams");
+          exam_time: formData.exam_time || undefined,
+          duration_minutes: dur,
+          total_marks: marks,
+          room: formData.room.trim() || undefined,
+          coordinator: formData.coordinator.trim() || "VP Academic (Manual)",
+        });
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          setModalError(errorData.error || errorData.message || "Failed to create exam schedule.");
+          return;
+        }
       }
 
       setShowCreateModal(false);
       resetFormData();
+      setStatusMessage({ type: "success", message: "Manual exam schedule created successfully." });
       await fetchExams();
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to create exam";
-      console.error("Error creating exam:", err);
-      alert(errorMessage);
+      setModalError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
-  }, [formData, resetFormData, fetchExams, isSubmitting]);
+  }, [formData, resetFormData, fetchExams, isSubmitting, t.selectAtLeastOne]);
+
+  const handleAutoSchedule = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalError("");
+    if (!autoForm.start_date || !autoForm.end_date || autoForm.end_date < autoForm.start_date) {
+      setModalError("Valid start and end dates (end date >= start date) are required.");
+      return;
+    }
+    const dur = parseInt(autoForm.duration_minutes);
+    const marks = parseInt(autoForm.total_marks);
+    if (!Number.isInteger(dur) || dur < 15 || dur > 360) {
+      setModalError("Duration must be between 15 and 360 minutes.");
+      return;
+    }
+    if (!Number.isInteger(marks) || marks < 1 || marks > 500) {
+      setModalError("Total marks must be between 1 and 500.");
+      return;
+    }
+    const roomList = autoForm.rooms.split(',').map(r => r.trim()).filter(Boolean);
+    if (roomList.length === 0) {
+      setModalError("Provide at least one exam room (comma-separated).");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await vpAcademicApi.post('/exams/auto-schedule', {
+        title_prefix: autoForm.title_prefix.trim() || autoForm.exam_type,
+        exam_type: autoForm.exam_type,
+        start_date: autoForm.start_date,
+        end_date: autoForm.end_date,
+        slots_per_day: autoForm.slots_per_day,
+        first_slot_time: autoForm.first_slot_time,
+        second_slot_time: autoForm.second_slot_time,
+        duration_minutes: dur,
+        total_marks: marks,
+        rooms: roomList,
+        assign_invigilators: autoForm.assign_invigilators,
+        auto_approve: autoForm.auto_approve,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setModalError(data.error || "Failed to generate conflict-free exam schedule.");
+        return;
+      }
+      setShowAutoModal(false);
+      setStatusMessage({ type: "success", message: data.message || `Scheduled ${data.scheduled_count || 0} exam(s).` });
+      await fetchExams();
+    } catch {
+      setModalError("Network error while generating exam schedules.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [autoForm, fetchExams]);
+
+  const handleOpenResults = useCallback(async (exam: Exam) => {
+    setSelectedExam(exam);
+    setExamResultsData(null);
+    setShowResultsModal(true);
+    try {
+      const [rRes, aRes] = await Promise.all([
+        vpAcademicApi.get(`/exams/${exam.exam_id}/results`),
+        vpAcademicApi.get(`/exams/${exam.exam_id}/analysis`),
+      ]);
+      const results = rRes.ok ? await rRes.json() : [];
+      const analysis = aRes.ok ? await aRes.json() : null;
+      setExamResultsData({
+        results: Array.isArray(results) ? results : (results.results || []),
+        analysis,
+      });
+    } catch {
+      setExamResultsData({ results: [], analysis: null });
+    }
+  }, []);
+
+  const handleAssignInvigilators = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedExam || selectedInvigilatorIds.length === 0 || isSubmitting) return;
+    setIsSubmitting(true);
+    setModalError("");
+    try {
+      const res = await vpAcademicApi.post(`/exams/${selectedExam.exam_id}/invigilators`, {
+        teacher_ids: selectedInvigilatorIds,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setShowInvigilatorModal(false);
+        setSelectedInvigilatorIds([]);
+        setStatusMessage({ type: "success", message: "Invigilators assigned successfully." });
+        await fetchExams();
+      } else {
+        setModalError(data.error || "Failed to assign invigilators.");
+      }
+    } catch {
+      setModalError("Failed to assign invigilators.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [selectedExam, selectedInvigilatorIds, isSubmitting, fetchExams]);
+
+  const handleExportExams = useCallback(async () => {
+    try {
+      const res = await vpAcademicApi.get('/exams/export');
+      const data = await res.json();
+      const rows = Array.isArray(data) ? data : (data.results || exams);
+      const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const csv = [
+        "Title,Type,Subject,Class,Date,Room,Duration,Total Marks,Status",
+        ...rows.map((r: any) =>
+          [
+            r.title || r.exam?.title || "",
+            r.exam_type || r.type || "",
+            r.subject || r.class_subject?.subject?.subject_name || "",
+            r.class || r.class_subject?.school_class?.class_name || "",
+            r.exam_date ? new Date(r.exam_date).toLocaleDateString() : "",
+            r.room || "",
+            r.duration_minutes || "",
+            r.total_marks || "",
+            r.status || "",
+          ].map(esc).join(",")
+        )
+      ].join("\n");
+      const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `exam_schedules_${new Date().toISOString().split("T")[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setStatusMessage({ type: "success", message: "Exam schedule exported to CSV." });
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to export exams." });
+    }
+  }, [exams]);
+
+  const handleRecordNationalExam = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    setModalError("");
+    const total = Number(nationalForm.total_candidates);
+    const passed = Number(nationalForm.passed_count);
+    if (!nationalForm.exam_name.trim() || !nationalForm.academic_year.trim()) {
+      setModalError("Exam name and academic year are required.");
+      return;
+    }
+    if (!Number.isInteger(total) || total <= 0 || !Number.isInteger(passed) || passed < 0 || passed > total) {
+      setModalError("Passed count must be a non-negative integer not exceeding total candidates.");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await vpAcademicApi.post('/exams/national-results', {
+        exam_name: nationalForm.exam_name.trim(),
+        academic_year: nationalForm.academic_year.trim(),
+        grade_level: Number(nationalForm.grade_level),
+        total_candidates: total,
+        passed_count: passed,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: "National exam results recorded successfully." });
+        setNationalForm(prev => ({ ...prev, total_candidates: "", passed_count: "" }));
+        await fetchAllClassSubjects();
+      } else {
+        setModalError(data.error || "Failed to record national exam results.");
+      }
+    } catch {
+      setModalError("Failed to record national exam results.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }, [nationalForm, fetchAllClassSubjects]);
 
   const handleApprove = useCallback(async (examId: number) => {
     try {
@@ -331,15 +560,17 @@ export default function ExamsPage() {
       await Promise.all(
         examIds.map(id => vpAcademicApi.delete(`/exams/${id}`))
       );
+      setStatusMessage({ type: "success", message: "Exam schedule deleted." });
       await fetchExams();
     } catch (err) {
       console.error("Error deleting exam:", err);
-      alert(t.failedDeleteExam);
+      setStatusMessage({ type: "error", message: t.failedDeleteExam });
     }
   }, [fetchExams, t]);
 
   const handleEditExam = useCallback((exam: Exam) => {
     setSelectedExam(exam);
+    setModalError("");
     setFormData({
       title: exam.title,
       exam_type: exam.type,
@@ -358,15 +589,35 @@ export default function ExamsPage() {
   const handleUpdateExam = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedExam || isSubmitting) return;
-    
+    setModalError("");
+
+    const durationNum = Number(formData.duration_minutes);
+    const marksNum = Number(formData.total_marks);
+    if (formData.title.trim().length < 3) {
+      setModalError("Exam title must be at least 3 characters.");
+      return;
+    }
+    if (!formData.exam_date) {
+      setModalError("Exam date is required.");
+      return;
+    }
+    if (!Number.isInteger(durationNum) || durationNum < 15 || durationNum > 360) {
+      setModalError("Duration must be between 15 and 360 minutes.");
+      return;
+    }
+    if (!Number.isFinite(marksNum) || marksNum <= 0 || marksNum > 500) {
+      setModalError("Total marks must be between 1 and 500.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const res = await vpAcademicApi.put(`/exams/${selectedExam.exam_id}`, {
-        title: formData.title,
+        title: formData.title.trim(),
         exam_type: formData.exam_type,
         exam_date: formData.exam_date,
-        duration_minutes: formData.duration_minutes,
-        total_marks: formData.total_marks
+        duration_minutes: durationNum,
+        total_marks: marksNum
       });
 
       if (!res.ok) {
@@ -376,11 +627,12 @@ export default function ExamsPage() {
 
       setShowEditModal(false);
       setSelectedExam(null);
+      setStatusMessage({ type: "success", message: "Exam schedule updated successfully." });
       await fetchExams();
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : "Failed to update exam";
       console.error("Error updating exam:", err);
-      alert(errorMessage);
+      setModalError(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -395,10 +647,12 @@ export default function ExamsPage() {
         exam.class.toLowerCase().includes(searchQuery.toLowerCase());
       
       const matchesStatus = !statusFilter || exam.status === statusFilter;
+      const isAuto = Boolean(exam.coordinator?.toLowerCase().includes("auto exam scheduler"));
+      const matchesSource = !sourceFilter || (sourceFilter === "auto" ? isAuto : !isAuto);
       
-      return matchesSearch && matchesStatus;
+      return matchesSearch && matchesStatus && matchesSource;
     });
-  }, [exams, searchQuery, statusFilter]);
+  }, [exams, searchQuery, statusFilter, sourceFilter]);
 
   const examsByGrade = useMemo(() => {
     const grouped = filteredExams.reduce((acc: Record<string, Record<string, Exam[]>>, exam: Exam) => {
@@ -454,66 +708,178 @@ export default function ExamsPage() {
 
   // Calculate stats
   const totalExams = exams.length;
-  const pendingApprovals = exams.filter(e => e.status === 'PENDING_APPROVAL').length;
+  const autoScheduledCount = exams.filter(e => e.coordinator?.toLowerCase().includes("auto exam scheduler")).length;
+  const manualScheduledCount = totalExams - autoScheduledCount;
+  const pendingApprovals = exams.filter(e => e.status === 'PENDING_APPROVAL' || e.status === 'DRAFT').length;
   const completedExams = exams.filter(e => e.status === 'COMPLETED').length;
   const upcomingExams = exams.filter(e => new Date(e.exam_date) > new Date()).length;
 
   // ==================== MAIN RENDER ====================
   return (
-    <div>
+    <div className="space-y-5">
       {/* Header */}
-      <div className="mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">{t.examinations}</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.manageDepartmentExams}</p>
+          <h1 className="text-slate-900 dark:text-white">Exam Scheduler &amp; Examinations</h1>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+            Generate conflict-free exam schedules automatically or create manually, assign invigilators, and analyze results
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportExams}
+            className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+          >
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => { setModalError(""); setShowAutoModal(true); }}
+            className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+          >
+            ⚡ Auto-Schedule Exams
+          </button>
+          <button
+            type="button"
+            onClick={() => { setModalError(""); setShowCreateModal(true); }}
+            className="rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-900/20 px-4 py-2 text-xs font-semibold hover:bg-teal-100"
+          >
+            + {t.createExam}
+          </button>
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
-        <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-          <div className="flex items-center justify-between">
+      {statusMessage && (
+        <div className={`rounded-xl px-4 py-2.5 text-sm border ${
+          statusMessage.type === "success"
+            ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800"
+            : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800"
+        }`}>
+          {statusMessage.message}
+        </div>
+      )}
+
+      {/* Segmented Tabs */}
+      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 border border-slate-200 dark:border-slate-700">
+        <button
+          type="button"
+          onClick={() => setActiveExamTab("schedules")}
+          className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            activeExamTab === "schedules"
+              ? "bg-white dark:bg-slate-700 text-teal-700 dark:text-white shadow-xs"
+              : "text-slate-600 dark:text-slate-400"
+          }`}
+        >
+          Exam Schedules ({totalExams})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveExamTab("national")}
+          className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+            activeExamTab === "national"
+              ? "bg-white dark:bg-slate-700 text-teal-700 dark:text-white shadow-xs"
+              : "text-slate-600 dark:text-slate-400"
+          }`}
+        >
+          National Exam Results &amp; Comparison
+        </button>
+      </div>
+
+      {activeExamTab === "national" ? (
+        <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
+          <form onSubmit={handleRecordNationalExam} noValidate className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700 space-y-3.5">
+            <h2 className="text-slate-900 dark:text-white">Record National Exam Results</h2>
+            {modalError && (
+              <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
+            )}
             <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t.totalExams}</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{totalExams}</p>
+              <label className="block text-xs font-semibold mb-1">Exam Name *</label>
+              <input type="text" value={nationalForm.exam_name} onChange={e => setNationalForm({ ...nationalForm, exam_name: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <span className="text-2xl">📝</span>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">Academic Year *</label>
+                <input type="text" value={nationalForm.academic_year} onChange={e => setNationalForm({ ...nationalForm, academic_year: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Grade Level</label>
+                <select value={nationalForm.grade_level} onChange={e => setNationalForm({ ...nationalForm, grade_level: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
+                  <option value="10">Grade 10</option>
+                  <option value="12">Grade 12</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Total Candidates *</label>
+                <input type="number" min={1} value={nationalForm.total_candidates} onChange={e => setNationalForm({ ...nationalForm, total_candidates: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Passed Count *</label>
+                <input type="number" min={0} value={nationalForm.passed_count} onChange={e => setNationalForm({ ...nationalForm, passed_count: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+              </div>
             </div>
+            <button type="submit" disabled={isSubmitting} className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+              {isSubmitting ? "Saving..." : "Save National Exam Report"}
+            </button>
+          </form>
+
+          <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
+              <h2 className="text-slate-900 dark:text-white">Year-over-Year National Exam Comparison</h2>
+            </div>
+            {nationalComparison.length === 0 ? (
+              <div className="p-8 text-center text-sm text-slate-500">No national exam comparison records found yet.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-700/70">
+                    <tr className="text-left">
+                      <th className="px-5">Exam</th>
+                      <th className="px-5">Year</th>
+                      <th className="px-5">Grade</th>
+                      <th className="px-5">Candidates</th>
+                      <th className="px-5">Pass Rate</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                    {nationalComparison.map((row: any, idx: number) => (
+                      <tr key={row.exam_report_id || idx}>
+                        <td className="px-5 text-sm font-medium">{row.exam_name}</td>
+                        <td className="px-5 text-xs">{row.academic_year}</td>
+                        <td className="px-5 text-xs">Grade {row.grade_level}</td>
+                        <td className="px-5 text-xs">{row.passed_count} / {row.total_candidates}</td>
+                        <td className="px-5 text-sm font-bold text-teal-700 dark:text-teal-300">{row.pass_rate}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
-        <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t.pendingApproval}</p>
-              <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{pendingApprovals}</p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
-              <span className="text-2xl">⏳</span>
-            </div>
-          </div>
+      ) : (
+        <>
+      {/* Schedule Overview Summary Cards */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t.totalExams}</p>
+          <p className="text-xl font-bold text-slate-900 dark:text-white mt-1">{totalExams}</p>
         </div>
-        <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t.completed}</p>
-              <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{completedExams}</p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <span className="text-2xl">✅</span>
-            </div>
-          </div>
+        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+          <p className="text-xs text-slate-500 dark:text-slate-400">System Auto-Scheduled</p>
+          <p className="text-xl font-bold text-teal-700 dark:text-teal-300 mt-1">{autoScheduledCount}</p>
         </div>
-        <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t.upcoming}</p>
-              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">{upcomingExams}</p>
-            </div>
-            <div className="h-12 w-12 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-              <span className="text-2xl">📅</span>
-            </div>
-          </div>
+        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Manual Schedules</p>
+          <p className="text-xl font-bold text-indigo-700 dark:text-indigo-300 mt-1">{manualScheduledCount}</p>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+          <p className="text-xs text-slate-500 dark:text-slate-400">Pending / Draft</p>
+          <p className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-1">{pendingApprovals}</p>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+          <p className="text-xs text-slate-500 dark:text-slate-400">{t.upcoming}</p>
+          <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{upcomingExams}</p>
         </div>
       </div>
 
@@ -543,27 +909,30 @@ export default function ExamsPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:text-white"
+          className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs focus:border-teal-500 focus:outline-none dark:text-white"
         >
           <option value="">{t.allStatuses}</option>
           {EXAM_STATUSES.map((status) => (
             <option key={status} value={status}>{formatStatus(status, t)}</option>
           ))}
         </select>
-        {(searchQuery || statusFilter) && (
+        <select
+          value={sourceFilter}
+          onChange={(e) => setSourceFilter(e.target.value as "" | "auto" | "manual")}
+          className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs focus:border-teal-500 focus:outline-none dark:text-white"
+        >
+          <option value="">All Schedule Types</option>
+          <option value="auto">System Auto-Scheduled</option>
+          <option value="manual">Manually Created</option>
+        </select>
+        {(searchQuery || statusFilter || sourceFilter) && (
           <button
-            onClick={() => { setSearchQuery(""); setStatusFilter(""); }}
-            className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700"
+            onClick={() => { setSearchQuery(""); setStatusFilter(""); setSourceFilter(""); }}
+            className="rounded-xl border border-slate-300 dark:border-slate-600 px-3.5 py-2 text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700"
           >
             {t.clear}
           </button>
         )}
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="rounded-xl bg-orange-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-lg shadow-orange-200"
-        >
-          {t.createExam}
-        </button>
       </div>
 
       {/* Render exams */}
@@ -617,8 +986,17 @@ export default function ExamsPage() {
                                 </td>
                                 <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{exam.subject}</td>
                                 <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{formatDate(exam.exam_date, language)}</td>
-                                <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{exam.exam_time || '-'}</td>
-                                <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{exam.room || '-'}</td>
+                                <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                                  {exam.exam_time ? (exam.exam_time.includes("T") ? new Date(exam.exam_time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : exam.exam_time) : "-"}
+                                </td>
+                                <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                                  {exam.room || "-"}
+                                  {exam.invigilators && exam.invigilators.length > 0 && (
+                                    <span className="block text-[11px] text-teal-700 dark:text-teal-300">
+                                      Invig: {exam.invigilators.join(", ")}
+                                    </span>
+                                  )}
+                                </td>
                                 <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{exam.duration_minutes} {t.minutesShort}</td>
                                 <td className="px-6 py-4">
                                   <span className={`rounded-full px-3 py-1 text-xs font-medium ${getStatusColor(exam.status)}`}>
@@ -626,27 +1004,46 @@ export default function ExamsPage() {
                                   </span>
                                 </td>
                                 <td className="px-6 py-4">
-                                  <div className="flex gap-2 justify-end">
+                                  <div className="flex flex-wrap gap-1.5 justify-end">
+                                    {exam.status !== "APPROVED" && exam.status !== "COMPLETED" && (
+                                      <button
+                                        onClick={() => handleApprove(exam.exam_id)}
+                                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition"
+                                      >
+                                        Approve
+                                      </button>
+                                    )}
+                                    <button
+                                      onClick={() => {
+                                        setSelectedExam(exam);
+                                        setSelectedInvigilatorIds([]);
+                                        setModalError("");
+                                        setShowInvigilatorModal(true);
+                                      }}
+                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-slate-50"
+                                    >
+                                      Invigilators
+                                    </button>
                                     <button
                                       onClick={() => handleEditExam(exam)}
-                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
+                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
                                       aria-label={`${t.editExamLabel} ${exam.title}`}
                                     >
                                       {t.edit}
                                     </button>
                                     <button
-                                      onClick={() => handleDeleteExam([exam.exam_id])}
-                                      className="rounded-lg bg-red-50 dark:bg-red-900/30 px-3 py-1.5 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition"
-                                      aria-label={`${t.deleteExamLabel} ${exam.title}`}
-                                    >
-                                      {t.delete}
-                                    </button>
-                                    <button
-                                      onClick={() => { setSelectedExam(exam); setShowResultsModal(true); }}
-                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
+                                      onClick={() => handleOpenResults(exam)}
+                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
                                       aria-label={`${t.viewExamResultsLabel} ${exam.title}`}
                                     >
                                       {t.viewResults}
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteExam([exam.exam_id])}
+                                      className="rounded-lg bg-red-50 dark:bg-red-900/30 px-2.5 py-1 text-xs font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 transition"
+                                      aria-label={`${t.deleteExamLabel} ${exam.title}`}
+                                    >
+                                      {t.delete}
                                     </button>
                                   </div>
                                 </td>
@@ -680,7 +1077,12 @@ export default function ExamsPage() {
                 </svg>
               </button>
             </div>
-            <form onSubmit={handleCreateExam} className="space-y-4">
+            <form onSubmit={handleCreateExam} noValidate className="space-y-4">
+              {modalError && (
+                <div className="rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                  {modalError}
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="exam-title" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.examTitle} *</label>
@@ -916,7 +1318,12 @@ export default function ExamsPage() {
                 </svg>
               </button>
             </div>
-            <form onSubmit={handleUpdateExam} className="space-y-4">
+            <form onSubmit={handleUpdateExam} noValidate className="space-y-4">
+              {modalError && (
+                <div className="rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                  {modalError}
+                </div>
+              )}
               <div>
                 <label htmlFor="edit-exam-title" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.examTitle} *</label>
                 <input
@@ -989,76 +1396,213 @@ export default function ExamsPage() {
         </div>
       )}
 
-      {/* Results Modal */}
+      {/* Results Modal (Real Backend Results & Analysis) */}
       {showResultsModal && selectedExam && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="results-modal-title">
           <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl max-h-[90vh] overflow-y-auto dark:bg-slate-800">
-            <div className="mb-6 flex items-center justify-between">
+            <div className="mb-5 flex items-center justify-between">
               <h2 id="results-modal-title" className="text-xl font-bold text-slate-900 dark:text-white">{t.viewResults} - {selectedExam.title}</h2>
               <button
                 onClick={() => setShowResultsModal(false)}
-                className="rounded-lg p-2 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-300"
+                className="rounded-lg p-2 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700"
               >
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
             </div>
-            <div className="space-y-4">
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.totalStudents}</p>
-                  <p className="text-2xl font-bold text-slate-900 dark:text-white">45</p>
+            {!examResultsData ? (
+              <p className="py-8 text-center text-sm text-slate-500">Loading real exam results &amp; analytics...</p>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-3.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{t.totalStudents}</p>
+                    <p className="text-xl font-bold text-slate-900 dark:text-white">
+                      {examResultsData.analysis?.total_students ?? examResultsData.results.length}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-3.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{t.passRate}</p>
+                    <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                      {examResultsData.analysis?.pass_rate ?? 0}%
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-3.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{t.averageScore}</p>
+                    <p className="text-xl font-bold text-teal-700 dark:text-teal-300">
+                      {examResultsData.analysis?.average_score ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-3.5">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Highest Score</p>
+                    <p className="text-xl font-bold text-slate-900 dark:text-white">
+                      {examResultsData.analysis?.highest_score ?? 0}
+                    </p>
+                  </div>
                 </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.passRate}</p>
-                  <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">87%</p>
-                </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.averageScore}</p>
-                  <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">76%</p>
-                </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.score}</p>
-                  <p className="text-2xl font-bold text-slate-900 dark:text-white">95%</p>
-                </div>
-              </div>
 
-              <div>
-                <h3 className="font-semibold text-slate-900 dark:text-white mb-3">{t.studentLabel}</h3>
-                <div className="space-y-2">
-                  {[
-                    { name: "Student A", score: 95, grade: "A" },
-                    { name: "Student B", score: 92, grade: "A" },
-                    { name: "Student C", score: 90, grade: "A" }
-                  ].map((student, i) => (
-                    <div key={i} className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-700/50 px-4 py-2">
-                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{student.name}</span>
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm text-slate-600 dark:text-slate-400">{student.score}%</span>
-                        <span className="rounded-full bg-orange-50 dark:bg-orange-900/30 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">{student.grade}</span>
-                      </div>
+                <div>
+                  <h3 className="font-semibold text-sm text-slate-900 dark:text-white mb-2">Student Scores</h3>
+                  {examResultsData.results.length === 0 ? (
+                    <p className="text-xs text-slate-500 py-4 text-center">No graded submissions recorded for this exam yet.</p>
+                  ) : (
+                    <div className="space-y-2 max-h-60 overflow-y-auto">
+                      {examResultsData.results.map((r: any, i: number) => (
+                        <div key={r.result_id || i} className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-700/50 px-4 py-2">
+                          <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                            {r.student?.user?.full_name || r.student_name || `Student #${r.student_id}`}
+                          </span>
+                          <div className="flex items-center gap-3">
+                            <span className="text-sm font-semibold text-slate-700 dark:text-slate-200">{Number(r.score || 0)}</span>
+                            <span className="rounded-full bg-teal-50 dark:bg-teal-900/30 px-2 py-0.5 text-xs font-semibold text-teal-700 dark:text-teal-300">
+                              {r.letter_grade || "-"}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowResultsModal(false)}
+                    className="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300"
+                  >
+                    {t.close}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportExams}
+                    className="flex-1 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                  >
+                    Export CSV
+                  </button>
                 </div>
               </div>
-
-              <div className="flex gap-3 pt-4">
-                <button
-                  onClick={() => setShowResultsModal(false)}
-                  className="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
-                >
-                  {t.close}
-                </button>
-                <button
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
-                >
-                  {t.generateReport}
-                </button>
-              </div>
-            </div>
+            )}
           </div>
         </div>
+      )}
+
+      {/* Auto-Schedule Exams Modal */}
+      {showAutoModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Automatic Conflict-Free Exam Scheduler</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Generates conflict-free schedules across weekdays, rooms, classes, and invigilators.
+            </p>
+            {modalError && (
+              <div className="mt-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
+            )}
+            <form onSubmit={handleAutoSchedule} noValidate className="mt-4 space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Exam Prefix Title</label>
+                  <input type="text" value={autoForm.title_prefix} onChange={e => setAutoForm({ ...autoForm, title_prefix: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Exam Type *</label>
+                  <select value={autoForm.exam_type} onChange={e => setAutoForm({ ...autoForm, exam_type: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
+                    {EXAM_TYPES.map(et => <option key={et} value={et}>{et}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Window Start Date *</label>
+                  <input type="date" required value={autoForm.start_date} onChange={e => setAutoForm({ ...autoForm, start_date: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Window End Date *</label>
+                  <input type="date" required value={autoForm.end_date} onChange={e => setAutoForm({ ...autoForm, end_date: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Slots Per Day</label>
+                  <select value={autoForm.slots_per_day} onChange={e => setAutoForm({ ...autoForm, slots_per_day: Number(e.target.value) })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
+                    <option value={1}>1 Slot (Morning)</option>
+                    <option value={2}>2 Slots (Morning + Afternoon)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Duration (Minutes) *</label>
+                  <input type="number" min={15} max={360} value={autoForm.duration_minutes} onChange={e => setAutoForm({ ...autoForm, duration_minutes: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Morning Slot Time</label>
+                  <input type="time" value={autoForm.first_slot_time} onChange={e => setAutoForm({ ...autoForm, first_slot_time: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">Total Marks *</label>
+                  <input type="number" min={1} max={500} value={autoForm.total_marks} onChange={e => setAutoForm({ ...autoForm, total_marks: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">Available Rooms (comma-separated) *</label>
+                <input type="text" value={autoForm.rooms} onChange={e => setAutoForm({ ...autoForm, rooms: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+              </div>
+              <div className="flex flex-wrap gap-4 text-xs">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={autoForm.assign_invigilators} onChange={e => setAutoForm({ ...autoForm, assign_invigilators: e.target.checked })} />
+                  Auto-assign conflict-free invigilators
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" checked={autoForm.auto_approve} onChange={e => setAutoForm({ ...autoForm, auto_approve: e.target.checked })} />
+                  Approve generated schedules immediately
+                </label>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowAutoModal(false)} className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold">Cancel</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+                  {isSubmitting ? "Scheduling..." : "Generate Exam Schedule"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Assign Invigilators Modal */}
+      {showInvigilatorModal && selectedExam && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl border border-slate-200 dark:border-slate-700">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Assign Invigilators</h2>
+            <p className="text-xs text-slate-500 mt-0.5">{selectedExam.title}</p>
+            {modalError && (
+              <div className="mt-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
+            )}
+            <form onSubmit={handleAssignInvigilators} className="mt-4 space-y-3">
+              <div className="max-h-56 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-lg divide-y divide-slate-100 dark:divide-slate-700">
+                {teachersList.map((teacher) => {
+                  const checked = selectedInvigilatorIds.includes(teacher.teacher_id);
+                  return (
+                    <label key={teacher.teacher_id} className="flex items-center gap-3 px-3 py-2 text-xs cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700/50">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedInvigilatorIds((prev) =>
+                            checked ? prev.filter((id) => id !== teacher.teacher_id) : [...prev, teacher.teacher_id]
+                          )
+                        }
+                      />
+                      <span className="font-medium text-slate-800 dark:text-slate-200">{teacher.user?.full_name || `Teacher #${teacher.teacher_id}`}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setShowInvigilatorModal(false)} className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold">Cancel</button>
+                <button type="submit" disabled={isSubmitting || selectedInvigilatorIds.length === 0} className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
+                  {isSubmitting ? "Assigning..." : "Assign Selected"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+        </>
       )}
     </div>
   );

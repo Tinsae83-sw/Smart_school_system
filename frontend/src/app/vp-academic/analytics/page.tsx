@@ -117,7 +117,7 @@ export default function AnalyticsPage() {
   async function fetchTrendData() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/exams/comparison`);
+      const res = await vpAcademicApi.get("/exams/comparison");
       if (!res.ok) throw new Error("Failed to fetch trend data");
       const data = await res.json();
       setTrendData(Array.isArray(data) ? data : []);
@@ -311,7 +311,7 @@ export default function AnalyticsPage() {
                             cy="50%"
                             outerRadius={60}
                             dataKey="value"
-                            label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                            label={({ name, percent }) => `${name} ${((percent ?? 0) * 100).toFixed(0)}%`}
                           >
                             {Object.keys(subject.grade_distribution).map((grade) => (
                               <Cell key={grade} fill={COLORS[grade as keyof typeof COLORS]} />

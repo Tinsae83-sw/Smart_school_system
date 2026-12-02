@@ -27,6 +27,10 @@ router.get('/compliance', principalController.getComplianceStatus);
 // GET /api/principal/alerts
 router.get('/alerts', principalController.getRecentAlerts);
 
+// Get Notification & Pending Request Summary
+// GET /api/principal/notifications/summary
+router.get('/notifications/summary', principalController.getNotificationSummary);
+
 // ==================== STAFF MANAGEMENT ====================
 
 // Register Senior Staff (VP Academic, VP Admin, Department Head)
@@ -169,13 +173,37 @@ router.get('/financial/expenses', principalController.getExpenses);
 // GET /api/principal/financial/budget
 router.get('/financial/budget', principalController.getBudgetSummary);
 
+// Create or Update Yearly School Budget
+// POST /api/principal/financial/budget
+router.post('/financial/budget', principalController.createOrUpdateBudget);
+
+// Approve or Reject Budget Allocation
+// PUT /api/principal/financial/allocations/:id/approve
+router.put('/financial/allocations/:id/approve', principalController.approveBudgetAllocation);
+
 // Approve Expenditure
 // PUT /api/principal/financial/expenditures/:id/approve
 router.put('/financial/expenditures/:id/approve', principalController.approveExpenditure);
 
+// Purchase Requests Oversight
+// GET /api/principal/financial/purchase-requests
+router.get('/financial/purchase-requests', principalController.getFinancialPurchaseRequests);
+
+// Approve or Reject Purchase Request
+// PUT /api/principal/financial/purchase-requests/:id/approve
+router.put('/financial/purchase-requests/:id/approve', principalController.approveFinancialPurchaseRequest);
+
+// Structured Finance Report
+// GET /api/principal/financial/report
+router.get('/financial/report', principalController.getFinancialReport);
+
 // Get Asset Inventory
 // GET /api/principal/financial/assets
 router.get('/financial/assets', principalController.getAssetInventory);
+
+// Get Facility Bookings
+// GET /api/principal/financial/facilities
+router.get('/financial/facilities', principalController.getFacilityBookings);
 
 // Approve Facility Booking
 // PUT /api/principal/financial/facilities/:id/approve
@@ -198,6 +226,10 @@ router.put('/governance/sip/:id/approve', principalController.approveSIP);
 // Get PTSA Executives
 // GET /api/principal/governance/ptsa/executive
 router.get('/governance/ptsa/executive', principalController.getPTSAExecutives);
+
+// Get PTSA Candidates (PTSA reps / parents eligible for executive recognition)
+// GET /api/principal/governance/ptsa/candidates
+router.get('/governance/ptsa/candidates', principalController.getPTSACandidates);
 
 // Recognize PTSA Executive
 // POST /api/principal/governance/ptsa/executive
@@ -268,6 +300,10 @@ router.delete('/communications/announcements/:id', principalController.deleteAnn
 // Send Urgent Alert
 // POST /api/principal/communications/alerts
 router.post('/communications/alerts', principalController.sendUrgentAlert);
+
+// Get Urgent Alerts
+// GET /api/principal/communications/alerts
+router.get('/communications/alerts', principalController.getUrgentAlerts);
 
 // Get Communication Log
 // GET /api/principal/communications/log

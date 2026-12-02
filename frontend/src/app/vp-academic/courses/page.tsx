@@ -85,6 +85,17 @@ export default function CoursesPage() {
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [modalError, setModalError] = useState("");
+  const [complianceModal, setComplianceModal] = useState<any>(null);
+  const [objectivesSubject, setObjectivesSubject] = useState<Subject | null>(null);
+  const [objectivesForm, setObjectivesForm] = useState({
+    grade_level: "9",
+    term: "Term 1",
+    learning_objectives: "",
+    topics: "",
+    alignment_standards: "",
+  });
   const fetchDataRef = useRef<{ isFetching: boolean }>({ isFetching: false });
   const [subjectFormData, setSubjectFormData] = useState({
     subject_name: "",
@@ -181,22 +192,41 @@ export default function CoursesPage() {
   async function handleSubjectSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (isSubmitting) return;
+    setModalError("");
+    const credit = parseInt(subjectFormData.credit_hour);
+    if (subjectFormData.subject_name.trim().length < 2) {
+      setModalError("Subject name must be at least 2 characters.");
+      return;
+    }
+    if (subjectFormData.subject_code.trim().length < 2) {
+      setModalError("Subject code must be at least 2 characters.");
+      return;
+    }
+    if (!Number.isInteger(credit) || credit < 1 || credit > 12) {
+      setModalError("Credit hours must be between 1 and 12.");
+      return;
+    }
     setIsSubmitting(true);
     try {
       const res = await vpAcademicApi.post(`/../admin/subjects`, {
-        subject_name: subjectFormData.subject_name,
-        subject_code: subjectFormData.subject_code,
-        credit_hour: parseInt(subjectFormData.credit_hour),
+        subject_name: subjectFormData.subject_name.trim(),
+        subject_code: subjectFormData.subject_code.trim().toUpperCase(),
+        credit_hour: credit,
         department: subjectFormData.department,
         grade_levels: subjectFormData.grade_levels,
       });
-      if (!res.ok) throw new Error("Failed to create subject");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setModalError(err.error || t.failedCreateSubject);
+        return;
+      }
       setShowSubjectModal(false);
       setSubjectFormData({ subject_name: "", subject_code: "", credit_hour: "3", department: "", grade_levels: [] });
+      setStatusMessage({ type: "success", text: "Subject registered successfully." });
       await fetchData();
     } catch (error) {
       console.error("Failed to create subject:", error);
-      alert(t.failedCreateSubject);
+      setModalError(t.failedCreateSubject);
     } finally {
       setIsSubmitting(false);
     }
@@ -214,34 +244,132 @@ export default function CoursesPage() {
       if (res.ok) {
         setShowDeleteModal(false);
         setSelectedSubject(null);
+        setStatusMessage({ type: "success", text: "Subject removed." });
         await fetchData();
+      } else {
+        setStatusMessage({ type: "error", text: t.failedDeleteSubject });
       }
     } catch (error) {
       console.error("Failed to delete subject:", error);
-      alert(t.failedDeleteSubject);
+      setStatusMessage({ type: "error", text: t.failedDeleteSubject });
     }
   }
 
   async function handleEditSubjectSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedSubject || isSubmitting) return;
+    setModalError("");
+    const credit = parseInt(subjectFormData.credit_hour);
+    if (subjectFormData.subject_name.trim().length < 2 || subjectFormData.subject_code.trim().length < 2) {
+      setModalError("Valid subject name and code are required.");
+      return;
+    }
+    if (!Number.isInteger(credit) || credit < 1 || credit > 12) {
+      setModalError("Credit hours must be between 1 and 12.");
+      return;
+    }
     setIsSubmitting(true);
     try {
       const res = await vpAcademicApi.put(`/../admin/subjects/${selectedSubject.subject_id}`, {
-        subject_name: subjectFormData.subject_name,
-        subject_code: subjectFormData.subject_code,
-        credit_hour: parseInt(subjectFormData.credit_hour),
+        subject_name: subjectFormData.subject_name.trim(),
+        subject_code: subjectFormData.subject_code.trim().toUpperCase(),
+        credit_hour: credit,
         department: subjectFormData.department,
         grade_levels: subjectFormData.grade_levels,
       });
-      if (!res.ok) throw new Error("Failed to update subject");
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        setModalError(err.error || t.failedUpdateSubject);
+        return;
+      }
       setShowEditSubjectModal(false);
       setSelectedSubject(null);
       setSubjectFormData({ subject_name: "", subject_code: "", credit_hour: "3", department: "", grade_levels: [] });
+      setStatusMessage({ type: "success", text: "Subject updated." });
       await fetchData();
     } catch (error) {
       console.error("Failed to update subject:", error);
-      alert(t.failedUpdateSubject);
+      setModalError(t.failedUpdateSubject);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleCheckCompliance() {
+    try {
+      const res = await vpAcademicApi.get("/curriculum/compliance");
+      if (res.ok) {
+        setComplianceModal(await res.json());
+      } else {
+        setStatusMessage({ type: "error", text: "Unable to check curriculum compliance." });
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleExportCurriculum() {
+    try {
+      const res = await vpAcademicApi.get("/curriculum/export");
+      if (!res.ok) return;
+      const json = await res.json();
+      const rows = Array.isArray(json.data) ? json.data : [];
+      const csv = [
+        ["Subject", "Grade Level", "Term", "Objectives", "Standards"].join(","),
+        ...rows.map((r: any) =>
+          [
+            `"${(r.subject?.subject_name || "").replace(/"/g, '""')}"`,
+            r.grade_level ?? "",
+            `"${r.term || ""}"`,
+            `"${String(r.learning_objectives || "").replace(/"/g, '""')}"`,
+            `"${String(r.alignment_standards || "").replace(/"/g, '""')}"`,
+          ].join(",")
+        ),
+      ].join("\n");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "curriculum-guide.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatusMessage({ type: "success", text: "Curriculum guide exported as CSV." });
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  async function handleSaveObjectives(e: React.FormEvent) {
+    e.preventDefault();
+    if (!objectivesSubject || isSubmitting) return;
+    setModalError("");
+    if (objectivesForm.learning_objectives.trim().length < 5) {
+      setModalError("Enter clear learning objectives (at least 5 characters).");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await vpAcademicApi.post("/curriculum/objectives", {
+        subject_id: objectivesSubject.subject_id,
+        grade_level: parseInt(objectivesForm.grade_level),
+        term: objectivesForm.term,
+        learning_objectives: objectivesForm.learning_objectives.trim(),
+        topics: objectivesForm.topics
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        alignment_standards: objectivesForm.alignment_standards.trim(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setModalError(data.error || "Failed to save objectives.");
+        return;
+      }
+      setObjectivesSubject(null);
+      setStatusMessage({ type: "success", text: `Curriculum objectives saved for ${objectivesSubject.subject_name}.` });
+    } catch (err) {
+      console.error(err);
+      setModalError("Failed to save objectives.");
     } finally {
       setIsSubmitting(false);
     }
@@ -313,15 +441,43 @@ export default function CoursesPage() {
         })}
       </div>
 
-      <div className="mb-6">
+      {statusMessage && (
+        <div
+          className={`mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
+            statusMessage.type === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
+              : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-300"
+          }`}
+        >
+          <span>{statusMessage.text}</span>
+          <button onClick={() => setStatusMessage(null)} className="text-xs font-semibold underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <button
           onClick={() => {
+            setModalError("");
             setSubjectFormData({ subject_name: "", subject_code: "", credit_hour: "3", department: "", grade_levels: [] });
             setShowSubjectModal(true);
           }}
-          className="rounded-xl bg-orange-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-lg shadow-emerald-200"
+          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition"
         >
-          {t.registerSubject}
+          + {t.registerSubject}
+        </button>
+        <button
+          onClick={handleCheckCompliance}
+          className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+        >
+          Curriculum Compliance
+        </button>
+        <button
+          onClick={handleExportCurriculum}
+          className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+        >
+          Export Curriculum CSV
         </button>
       </div>
 
@@ -390,7 +546,24 @@ export default function CoursesPage() {
                               <div className="flex gap-2 justify-end">
                                 <button
                                   onClick={() => {
+                                    setObjectivesSubject(subject);
+                                    setModalError("");
+                                    setObjectivesForm({
+                                      grade_level: String(subject.grade_levels?.[0] || 9),
+                                      term: "Term 1",
+                                      learning_objectives: "",
+                                      topics: "",
+                                      alignment_standards: "",
+                                    });
+                                  }}
+                                  className="rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-900/30 dark:border-emerald-800 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition"
+                                >
+                                  Objectives
+                                </button>
+                                <button
+                                  onClick={() => {
                                     setSelectedSubject(subject);
+                                    setModalError("");
                                     setSubjectFormData({
                                       subject_name: subject.subject_name,
                                       subject_code: subject.subject_code,
@@ -440,7 +613,10 @@ export default function CoursesPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubjectSubmit} className="space-y-4">
+            <form onSubmit={handleSubjectSubmit} noValidate className="space-y-4">
+              {modalError && (
+                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 border border-rose-200">{modalError}</div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.subjectName} *</label>
                 <input
@@ -731,12 +907,140 @@ export default function CoursesPage() {
               >
                 {t.cancel}
               </button>
+                <button
+                  onClick={confirmDeleteSubject}
+                  disabled={isSubmitting}
+                  className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSubmitting ? t.deleting : t.deleteSubject}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+      {/* Curriculum Objectives Modal */}
+      {objectivesSubject && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                Curriculum Objectives: {objectivesSubject.subject_name}
+              </h2>
+              <button onClick={() => setObjectivesSubject(null)} className="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            {modalError && (
+              <div className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{modalError}</div>
+            )}
+            <form onSubmit={handleSaveObjectives} noValidate className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Grade Level *</label>
+                  <select
+                    value={objectivesForm.grade_level}
+                    onChange={(e) => setObjectivesForm({ ...objectivesForm, grade_level: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  >
+                    {[9, 10, 11, 12].map((g) => (
+                      <option key={g} value={g}>Grade {g}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Term *</label>
+                  <select
+                    value={objectivesForm.term}
+                    onChange={(e) => setObjectivesForm({ ...objectivesForm, term: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  >
+                    <option value="Term 1">Term 1</option>
+                    <option value="Term 2">Term 2</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Learning Objectives *</label>
+                <textarea
+                  rows={3}
+                  value={objectivesForm.learning_objectives}
+                  onChange={(e) => setObjectivesForm({ ...objectivesForm, learning_objectives: e.target.value })}
+                  placeholder="Describe measurable learning outcomes for this term..."
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Topics (comma separated)</label>
+                <input
+                  type="text"
+                  value={objectivesForm.topics}
+                  onChange={(e) => setObjectivesForm({ ...objectivesForm, topics: e.target.value })}
+                  placeholder="Algebra, Trigonometry, Geometry"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">National Alignment Standards</label>
+                <input
+                  type="text"
+                  value={objectivesForm.alignment_standards}
+                  onChange={(e) => setObjectivesForm({ ...objectivesForm, alignment_standards: e.target.value })}
+                  placeholder="MoE Curriculum Framework v2"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setObjectivesSubject(null)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-600 dark:text-slate-300"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  Save Objectives
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Curriculum Compliance Modal */}
+      {complianceModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Curriculum Compliance</h2>
+              <button onClick={() => setComplianceModal(null)} className="text-slate-400 hover:text-slate-600">✕</button>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mb-5">
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                <p className="text-xs text-slate-500">Total Subjects</p>
+                <p className="text-xl font-bold text-slate-900 dark:text-white">{complianceModal.total_subjects}</p>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-900/20">
+                <p className="text-xs text-emerald-700 dark:text-emerald-300">Mapped Subjects</p>
+                <p className="text-xl font-bold text-emerald-900 dark:text-emerald-200">{complianceModal.mapped_subjects}</p>
+              </div>
+              <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 dark:border-sky-800 dark:bg-sky-900/20">
+                <p className="text-xs text-sky-700 dark:text-sky-300">Compliance Rate</p>
+                <p className="text-xl font-bold text-sky-900 dark:text-sky-200">{complianceModal.compliance_rate}%</p>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-900/20">
+                <p className="text-xs text-amber-700 dark:text-amber-300">Missing Mappings</p>
+                <p className="text-xl font-bold text-amber-900 dark:text-amber-200">{complianceModal.missing_mappings}</p>
+              </div>
+            </div>
+            <div className="flex justify-end">
               <button
-                onClick={confirmDeleteSubject}
-                disabled={isSubmitting}
-                className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                onClick={() => setComplianceModal(null)}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-600 dark:text-slate-300"
               >
-                {isSubmitting ? t.deleting : t.deleteSubject}
+                Close
               </button>
             </div>
           </div>

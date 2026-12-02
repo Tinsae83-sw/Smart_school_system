@@ -73,8 +73,8 @@ const defaultStatistics = {
 };
 
 const heroSlides = [
-  { src: '/hero-classroom.jpg', alt: 'Students and teacher in a classroom' },
-  { src: '/hero-african.jpg', alt: 'Students collaborating on a classroom activity' },
+  { src: '/hero-campus.jpg', alt: 'Yekatit 25/67 Secondary School campus' },
+  { src: '/school-building.png', alt: 'Yekatit 25/67 Secondary School building' },
 ];
 
 const defaultContactDetails: ContactDetail[] = [

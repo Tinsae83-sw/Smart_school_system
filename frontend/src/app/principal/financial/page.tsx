@@ -3,14 +3,18 @@
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
-import { PRINCIPAL_API_BASE } from "@/lib/api";
+import { principalApi } from "@/lib/api";
+import { triggerPrincipalNotificationRefresh } from "@/lib/principalValidation";
 
 type FinancialSummary = {
+  budget_id?: number | null;
+  budget_name?: string | null;
   total_budget: number;
+  allocated_amount?: number;
   spent: number;
   remaining: number;
   utilization_rate: string;
-  fiscal_year: string;
+  fiscal_year: string | null;
 };
 
 type BudgetAllocation = {
@@ -20,6 +24,9 @@ type BudgetAllocation = {
   spent_amount: number;
   remaining_amount: number;
   fiscal_year: string;
+  status?: string;
+  note?: string | null;
+  proposed_by?: string;
 };
 
 type Expense = {
@@ -32,48 +39,131 @@ type Expense = {
   approved_by?: string;
 };
 
+type PurchaseRequest = {
+  request_id: number;
+  request_number: string;
+  item_name: string;
+  quantity: number;
+  unit_cost: number;
+  total_cost: number;
+  category: string;
+  priority: string;
+  status: string;
+  justification: string;
+  requested_by_name: string;
+  created_at: string;
+};
+
+type FacilityBooking = {
+  booking_id: number;
+  facility_id: number;
+  facility_name: string;
+  facility_type: string;
+  booking_date: string;
+  start_time: string;
+  end_time: string;
+  purpose: string;
+  booked_by_name: string;
+  status: string;
+};
+
+const BUDGET_CATEGORIES = [
+  "SALARIES",
+  "MATERIALS",
+  "INFRASTRUCTURE",
+  "MAINTENANCE",
+  "EQUIPMENT",
+  "EXTRACURRICULAR",
+  "UTILITIES",
+  "OTHER",
+];
+
+function StatusBadge({ status }: { status?: string }) {
+  const normalized = (status || "APPROVED").toUpperCase();
+  const styles =
+    normalized === "APPROVED"
+      ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800"
+      : normalized === "PENDING"
+      ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800"
+      : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-300 dark:border-rose-800";
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${styles}`}>
+      {normalized}
+    </span>
+  );
+}
+
+function escapeCsvCell(value: unknown): string {
+  const s = String(value ?? "");
+  return `"${s.replace(/"/g, '""')}"`;
+}
+
 export default function FinancialOversightPage() {
   const { language } = useLanguage();
   const t = principalTranslations[language];
   const [summary, setSummary] = useState<FinancialSummary | null>(null);
   const [allocations, setAllocations] = useState<BudgetAllocation[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
+  const [facilityBookings, setFacilityBookings] = useState<FacilityBooking[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"overview" | "allocations" | "expenses">("overview");
+  const [processingKey, setProcessingKey] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"overview" | "allocations" | "expenses" | "requests" | "facilities">("overview");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  // Set Yearly Budget modal state
+  const [showBudgetModal, setShowBudgetModal] = useState(false);
+  const [savingBudget, setSavingBudget] = useState(false);
+  const [budgetForm, setBudgetForm] = useState({
+    budget_name: "Annual School Operating Budget",
+    academic_year: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
+    total_amount: "",
+  });
+  const [budgetCategoryRows, setBudgetCategoryRows] = useState<{ category: string; allocated_amount: string }[]>([
+    { category: "SALARIES", allocated_amount: "" },
+    { category: "MATERIALS", allocated_amount: "" },
+    { category: "MAINTENANCE", allocated_amount: "" },
+  ]);
+  const [budgetError, setBudgetError] = useState("");
+
+  // Allocation flag/reject modal state
+  const [rejectingAllocation, setRejectingAllocation] = useState<BudgetAllocation | null>(null);
+  const [rejectionNote, setRejectionNote] = useState("");
+  const [downloadingReport, setDownloadingReport] = useState(false);
 
   async function fetchFinancialData() {
     setLoading(true);
     try {
-      const [summaryRes, allocationsRes, expensesRes] = await Promise.all([
-        fetch(`${PRINCIPAL_API_BASE}/financial/summary`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-        }),
-        fetch(`${PRINCIPAL_API_BASE}/financial/allocations`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-        }),
-        fetch(`${PRINCIPAL_API_BASE}/financial/expenses`, {
-          headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
-        }),
+      const [summaryRes, allocationsRes, expensesRes, requestsRes, facilitiesRes] = await Promise.all([
+        principalApi.get("/financial/summary"),
+        principalApi.get("/financial/allocations"),
+        principalApi.get("/financial/expenses"),
+        principalApi.get("/financial/purchase-requests"),
+        principalApi.get("/financial/facilities"),
       ]);
 
       if (summaryRes.ok) {
-        const summaryData = await summaryRes.json();
-        setSummary(summaryData);
+        const s = await summaryRes.json();
+        setSummary(s);
+        if (s?.fiscal_year) {
+          setBudgetForm((prev) => ({
+            ...prev,
+            budget_name: s.budget_name || prev.budget_name,
+            academic_year: s.fiscal_year,
+            total_amount: s.total_budget ? String(s.total_budget) : prev.total_amount,
+          }));
+        }
       }
-
-      if (allocationsRes.ok) {
-        const allocationsData = await allocationsRes.json();
-        setAllocations(allocationsData);
-      }
-
-      if (expensesRes.ok) {
-        const expensesData = await expensesRes.json();
-        setExpenses(expensesData);
-      }
+      if (allocationsRes.ok) setAllocations(await allocationsRes.json());
+      if (expensesRes.ok) setExpenses(await expensesRes.json());
+      if (requestsRes.ok) setPurchaseRequests(await requestsRes.json());
+      if (facilitiesRes.ok) setFacilityBookings(await facilitiesRes.json());
     } catch (error) {
       console.error(error);
-      setStatusMessage({ type: "error", message: language === "am" ? "የፋይናንስ መረጃን መጫን አልተቻለም።" : "Failed to load financial data." });
+      setStatusMessage({
+        type: "error",
+        message: language === "am" ? "የፋይናንስ መረጃን መጫን አልተቻለም።" : "Failed to load financial data.",
+      });
     } finally {
       setLoading(false);
     }
@@ -83,218 +173,839 @@ export default function FinancialOversightPage() {
     fetchFinancialData();
   }, []);
 
+  async function handleSaveYearlyBudget(e: React.FormEvent) {
+    e.preventDefault();
+    setBudgetError("");
+
+    const year = budgetForm.academic_year.trim();
+    const total = Number(budgetForm.total_amount);
+    if (!year || year.length < 4) {
+      setBudgetError("Academic / Fiscal year is required (e.g. 2025-2026).");
+      return;
+    }
+    if (!Number.isFinite(total) || total <= 0) {
+      setBudgetError("Yearly budget total amount must be greater than 0.");
+      return;
+    }
+
+    const filledRows = budgetCategoryRows
+      .filter((r) => r.allocated_amount.trim() !== "")
+      .map((r) => ({ category: r.category, allocated_amount: Number(r.allocated_amount) }));
+
+    for (const row of filledRows) {
+      if (!Number.isFinite(row.allocated_amount) || row.allocated_amount <= 0) {
+        setBudgetError(`Amount for ${row.category} must be greater than 0.`);
+        return;
+      }
+    }
+
+    const allocatedSum = filledRows.reduce((s, r) => s + r.allocated_amount, 0);
+    if (allocatedSum > total) {
+      setBudgetError(`Total category allocations (${formatCurrency(allocatedSum)}) exceed yearly budget (${formatCurrency(total)}).`);
+      return;
+    }
+
+    setSavingBudget(true);
+    try {
+      const res = await principalApi.post("/financial/budget", {
+        budget_name: budgetForm.budget_name.trim(),
+        academic_year: year,
+        total_amount: total,
+        allocations: filledRows,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setShowBudgetModal(false);
+        setStatusMessage({ type: "success", message: data.message || "Yearly budget saved successfully." });
+        triggerPrincipalNotificationRefresh();
+        await fetchFinancialData();
+      } else {
+        setBudgetError(data.error || "Failed to save yearly budget.");
+      }
+    } catch {
+      setBudgetError("Network error while saving yearly budget.");
+    } finally {
+      setSavingBudget(false);
+    }
+  }
+
+  async function handleAllocationDecision(allocation: BudgetAllocation, approval: boolean, note?: string) {
+    setProcessingKey(`alloc-${allocation.allocation_id}`);
+    try {
+      const res = await principalApi.put(`/financial/allocations/${allocation.allocation_id}/approve`, {
+        approval,
+        note: note || undefined,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({
+          type: "success",
+          message: `${allocation.category} allocation ${approval ? "approved" : "flagged/rejected"}.`,
+        });
+        setRejectingAllocation(null);
+        setRejectionNote("");
+        triggerPrincipalNotificationRefresh();
+        await fetchFinancialData();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to update allocation status." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to update allocation status." });
+    } finally {
+      setProcessingKey(null);
+    }
+  }
+
+  async function handleExpenseDecision(expenseId: number, approval: boolean) {
+    setProcessingKey(`exp-${expenseId}`);
+    try {
+      const res = await principalApi.put(`/financial/expenditures/${expenseId}/approve`, { approval });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({
+          type: "success",
+          message: `Expenditure ${approval ? "approved" : "rejected"} successfully.`,
+        });
+        triggerPrincipalNotificationRefresh();
+        await fetchFinancialData();
+      } else {
+        setStatusMessage({
+          type: "error",
+          message: data.error || "Failed to process expenditure decision.",
+        });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to process expenditure decision." });
+    } finally {
+      setProcessingKey(null);
+    }
+  }
+
+  async function handlePurchaseDecision(requestId: number, approval: boolean) {
+    setProcessingKey(`pr-${requestId}`);
+    try {
+      const res = await principalApi.put(`/financial/purchase-requests/${requestId}/approve`, { approval });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({
+          type: "success",
+          message: `Purchase request ${approval ? "approved" : "rejected"} successfully.`,
+        });
+        triggerPrincipalNotificationRefresh();
+        await fetchFinancialData();
+      } else {
+        setStatusMessage({ type: "error", message: data.error || "Failed to update purchase request." });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to update purchase request." });
+    } finally {
+      setProcessingKey(null);
+    }
+  }
+
+  async function handleFacilityDecision(bookingId: number, approval: boolean) {
+    setProcessingKey(`fac-${bookingId}`);
+    try {
+      const res = await principalApi.put(`/financial/facilities/${bookingId}/approve`, { approval });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({
+          type: "success",
+          message: `Facility booking ${approval ? "approved" : "rejected"} successfully.`,
+        });
+        triggerPrincipalNotificationRefresh();
+        await fetchFinancialData();
+      } else {
+        setStatusMessage({
+          type: "error",
+          message: data.error || "Failed to process facility booking decision.",
+        });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to process facility booking decision." });
+    } finally {
+      setProcessingKey(null);
+    }
+  }
+
+  async function handleDownloadFinanceReport() {
+    setDownloadingReport(true);
+    try {
+      const res = await principalApi.get("/financial/report");
+      const report = await res.json();
+      if (!res.ok) {
+        setStatusMessage({ type: "error", message: report.error || "Failed to generate finance report." });
+        return;
+      }
+
+      const lines: string[] = [
+        `Smart School Connect - Financial Oversight Report`,
+        `Fiscal Year,${escapeCsvCell(report.fiscal_year)},Budget Name,${escapeCsvCell(report.budget_name)}`,
+        `Generated At,${escapeCsvCell(new Date(report.generated_at).toLocaleString())}`,
+        ``,
+        `SUMMARY METRICS`,
+        `Total Budget,Allocated Amount,Spent Amount,Remaining Amount,Total Income`,
+        `${report.summary.total_budget},${report.summary.allocated_amount},${report.summary.spent_amount},${report.summary.remaining_amount},${report.summary.total_income}`,
+        ``,
+        `BUDGET ALLOCATIONS`,
+        `Category,Allocated (ETB),Spent (ETB),Remaining (ETB),Status,Note`,
+        ...(report.allocations || []).map((a: BudgetAllocation) =>
+          [a.category, a.allocated_amount, a.spent_amount, a.remaining_amount, a.status || "APPROVED", a.note || ""]
+            .map(escapeCsvCell)
+            .join(",")
+        ),
+        ``,
+        `EXPENDITURES`,
+        `ID,Category,Description,Amount (ETB),Date,Status`,
+        ...(report.expenditures || []).map((ex: any) =>
+          [ex.expenditure_id, ex.category, ex.description, ex.amount, new Date(ex.date).toLocaleDateString(), ex.status]
+            .map(escapeCsvCell)
+            .join(",")
+        ),
+        ``,
+        `PURCHASE REQUESTS`,
+        `Request #,Item,Category,Total Cost (ETB),Status,Date`,
+        ...(report.purchase_requests || []).map((pr: any) =>
+          [pr.request_number, pr.item_name, pr.category, pr.total_cost, pr.status, new Date(pr.created_at).toLocaleDateString()]
+            .map(escapeCsvCell)
+            .join(",")
+        ),
+      ];
+
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `finance_report_${report.fiscal_year || "school"}_${new Date().toISOString().split("T")[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      setStatusMessage({ type: "success", message: "Finance report downloaded successfully." });
+    } catch {
+      setStatusMessage({ type: "error", message: "Failed to download finance report." });
+    } finally {
+      setDownloadingReport(false);
+    }
+  }
+
   function formatCurrency(value: number) {
     return new Intl.NumberFormat("et-ET", {
       style: "currency",
       currency: "ETB",
-    }).format(value);
+      maximumFractionDigits: 2,
+    }).format(value || 0);
   }
 
+  const pendingAllocationsCount = allocations.filter((a) => a.status === "PENDING").length;
+  const pendingExpensesCount = expenses.filter((e) => e.status === "PENDING").length;
+  const pendingRequestsCount = purchaseRequests.filter((p) => p.status === "PENDING").length;
+  const pendingFacilitiesCount = facilityBookings.filter((f) => f.status === "PENDING").length;
+
   return (
-    <div>
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.financialOversight}</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.financialSubtitle}</p>
+    <div className="space-y-5">
+      {/* Header & Primary Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-slate-900 dark:text-white">{t.financialOversight}</h1>
+          <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{t.financialSubtitle}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleDownloadFinanceReport}
+            disabled={downloadingReport}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-xs disabled:opacity-50"
+          >
+            <svg className="w-4 h-4 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            {downloadingReport ? "Preparing..." : "Download Finance Report"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setBudgetError("");
+              setShowBudgetModal(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Set Yearly Budget
+          </button>
+        </div>
       </div>
 
       {statusMessage && (
-        <div className={`mb-6 rounded-xl px-4 py-3 text-sm ${
-          statusMessage.type === "success" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800" : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
-        }`}>
-          {statusMessage.message}
+        <div
+          className={`flex items-center justify-between rounded-xl px-4 py-2.5 text-sm border ${
+            statusMessage.type === "success"
+              ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800"
+              : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800"
+          }`}
+        >
+          <span>{statusMessage.message}</span>
+          <button type="button" onClick={() => setStatusMessage(null)} className="text-xs font-semibold opacity-70 hover:opacity-100">
+            Dismiss
+          </button>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="mb-6 border-b border-slate-200 dark:border-slate-700">
-        <nav className="flex gap-8">
+      {/* Compact Segmented Tab Bar */}
+      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 border border-slate-200 dark:border-slate-700">
+        {[
+          { key: "overview" as const, label: t.overview, badge: 0 },
+          { key: "allocations" as const, label: t.budgetAllocations, badge: pendingAllocationsCount },
+          { key: "expenses" as const, label: `${t.expenses} (${expenses.length})`, badge: pendingExpensesCount },
+          { key: "requests" as const, label: `Purchase Requests (${purchaseRequests.length})`, badge: pendingRequestsCount },
+          { key: "facilities" as const, label: `Facilities (${facilityBookings.length})`, badge: pendingFacilitiesCount },
+        ].map((tab) => (
           <button
-            onClick={() => setActiveTab("overview")}
-            className={`pb-3 text-sm font-medium transition ${
-              activeTab === "overview"
-                ? "border-b-2 border-navy-600 text-navy-600"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveTab(tab.key)}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              activeTab === tab.key
+                ? "bg-white dark:bg-slate-700 text-teal-700 dark:text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
-            {t.overview}
+            <span>{tab.label}</span>
+            {tab.badge > 0 && (
+              <span className="inline-flex min-w-[1.2rem] items-center justify-center rounded-full bg-amber-400 px-1.5 py-0.2 text-[10px] font-bold text-slate-900">
+                {tab.badge}
+              </span>
+            )}
           </button>
-          <button
-            onClick={() => setActiveTab("allocations")}
-            className={`pb-3 text-sm font-medium transition ${
-              activeTab === "allocations"
-                ? "border-b-2 border-navy-600 text-navy-600"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
-            }`}
-          >
-            {t.budgetAllocations}
-          </button>
-          <button
-            onClick={() => setActiveTab("expenses")}
-            className={`pb-3 text-sm font-medium transition ${
-              activeTab === "expenses"
-                ? "border-b-2 border-navy-600 text-navy-600"
-                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
-            }`}
-          >
-            {t.expenses}
-          </button>
-        </nav>
+        ))}
       </div>
 
       {loading ? (
-        <div className="rounded-2xl bg-white dark:bg-slate-800 p-8 text-center text-sm text-slate-500 dark:text-slate-400 shadow-sm border border-slate-200 dark:border-slate-700">
+        <div className="rounded-xl bg-white dark:bg-slate-800 p-8 text-center text-sm text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
           {t.loadingPage}
         </div>
       ) : (
         <>
-          {activeTab === "overview" && summary && (
-            <div className="space-y-6">
-              {/* Summary Cards */}
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">{t.totalBudget}</p>
-                  <p className="text-2xl font-bold text-slate-900 dark:text-white">{formatCurrency(summary.total_budget)}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t.fiscalYear}: {summary.fiscal_year}</p>
-                </div>
-                <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">{t.spent}</p>
-                  <p className="text-2xl font-bold text-rose-600">{formatCurrency(summary.spent)}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{summary.utilization_rate} {t.utilized}</p>
-                </div>
-                <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">{t.remaining}</p>
-                  <p className="text-2xl font-bold text-orange-600">{formatCurrency(summary.remaining)}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t.availableBalance}</p>
-                </div>
-                <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">{t.utilizationRate}</p>
-                  <p className="text-2xl font-bold text-navy-600">{summary.utilization_rate}</p>
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t.budgetEfficiency}</p>
-                </div>
-              </div>
-
-              {/* Budget Progress */}
-              <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.budgetUtilization}</h2>
-                <div className="space-y-4">
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm text-slate-600 dark:text-slate-400">{t.overallBudget}</span>
-                      <span className="text-sm font-medium text-slate-900 dark:text-white">{summary.utilization_rate}</span>
+          {activeTab === "overview" && (
+            <div className="space-y-4">
+              {summary && summary.total_budget > 0 ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.totalBudget}</p>
+                      <p className="text-xl font-bold text-slate-900 dark:text-white mt-1">{formatCurrency(summary.total_budget)}</p>
+                      <p className="text-[11px] text-slate-400 mt-1">{t.fiscalYear}: {summary.fiscal_year}</p>
                     </div>
-                    <div className="h-3 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                    <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.spent}</p>
+                      <p className="text-xl font-bold text-rose-600 mt-1">{formatCurrency(summary.spent)}</p>
+                      <p className="text-[11px] text-slate-400 mt-1">{summary.utilization_rate} {t.utilized}</p>
+                    </div>
+                    <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.remaining}</p>
+                      <p className="text-xl font-bold text-emerald-600 mt-1">{formatCurrency(summary.remaining)}</p>
+                      <p className="text-[11px] text-slate-400 mt-1">{t.availableBalance}</p>
+                    </div>
+                    <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.utilizationRate}</p>
+                      <p className="text-xl font-bold text-teal-700 dark:text-teal-300 mt-1">{summary.utilization_rate}</p>
+                      <p className="text-[11px] text-slate-400 mt-1">{summary.budget_name || t.budgetEfficiency}</p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{t.budgetUtilization}</span>
+                      <span className="text-xs font-semibold text-teal-700 dark:text-teal-300">{summary.utilization_rate}</span>
+                    </div>
+                    <div className="h-2.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                       <div
-                        className="h-full bg-navy-600 rounded-full transition-all"
-                        style={{ width: summary.utilization_rate }}
+                        className="h-full bg-teal-600 rounded-full transition-all"
+                        style={{ width: `${Math.min(100, parseFloat(summary.utilization_rate) || 0)}%` }}
                       />
                     </div>
                   </div>
+                </>
+              ) : (
+                <div className="rounded-xl bg-white dark:bg-slate-800 p-8 text-center border border-slate-200 dark:border-slate-700">
+                  <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No active yearly budget set yet.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Insert the school&apos;s annual budget to start tracking allocations and expenses.</p>
+                  <button
+                    type="button"
+                    onClick={() => setShowBudgetModal(true)}
+                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+                  >
+                    Set Yearly Budget Now
+                  </button>
                 </div>
-              </div>
+              )}
             </div>
           )}
 
           {activeTab === "allocations" && (
-            <div className="space-y-6">
-              <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="p-6 border-b border-slate-200 dark:border-slate-700">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.budgetAllocations}</h2>
+            <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                <div>
+                  <h2 className="text-slate-900 dark:text-white">{t.budgetAllocations}</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Approve or detect/flag budget allocations proposed by Finance Officer</p>
                 </div>
-                {allocations.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noAllocations}</div>
-                ) : (
+              </div>
+              {allocations.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noAllocations}</div>
+              ) : (
+                <div className="overflow-x-auto">
                   <table className="min-w-full">
-                    <thead className="bg-slate-50 dark:bg-slate-700">
-                      <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        <th className="px-6 py-3">{t.category}</th>
-                        <th className="px-6 py-3">{t.allocated}</th>
-                        <th className="px-6 py-3">{t.spent}</th>
-                        <th className="px-6 py-3">{t.remaining}</th>
-                        <th className="px-6 py-3">{t.utilization}</th>
-                        <th className="px-6 py-3">{t.fiscalYear}</th>
+                    <thead className="bg-slate-50 dark:bg-slate-700/70">
+                      <tr className="text-left">
+                        <th className="px-5">{t.category}</th>
+                        <th className="px-5">{t.allocated}</th>
+                        <th className="px-5">{t.spent}</th>
+                        <th className="px-5">{t.remaining}</th>
+                        <th className="px-5">{t.utilization}</th>
+                        <th className="px-5">{t.status}</th>
+                        <th className="px-5 text-right">{t.actions}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                       {allocations.map((allocation) => {
-                        const utilization = ((allocation.spent_amount / allocation.allocated_amount) * 100).toFixed(1);
+                        const utilization =
+                          allocation.allocated_amount > 0
+                            ? ((allocation.spent_amount / allocation.allocated_amount) * 100).toFixed(1)
+                            : "0.0";
                         return (
-                          <tr key={allocation.allocation_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
-                            <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{allocation.category}</td>
-                            <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{formatCurrency(allocation.allocated_amount)}</td>
-                            <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{formatCurrency(allocation.spent_amount)}</td>
-                            <td className="px-6 py-4 text-sm text-orange-600">{formatCurrency(allocation.remaining_amount)}</td>
-                            <td className="px-6 py-4">
+                          <tr key={allocation.allocation_id}>
+                            <td className="px-5 text-sm font-semibold text-slate-900 dark:text-white">
+                              {allocation.category}
+                              {allocation.note && (
+                                <span className="block text-[11px] font-normal text-rose-600 dark:text-rose-400 mt-0.5">
+                                  Note: {allocation.note}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-5 text-sm text-slate-600 dark:text-slate-300">{formatCurrency(allocation.allocated_amount)}</td>
+                            <td className="px-5 text-sm text-slate-600 dark:text-slate-300">{formatCurrency(allocation.spent_amount)}</td>
+                            <td className="px-5 text-sm font-medium text-emerald-700 dark:text-emerald-300">{formatCurrency(allocation.remaining_amount)}</td>
+                            <td className="px-5">
                               <div className="flex items-center gap-2">
-                                <div className="h-2 w-24 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
+                                <div className="h-1.5 w-20 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                                   <div
                                     className={`h-full rounded-full ${
-                                      parseFloat(utilization) > 90 ? "bg-rose-500" :
-                                      parseFloat(utilization) > 70 ? "bg-amber-500" :
-                                      "bg-orange-500"
+                                      parseFloat(utilization) > 90
+                                        ? "bg-rose-500"
+                                        : parseFloat(utilization) > 70
+                                        ? "bg-amber-500"
+                                        : "bg-teal-600"
                                     }`}
-                                    style={{ width: `${utilization}%` }}
+                                    style={{ width: `${Math.min(100, parseFloat(utilization))}%` }}
                                   />
                                 </div>
-                                <span className="text-sm text-slate-600 dark:text-slate-400">{utilization}%</span>
+                                <span className="text-xs text-slate-600 dark:text-slate-400">{utilization}%</span>
                               </div>
                             </td>
-                            <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{allocation.fiscal_year}</td>
+                            <td className="px-5">
+                              <StatusBadge status={allocation.status} />
+                            </td>
+                            <td className="px-5 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                {allocation.status !== "APPROVED" && (
+                                  <button
+                                    type="button"
+                                    disabled={processingKey === `alloc-${allocation.allocation_id}`}
+                                    onClick={() => handleAllocationDecision(allocation, true)}
+                                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {allocation.status !== "REJECTED" && (
+                                  <button
+                                    type="button"
+                                    disabled={processingKey === `alloc-${allocation.allocation_id}`}
+                                    onClick={() => {
+                                      setRejectingAllocation(allocation);
+                                      setRejectionNote("");
+                                    }}
+                                    className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-50"
+                                  >
+                                    Flag / Reject
+                                  </button>
+                                )}
+                              </div>
+                            </td>
                           </tr>
                         );
                       })}
                     </tbody>
                   </table>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           )}
 
           {activeTab === "expenses" && (
-            <div className="space-y-6">
-              <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
-                <div className="p-6 border-b border-slate-200 dark:border-slate-700">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.recentExpenses}</h2>
-                </div>
-                {expenses.length === 0 ? (
-                  <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noExpenses}</div>
-                ) : (
+            <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-slate-900 dark:text-white">{t.recentExpenses}</h2>
+              </div>
+              {expenses.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noExpenses}</div>
+              ) : (
+                <div className="overflow-x-auto">
                   <table className="min-w-full">
-                    <thead className="bg-slate-50 dark:bg-slate-700">
-                      <tr className="text-left text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        <th className="px-6 py-3">{t.description}</th>
-                        <th className="px-6 py-3">{t.category}</th>
-                        <th className="px-6 py-3">{t.amount}</th>
-                        <th className="px-6 py-3">{t.date}</th>
-                        <th className="px-6 py-3">{t.status}</th>
-                        <th className="px-6 py-3">{t.approvedBy}</th>
+                    <thead className="bg-slate-50 dark:bg-slate-700/70">
+                      <tr className="text-left">
+                        <th className="px-5">{t.description}</th>
+                        <th className="px-5">{t.category}</th>
+                        <th className="px-5">{t.amount}</th>
+                        <th className="px-5">{t.date}</th>
+                        <th className="px-5">{t.status}</th>
+                        <th className="px-5 text-right">{t.actions}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                       {expenses.map((expense) => (
-                        <tr key={expense.expense_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
-                          <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{expense.description}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{expense.category}</td>
-                          <td className="px-6 py-4 text-sm text-slate-900 dark:text-white font-medium">{formatCurrency(expense.amount)}</td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{new Date(expense.date).toLocaleDateString()}</td>
-                          <td className="px-6 py-4">
-                            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                              expense.status === "APPROVED" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" :
-                              expense.status === "PENDING" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" :
-                              "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
-                            }`}>
-                              {expense.status === "APPROVED" ? t.approved : expense.status === "PENDING" ? t.pending : expense.status}
-                            </span>
+                        <tr key={expense.expense_id}>
+                          <td className="px-5 text-sm font-medium text-slate-900 dark:text-white">{expense.description}</td>
+                          <td className="px-5 text-xs font-medium text-slate-500 dark:text-slate-400">{expense.category}</td>
+                          <td className="px-5 text-sm font-semibold text-slate-900 dark:text-white">{formatCurrency(expense.amount)}</td>
+                          <td className="px-5 text-xs text-slate-500 dark:text-slate-400">{new Date(expense.date).toLocaleDateString()}</td>
+                          <td className="px-5">
+                            <StatusBadge status={expense.status} />
                           </td>
-                          <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{expense.approved_by || t.notAvailable}</td>
+                          <td className="px-5 text-right">
+                            {expense.status === "PENDING" ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleExpenseDecision(expense.expense_id, true)}
+                                  disabled={processingKey === `exp-${expense.expense_id}`}
+                                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                >
+                                  {t.approve}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleExpenseDecision(expense.expense_id, false)}
+                                  disabled={processingKey === `exp-${expense.expense_id}`}
+                                  className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-50"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400">{expense.approved_by || "Reviewed"}</span>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "requests" && (
+            <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-slate-900 dark:text-white">Finance Officer Purchase Requests</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Review and approve procurement and budget requests submitted by Finance</p>
               </div>
+              {purchaseRequests.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">No purchase requests found.</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full">
+                    <thead className="bg-slate-50 dark:bg-slate-700/70">
+                      <tr className="text-left">
+                        <th className="px-5">Request #</th>
+                        <th className="px-5">Item</th>
+                        <th className="px-5">Category</th>
+                        <th className="px-5">Total Cost</th>
+                        <th className="px-5">Requested By</th>
+                        <th className="px-5">{t.status}</th>
+                        <th className="px-5 text-right">{t.actions}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                      {purchaseRequests.map((pr) => (
+                        <tr key={pr.request_id}>
+                          <td className="px-5 text-xs font-mono text-slate-600 dark:text-slate-300">{pr.request_number}</td>
+                          <td className="px-5 text-sm font-medium text-slate-900 dark:text-white">
+                            {pr.item_name}
+                            <span className="block text-[11px] text-slate-400">Qty: {pr.quantity}</span>
+                          </td>
+                          <td className="px-5 text-xs text-slate-500 dark:text-slate-400">{pr.category}</td>
+                          <td className="px-5 text-sm font-semibold text-slate-900 dark:text-white">{formatCurrency(pr.total_cost)}</td>
+                          <td className="px-5 text-xs text-slate-500 dark:text-slate-400">{pr.requested_by_name}</td>
+                          <td className="px-5">
+                            <StatusBadge status={pr.status} />
+                          </td>
+                          <td className="px-5 text-right">
+                            {pr.status === "PENDING" && (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handlePurchaseDecision(pr.request_id, true)}
+                                  disabled={processingKey === `pr-${pr.request_id}`}
+                                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                >
+                                  {t.approve}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handlePurchaseDecision(pr.request_id, false)}
+                                  disabled={processingKey === `pr-${pr.request_id}`}
+                                  className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-50"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === "facilities" && (
+            <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
+                <h2 className="text-slate-900 dark:text-white">Facility Bookings</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Review and approve school facility reservation requests</p>
+              </div>
+              {facilityBookings.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">No facility bookings found.</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full">
+                    <thead className="bg-slate-50 dark:bg-slate-700/70">
+                      <tr className="text-left">
+                        <th className="px-5">Facility</th>
+                        <th className="px-5">Requested By</th>
+                        <th className="px-5">Date</th>
+                        <th className="px-5">Purpose</th>
+                        <th className="px-5">{t.status}</th>
+                        <th className="px-5 text-right">{t.actions}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                      {facilityBookings.map((booking) => (
+                        <tr key={booking.booking_id}>
+                          <td className="px-5 text-sm font-medium text-slate-900 dark:text-white">
+                            {booking.facility_name}
+                            {booking.facility_type && <span className="block text-[11px] text-slate-400">{booking.facility_type}</span>}
+                          </td>
+                          <td className="px-5 text-xs text-slate-500 dark:text-slate-400">{booking.booked_by_name}</td>
+                          <td className="px-5 text-xs text-slate-500 dark:text-slate-400">{new Date(booking.booking_date).toLocaleDateString()}</td>
+                          <td className="px-5 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">{booking.purpose}</td>
+                          <td className="px-5">
+                            <StatusBadge status={booking.status} />
+                          </td>
+                          <td className="px-5 text-right">
+                            {booking.status === "PENDING" && (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleFacilityDecision(booking.booking_id, true)}
+                                  disabled={processingKey === `fac-${booking.booking_id}`}
+                                  className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                >
+                                  {t.approve}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleFacilityDecision(booking.booking_id, false)}
+                                  disabled={processingKey === `fac-${booking.booking_id}`}
+                                  className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-50"
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
         </>
+      )}
+
+      {/* Set Yearly Budget Modal */}
+      {showBudgetModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Set Yearly School Budget</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Insert total allocated school budget and optional category breakdown.
+            </p>
+
+            {budgetError && (
+              <div className="mt-3 rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                {budgetError}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveYearlyBudget} className="mt-4 space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Budget Title</label>
+                <input
+                  type="text"
+                  required
+                  value={budgetForm.budget_name}
+                  onChange={(e) => setBudgetForm({ ...budgetForm, budget_name: e.target.value })}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Academic Year *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="2025-2026"
+                    value={budgetForm.academic_year}
+                    onChange={(e) => setBudgetForm({ ...budgetForm, academic_year: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Total Budget (ETB) *</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    step="0.01"
+                    placeholder="e.g. 2500000"
+                    value={budgetForm.total_amount}
+                    onChange={(e) => setBudgetForm({ ...budgetForm, total_amount: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">Category Allocations (Optional)</label>
+                  <button
+                    type="button"
+                    onClick={() => setBudgetCategoryRows((prev) => [...prev, { category: "EQUIPMENT", allocated_amount: "" }])}
+                    className="text-xs font-semibold text-teal-700 dark:text-teal-300 hover:underline"
+                  >
+                    + Add Category
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {budgetCategoryRows.map((row, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <select
+                        value={row.category}
+                        onChange={(e) =>
+                          setBudgetCategoryRows((prev) => prev.map((r, i) => (i === idx ? { ...r, category: e.target.value } : r)))
+                        }
+                        className="flex-1 rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-2 text-xs"
+                      >
+                        {BUDGET_CATEGORIES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="Amount ETB"
+                        value={row.allocated_amount}
+                        onChange={(e) =>
+                          setBudgetCategoryRows((prev) =>
+                            prev.map((r, i) => (i === idx ? { ...r, allocated_amount: e.target.value } : r))
+                          )
+                        }
+                        className="w-36 rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-2 text-xs"
+                      />
+                      {budgetCategoryRows.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => setBudgetCategoryRows((prev) => prev.filter((_, i) => i !== idx))}
+                          className="text-xs text-rose-600 px-1.5"
+                        >
+                          ✕
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2.5 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowBudgetModal(false)}
+                  className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingBudget}
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                >
+                  {savingBudget ? "Saving..." : "Save Yearly Budget"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Flag / Reject Budget Allocation Modal */}
+      {rejectingAllocation && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl border border-slate-200 dark:border-slate-700">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              Flag / Reject {rejectingAllocation.category} Allocation
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Provide the discrepancy or reason detected for this Finance Officer allocation ({formatCurrency(rejectingAllocation.allocated_amount)}).
+            </p>
+            <textarea
+              rows={3}
+              value={rejectionNote}
+              onChange={(e) => setRejectionNote(e.target.value)}
+              placeholder="e.g. Allocation exceeds quarterly threshold; revise breakdown."
+              className="mt-3 w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+            />
+            <div className="flex justify-end gap-2.5 mt-4">
+              <button
+                type="button"
+                onClick={() => setRejectingAllocation(null)}
+                className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={rejectionNote.trim().length < 3 || processingKey === `alloc-${rejectingAllocation.allocation_id}`}
+                onClick={() => handleAllocationDecision(rejectingAllocation, false, rejectionNote.trim())}
+                className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                Confirm Flag / Reject
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

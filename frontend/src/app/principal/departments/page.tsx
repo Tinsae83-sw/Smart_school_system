@@ -62,6 +62,7 @@ export default function DepartmentsPage() {
     code: "",
     description: "",
   });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const fetchDepartments = useCallback(async () => {
     // Prevent multiple simultaneous fetches
@@ -96,6 +97,7 @@ export default function DepartmentsPage() {
 
   function handleEdit(department: Department) {
     setEditingDepartment(department);
+    setFormErrors({});
     setFormData({
       name: department.name,
       code: department.code || "",
@@ -150,10 +152,31 @@ export default function DepartmentsPage() {
     }
   }
 
+  function validateDepartmentForm(): boolean {
+    const errors: Record<string, string> = {};
+    const name = formData.name.trim();
+    const code = formData.code.trim();
+    const desc = formData.description.trim();
+
+    if (name.length < 2 || name.length > 100) {
+      errors.name = "Department name must be between 2 and 100 characters.";
+    }
+    if (code && !/^[A-Za-z0-9_-]{2,20}$/.test(code)) {
+      errors.code = "Code must be 2–20 alphanumeric characters (dashes/underscores allowed).";
+    }
+    if (desc.length > 500) {
+      errors.description = "Description must be 500 characters or fewer.";
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
     if (isSubmitting) return;
+    if (!validateDepartmentForm()) return;
     setIsSubmitting(true);
 
     const method = editingDepartment ? "PUT" : "POST";
@@ -163,9 +186,9 @@ export default function DepartmentsPage() {
 
     // Prepare request body
     const requestBody = {
-      name: formData.name,
-      code: formData.code || undefined,
-      description: formData.description || undefined,
+      name: formData.name.trim(),
+      code: formData.code.trim() || undefined,
+      description: formData.description.trim() || undefined,
     };
 
     try {
@@ -378,16 +401,20 @@ export default function DepartmentsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.departmentName}</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.departmentName} <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   required
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, name: e.target.value });
+                    if (formErrors.name) setFormErrors({ ...formErrors, name: "" });
+                  }}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
+                {formErrors.name && <p className="mt-1 text-xs text-rose-600">{formErrors.name}</p>}
               </div>
 
               <div>
@@ -395,19 +422,27 @@ export default function DepartmentsPage() {
                 <input
                   type="text"
                   value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, code: e.target.value });
+                    if (formErrors.code) setFormErrors({ ...formErrors, code: "" });
+                  }}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
+                {formErrors.code && <p className="mt-1 text-xs text-rose-600">{formErrors.code}</p>}
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.description}</label>
                 <textarea
                   value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, description: e.target.value });
+                    if (formErrors.description) setFormErrors({ ...formErrors, description: "" });
+                  }}
                   rows={3}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
+                {formErrors.description && <p className="mt-1 text-xs text-rose-600">{formErrors.description}</p>}
               </div>
 
               <div className="bg-slate-50 dark:bg-slate-700/50 rounded-lg p-3">

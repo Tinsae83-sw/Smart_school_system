@@ -1,4 +1,68 @@
+const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
+const { sendCredentialsEmail, isEmailConfigured } = require('../config/mailer');
+const { generateEmployeeId } = require('../utils/employeeId');
+const {
+  ALLOWED_GENDERS,
+  generateStrongPassword,
+  parsePositiveInt,
+  parseNonNegativeInt,
+  parseValidDate,
+  normalizeTrimmedString,
+  validateStaffBase,
+  validateEmail,
+  validatePassword,
+} = require('../utils/principalValidators');
+
+/**
+ * Normalize the active AcademicYear record into 2 explicit terms matching Principal settings.
+ */
+function buildNormalizedTerms(yearRow) {
+  const startIso = yearRow?.start_date ? yearRow.start_date.toISOString().split('T')[0] : `${new Date().getFullYear()}-09-01`;
+  const endIso = yearRow?.end_date ? yearRow.end_date.toISOString().split('T')[0] : `${new Date().getFullYear() + 1}-06-30`;
+  const rawTerms = Array.isArray(yearRow?.terms)
+    ? yearRow.terms
+    : (typeof yearRow?.terms === 'string' ? (() => { try { return JSON.parse(yearRow.terms); } catch { return []; } })() : []);
+
+  const defaultMidEnd = `${new Date(startIso).getFullYear() + 1}-01-20`;
+  const defaultTerm2Start = `${new Date(startIso).getFullYear() + 1}-02-02`;
+  const t1 = rawTerms.find((t) => Number(t?.term_number) === 1) || rawTerms[0] || {};
+  const t2 = rawTerms.find((t) => Number(t?.term_number) === 2) || rawTerms[1] || {};
+
+  return [
+    {
+      term_number: 1,
+      name: t1.name || 'Term 1 (Semester 1)',
+      start_date: (t1.start_date || startIso).split('T')[0],
+      end_date: (t1.end_date || defaultMidEnd).split('T')[0],
+      exam_start_date: (t1.exam_start_date || t1.end_date || defaultMidEnd).split('T')[0],
+      exam_end_date: (t1.exam_end_date || t1.end_date || defaultMidEnd).split('T')[0],
+      break_periods: t1.break_periods || '',
+    },
+    {
+      term_number: 2,
+      name: t2.name || 'Term 2 (Semester 2)',
+      start_date: (t2.start_date || defaultTerm2Start).split('T')[0],
+      end_date: (t2.end_date || endIso).split('T')[0],
+      exam_start_date: (t2.exam_start_date || t2.end_date || endIso).split('T')[0],
+      exam_end_date: (t2.exam_end_date || t2.end_date || endIso).split('T')[0],
+      break_periods: t2.break_periods || '',
+    },
+  ];
+}
+
+function parseTimeToMinutes(hhmm) {
+  if (!hhmm || typeof hhmm !== 'string' || !/^\d{2}:\d{2}$/.test(hhmm.trim())) return null;
+  const [h, m] = hhmm.trim().split(':').map(Number);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+function minutesToHHMM(totalMinutes) {
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
 
 /**
  * VP ACADEMIC CONTROLLER
@@ -398,13 +462,26 @@ async function getQuickStats(req, res) {
 async function getAcademicCalendar(req, res) {
   try {
     const currentYear = await prisma.academicYear.findFirst({
-      where: { is_current: true },
-      include: {
-        terms: true
-      }
+      where: { is_current: true }
     });
 
-    return res.json(currentYear);
+    if (!currentYear) {
+      const terms = buildNormalizedTerms(null);
+      return res.json({
+        year_id: 0,
+        year_name: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
+        start_date: terms[0].start_date,
+        end_date: terms[1].end_date,
+        is_current: true,
+        terms,
+        breaks: ''
+      });
+    }
+
+    return res.json({
+      ...currentYear,
+      terms: buildNormalizedTerms(currentYear)
+    });
   } catch (error) {
     console.error('Academic calendar error:', error);
     return res.status(500).json({ error: 'Internal server error' });
@@ -550,11 +627,37 @@ async function getCurriculum(req, res) {
  */
 async function manageSubjectOffering(req, res) {
   try {
-    const { subject_id, grade_levels, is_active } = req.body;
+    const subjectId = parsePositiveInt(req.body?.subject_id);
+    if (!subjectId) {
+      return res.status(400).json({ error: 'Valid subject_id is required.' });
+    }
+    const { grade_levels, credit_hour, subject_name } = req.body;
+    const updateData = {};
+    if (Array.isArray(grade_levels)) {
+      const validGrades = grade_levels.map(Number).filter(g => Number.isInteger(g) && g >= 1 && g <= 12);
+      if (validGrades.length !== grade_levels.length) {
+        return res.status(400).json({ error: 'Grade levels must be integers between 1 and 12.' });
+      }
+      updateData.grade_levels = validGrades;
+    }
+    if (credit_hour !== undefined) {
+      const ch = parsePositiveInt(credit_hour);
+      if (!ch || ch > 20) {
+        return res.status(400).json({ error: 'Credit hour must be between 1 and 20.' });
+      }
+      updateData.credit_hour = ch;
+    }
+    if (subject_name !== undefined) {
+      const clean = normalizeTrimmedString(subject_name);
+      if (!clean || clean.length < 2) {
+        return res.status(400).json({ error: 'Subject name must be at least 2 characters.' });
+      }
+      updateData.subject_name = clean;
+    }
 
     const subject = await prisma.subject.update({
-      where: { subject_id },
-      data: {}
+      where: { subject_id: subjectId },
+      data: updateData
     });
 
     return res.json(subject);
@@ -570,15 +673,46 @@ async function manageSubjectOffering(req, res) {
  */
 async function setCurriculumObjectives(req, res) {
   try {
-    const { subject_id, grade_level, objectives, outcomes } = req.body;
+    const subjectId = parsePositiveInt(req.body?.subject_id);
+    const gradeLevel = parsePositiveInt(req.body?.grade_level);
+    const term = normalizeTrimmedString(req.body?.term) || 'Term 1';
+    const objectives = Array.isArray(req.body?.objectives)
+      ? req.body.objectives.map(String).map(s => s.trim()).filter(Boolean)
+      : (Array.isArray(req.body?.learning_objectives) ? req.body.learning_objectives.map(String).filter(Boolean) : []);
+    const standards = Array.isArray(req.body?.outcomes)
+      ? req.body.outcomes.map(String).map(s => s.trim()).filter(Boolean)
+      : (Array.isArray(req.body?.alignment_standards) ? req.body.alignment_standards.map(String).filter(Boolean) : []);
+    const topics = req.body?.topics || [];
 
-    const curriculumMap = await prisma.curriculumMap.create({
-      data: {
-        subject_id,
-        grade_level,
-        objectives,
-        outcomes,
-        created_by: await getVPAcademicId(req)
+    if (!subjectId || !gradeLevel || gradeLevel < 1 || gradeLevel > 12) {
+      return res.status(400).json({ error: 'Valid subject_id and grade_level (1-12) are required.' });
+    }
+    if (objectives.length === 0) {
+      return res.status(400).json({ error: 'At least one learning objective is required.' });
+    }
+
+    const vpId = await getVPAcademicId(req);
+    const curriculumMap = await prisma.curriculumMap.upsert({
+      where: {
+        subject_id_grade_level_term: {
+          subject_id: subjectId,
+          grade_level: gradeLevel,
+          term
+        }
+      },
+      update: {
+        topics,
+        learning_objectives: objectives,
+        alignment_standards: standards
+      },
+      create: {
+        subject_id: subjectId,
+        grade_level: gradeLevel,
+        term,
+        topics,
+        learning_objectives: objectives,
+        alignment_standards: standards,
+        created_by: vpId
       }
     });
 
@@ -595,11 +729,15 @@ async function setCurriculumObjectives(req, res) {
  */
 async function mapSubjectToDepartment(req, res) {
   try {
-    const { subject_id, department } = req.body;
+    const subjectId = parsePositiveInt(req.body?.subject_id);
+    const cleanDepartment = normalizeTrimmedString(req.body?.department);
+    if (!subjectId || !cleanDepartment) {
+      return res.status(400).json({ error: 'Valid subject_id and department name are required.' });
+    }
 
     const updated = await prisma.subject.update({
-      where: { subject_id },
-      data: { department }
+      where: { subject_id: subjectId },
+      data: { department: cleanDepartment }
     });
 
     return res.json(updated);
@@ -665,20 +803,37 @@ async function exportCurriculumGuide(req, res) {
  */
 async function getSemesterEvents(req, res) {
   try {
-    // Check if the table exists by attempting to query
     const events = await prisma.semesterEvent.findMany({
       orderBy: { event_date: 'asc' }
     }).catch(() => []);
 
-    return res.json(events);
+    const currentYear = await prisma.academicYear.findFirst({ where: { is_current: true } });
+    const terms = buildNormalizedTerms(currentYear);
+
+    const enriched = events.map((ev) => {
+      const evIso = ev.event_date ? new Date(ev.event_date).toISOString().split('T')[0] : '';
+      let termNumber = 1;
+      const desc = ev.description || '';
+      if (desc.startsWith('[Term 2]')) termNumber = 2;
+      else if (desc.startsWith('[Term 1]')) termNumber = 1;
+      else if (evIso && terms[1]?.start_date && evIso >= terms[1].start_date) termNumber = 2;
+
+      return {
+        ...ev,
+        term_number: termNumber,
+        term_name: terms[termNumber - 1]?.name || `Term ${termNumber}`,
+      };
+    });
+
+    return res.json(enriched);
   } catch (error) {
     console.error('Get semester events error:', error);
-    return res.json([]); // Return empty array if table doesn't exist yet
+    return res.json([]);
   }
 }
 
 /**
- * Create Semester Event
+ * Create Semester Event (linked to Principal's 2-Term Academic Calendar)
  * POST /api/vp-academic/semester-events
  */
 async function createSemesterEvent(req, res) {
@@ -692,25 +847,77 @@ async function createSemesterEvent(req, res) {
       end_time,
       class_name,
       subject_name,
-      location
+      location,
+      term_number
     } = req.body;
+
+    const cleanTitle = normalizeTrimmedString(title);
+    const cleanType = normalizeTrimmedString(event_type);
+    const parsedDate = parseValidDate(event_date);
+    const startMin = parseTimeToMinutes(start_time);
+    const endMin = parseTimeToMinutes(end_time);
+
+    if (!cleanTitle || cleanTitle.length < 2 || cleanTitle.length > 200) {
+      return res.status(400).json({ error: 'Event title must be between 2 and 200 characters.' });
+    }
+    if (!cleanType) {
+      return res.status(400).json({ error: 'Event type is required.' });
+    }
+    if (!parsedDate) {
+      return res.status(400).json({ error: 'A valid event_date is required.' });
+    }
+    if (startMin === null || endMin === null) {
+      return res.status(400).json({ error: 'Valid start_time and end_time (HH:MM) are required.' });
+    }
+    if (endMin <= startMin) {
+      return res.status(400).json({ error: 'Event end time must be after start time.' });
+    }
+
+    let cleanDesc = normalizeTrimmedString(description);
+    const chosenTermNum = term_number !== undefined && term_number !== null && term_number !== ''
+      ? Number(term_number)
+      : null;
+
+    if (chosenTermNum !== null) {
+      if (![1, 2].includes(chosenTermNum)) {
+        return res.status(400).json({ error: 'Term must be Term 1 or Term 2.' });
+      }
+      const currentYear = await prisma.academicYear.findFirst({ where: { is_current: true } });
+      if (currentYear) {
+        const terms = buildNormalizedTerms(currentYear);
+        const term = terms[chosenTermNum - 1];
+        const evStr = parsedDate.toISOString().split('T')[0];
+        if (term?.start_date && term?.end_date && (evStr < term.start_date || evStr > term.end_date)) {
+          return res.status(400).json({
+            error: `Event date (${evStr}) must fall within Principal's ${term.name} dates (${term.start_date} to ${term.end_date}).`
+          });
+        }
+      }
+      const tag = `[Term ${chosenTermNum}]`;
+      if (!cleanDesc.startsWith('[Term ')) {
+        cleanDesc = cleanDesc ? `${tag} ${cleanDesc}` : tag;
+      }
+    }
 
     const event = await prisma.semesterEvent.create({
       data: {
-        event_type,
-        title,
-        description: description || null,
-        event_date: new Date(event_date),
-        start_time,
-        end_time,
-        class_name: class_name || null,
-        subject_name: subject_name || null,
-        location: location || null,
+        event_type: cleanType,
+        title: cleanTitle,
+        description: cleanDesc || null,
+        event_date: parsedDate,
+        start_time: start_time.trim(),
+        end_time: end_time.trim(),
+        class_name: normalizeTrimmedString(class_name) || null,
+        subject_name: normalizeTrimmedString(subject_name) || null,
+        location: normalizeTrimmedString(location) || null,
         is_active: true
       }
     });
 
-    return res.status(201).json(event);
+    return res.status(201).json({
+      ...event,
+      term_number: chosenTermNum || 1,
+    });
   } catch (error) {
     console.error('Create semester event error:', error);
     return res.status(500).json({ error: 'Internal server error' });
@@ -723,10 +930,13 @@ async function createSemesterEvent(req, res) {
  */
 async function deleteSemesterEvent(req, res) {
   try {
-    const { id } = req.params;
+    const eventId = parsePositiveInt(req.params.id);
+    if (!eventId) {
+      return res.status(400).json({ error: 'Invalid event ID' });
+    }
 
     await prisma.semesterEvent.delete({
-      where: { event_id: parseInt(id) }
+      where: { event_id: eventId }
     });
 
     return res.json({ message: 'Event deleted successfully' });
@@ -1046,43 +1256,113 @@ async function registerTeacher(req, res) {
       age,
       experience_years,
       grade_levels,
-      subjects,
-      employee_id
+      subjects
     } = req.body;
 
-    const user = await prisma.user.create({
-      data: {
-        full_name,
-        email,
-        phone_number,
-        password_hash: password,
-        role: 'TEACHER',
-        is_active: true
+    const baseErrors = validateStaffBase({ full_name, email, phone_number, password, isCreate: true });
+    if (baseErrors.length > 0) {
+      return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
+    }
+
+    const cleanName = normalizeTrimmedString(full_name);
+    const cleanEmail = normalizeTrimmedString(email).toLowerCase();
+    const cleanPhone = normalizeTrimmedString(phone_number) || null;
+    const cleanDept = normalizeTrimmedString(department) || null;
+
+    const validDegrees = ['BACHELOR', 'MASTER', 'PHD', 'DIPLOMA', 'OTHER'];
+    const cleanDegree = normalizeTrimmedString(degree_level).toUpperCase() || null;
+    if (cleanDegree && !validDegrees.includes(cleanDegree)) {
+      return res.status(400).json({ error: `Invalid degree_level. Allowed: ${validDegrees.join(', ')}.` });
+    }
+
+    const cleanGender = normalizeTrimmedString(gender).toUpperCase() || null;
+    if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
+      return res.status(400).json({ error: 'Invalid gender. Allowed: MALE, FEMALE.' });
+    }
+
+    let parsedAge = null;
+    if (age !== undefined && age !== null && age !== '' && Number(age) !== 0) {
+      const a = parsePositiveInt(age);
+      if (!a || a <= 20 || a > 100) {
+        return res.status(400).json({ error: 'Teacher age must be greater than 20 (between 21 and 100).' });
       }
+      parsedAge = a;
+    }
+
+    let parsedExp = 0;
+    if (experience_years !== undefined && experience_years !== null && experience_years !== '') {
+      const e = parseNonNegativeInt(experience_years);
+      if (e === null || e > 60) {
+        return res.status(400).json({ error: 'Experience years must be between 0 and 60.' });
+      }
+      parsedExp = e;
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (existing) {
+      return res.status(409).json({ error: 'Email already registered' });
+    }
+
+    const plainPassword = password ? String(password) : generateStrongPassword();
+    const password_hash = await bcrypt.hash(plainPassword, 10);
+    const generatedEmployeeId = await generateEmployeeId('TEACHER', new Date());
+
+    const { user, teacher } = await prisma.$transaction(async (tx) => {
+      const createdUser = await tx.user.create({
+        data: {
+          full_name: cleanName,
+          email: cleanEmail,
+          phone_number: cleanPhone,
+          password_hash,
+          role: 'TEACHER',
+          is_active: true,
+          must_change_password: true
+        }
+      });
+
+      const createdTeacher = await tx.teacher.create({
+        data: {
+          user_id: createdUser.user_id,
+          employee_id: generatedEmployeeId,
+          department: cleanDept,
+          degree_level: cleanDegree,
+          gender: cleanGender,
+          age: parsedAge,
+          experience_years: parsedExp,
+          grade_levels: Array.isArray(grade_levels) ? grade_levels.map(Number).filter(n => n >= 1 && n <= 12) : [],
+          subjects: Array.isArray(subjects) ? subjects.map(String).filter(Boolean) : [],
+          hire_date: new Date()
+        }
+      });
+
+      return { user: createdUser, teacher: createdTeacher };
     });
 
-    const teacher = await prisma.teacher.create({
-      data: {
-        user_id: user.user_id,
-        employee_id,
-        department,
-        degree_level,
-        gender,
-        age,
-        experience_years,
-        grade_levels,
-        subjects,
-        hire_date: new Date()
+    let emailSent = false;
+    let emailError = null;
+    if (isEmailConfigured()) {
+      try {
+        await sendCredentialsEmail(user.email, user.full_name, plainPassword, 'TEACHER', teacher.employee_id);
+        emailSent = true;
+      } catch (err) {
+        emailError = err.message;
+        console.error('Failed to send teacher credentials email:', err);
       }
-    });
+    }
 
-    return res.json({
+    return res.status(201).json({
       message: 'Teacher registered successfully',
+      employee_id: teacher.employee_id,
+      email_sent: emailSent,
+      email_error: emailError,
       teacher: {
         ...teacher,
         user: {
+          user_id: user.user_id,
           full_name: user.full_name,
-          email: user.email
+          email: user.email,
+          phone_number: user.phone_number,
+          is_active: user.is_active
         }
       }
     });
@@ -1215,8 +1495,12 @@ async function getAllTeachers(req, res) {
  */
 async function editTeacher(req, res) {
   try {
-    const { id } = req.params;
+    const teacherId = parsePositiveInt(req.params.id);
+    if (!teacherId) {
+      return res.status(400).json({ error: 'Invalid teacher ID.' });
+    }
     const {
+      full_name,
       email,
       phone_number,
       department,
@@ -1228,25 +1512,74 @@ async function editTeacher(req, res) {
       subjects
     } = req.body;
 
-    await prisma.user.update({
-      where: { user_id: parseInt(id) },
-      data: {
-        email,
-        phone_number
-      }
+    const existingTeacher = await prisma.teacher.findUnique({
+      where: { teacher_id: teacherId },
+      include: { user: true }
     });
+    if (!existingTeacher) {
+      return res.status(404).json({ error: 'Teacher not found.' });
+    }
+
+    const baseErrors = validateStaffBase({ full_name, email, phone_number, isCreate: false });
+    if (baseErrors.length > 0) {
+      return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
+    }
+
+    const cleanEmail = email !== undefined ? normalizeTrimmedString(email).toLowerCase() : undefined;
+    if (cleanEmail && cleanEmail !== existingTeacher.user.email) {
+      const taken = await prisma.user.findUnique({ where: { email: cleanEmail } });
+      if (taken) {
+        return res.status(409).json({ error: 'Email already registered.' });
+      }
+    }
+
+    const cleanGender = gender !== undefined ? (normalizeTrimmedString(gender).toUpperCase() || null) : undefined;
+    if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
+      return res.status(400).json({ error: 'Invalid gender. Allowed: MALE, FEMALE.' });
+    }
+
+    let parsedAge;
+    if (age !== undefined && age !== null && age !== '' && Number(age) !== 0) {
+      const a = parsePositiveInt(age);
+      if (!a || a <= 20 || a > 100) {
+        return res.status(400).json({ error: 'Teacher age must be greater than 20 (between 21 and 100).' });
+      }
+      parsedAge = a;
+    }
+
+    let parsedExp;
+    if (experience_years !== undefined && experience_years !== null && experience_years !== '') {
+      const e = parseNonNegativeInt(experience_years);
+      if (e === null || e > 60) {
+        return res.status(400).json({ error: 'Experience years must be between 0 and 60.' });
+      }
+      parsedExp = e;
+    }
+
+    const userUpdate = {};
+    if (full_name !== undefined) userUpdate.full_name = normalizeTrimmedString(full_name);
+    if (cleanEmail !== undefined) userUpdate.email = cleanEmail;
+    if (phone_number !== undefined) userUpdate.phone_number = normalizeTrimmedString(phone_number) || null;
+
+    if (Object.keys(userUpdate).length > 0) {
+      await prisma.user.update({
+        where: { user_id: existingTeacher.user_id },
+        data: userUpdate
+      });
+    }
 
     const teacher = await prisma.teacher.update({
-      where: { teacher_id: parseInt(id) },
+      where: { teacher_id: teacherId },
       data: {
-        department,
-        degree_level,
-        gender,
-        age,
-        experience_years,
-        grade_levels,
-        subjects
-      }
+        ...(department !== undefined && { department: normalizeTrimmedString(department) || null }),
+        ...(degree_level !== undefined && { degree_level: normalizeTrimmedString(degree_level).toUpperCase() || null }),
+        ...(cleanGender !== undefined && { gender: cleanGender }),
+        ...(parsedAge !== undefined && { age: parsedAge }),
+        ...(parsedExp !== undefined && { experience_years: parsedExp }),
+        ...(Array.isArray(grade_levels) && { grade_levels: grade_levels.map(Number).filter(n => n >= 1 && n <= 12) }),
+        ...(Array.isArray(subjects) && { subjects: subjects.map(String).filter(Boolean) }),
+      },
+      include: { user: { select: { user_id: true, full_name: true, email: true, phone_number: true, is_active: true } } }
     });
 
     return res.json(teacher);
@@ -1283,12 +1616,15 @@ async function assignTeacherToDepartment(req, res) {
  */
 async function assignTeacherToHomeroom(req, res) {
   try {
-    const { id } = req.params;
-    const { class_id } = req.body;
+    const teacherId = parsePositiveInt(req.params.id);
+    const classId = parsePositiveInt(req.body.class_id);
+    if (!teacherId || !classId) {
+      return res.status(400).json({ error: 'Valid teacher id and class_id are required' });
+    }
 
     const schoolClass = await prisma.schoolClass.update({
-      where: { class_id: parseInt(class_id) },
-      data: { homeroom_teacher_id: parseInt(id) }
+      where: { class_id: classId },
+      data: { homeroom_teacher_id: teacherId }
     });
 
     return res.json(schoolClass);
@@ -1572,9 +1908,44 @@ async function registerStudent(req, res) {
       return res.status(400).json({ error: 'Terms and conditions must be agreed to' });
     }
 
+    const cleanFirstName = normalizeTrimmedString(first_name) || normalizeTrimmedString(full_name)?.split(' ')[0] || '';
+    const cleanLastName = normalizeTrimmedString(last_name) || normalizeTrimmedString(full_name)?.split(' ').slice(1).join(' ') || '';
+    const cleanMiddleName = normalizeTrimmedString(middle_name);
+    const cleanEmail = normalizeTrimmedString(email)?.toLowerCase();
+    const cleanGender = gender ? normalizeTrimmedString(gender).toUpperCase() : null;
+
+    if (!cleanFirstName || cleanFirstName.length < 2) {
+      return res.status(400).json({ error: 'Valid student first name (at least 2 characters) is required' });
+    }
+    if (!cleanLastName || cleanLastName.length < 2) {
+      return res.status(400).json({ error: 'Valid student last name (at least 2 characters) is required' });
+    }
+    if (!cleanEmail || !validateEmail(cleanEmail)) {
+      return res.status(400).json({ error: 'Valid student email address is required' });
+    }
+    const existingStudentEmail = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (existingStudentEmail) {
+      return res.status(400).json({ error: 'A user with this email already exists' });
+    }
+    if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
+      return res.status(400).json({ error: 'Gender must be MALE or FEMALE' });
+    }
+    if (guardian_email && !validateEmail(normalizeTrimmedString(guardian_email))) {
+      return res.status(400).json({ error: 'Guardian email format is invalid' });
+    }
+    if (grade_level !== undefined && grade_level !== null && grade_level !== '') {
+      const parsedGrade = parsePositiveInt(grade_level);
+      if (!parsedGrade || parsedGrade < 1 || parsedGrade > 12) {
+        return res.status(400).json({ error: 'Grade level must be between 1 and 12' });
+      }
+    }
+
     // Validate age (minimum 12 years)
     if (date_of_birth) {
-      const birthDate = new Date(date_of_birth);
+      const birthDate = parseValidDate(date_of_birth);
+      if (!birthDate) {
+        return res.status(400).json({ error: 'Valid date of birth is required' });
+      }
       const minAgeDate = new Date();
       minAgeDate.setFullYear(minAgeDate.getFullYear() - 12);
       if (birthDate > minAgeDate) {
@@ -1634,22 +2005,21 @@ async function registerStudent(req, res) {
     }
 
     // Generate username if not provided
-    const generatedUsername = username || `${first_name.toLowerCase()}.${last_name.toLowerCase()}`;
+    const generatedUsername = username || `${cleanFirstName.toLowerCase()}.${cleanLastName.toLowerCase()}`;
     
     // Generate password if not provided
-    const bcrypt = require('bcrypt');
     const defaultPassword = password || 'Student123!';
     const password_hash = await bcrypt.hash(defaultPassword, 10);
 
     // Combine name parts for full_name
-    const fullName = [first_name, middle_name, last_name].filter(Boolean).join(' ');
+    const fullName = [cleanFirstName, cleanMiddleName, cleanLastName].filter(Boolean).join(' ');
 
     // Create user
     const user = await prisma.user.create({
       data: {
         full_name: fullName,
-        email: email.toLowerCase(),
-        phone_number,
+        email: cleanEmail,
+        phone_number: normalizeTrimmedString(phone_number) || null,
         password_hash,
         role: 'STUDENT',
         is_active: true
@@ -1660,18 +2030,18 @@ async function registerStudent(req, res) {
     const student = await prisma.student.create({
       data: {
         user_id: user.user_id,
-        student_number: student_number || `STU${Date.now()}`,
+        student_number: normalizeTrimmedString(student_number) || `STU${Date.now()}`,
         enrollment_date: admission_date ? new Date(admission_date) : new Date(),
         current_class_id: assignedClassId,
-        department_id: department_id ? parseInt(department_id) : null,
-        grade_level: grade_level ? parseInt(grade_level) : null,
-        date_of_birth: date_of_birth ? new Date(date_of_birth) : null,
-        gender,
-        nationality,
-        religion,
-        home_address,
-        emergency_contact_name,
-        emergency_contact_phone
+        department_id: department_id ? parsePositiveInt(department_id) : null,
+        grade_level: grade_level ? parsePositiveInt(grade_level) : null,
+        date_of_birth: date_of_birth ? parseValidDate(date_of_birth) : null,
+        gender: cleanGender,
+        nationality: normalizeTrimmedString(nationality) || null,
+        religion: normalizeTrimmedString(religion) || null,
+        home_address: normalizeTrimmedString(home_address) || null,
+        emergency_contact_name: normalizeTrimmedString(emergency_contact_name) || null,
+        emergency_contact_phone: normalizeTrimmedString(emergency_contact_phone) || null
       }
     });
 
@@ -1829,15 +2199,41 @@ async function getParentStudentRelationships(req, res) {
 async function bulkImportStudents(req, res) {
   try {
     const { students } = req.body;
+    if (!Array.isArray(students) || students.length === 0) {
+      return res.status(400).json({ error: 'Provide at least one student record to import' });
+    }
 
     const createdStudents = [];
-    for (const studentData of students) {
+    const errors = [];
+    for (let idx = 0; idx < students.length; idx++) {
+      const studentData = students[idx] || {};
+      const cleanName = normalizeTrimmedString(studentData.full_name);
+      const cleanEmail = normalizeTrimmedString(studentData.email)?.toLowerCase();
+      const cleanGender = studentData.gender ? normalizeTrimmedString(studentData.gender).toUpperCase() : null;
+
+      if (!cleanName || cleanName.length < 3 || !cleanEmail || !validateEmail(cleanEmail)) {
+        errors.push(`Row ${idx + 1}: valid full_name and email are required`);
+        continue;
+      }
+      if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
+        errors.push(`Row ${idx + 1}: gender must be MALE or FEMALE`);
+        continue;
+      }
+      const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
+      if (existing) {
+        errors.push(`Row ${idx + 1}: email ${cleanEmail} already exists`);
+        continue;
+      }
+
+      const rawPassword = studentData.password || generateStrongPassword();
+      const passwordHash = await bcrypt.hash(rawPassword, 10);
+
       const user = await prisma.user.create({
         data: {
-          full_name: studentData.full_name,
-          email: studentData.email,
-          phone_number: studentData.phone_number,
-          password_hash: studentData.password,
+          full_name: cleanName,
+          email: cleanEmail,
+          phone_number: normalizeTrimmedString(studentData.phone_number) || null,
+          password_hash: passwordHash,
           role: 'STUDENT',
           is_active: true
         }
@@ -1846,21 +2242,27 @@ async function bulkImportStudents(req, res) {
       const student = await prisma.student.create({
         data: {
           user_id: user.user_id,
-          student_number: studentData.student_number,
+          student_number: normalizeTrimmedString(studentData.student_number) || `STU${Date.now()}${idx}`,
           enrollment_date: new Date(),
-          current_class_id: studentData.class_id ? parseInt(studentData.class_id) : null,
-          date_of_birth: studentData.date_of_birth ? new Date(studentData.date_of_birth) : null,
-          gender: studentData.gender
+          current_class_id: studentData.class_id ? parsePositiveInt(studentData.class_id) : null,
+          grade_level: studentData.grade_level ? parsePositiveInt(studentData.grade_level) : null,
+          date_of_birth: studentData.date_of_birth ? parseValidDate(studentData.date_of_birth) : null,
+          gender: cleanGender
         }
       });
 
       createdStudents.push(student);
     }
 
+    if (createdStudents.length === 0 && errors.length > 0) {
+      return res.status(400).json({ error: errors[0], errors });
+    }
+
     return res.json({
       message: 'Bulk import completed',
       count: createdStudents.length,
-      students: createdStudents
+      students: createdStudents,
+      errors
     });
   } catch (error) {
     console.error('Bulk import students error:', error);
@@ -2013,23 +2415,55 @@ async function getAllStudents(req, res) {
  */
 async function editStudent(req, res) {
   try {
-    const { id } = req.params;
+    const studentId = parsePositiveInt(req.params.id);
+    if (!studentId) {
+      return res.status(400).json({ error: 'Valid student id is required' });
+    }
+
+    const existing = await prisma.student.findUnique({
+      where: { student_id: studentId },
+      include: { user: true }
+    });
+    if (!existing) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
     const { full_name, email, phone_number, class_id, gender } = req.body;
+    const cleanName = full_name !== undefined ? normalizeTrimmedString(full_name) : existing.user.full_name;
+    const cleanEmail = email !== undefined ? normalizeTrimmedString(email)?.toLowerCase() : existing.user.email;
+    const cleanGender = gender !== undefined ? (gender ? normalizeTrimmedString(gender).toUpperCase() : null) : existing.gender;
+
+    if (!cleanName || cleanName.length < 3) {
+      return res.status(400).json({ error: 'Full name must be at least 3 characters' });
+    }
+    if (!cleanEmail || !validateEmail(cleanEmail)) {
+      return res.status(400).json({ error: 'Valid email address is required' });
+    }
+    if (cleanEmail !== existing.user.email) {
+      const dup = await prisma.user.findUnique({ where: { email: cleanEmail } });
+      if (dup && dup.user_id !== existing.user_id) {
+        return res.status(400).json({ error: 'Another user already uses this email address' });
+      }
+    }
+    if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
+      return res.status(400).json({ error: 'Gender must be MALE or FEMALE' });
+    }
 
     await prisma.user.update({
-      where: { user_id: parseInt(id) },
+      where: { user_id: existing.user_id },
       data: {
-        full_name,
-        email,
-        phone_number
+        full_name: cleanName,
+        email: cleanEmail,
+        phone_number: phone_number !== undefined ? (normalizeTrimmedString(phone_number) || null) : existing.user.phone_number
       }
     });
 
+    const parsedClassId = class_id === undefined ? existing.current_class_id : (class_id ? parsePositiveInt(class_id) : null);
     const student = await prisma.student.update({
-      where: { student_id: parseInt(id) },
+      where: { student_id: studentId },
       data: {
-        current_class_id: class_id ? parseInt(class_id) : null,
-        gender
+        current_class_id: parsedClassId,
+        gender: cleanGender
       }
     });
 
@@ -2047,6 +2481,14 @@ async function editStudent(req, res) {
 async function promoteStudents(req, res) {
   try {
     const { from_grade, to_grade, academic_year } = req.body;
+    const fromGradeNum = parsePositiveInt(from_grade);
+    const toGradeNum = parsePositiveInt(to_grade);
+    if (!fromGradeNum || !toGradeNum || fromGradeNum > 12 || toGradeNum > 12) {
+      return res.status(400).json({ error: 'Valid from_grade and to_grade (1-12) are required' });
+    }
+    if (fromGradeNum === toGradeNum) {
+      return res.status(400).json({ error: 'Source and target grade levels must be different' });
+    }
 
     const students = await prisma.student.findMany({
       where: {
@@ -2389,7 +2831,57 @@ async function getAllExams(req, res) {
 }
 
 /**
- * Create Examination Schedule
+ * Check if two time windows [startMinA, startMinA + durA) and [startMinB, startMinB + durB) overlap.
+ */
+function examTimesOverlap(startA, durA, startB, durB) {
+  if (startA === null || startB === null) return true;
+  return startA < startB + durB && startB < startA + durA;
+}
+
+function getExamTimeMinutes(examTime) {
+  if (!examTime) return 9 * 60;
+  const d = new Date(examTime);
+  if (Number.isNaN(d.getTime())) return 9 * 60;
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+/**
+ * Detect class, room, or invigilator overlap on the same exam date.
+ */
+async function checkExamConflicts({ classId, className, parsedDate, startMin, duration, cleanRoom, invigilatorIds, excludeExamId = null }) {
+  const sameDayExams = await prisma.exam.findMany({
+    where: {
+      exam_date: parsedDate,
+      ...(excludeExamId ? { exam_id: { not: excludeExamId } } : {})
+    },
+    include: { class_subject: { include: { school_class: true, subject: true } }, exam_invigilators: true }
+  });
+
+  for (const existing of sameDayExams) {
+    const exStartMin = getExamTimeMinutes(existing.exam_time);
+    if (!examTimesOverlap(startMin, duration, exStartMin, existing.duration_minutes)) continue;
+
+    if (classId && existing.class_subject.class_id === classId) {
+      return `Schedule conflict: ${className || existing.class_subject.school_class.class_name} already has "${existing.title}" at an overlapping time on ${parsedDate.toISOString().split('T')[0]}.`;
+    }
+    if (cleanRoom && existing.room && existing.room.toLowerCase() === cleanRoom.toLowerCase()) {
+      return `Room conflict: "${cleanRoom}" is already booked for "${existing.title}" at an overlapping time.`;
+    }
+    if (Array.isArray(invigilatorIds) && invigilatorIds.length > 0) {
+      const normalizedIds = invigilatorIds.map(Number);
+      const conflictTeacher = existing.exam_invigilators.find((inv) =>
+        normalizedIds.includes(inv.teacher_id)
+      );
+      if (conflictTeacher) {
+        return `Invigilator conflict: selected teacher is already assigned to "${existing.title}" at an overlapping time.`;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Create Examination Schedule (Manual) with conflict checking
  * POST /api/vp-academic/exams
  */
 async function createExamSchedule(req, res) {
@@ -2403,37 +2895,321 @@ async function createExamSchedule(req, res) {
       duration_minutes,
       total_marks,
       room,
-      coordinator
+      coordinator,
+      invigilator_ids
     } = req.body;
 
-    // Parse exam_time if provided (format: HH:MM)
-    let examTimeDate = null;
-    if (exam_time) {
-      const [hours, minutes] = exam_time.split(':');
-      const date = new Date();
-      date.setHours(parseInt(hours), parseInt(minutes), 0, 0);
-      examTimeDate = date;
+    const classSubjectId = parsePositiveInt(class_subject_id);
+    const cleanTitle = normalizeTrimmedString(title);
+    const cleanType = normalizeTrimmedString(exam_type).toUpperCase();
+    const parsedDate = parseValidDate(exam_date);
+    const duration = parsePositiveInt(duration_minutes);
+    const marks = Number(total_marks);
+    const cleanRoom = normalizeTrimmedString(room) || null;
+    const validTypes = ['MIDTERM', 'FINAL', 'UNIT_TEST', 'PRACTICAL', 'QUIZ', 'TEST'];
+
+    if (!classSubjectId) {
+      return res.status(400).json({ error: 'Valid class_subject_id is required.' });
+    }
+    if (!cleanTitle || cleanTitle.length < 3 || cleanTitle.length > 200) {
+      return res.status(400).json({ error: 'Exam title must be between 3 and 200 characters.' });
+    }
+    if (!validTypes.includes(cleanType)) {
+      return res.status(400).json({ error: `Exam type must be one of: ${validTypes.join(', ')}.` });
+    }
+    if (!parsedDate) {
+      return res.status(400).json({ error: 'Valid exam_date is required.' });
+    }
+    if (!duration || duration < 15 || duration > 360) {
+      return res.status(400).json({ error: 'Duration must be between 15 and 360 minutes.' });
+    }
+    if (!Number.isFinite(marks) || marks <= 0 || marks > 500) {
+      return res.status(400).json({ error: 'Total marks must be between 1 and 500.' });
     }
 
-    const exam = await prisma.exam.create({
-      data: {
-        class_subject_id,
-        title,
-        exam_type,
-        exam_date: new Date(exam_date),
-        exam_time: examTimeDate,
-        duration_minutes,
-        total_marks,
-        room: room || null,
-        coordinator: coordinator || null,
-        created_by: await getVPAcademicId(req),
-        status: 'DRAFT'
+    const classSubject = await prisma.classSubject.findUnique({
+      where: { class_subject_id: classSubjectId },
+      include: { school_class: true, subject: true }
+    });
+    if (!classSubject) {
+      return res.status(404).json({ error: 'Class subject assignment not found.' });
+    }
+
+    let examTimeDate = null;
+    let newStartMin = 9 * 60;
+    if (exam_time) {
+      const parsedMin = parseTimeToMinutes(exam_time);
+      if (parsedMin === null) {
+        return res.status(400).json({ error: 'Exam time must be in HH:MM format.' });
       }
+      newStartMin = parsedMin;
+      const d = new Date();
+      d.setHours(Math.floor(parsedMin / 60), parsedMin % 60, 0, 0);
+      examTimeDate = d;
+    }
+
+    const conflictMsg = await checkExamConflicts({
+      classId: classSubject.class_id,
+      className: classSubject.school_class.class_name,
+      parsedDate,
+      startMin: newStartMin,
+      duration,
+      cleanRoom,
+      invigilatorIds: invigilator_ids
+    });
+    if (conflictMsg) {
+      return res.status(409).json({ error: conflictMsg });
+    }
+
+    const vpId = await getVPAcademicId(req);
+    const exam = await prisma.$transaction(async (tx) => {
+      const created = await tx.exam.create({
+        data: {
+          class_subject_id: classSubjectId,
+          title: cleanTitle,
+          exam_type: cleanType,
+          exam_date: parsedDate,
+          exam_time: examTimeDate,
+          duration_minutes: duration,
+          total_marks: marks,
+          room: cleanRoom,
+          coordinator: normalizeTrimmedString(coordinator) || 'VP Academic (Manual)',
+          created_by: vpId,
+          status: 'DRAFT'
+        }
+      });
+
+      if (Array.isArray(invigilator_ids) && invigilator_ids.length > 0) {
+        const cleanIds = [...new Set(invigilator_ids.map(Number).filter(n => Number.isInteger(n) && n > 0))];
+        if (cleanIds.length > 0) {
+          await tx.examInvigilator.createMany({
+            data: cleanIds.map((teacher_id) => ({ exam_id: created.exam_id, teacher_id })),
+            skipDuplicates: true
+          });
+        }
+      }
+
+      return created;
     });
 
-    return res.json(exam);
+    return res.status(201).json(exam);
   } catch (error) {
     console.error('Create exam schedule error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+/**
+ * Automatic Conflict-Free Exam Scheduler
+ * POST /api/vp-academic/exams/auto-schedule
+ */
+async function autoScheduleExams(req, res) {
+  try {
+    const {
+      title_prefix,
+      exam_type = 'MIDTERM',
+      start_date,
+      end_date,
+      first_slot_time = '09:00',
+      second_slot_time = '13:30',
+      slots_per_day = 2,
+      duration_minutes = 90,
+      total_marks = 100,
+      rooms = ['Hall A', 'Hall B', 'Room 101', 'Room 102', 'Room 201'],
+      class_ids,
+      assign_invigilators = true,
+      auto_approve = false
+    } = req.body;
+
+    const cleanType = normalizeTrimmedString(exam_type).toUpperCase();
+    const validTypes = ['MIDTERM', 'FINAL', 'UNIT_TEST', 'PRACTICAL', 'QUIZ', 'TEST'];
+    if (!validTypes.includes(cleanType)) {
+      return res.status(400).json({ error: `Exam type must be one of: ${validTypes.join(', ')}.` });
+    }
+
+    const startDate = parseValidDate(start_date);
+    const endDate = parseValidDate(end_date);
+    if (!startDate || !endDate || endDate < startDate) {
+      return res.status(400).json({ error: 'Valid start_date and end_date (end_date >= start_date) are required.' });
+    }
+
+    const duration = parsePositiveInt(duration_minutes);
+    const marks = Number(total_marks);
+    const slotsCount = Number(slots_per_day) === 1 ? 1 : 2;
+    const slot1Min = parseTimeToMinutes(first_slot_time);
+    const slot2Min = parseTimeToMinutes(second_slot_time);
+    if (!duration || duration < 15 || duration > 360) {
+      return res.status(400).json({ error: 'Duration must be between 15 and 360 minutes.' });
+    }
+    if (!Number.isFinite(marks) || marks <= 0 || marks > 500) {
+      return res.status(400).json({ error: 'Total marks must be between 1 and 500.' });
+    }
+    if (slot1Min === null || (slotsCount === 2 && slot2Min === null)) {
+      return res.status(400).json({ error: 'Slot times must be in HH:MM format.' });
+    }
+
+    const roomList = Array.isArray(rooms)
+      ? rooms.map(r => String(r).trim()).filter(Boolean)
+      : String(rooms || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (roomList.length === 0) {
+      return res.status(400).json({ error: 'At least one exam room is required.' });
+    }
+
+    const classFilterIds = Array.isArray(class_ids) && class_ids.length > 0
+      ? class_ids.map(Number).filter(n => Number.isInteger(n) && n > 0)
+      : null;
+
+    const [classSubjects, existingExams, teachers] = await Promise.all([
+      prisma.classSubject.findMany({
+        where: classFilterIds ? { class_id: { in: classFilterIds } } : undefined,
+        include: { school_class: true, subject: true },
+        orderBy: [{ class_id: 'asc' }, { subject_id: 'asc' }]
+      }),
+      prisma.exam.findMany({
+        where: { exam_date: { gte: startDate, lte: endDate } },
+        include: { class_subject: true, exam_invigilators: true }
+      }),
+      prisma.teacher.findMany({
+        where: { user: { is_active: true } },
+        include: { user: { select: { full_name: true } } }
+      })
+    ]);
+
+    if (classSubjects.length === 0) {
+      return res.status(400).json({ error: 'No class subjects found to schedule.' });
+    }
+
+    // Build weekday dates (UTC-safe) between startDate and endDate
+    const examDates = [];
+    for (let d = new Date(startDate); d <= endDate; d.setUTCDate(d.getUTCDate() + 1)) {
+      const day = d.getUTCDay();
+      if (day !== 0 && day !== 6) {
+        examDates.push(d.toISOString().split('T')[0]);
+      }
+    }
+    if (examDates.length === 0) {
+      return res.status(400).json({ error: 'No weekdays (Mon-Fri) exist inside the selected date range.' });
+    }
+
+    const slotTimes = slotsCount === 1 ? [slot1Min] : [slot1Min, slot2Min];
+
+    // Seed busy lookup from existing exams so auto-scheduler never collides
+    const busyList = existingExams.map((ex) => ({
+      dateStr: new Date(ex.exam_date).toISOString().split('T')[0],
+      startMin: getExamTimeMinutes(ex.exam_time),
+      duration: ex.duration_minutes,
+      classId: ex.class_subject.class_id,
+      room: ex.room ? ex.room.toLowerCase() : null,
+      teacherIds: ex.exam_invigilators.map((i) => i.teacher_id),
+    }));
+
+    const vpId = await getVPAcademicId(req);
+    const cleanPrefix = normalizeTrimmedString(title_prefix) || cleanType;
+    const toCreate = [];
+    const skipped = [];
+
+    for (const cs of classSubjects) {
+      let placed = false;
+
+      outer: for (const dateStr of examDates) {
+        for (const startMin of slotTimes) {
+          // Check class availability
+          const classBusy = busyList.some(
+            (b) => b.dateStr === dateStr && b.classId === cs.class_id && examTimesOverlap(startMin, duration, b.startMin, b.duration)
+          );
+          if (classBusy) continue;
+
+          // Find free room
+          const freeRoom = roomList.find((rm) =>
+            !busyList.some(
+              (b) => b.dateStr === dateStr && b.room === rm.toLowerCase() && examTimesOverlap(startMin, duration, b.startMin, b.duration)
+            )
+          );
+          if (!freeRoom) continue;
+
+          // Find free invigilator (prefer someone NOT teaching this class_subject)
+          let pickedTeacher = null;
+          if (assign_invigilators && teachers.length > 0) {
+            const candidates = teachers.filter((t) =>
+              !busyList.some(
+                (b) => b.dateStr === dateStr && b.teacherIds.includes(t.teacher_id) && examTimesOverlap(startMin, duration, b.startMin, b.duration)
+              )
+            );
+            pickedTeacher = candidates.find((t) => t.teacher_id !== cs.teacher_id) || candidates[0] || null;
+          }
+
+          const examTimeObj = new Date();
+          examTimeObj.setHours(Math.floor(startMin / 60), startMin % 60, 0, 0);
+
+          toCreate.push({
+            class_subject_id: cs.class_subject_id,
+            title: `${cleanPrefix} - ${cs.subject.subject_name} (${cs.school_class.class_name})`,
+            exam_type: cleanType,
+            exam_date: new Date(dateStr),
+            exam_time: examTimeObj,
+            duration_minutes: duration,
+            total_marks: marks,
+            room: freeRoom,
+            coordinator: 'Auto Exam Scheduler (VP Academic)',
+            created_by: vpId,
+            approved_by: auto_approve ? vpId : null,
+            approved_at: auto_approve ? new Date() : null,
+            status: auto_approve ? 'APPROVED' : 'DRAFT',
+            invigilator_teacher_id: pickedTeacher?.teacher_id || null,
+          });
+
+          busyList.push({
+            dateStr,
+            startMin,
+            duration,
+            classId: cs.class_id,
+            room: freeRoom.toLowerCase(),
+            teacherIds: pickedTeacher ? [pickedTeacher.teacher_id] : [],
+          });
+
+          placed = true;
+          break outer;
+        }
+      }
+
+      if (!placed) {
+        skipped.push(`${cs.school_class.class_name} - ${cs.subject.subject_name} (insufficient conflict-free slots/rooms)`);
+      }
+    }
+
+    if (toCreate.length === 0) {
+      return res.status(409).json({
+        error: 'Could not schedule any exams cleanly in this date range without conflicts. Try expanding dates or adding more rooms.',
+        skipped
+      });
+    }
+
+    const createdExams = await prisma.$transaction(async (tx) => {
+      const examPayloads = toCreate.map(({ invigilator_teacher_id, ...examData }) => examData);
+      const inserted = await tx.exam.createManyAndReturn({ data: examPayloads });
+
+      const invigilatorLinks = [];
+      for (let i = 0; i < inserted.length; i++) {
+        const teacherId = toCreate[i]?.invigilator_teacher_id;
+        if (teacherId) {
+          invigilatorLinks.push({ exam_id: inserted[i].exam_id, teacher_id: teacherId });
+        }
+      }
+      if (invigilatorLinks.length > 0) {
+        await tx.examInvigilator.createMany({ data: invigilatorLinks, skipDuplicates: true });
+      }
+      return inserted;
+    }, { timeout: 30000 });
+
+    return res.status(201).json({
+      message: `Scheduled ${createdExams.length} exam(s) cleanly.${skipped.length > 0 ? ` ${skipped.length} skipped due to slot capacity.` : ''}`,
+      scheduled_count: createdExams.length,
+      skipped_count: skipped.length,
+      skipped,
+      exams: createdExams
+    });
+  } catch (error) {
+    console.error('Auto schedule exams error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2442,13 +3218,107 @@ async function createExamSchedule(req, res) {
  * Delete Exam
  * DELETE /api/vp-academic/exams/:exam_id
  */
+/**
+ * Update Examination Schedule (with validation & conflict detection)
+ * PUT /api/vp-academic/exams/:id
+ */
+async function updateExamSchedule(req, res) {
+  try {
+    const examId = parsePositiveInt(req.params.id);
+    if (!examId) {
+      return res.status(400).json({ error: 'Valid exam id is required.' });
+    }
+
+    const existingExam = await prisma.exam.findUnique({
+      where: { exam_id: examId },
+      include: { class_subject: { include: { school_class: true } }, exam_invigilators: true }
+    });
+    if (!existingExam) {
+      return res.status(404).json({ error: 'Exam not found.' });
+    }
+
+    const { title, exam_date, exam_time, duration_minutes, total_marks, room, exam_type } = req.body;
+    const cleanTitle = title !== undefined ? normalizeTrimmedString(title) : existingExam.title;
+    const parsedDate = exam_date !== undefined ? parseValidDate(exam_date) : existingExam.exam_date;
+    const duration = duration_minutes !== undefined ? parsePositiveInt(duration_minutes) : existingExam.duration_minutes;
+    const marks = total_marks !== undefined ? Number(total_marks) : existingExam.total_marks;
+    const cleanRoom = room !== undefined ? (normalizeTrimmedString(room) || null) : existingExam.room;
+    const validTypes = ['MIDTERM', 'FINAL', 'UNIT_TEST', 'PRACTICAL', 'QUIZ', 'TEST'];
+    const cleanType = exam_type !== undefined ? normalizeTrimmedString(exam_type).toUpperCase() : existingExam.exam_type;
+
+    if (!cleanTitle || cleanTitle.length < 3 || cleanTitle.length > 200) {
+      return res.status(400).json({ error: 'Exam title must be between 3 and 200 characters.' });
+    }
+    if (!parsedDate) {
+      return res.status(400).json({ error: 'Valid exam_date is required.' });
+    }
+    if (!duration || duration < 15 || duration > 360) {
+      return res.status(400).json({ error: 'Duration must be between 15 and 360 minutes.' });
+    }
+    if (!Number.isFinite(marks) || marks <= 0 || marks > 500) {
+      return res.status(400).json({ error: 'Total marks must be between 1 and 500.' });
+    }
+    if (!validTypes.includes(cleanType)) {
+      return res.status(400).json({ error: `Exam type must be one of: ${validTypes.join(', ')}.` });
+    }
+
+    let examTimeDate = existingExam.exam_time;
+    let startMin = getExamTimeMinutes(existingExam.exam_time);
+    if (exam_time !== undefined && exam_time !== null && exam_time !== '') {
+      const parsedMin = parseTimeToMinutes(exam_time);
+      if (parsedMin === null) {
+        return res.status(400).json({ error: 'Exam time must be in HH:MM format.' });
+      }
+      startMin = parsedMin;
+      const d = new Date();
+      d.setHours(Math.floor(parsedMin / 60), parsedMin % 60, 0, 0);
+      examTimeDate = d;
+    }
+
+    const conflictMsg = await checkExamConflicts({
+      classId: existingExam.class_subject?.class_id,
+      className: existingExam.class_subject?.school_class?.class_name,
+      parsedDate,
+      startMin,
+      duration,
+      cleanRoom,
+      invigilatorIds: existingExam.exam_invigilators.map((i) => i.teacher_id),
+      excludeExamId: examId
+    });
+    if (conflictMsg) {
+      return res.status(409).json({ error: conflictMsg });
+    }
+
+    const updated = await prisma.exam.update({
+      where: { exam_id: examId },
+      data: {
+        title: cleanTitle,
+        exam_type: cleanType,
+        exam_date: parsedDate,
+        exam_time: examTimeDate,
+        duration_minutes: duration,
+        total_marks: marks,
+        room: cleanRoom
+      }
+    });
+
+    return res.json(updated);
+  } catch (error) {
+    console.error('Update exam schedule error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
 async function deleteExam(req, res) {
   try {
-    const { exam_id } = req.params;
+    const examId = parsePositiveInt(req.params.exam_id);
+    if (!examId) {
+      return res.status(400).json({ error: 'Valid exam_id is required' });
+    }
 
     // Check if exam exists
     const exam = await prisma.exam.findUnique({
-      where: { exam_id: parseInt(exam_id) }
+      where: { exam_id: examId }
     });
 
     if (!exam) {
@@ -2457,7 +3327,7 @@ async function deleteExam(req, res) {
 
     // Delete exam (cascade will handle related records)
     await prisma.exam.delete({
-      where: { exam_id: parseInt(exam_id) }
+      where: { exam_id: examId }
     });
 
     return res.json({ message: 'Exam deleted successfully' });
@@ -2473,16 +3343,43 @@ async function deleteExam(req, res) {
  */
 async function assignInvigilators(req, res) {
   try {
-    const { exam_id } = req.params;
-    const { teacher_ids } = req.body;
+    const examId = parsePositiveInt(req.params.exam_id);
+    if (!examId) {
+      return res.status(400).json({ error: 'Valid exam_id is required' });
+    }
 
-    const invigilators = teacher_ids.map(teacher_id => ({
-      exam_id: parseInt(exam_id),
-      teacher_id
-    }));
+    const exam = await prisma.exam.findUnique({ where: { exam_id: examId } });
+    if (!exam) {
+      return res.status(404).json({ error: 'Exam not found' });
+    }
+
+    const { teacher_ids } = req.body;
+    if (!Array.isArray(teacher_ids) || teacher_ids.length === 0) {
+      return res.status(400).json({ error: 'Select at least one teacher to assign as invigilator' });
+    }
+
+    const cleanIds = [...new Set(teacher_ids.map(parsePositiveInt).filter(Boolean))];
+    if (cleanIds.length === 0) {
+      return res.status(400).json({ error: 'Valid teacher_ids are required' });
+    }
+
+    const conflictMsg = await checkExamConflicts({
+      classId: null,
+      className: null,
+      parsedDate: exam.exam_date,
+      startMin: getExamTimeMinutes(exam.exam_time),
+      duration: exam.duration_minutes,
+      cleanRoom: null,
+      invigilatorIds: cleanIds,
+      excludeExamId: examId
+    });
+    if (conflictMsg) {
+      return res.status(409).json({ error: conflictMsg });
+    }
 
     await prisma.examInvigilator.createMany({
-      data: invigilators
+      data: cleanIds.map((teacher_id) => ({ exam_id: examId, teacher_id })),
+      skipDuplicates: true
     });
 
     return res.json({ message: 'Invigilators assigned successfully' });
@@ -2498,10 +3395,18 @@ async function assignInvigilators(req, res) {
  */
 async function approveExamPaper(req, res) {
   try {
-    const { id } = req.params;
+    const examId = parsePositiveInt(req.params.id);
+    if (!examId) {
+      return res.status(400).json({ error: 'Valid exam id is required' });
+    }
+
+    const existing = await prisma.exam.findUnique({ where: { exam_id: examId } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Exam not found' });
+    }
 
     const exam = await prisma.exam.update({
-      where: { exam_id: parseInt(id) },
+      where: { exam_id: examId },
       data: {
         approved_by: await getVPAcademicId(req),
         approved_at: new Date(),
@@ -3209,26 +4114,75 @@ async function getAtRiskStudents(req, res) {
  * Generate Academic Report
  * POST /api/vp-academic/academic/reports
  */
+/**
+ * Generate Academic Report (with real aggregated DB stats)
+ * POST /api/vp-academic/academic/reports
+ */
 async function generateAcademicReport(req, res) {
   try {
-    const { report_type, grade_level, subject_id, start_date, end_date } = req.body;
+    const cleanType = normalizeTrimmedString(req.body?.report_type || 'COMPREHENSIVE').toUpperCase();
+    const { grade_level, subject_id, start_date, end_date } = req.body;
+
+    const classWhere = grade_level ? { class_name: { contains: String(grade_level) } } : undefined;
+    const [studentsCount, teachersCount, marks, attendance, examsCount] = await Promise.all([
+      prisma.student.count({ where: classWhere ? { current_class: classWhere } : undefined }),
+      prisma.teacher.count(),
+      prisma.studentMark.findMany({
+        where: {
+          ...(grade_level ? { student: { current_class: classWhere } } : {}),
+          ...(parsePositiveInt(subject_id) ? { class_subject: { subject_id: parsePositiveInt(subject_id) } } : {})
+        },
+        include: {
+          student: { include: { user: { select: { full_name: true } }, current_class: true } },
+          class_subject: { include: { subject: true } }
+        }
+      }),
+      prisma.attendanceRecord.findMany({
+        where: {
+          ...(grade_level ? { student: { current_class: classWhere } } : {}),
+          ...(start_date && parseValidDate(start_date) ? { date: { gte: parseValidDate(start_date) } } : {}),
+        }
+      }),
+      prisma.exam.count()
+    ]);
+
+    const avgScore = marks.length > 0
+      ? Number((marks.reduce((s, m) => s + Number(m.score), 0) / marks.length).toFixed(2))
+      : 0;
+    const passRate = marks.length > 0
+      ? Number(((marks.filter(m => Number(m.score) >= 50).length / marks.length) * 100).toFixed(1))
+      : 0;
+    const presentCount = attendance.filter(a => a.status === 'PRESENT').length;
+    const attendanceRate = attendance.length > 0
+      ? Number(((presentCount / attendance.length) * 100).toFixed(1))
+      : 0;
 
     const report = await prisma.report.create({
       data: {
         generated_by: await getVPAcademicId(req),
-        title: `${report_type} Report`,
+        title: `${cleanType.replace(/_/g, ' ')} Academic Report`,
         data: {
-          report_type,
-          grade_level,
-          subject_id,
-          start_date,
-          end_date,
+          report_type: cleanType,
+          grade_level: grade_level || 'ALL',
+          subject_id: parsePositiveInt(subject_id),
+          start_date: start_date || null,
+          end_date: end_date || null,
+          metrics: {
+            total_students: studentsCount,
+            total_teachers: teachersCount,
+            total_assessments: marks.length,
+            average_score: avgScore,
+            pass_rate: passRate,
+            attendance_rate: attendanceRate,
+            attendance_records: attendance.length,
+            total_exams: examsCount
+          },
           generated_at: new Date().toISOString()
         }
       }
     });
 
-    return res.json(report);
+    return res.status(201).json(report);
   } catch (error) {
     console.error('Generate academic report error:', error);
     return res.status(500).json({ error: 'Internal server error' });
@@ -3236,24 +4190,282 @@ async function generateAcademicReport(req, res) {
 }
 
 /**
- * Generate Transcripts
+ * Generate Student Transcript (populated from real marks & attendance)
  * POST /api/vp-academic/academic/transcripts
  */
 async function generateTranscript(req, res) {
   try {
-    const { student_id } = req.body;
+    const studentId = parsePositiveInt(req.body?.student_id);
+    if (!studentId) {
+      return res.status(400).json({ error: 'Valid student_id is required.' });
+    }
+
+    const student = await prisma.student.findUnique({
+      where: { student_id: studentId },
+      include: {
+        user: { select: { full_name: true, email: true } },
+        current_class: true
+      }
+    });
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found.' });
+    }
+
+    const [marks, examResults, attendance] = await Promise.all([
+      prisma.studentMark.findMany({
+        where: { student_id: studentId },
+        include: { class_subject: { include: { subject: true } } }
+      }),
+      prisma.examResult.findMany({
+        where: { student_id: studentId },
+        include: { exam: { include: { class_subject: { include: { subject: true } } } } }
+      }),
+      prisma.attendanceRecord.findMany({ where: { student_id: studentId } })
+    ]);
+
+    const subjectScores = {};
+    marks.forEach(m => {
+      const sub = m.class_subject?.subject?.subject_name || 'General';
+      if (!subjectScores[sub]) subjectScores[sub] = [];
+      subjectScores[sub].push(Number(m.score));
+    });
+    examResults.forEach(r => {
+      const sub = r.exam?.class_subject?.subject?.subject_name || 'General';
+      if (!subjectScores[sub]) subjectScores[sub] = [];
+      subjectScores[sub].push(Number(r.score));
+    });
+
+    const subjects = Object.entries(subjectScores).map(([subject_name, scores]) => {
+      const avg = scores.reduce((a, b) => a + b, 0) / scores.length;
+      const letter = avg >= 90 ? 'A' : avg >= 80 ? 'B' : avg >= 70 ? 'C' : avg >= 50 ? 'D' : 'F';
+      return { subject_name, average_score: Number(avg.toFixed(2)), letter_grade: letter, assessments: scores.length };
+    });
+
+    const overallAverage = subjects.length > 0
+      ? Number((subjects.reduce((s, x) => s + x.average_score, 0) / subjects.length).toFixed(2))
+      : 0;
+    const presentCount = attendance.filter(a => a.status === 'PRESENT').length;
+    const attendanceRate = attendance.length > 0 ? Number(((presentCount / attendance.length) * 100).toFixed(1)) : 0;
 
     const transcript = await prisma.transcript.create({
       data: {
-        student_id: parseInt(student_id),
+        student_id: studentId,
         generated_by: await getVPAcademicId(req),
-        data: {}
+        data: {
+          student_name: student.user?.full_name || 'Student',
+          student_number: student.student_number,
+          class_name: student.current_class?.class_name || 'Unassigned',
+          overall_average: overallAverage,
+          attendance_rate: attendanceRate,
+          subjects,
+          generated_at: new Date().toISOString()
+        }
       }
     });
 
-    return res.json(transcript);
+    return res.status(201).json(transcript);
   } catch (error) {
     console.error('Generate transcript error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+/**
+ * Get Specific Students' Attendance and Grade Details
+ * GET /api/vp-academic/academic/attendance/students
+ */
+async function getStudentAttendanceAndGrades(req, res) {
+  try {
+    const { class_id, grade_level, search, start_date, end_date } = req.query;
+    const parsedClassId = parsePositiveInt(class_id);
+
+    const studentWhere = {
+      ...(parsedClassId ? { current_class_id: parsedClassId } : {}),
+      ...(grade_level ? { current_class: { class_name: { contains: String(grade_level) } } } : {}),
+    };
+
+    const students = await prisma.student.findMany({
+      where: studentWhere,
+      include: {
+        user: { select: { user_id: true, full_name: true, email: true, is_active: true } },
+        current_class: true
+      },
+      orderBy: { student_number: 'asc' }
+    });
+
+    const studentIds = students.map(s => s.student_id);
+    if (studentIds.length === 0) return res.json([]);
+
+    const dateFilter = {};
+    if (start_date && parseValidDate(start_date)) dateFilter.gte = parseValidDate(start_date);
+    if (end_date && parseValidDate(end_date)) dateFilter.lte = parseValidDate(end_date);
+
+    const [attendanceRows, marksRows, examRows, gradeRows] = await Promise.all([
+      prisma.attendanceRecord.findMany({
+        where: {
+          student_id: { in: studentIds },
+          ...(Object.keys(dateFilter).length > 0 ? { date: dateFilter } : {})
+        },
+        orderBy: { date: 'desc' }
+      }),
+      prisma.studentMark.findMany({
+        where: { student_id: { in: studentIds } },
+        include: { class_subject: { include: { subject: true } } }
+      }),
+      prisma.examResult.findMany({
+        where: { student_id: { in: studentIds } },
+        include: { exam: { include: { class_subject: { include: { subject: true } } } } }
+      }),
+      prisma.grade.findMany({
+        where: { submission: { student_id: { in: studentIds } } },
+        include: { submission: { include: { assignment: { include: { class_subject: { include: { subject: true } } } } } } }
+      })
+    ]);
+
+    const attByStudent = new Map();
+    attendanceRows.forEach(a => {
+      if (!attByStudent.has(a.student_id)) attByStudent.set(a.student_id, []);
+      attByStudent.get(a.student_id).push(a);
+    });
+
+    const scoresByStudent = new Map();
+    const pushScore = (studentId, subject, type, score, letter) => {
+      if (!scoresByStudent.has(studentId)) scoresByStudent.set(studentId, []);
+      scoresByStudent.get(studentId).push({ subject, type, score: Number(score), letter });
+    };
+    marksRows.forEach(m => pushScore(m.student_id, m.class_subject?.subject?.subject_name || 'Subject', m.type, m.score, m.letter_grade));
+    examRows.forEach(e => pushScore(e.student_id, e.exam?.class_subject?.subject?.subject_name || 'Exam', e.exam?.exam_type || 'EXAM', e.score, e.letter_grade));
+    gradeRows.forEach(g => pushScore(g.submission.student_id, g.submission?.assignment?.class_subject?.subject?.subject_name || 'Assignment', 'ASSIGNMENT', g.score, g.letter_grade));
+
+    let result = students.map(s => {
+      const att = attByStudent.get(s.student_id) || [];
+      const present = att.filter(a => a.status === 'PRESENT').length;
+      const absent = att.filter(a => a.status === 'ABSENT').length;
+      const late = att.filter(a => a.status === 'LATE').length;
+      const total = att.length;
+      const attendance_rate = total > 0 ? Number(((present / total) * 100).toFixed(1)) : 0;
+
+      const scores = scoresByStudent.get(s.student_id) || [];
+      const average_grade = scores.length > 0
+        ? Number((scores.reduce((sum, x) => sum + x.score, 0) / scores.length).toFixed(1))
+        : 0;
+      const letter_grade = scores.length === 0
+        ? 'N/A'
+        : average_grade >= 90 ? 'A' : average_grade >= 80 ? 'B' : average_grade >= 70 ? 'C' : average_grade >= 50 ? 'D' : 'F';
+
+      return {
+        student_id: s.student_id,
+        student_number: s.student_number,
+        student_name: s.user?.full_name || 'Unknown',
+        email: s.user?.email || '',
+        class_id: s.current_class_id,
+        class_name: s.current_class?.class_name || 'Unassigned',
+        attendance: {
+          total,
+          present,
+          absent,
+          late,
+          attendance_rate,
+          latest_status: att[0]?.status || null,
+          latest_date: att[0]?.date || null,
+          recent_records: att.slice(0, 10)
+        },
+        grades: {
+          assessments_count: scores.length,
+          average_grade,
+          letter_grade,
+          items: scores.slice(0, 12)
+        }
+      };
+    });
+
+    if (search && normalizeTrimmedString(search)) {
+      const q = normalizeTrimmedString(search).toLowerCase();
+      result = result.filter(
+        r =>
+          r.student_name.toLowerCase().includes(q) ||
+          r.student_number.toLowerCase().includes(q) ||
+          r.class_name.toLowerCase().includes(q)
+      );
+    }
+
+    return res.json(result);
+  } catch (error) {
+    console.error('Get student attendance & grades error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+/**
+ * Consistent Student Grades list for Reports
+ * GET /api/vp-academic/academic/student-grades
+ */
+async function getSchoolWideStudentGrades(req, res) {
+  try {
+    const [marks, examResults, grades] = await Promise.all([
+      prisma.studentMark.findMany({
+        include: {
+          student: { include: { user: { select: { full_name: true } }, current_class: true } },
+          class_subject: { include: { subject: true } }
+        },
+        orderBy: { graded_at: 'desc' },
+        take: 150
+      }),
+      prisma.examResult.findMany({
+        include: {
+          student: { include: { user: { select: { full_name: true } }, current_class: true } },
+          exam: { include: { class_subject: { include: { subject: true } } } }
+        },
+        orderBy: { graded_at: 'desc' },
+        take: 150
+      }),
+      prisma.grade.findMany({
+        include: {
+          submission: {
+            include: {
+              student: { include: { user: { select: { full_name: true } }, current_class: true } },
+              assignment: { include: { class_subject: { include: { subject: true } } } }
+            }
+          }
+        },
+        orderBy: { graded_at: 'desc' },
+        take: 150
+      })
+    ]);
+
+    const rows = [
+      ...marks.map(m => ({
+        student_id: m.student_id,
+        student_name: m.student?.user?.full_name || 'Unknown',
+        class_name: m.student?.current_class?.class_name || 'Unassigned',
+        subject_name: m.class_subject?.subject?.subject_name || 'Unknown',
+        assessment_type: m.type,
+        score: Number(m.score),
+        letter_grade: m.letter_grade || (Number(m.score) >= 90 ? 'A' : Number(m.score) >= 80 ? 'B' : Number(m.score) >= 70 ? 'C' : Number(m.score) >= 50 ? 'D' : 'F')
+      })),
+      ...examResults.map(e => ({
+        student_id: e.student_id,
+        student_name: e.student?.user?.full_name || 'Unknown',
+        class_name: e.student?.current_class?.class_name || 'Unassigned',
+        subject_name: e.exam?.class_subject?.subject?.subject_name || e.exam?.title || 'Exam',
+        assessment_type: e.exam?.exam_type || 'EXAM',
+        score: Number(e.score),
+        letter_grade: e.letter_grade || (Number(e.score) >= 90 ? 'A' : Number(e.score) >= 80 ? 'B' : Number(e.score) >= 70 ? 'C' : Number(e.score) >= 50 ? 'D' : 'F')
+      })),
+      ...grades.map(g => ({
+        student_id: g.submission?.student_id || 0,
+        student_name: g.submission?.student?.user?.full_name || 'Unknown',
+        class_name: g.submission?.student?.current_class?.class_name || 'Unassigned',
+        subject_name: g.submission?.assignment?.class_subject?.subject?.subject_name || 'Assignment',
+        assessment_type: 'ASSIGNMENT',
+        score: Number(g.score),
+        letter_grade: g.letter_grade || (Number(g.score) >= 90 ? 'A' : Number(g.score) >= 80 ? 'B' : Number(g.score) >= 70 ? 'C' : Number(g.score) >= 50 ? 'D' : 'F')
+      }))
+    ];
+
+    return res.json(rows);
+  } catch (error) {
+    console.error('Get school-wide student grades error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3672,14 +4884,24 @@ async function getAnnouncements(req, res) {
 async function manageAcademicCalendar(req, res) {
   try {
     const { year_name, start_date, end_date, is_current, terms } = req.body;
+    const cleanYearName = normalizeTrimmedString(year_name);
+    const parsedStart = parseValidDate(start_date);
+    const parsedEnd = parseValidDate(end_date);
+
+    if (!cleanYearName || cleanYearName.length < 4) {
+      return res.status(400).json({ error: 'Academic year name is required (at least 4 characters).' });
+    }
+    if (!parsedStart || !parsedEnd || parsedEnd <= parsedStart) {
+      return res.status(400).json({ error: 'End date must be after start date.' });
+    }
 
     const academicYear = await prisma.academicYear.create({
       data: {
-        year_name,
-        start_date: new Date(start_date),
-        end_date: new Date(end_date),
-        is_current,
-        terms
+        year_name: cleanYearName,
+        start_date: parsedStart,
+        end_date: parsedEnd,
+        is_current: Boolean(is_current),
+        terms: Array.isArray(terms) ? terms : []
       }
     });
 
@@ -3697,10 +4919,17 @@ async function manageAcademicCalendar(req, res) {
 async function manageGradingScale(req, res) {
   try {
     const { grade_level, scale } = req.body;
+    const cleanGrade = normalizeTrimmedString(String(grade_level || ''));
+    if (!cleanGrade) {
+      return res.status(400).json({ error: 'Grade level is required.' });
+    }
+    if (!scale || (typeof scale !== 'object')) {
+      return res.status(400).json({ error: 'Valid grading scale mapping is required.' });
+    }
 
     const gradingScale = await prisma.gradingScale.create({
       data: {
-        grade_level,
+        grade_level: cleanGrade,
         scale
       }
     });
@@ -3713,23 +4942,108 @@ async function manageGradingScale(req, res) {
 }
 
 /**
+ * Get Personal Profile (VP Academic)
+ * GET /api/vp-academic/settings/profile
+ */
+async function getProfile(req, res) {
+  try {
+    const vpUserId = await getVPAcademicId(req);
+    const [user, vpRecord] = await Promise.all([
+      prisma.user.findUnique({
+        where: { user_id: vpUserId },
+        select: {
+          user_id: true,
+          full_name: true,
+          email: true,
+          phone_number: true,
+          role: true,
+          is_active: true,
+          created_at: true,
+          last_login: true
+        }
+      }),
+      prisma.vPAcademic.findUnique({
+        where: { user_id: vpUserId }
+      })
+    ]);
+
+    if (!user) {
+      return res.status(404).json({ error: 'Profile not found' });
+    }
+
+    return res.json({
+      ...user,
+      employee_id: vpRecord?.employee_id || null,
+      appointment_date: vpRecord?.appointment_date || null
+    });
+  } catch (error) {
+    console.error('Get VP Academic profile error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+/**
  * Update Personal Profile
  * PUT /api/vp-academic/settings/profile
  */
 async function updateProfile(req, res) {
   try {
-    const { full_name, email, phone_number } = req.body;
+    const vpUserId = await getVPAcademicId(req);
+    const { full_name, email, phone_number, current_password, new_password } = req.body;
+
+    const existing = await prisma.user.findUnique({ where: { user_id: vpUserId } });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const errors = validateStaffBase({ full_name, email, phone_number, isCreate: false });
+    if (errors.length > 0) {
+      return res.status(400).json({ error: errors[0], errors });
+    }
+
+    const cleanEmail = email !== undefined ? normalizeTrimmedString(email).toLowerCase() : undefined;
+    if (cleanEmail && cleanEmail !== existing.email) {
+      const taken = await prisma.user.findUnique({ where: { email: cleanEmail } });
+      if (taken) {
+        return res.status(409).json({ error: 'Email address is already in use.' });
+      }
+    }
+
+    const updateData = {};
+    if (full_name !== undefined) updateData.full_name = normalizeTrimmedString(full_name);
+    if (cleanEmail !== undefined) updateData.email = cleanEmail;
+    if (phone_number !== undefined) updateData.phone_number = normalizeTrimmedString(phone_number) || null;
+
+    if (new_password) {
+      if (!current_password) {
+        return res.status(400).json({ error: 'Current password is required to set a new password.' });
+      }
+      const matches = await bcrypt.compare(String(current_password), existing.password_hash);
+      if (!matches) {
+        return res.status(400).json({ error: 'Current password is incorrect.' });
+      }
+      const pwCheck = validatePassword(String(new_password));
+      if (!pwCheck.isValid) {
+        return res.status(400).json({ error: pwCheck.errors[0], errors: pwCheck.errors });
+      }
+      updateData.password_hash = await bcrypt.hash(String(new_password), 10);
+      updateData.must_change_password = false;
+    }
 
     const user = await prisma.user.update({
-      where: { user_id: await getVPAcademicId(req) },
-      data: {
-        full_name,
-        email,
-        phone_number
+      where: { user_id: vpUserId },
+      data: updateData,
+      select: {
+        user_id: true,
+        full_name: true,
+        email: true,
+        phone_number: true,
+        role: true,
+        is_active: true
       }
     });
 
-    return res.json(user);
+    return res.json({ message: 'Profile updated successfully', user });
   } catch (error) {
     console.error('Update profile error:', error);
     return res.status(500).json({ error: 'Internal server error' });
@@ -3835,6 +5149,8 @@ module.exports = {
   // Exams
   getAllExams,
   createExamSchedule,
+  autoScheduleExams,
+  updateExamSchedule,
   deleteExam,
   assignInvigilators,
   approveExamPaper,
@@ -3847,8 +5163,10 @@ module.exports = {
   // Academic Monitoring
   getReportsOverview,
   getSchoolWideGrades,
+  getSchoolWideStudentGrades,
   getGradeDistribution,
   getAttendanceSummary,
+  getStudentAttendanceAndGrades,
   getAtRiskStudents,
   generateAcademicReport,
   generateTranscript,
@@ -3878,6 +5196,7 @@ module.exports = {
   // Settings
   manageAcademicCalendar,
   manageGradingScale,
+  getProfile,
   updateProfile,
   
   // Audit

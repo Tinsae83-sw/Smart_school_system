@@ -126,6 +126,30 @@ export const adminApi = {
 };
 
 /**
+ * Principal API helper (explicitly uses PRINCIPAL role token)
+ */
+export const principalApi = {
+  request: (method: string, endpoint: string, data?: unknown) => {
+    const token = getToken('PRINCIPAL');
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    return fetch(`${PRINCIPAL_API_BASE}${endpoint}`, {
+      method: method.toUpperCase(),
+      headers,
+      body: data === undefined ? undefined : JSON.stringify(data),
+    });
+  },
+  get: (endpoint: string) => principalApi.request('GET', endpoint),
+  post: (endpoint: string, data?: unknown) => principalApi.request('POST', endpoint, data),
+  put: (endpoint: string, data?: unknown) => principalApi.request('PUT', endpoint, data),
+  delete: (endpoint: string, data?: unknown) => principalApi.request('DELETE', endpoint, data),
+};
+
+/**
  * Admissions API helper (multipart-aware)
  */
 export const admissionsApi = {

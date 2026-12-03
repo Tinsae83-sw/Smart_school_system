@@ -19,6 +19,16 @@ The Expo app includes the public school landing page and native portals for teac
 
 Sign in from the landing page by choosing the Teacher, Parent, or Student portal. If an account requires email verification, enter the one-time code when prompted.
 
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+```
+
+`npm test` runs the TypeScript test files directly, which needs Node.js 22.18 or newer.
+
 ## Portals
 
 - **Teacher** — Dashboard, Classes, Lesson Plans, Attendance, Assignments, Grades, Course Materials, Student Conduct, Online Classes, Performance, Reports, Messages, Notifications, Activity Log, Exams, Settings, and Profile.

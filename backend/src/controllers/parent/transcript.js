@@ -1,109 +1,92 @@
-const { prisma, logError, getParentId } = require('./shared');
+const { prisma, logError, getParentId, getSchoolInfo } = require('./shared');
+const { getGradedWork, summarizeWork } = require('../../services/studentPerformance');
+const { calculateLetterGrade } = require('../../utils/scores');
 
 // ============================================
 // 5. VIEW CHILD'S TRANSCRIPT (READ-ONLY)
 // ============================================
 
-exports.getOfficialTranscript = async (req, res) => {
-  try {
-    const { childId } = req.params;
-    const { term } = req.query;
-    const parentId = await getParentId(req);
-
-    // Verify access
-    const studentParent = await prisma.studentParent.findFirst({
-      where: {
-        parent_id: parentId,
-        student_id: parseInt(childId)
-      },
-      include: {
-        student: {
-          include: {
-            user: true,
-            current_class: true
-          }
+async function findLinkedStudent(req) {
+  const link = await prisma.studentParent.findFirst({
+    where: {
+      parent_id: await getParentId(req),
+      student_id: parseInt(req.params.childId)
+    },
+    include: {
+      student: {
+        include: {
+          user: true,
+          current_class: true
         }
       }
-    });
+    }
+  });
+  return link?.student || null;
+}
 
-    if (!studentParent) {
+/** Subject averages and GPA from the child's graded work so far. */
+async function buildTranscript(student) {
+  const { subjects, average } = summarizeWork(await getGradedWork(student.student_id));
+  return {
+    student: {
+      student_id: student.student_id,
+      full_name: student.user.full_name,
+      student_number: student.student_number,
+      class_name: student.current_class?.class_name || 'Not assigned'
+    },
+    average_grade: average === null ? null : Math.round(average),
+    gpa: average === null ? null : Number((average / 25).toFixed(2)), // Convert to 4.0 scale
+    subjects: subjects.map(subject => ({
+      subject: subject.subject,
+      grade: Math.round(subject.average),
+      letter_grade: calculateLetterGrade(subject.average),
+      assessments: subject.assessments
+    }))
+  };
+}
+
+/** Transcripts the registrar issued and did not revoke, newest first. */
+async function getIssuedTranscripts(studentId) {
+  const transcripts = await prisma.transcript.findMany({
+    where: {
+      student_id: studentId,
+      revoked_at: null,
+      serial_number: { not: null },
+      pdf_url: { not: null }
+    },
+    orderBy: { generated_at: 'desc' },
+    select: { transcript_id: true, serial_number: true, issued_at: true, generated_at: true }
+  });
+  return transcripts.map(transcript => ({
+    transcript_id: transcript.transcript_id,
+    serial_number: transcript.serial_number,
+    issued_at: transcript.issued_at || transcript.generated_at,
+    download_url: `/api/admissions/transcripts/${transcript.transcript_id}/download`
+  }));
+}
+
+exports.getOfficialTranscript = async (req, res) => {
+  try {
+    const student = await findLinkedStudent(req);
+    if (!student) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    // Get grades for transcript
-    const grades = await prisma.grade.findMany({
-      where: {
-        submission: {
-          student_id: parseInt(childId)
-        }
-      },
-      include: {
-        submission: {
-          include: {
-            assignment: {
-              include: {
-                class_subject: {
-                  include: {
-                    subject: true
-                  }
-                }
-              }
-            }
-          }
-        }
+    const [transcript, issued, { current_term }] = await Promise.all([
+      buildTranscript(student),
+      getIssuedTranscripts(student.student_id),
+      getSchoolInfo()
+    ]);
+
+    res.json({
+      transcript: {
+        ...transcript,
+        term: req.query.term || current_term,
+        cumulative_gpa: transcript.gpa,
+        official_transcripts: issued,
+        pdf_url: issued[0]?.download_url || null
       }
     });
-
-    // Group by subject
-    const subjectGrades = {};
-    grades.forEach(grade => {
-      const subject = grade.submission.assignment.class_subject.subject;
-      
-      if (!subjectGrades[subject.subject_name]) {
-        subjectGrades[subject.subject_name] = {
-          subject: subject.subject_name,
-          grade: 0,
-          letter_grade: null,
-          credits: 4
-        };
-      }
-      
-      subjectGrades[subject.subject_name].grade += parseFloat(grade.score);
-      if (grade.letter_grade) {
-        subjectGrades[subject.subject_name].letter_grade = grade.letter_grade;
-      }
-    });
-
-    // Calculate averages
-    const subjects = Object.values(subjectGrades).map(sg => ({
-      subject: sg.subject,
-      grade: Math.round(sg.grade),
-      letter_grade: sg.letter_grade || (sg.grade >= 90 ? 'A' : sg.grade >= 85 ? 'A-' : sg.grade >= 80 ? 'B+' : sg.grade >= 75 ? 'B' : sg.grade >= 70 ? 'B-' : 'C'),
-      credits: sg.credits
-    }));
-
-    const totalCredits = subjects.length * 4;
-    const averageGrade = subjects.length > 0 
-      ? subjects.reduce((sum, s) => sum + s.grade, 0) / subjects.length 
-      : 0;
-    const gpa = (averageGrade / 25).toFixed(2); // Convert to 4.0 scale
-
-    const transcript = {
-      student: {
-        student_id: studentParent.student.student_id,
-        full_name: studentParent.student.user.full_name,
-        student_number: studentParent.student.student_number,
-        class_name: studentParent.student.current_class?.class_name || 'Not assigned'
-      },
-      term: term || '2025/2026 - Semester 1',
-      gpa: parseFloat(gpa),
-      subjects,
-      total_credits: totalCredits,
-      cumulative_gpa: parseFloat(gpa),
-      pdf_url: `/api/parent/children/${childId}/transcript/download`
-    };
-
-    res.json({ transcript });
   } catch (error) {
     logError('Error in getOfficialTranscript:', error);
     res.status(500).json({ error: 'Failed to fetch transcript' });
@@ -112,82 +95,45 @@ exports.getOfficialTranscript = async (req, res) => {
 
 exports.getCumulativeTranscript = async (req, res) => {
   try {
-    const { childId } = req.params;
-    const parentId = await getParentId(req);
-
-    // Verify access
-    const studentParent = await prisma.studentParent.findFirst({
-      where: {
-        parent_id: parentId,
-        student_id: parseInt(childId)
-      },
-      include: { student: { include: { user: true } } }
-    });
-
-    if (!studentParent) {
+    const student = await findLinkedStudent(req);
+    if (!student) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    // Mock cumulative transcript
-    const transcript = {
-      student: {
-        student_id: studentParent.student.student_id,
-        full_name: studentParent.student.user.full_name,
-        student_number: studentParent.student.student_number
-      },
-      academic_history: [
-        {
-          grade_level: 'Grade 9',
-          academic_year: '2023/2024',
-          gpa: 3.0,
-          subjects: [
-            { subject: 'Mathematics', grade: 80, letter_grade: 'B+', credits: 4 },
-            { subject: 'English', grade: 85, letter_grade: 'A-', credits: 4 }
-          ]
-        },
-        {
-          grade_level: 'Grade 10',
-          academic_year: '2024/2025',
-          gpa: 3.1,
-          subjects: [
-            { subject: 'Mathematics', grade: 82, letter_grade: 'B+', credits: 4 },
-            { subject: 'English', grade: 88, letter_grade: 'A-', credits: 4 }
-          ]
-        }
-      ],
-      cumulative_gpa: 3.05,
-      total_credits: 96
-    };
-
-    res.json({ transcript });
+    // Grades are not archived per school year, so the history holds one entry
+    // with everything graded so far.
+    const { student: studentInfo, gpa, subjects } = await buildTranscript(student);
+    res.json({
+      transcript: {
+        student: studentInfo,
+        academic_history: subjects.length > 0
+          ? [{ grade_level: studentInfo.class_name, gpa, subjects }]
+          : [],
+        cumulative_gpa: gpa
+      }
+    });
   } catch (error) {
     logError('Error in getCumulativeTranscript:', error);
     res.status(500).json({ error: 'Failed to fetch cumulative transcript' });
   }
 };
 
+/** Runs `respond` with the newest issued transcript of the child, or answers 403/404. */
+async function withLatestTranscript(req, res, respond) {
+  const student = await findLinkedStudent(req);
+  if (!student) {
+    return res.status(403).json({ error: 'Access denied' });
+  }
+  const [latest] = await getIssuedTranscripts(student.student_id);
+  if (!latest) {
+    return res.status(404).json({ error: 'The registrar has not issued a transcript for this student yet.' });
+  }
+  return respond(latest);
+}
+
 exports.downloadTranscript = async (req, res) => {
   try {
-    const { childId } = req.params;
-    const { type = 'current' } = req.query;
-    const parentId = await getParentId(req);
-
-    // Verify access
-    const studentParent = await prisma.studentParent.findFirst({
-      where: {
-        parent_id: parentId,
-        student_id: parseInt(childId)
-      }
-    });
-
-    if (!studentParent) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    // Mock file download
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename=transcript-${type}-child${childId}.pdf`);
-    res.send('Mock transcript PDF file');
+    await withLatestTranscript(req, res, latest => res.redirect(latest.download_url));
   } catch (error) {
     logError('Error in downloadTranscript:', error);
     res.status(500).json({ error: 'Failed to download transcript' });
@@ -196,26 +142,7 @@ exports.downloadTranscript = async (req, res) => {
 
 exports.printTranscript = async (req, res) => {
   try {
-    const { childId } = req.params;
-    const parentId = await getParentId(req);
-
-    // Verify access
-    const studentParent = await prisma.studentParent.findFirst({
-      where: {
-        parent_id: parentId,
-        student_id: parseInt(childId)
-      }
-    });
-
-    if (!studentParent) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    // Mock print URL
-    res.json({
-      print_url: `/transcripts/print/student-${childId}-${Date.now()}.pdf`,
-      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
-    });
+    await withLatestTranscript(req, res, latest => res.json({ print_url: latest.download_url }));
   } catch (error) {
     logError('Error in printTranscript:', error);
     res.status(500).json({ error: 'Failed to generate print transcript' });
@@ -224,32 +151,16 @@ exports.printTranscript = async (req, res) => {
 
 exports.verifyTranscript = async (req, res) => {
   try {
-    const { childId } = req.params;
-    const parentId = await getParentId(req);
-
-    // Verify access
-    const studentParent = await prisma.studentParent.findFirst({
-      where: {
-        parent_id: parentId,
-        student_id: parseInt(childId)
-      }
-    });
-
-    if (!studentParent) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    // Mock verification data
-    res.json({
+    const { school_name } = await getSchoolInfo();
+    await withLatestTranscript(req, res, latest => res.json({
       verification: {
-        transcript_id: `TR-2025-${childId}`,
-        qr_code: 'data:image/png;base64,mock_qr_code_data',
-        unique_id: `UUID-${Date.now()}`,
+        transcript_id: latest.transcript_id,
+        unique_id: latest.serial_number,
         verified: true,
-        issued_date: new Date().toISOString().split('T')[0],
-        issuing_authority: 'Smart Valley Academy'
+        issued_date: latest.issued_at.toISOString().split('T')[0],
+        issuing_authority: school_name
       }
-    });
+    }));
   } catch (error) {
     logError('Error in verifyTranscript:', error);
     res.status(500).json({ error: 'Failed to verify transcript' });

@@ -835,6 +835,52 @@ test('parents see their own child\'s assignments with the latest attempt, not wo
   }
 });
 
+test('parents can download issued transcripts of their own child until they are revoked', async () => {
+  const student = await prisma.student.findFirst({ where: { user: { email: 'john.student@school.edu' } } });
+  const [parent, stranger, registrar] = await Promise.all(
+    ['mary.parent@school.edu', 'bikila.demisse@school.edu', 'registration@school.edu'].map((email) => loginAs(email))
+  );
+  const call = (path, token, options = {}) => fetch(`${BASE}${path}`, {
+    ...options,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+  });
+  const child = `/api/parent/children/${student.student_id}/transcript`;
+  const readTranscript = async () => (await (await call(child, parent)).json()).transcript;
+
+  const before = await readTranscript();
+  assert.deepStrictEqual(before.official_transcripts, []);
+  assert.strictEqual(before.pdf_url, null);
+  assert.ok(before.subjects.length > 0 && before.subjects.every((subject) => subject.grade <= 100));
+  assert.strictEqual((await call(`${child}/download`, parent)).status, 404);
+
+  const issued = await call(`/api/admissions/students/${student.student_id}/transcripts`, registrar, { method: 'POST' });
+  assert.strictEqual(issued.status, 201);
+  const { transcript_id: transcriptId, pdf_url: storedAt } = (await issued.json()).data;
+
+  try {
+    const [listed] = (await readTranscript()).official_transcripts;
+    assert.strictEqual(listed.transcript_id, transcriptId);
+
+    for (const url of [listed.download_url, `${child}/download`]) {
+      const file = await call(url, parent);
+      assert.strictEqual(file.status, 200, url);
+      assert.strictEqual(Buffer.from(await file.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
+    }
+    assert.strictEqual((await call(listed.download_url, stranger)).status, 403);
+    assert.strictEqual((await call(child, stranger)).status, 403);
+
+    const revoked = await call(`/api/admissions/transcripts/${transcriptId}/revoke`, registrar, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason: 'Issued by mistake' })
+    });
+    assert.strictEqual(revoked.status, 200);
+    assert.deepStrictEqual((await readTranscript()).official_transcripts, []);
+  } finally {
+    await prisma.transcript.delete({ where: { transcript_id: transcriptId } });
+    fs.rmSync(path.join(__dirname, '..', storedAt), { force: true });
+  }
+});
+
 test('parent and vice principal read endpoints do not fail', async () => {
   const parent = await prisma.studentParent.findFirst({
     where: { parent: { user: { email: 'mary.parent@school.edu' } }, student: { current_class_id: { not: null } } },

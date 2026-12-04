@@ -12,6 +12,11 @@ import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
 const LANGUAGES = ['English', 'Amharic', 'Oromo', 'Tigrinya', 'Somali'];
 const RELATIONSHIPS = ['Father', 'Mother', 'Guardian'];
+const NAME_FIELDS = [
+  { key: 'firstName', field: 'profile_first_name' },
+  { key: 'middleName', field: 'profile_middle_name' },
+  { key: 'lastName', field: 'profile_last_name' },
+] as const;
 
 export function ProfileSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
@@ -38,13 +43,17 @@ export function ProfileSection({ ctx }: SectionProps) {
 
   const saveProfile = () => {
     const rules: ValidationRules = {
-      name: [v.required('Full name'), v.name('Full name'), v.maxLength(120, 'Full name')],
+      firstName: [v.required('First name'), v.name('First name'), v.maxLength(50, 'First name')],
+      middleName: [v.required('Middle name'), v.name('Middle name'), v.maxLength(50, 'Middle name')],
+      lastName: [v.required('Last name'), v.name('Last name'), v.maxLength(50, 'Last name')],
       phone: [v.phone('Phone number')],
       address: [v.maxLength(300, 'Address')],
     };
     const { isValid, errors } = validateForm(
       {
-        name: formValue('profile_name'),
+        firstName: formValue('profile_first_name'),
+        middleName: formValue('profile_middle_name'),
+        lastName: formValue('profile_last_name'),
         phone: formValue('profile_phone'),
         address: formValue('profile_address'),
       },
@@ -54,7 +63,9 @@ export function ProfileSection({ ctx }: SectionProps) {
     if (!isValid) return;
     void ctx.saveAction(async () => {
       await ctx.request('/parent/profile', 'PUT', {
-        full_name: formValue('profile_name'),
+        first_name: formValue('profile_first_name').trim(),
+        middle_name: formValue('profile_middle_name').trim(),
+        last_name: formValue('profile_last_name').trim(),
         phone_number: formValue('profile_phone'),
         preferred_language: formValue('profile_language') || 'English',
         relationship: formValue('profile_relationship') || 'Guardian',
@@ -115,15 +126,18 @@ export function ProfileSection({ ctx }: SectionProps) {
           </View>
         </View>
 
-        <Field
-          label={p.fullName}
-          value={formValue('profile_name')}
-          onChangeText={(value) => {
-            ctx.setField('profile_name', value);
-            clearError(setProfileErrors, 'name');
-          }}
-          error={profileErrors.name}
-        />
+        {NAME_FIELDS.map(({ key, field }) => (
+          <Field
+            key={key}
+            label={p[key]}
+            value={formValue(field)}
+            onChangeText={(value) => {
+              ctx.setField(field, value);
+              clearError(setProfileErrors, key);
+            }}
+            error={profileErrors[key]}
+          />
+        ))}
         <Field
           label={p.phoneNumber}
           value={formValue('profile_phone')}

@@ -223,7 +223,9 @@ export const parentTranslations = {
     profile: {
       title: 'Profile Settings',
       subtitle: 'Manage your personal information and password.',
-      fullName: 'Full Name',
+      firstName: 'First Name',
+      middleName: 'Middle Name',
+      lastName: 'Last Name',
       phoneNumber: 'Phone Number',
       preferredLanguage: 'Preferred Language',
       relationship: 'Relationship',
@@ -486,7 +488,9 @@ export const parentTranslations = {
     profile: {
       title: 'የፕሮፋይል ቅንብሮች',
       subtitle: 'የግል መረጃዎን እና የይለፍ ቃልዎን ያስተዳድሩ።',
-      fullName: 'ሙሉ ስም',
+      firstName: 'ስም',
+      middleName: 'የአባት ስም',
+      lastName: 'የአያት ስም',
       phoneNumber: 'ስልክ ቁጥር',
       preferredLanguage: 'ተመራጭ ቋንቋ',
       relationship: 'ዝምድና',

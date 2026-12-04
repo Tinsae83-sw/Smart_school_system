@@ -73,7 +73,9 @@ export function useParentSection(section: string): ParentSectionContext {
       .then((profileData) => {
         if (!active) return;
         setProfile(profileData);
-        setField('profile_name', String(profileData.full_name || profileData.name || ''));
+        setField('profile_first_name', String(profileData.first_name || ''));
+        setField('profile_middle_name', String(profileData.middle_name || ''));
+        setField('profile_last_name', String(profileData.last_name || ''));
         setField('profile_email', String(profileData.email || ''));
         setField('profile_phone', String(profileData.phone_number || ''));
         setField('profile_relationship', String(profileData.relationship || ''));

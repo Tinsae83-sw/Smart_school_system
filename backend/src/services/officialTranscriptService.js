@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const PDFDocument = require('pdfkit');
 const prisma = require('../config/prisma');
+const { averageOf, markToPercentage, toPercentage } = require('../utils/scores');
 
 function httpError(status, message) {
   const error = new Error(message);
@@ -82,31 +83,34 @@ async function buildTranscriptSnapshot(studentId) {
     }
   }
 
+  // Everything is turned into a percentage first: a midterm of 27 out of 30 and
+  // an assignment of 45 out of 50 are both 90%, not 27 and 45.
   const subjectScores = {};
   for (const mark of studentMarks) {
     const name = mark.class_subject?.subject?.subject_name || 'General';
     subjectScores[name] ||= [];
-    subjectScores[name].push(Number(mark.score));
+    subjectScores[name].push(markToPercentage(mark));
   }
   for (const result of examResults) {
     const name = result.exam?.class_subject?.subject?.subject_name || 'General';
     subjectScores[name] ||= [];
-    subjectScores[name].push(Number(result.score));
+    subjectScores[name].push(toPercentage(result.score, result.exam?.total_marks));
   }
   for (const submission of assignmentSubmissions) {
     if (!submission.grade) continue;
     const name = submission.assignment?.class_subject?.subject?.subject_name || 'General';
     subjectScores[name] ||= [];
-    subjectScores[name].push(Number(submission.grade.score));
+    subjectScores[name].push(toPercentage(submission.grade.score, submission.assignment?.max_score));
   }
 
-  const subjects = Object.entries(subjectScores).map(([subjectName, scores]) => {
-    const average = scores.reduce((sum, score) => sum + score, 0) / scores.length;
+  const subjects = Object.entries(subjectScores).flatMap(([subjectName, scores]) => {
+    const average = averageOf(scores);
+    if (average === null) return [];
     return {
       subject_name: subjectName,
       average_score: Number(average.toFixed(2)),
       letter_grade: average >= 90 ? 'A' : average >= 80 ? 'B' : average >= 70 ? 'C' : average >= 50 ? 'D' : 'F',
-      assessments: scores.length,
+      assessments: scores.filter((score) => score !== null).length,
     };
   });
   const present = attendance.filter((record) => record.status === 'PRESENT').length;

@@ -853,11 +853,28 @@ test('parents can download issued transcripts of their own child until they are 
   assert.ok(before.subjects.length > 0 && before.subjects.every((subject) => subject.grade <= 100));
   assert.strictEqual((await call(`${child}/download`, parent)).status, 404);
 
+  // A subject with only a midterm of 27 out of 30 has to appear as 90%.
+  const midtermSubject = await prisma.classSubject.findFirst({
+    where: {
+      class_id: student.current_class_id,
+      assignments: { none: { submissions: { some: { student_id: student.student_id } } } },
+      exams: { none: { exam_results: { some: { student_id: student.student_id } } } }
+    },
+    include: { subject: true }
+  });
+  const midterm = await prisma.studentMark.create({
+    data: { student_id: student.student_id, class_subject_id: midtermSubject.class_subject_id, type: 'MID', score: 27 }
+  });
+
   const issued = await call(`/api/admissions/students/${student.student_id}/transcripts`, registrar, { method: 'POST' });
+  await prisma.studentMark.delete({ where: { mark_id: midterm.mark_id } });
   assert.strictEqual(issued.status, 201);
-  const { transcript_id: transcriptId, pdf_url: storedAt } = (await issued.json()).data;
+  const { transcript_id: transcriptId, pdf_url: storedAt, snapshot } = (await issued.json()).data;
 
   try {
+    const midtermRow = snapshot.subjects.find((item) => item.subject_name === midtermSubject.subject.subject_name);
+    assert.strictEqual(midtermRow.average_score, 90);
+    assert.strictEqual(midtermRow.letter_grade, 'A');
     const [listed] = (await readTranscript()).official_transcripts;
     assert.strictEqual(listed.transcript_id, transcriptId);
 

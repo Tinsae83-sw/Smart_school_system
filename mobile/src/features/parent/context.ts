@@ -46,6 +46,7 @@ export type ParentSectionContext = {
   uploadAsset: typeof uploadAsset;
   signOutParent: () => Promise<void>;
   refresh: () => void;
+  reloadProfile: () => Promise<void>;
   navigate: (id: string) => void;
 };
 

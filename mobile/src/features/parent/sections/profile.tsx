@@ -23,7 +23,7 @@ export function ProfileSection({ ctx }: SectionProps) {
   const t = useParentT();
   const p = t.profile;
   const c = t.common;
-  const profile = ctx.data || ctx.profile;
+  const profile = ctx.profile;
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -71,6 +71,7 @@ export function ProfileSection({ ctx }: SectionProps) {
         relationship: formValue('profile_relationship') || 'Guardian',
         address: formValue('profile_address'),
       });
+      await ctx.reloadProfile();
     }, p.profileUpdated);
   };
 

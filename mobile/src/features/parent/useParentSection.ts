@@ -10,6 +10,7 @@ import { localizedNavigation, useParentT } from './i18n';
 import {
   asArray,
   childName,
+  profileFormValues,
   uploadAsset,
   type Notice,
   type ParentChild,
@@ -65,30 +66,23 @@ export function useParentSection(section: string): ParentSectionContext {
     if (!authLoading && !token) router.replace('/login');
   }, [authLoading, token, router]);
 
+  const reloadProfile = useCallback(async () => {
+    if (!token) return;
+    const profileData = await parentApi<Row>('/parent/profile', token);
+    setProfile(profileData);
+    setForm((current) => ({ ...current, ...profileFormValues(profileData) }));
+  }, [token]);
+
   // Load the parent profile once per session.
   useEffect(() => {
-    if (!token) return;
     let active = true;
-    parentApi<Row>('/parent/profile', token)
-      .then((profileData) => {
-        if (!active) return;
-        setProfile(profileData);
-        setField('profile_first_name', String(profileData.first_name || ''));
-        setField('profile_middle_name', String(profileData.middle_name || ''));
-        setField('profile_last_name', String(profileData.last_name || ''));
-        setField('profile_email', String(profileData.email || ''));
-        setField('profile_phone', String(profileData.phone_number || ''));
-        setField('profile_relationship', String(profileData.relationship || ''));
-        setField('profile_address', String(profileData.address || ''));
-        setField('profile_language', String(profileData.preferred_language || ''));
-      })
-      .catch((error: unknown) => {
-        if (active) void handleError(error);
-      });
+    reloadProfile().catch((error: unknown) => {
+      if (active) void handleError(error);
+    });
     return () => {
       active = false;
     };
-  }, [token, handleError, setField]);
+  }, [reloadProfile, handleError]);
 
   // Load linked children; default to the first one.
   useEffect(() => {
@@ -202,9 +196,7 @@ export function useParentSection(section: string): ParentSectionContext {
           const notificationData = await parentApi<unknown>('/parent/notifications', token);
           if (!active) return;
           setRecords(asArray<Row>(notificationData));
-        } else if (section === 'profile') {
-          setData(profile);
-        } else if (section === 'payments') {
+        } else {
           setData(null);
         }
       } catch (error) {
@@ -220,12 +212,13 @@ export function useParentSection(section: string): ParentSectionContext {
     return () => {
       active = false;
     };
-  }, [token, section, childId, reloadId, profile, handleError, setField]);
+  }, [token, section, childId, reloadId, handleError]);
 
   const refresh = useCallback(() => {
     setRefreshing(true);
     setReloadId((value) => value + 1);
-  }, []);
+    if (section === 'profile') reloadProfile().catch(handleError);
+  }, [section, reloadProfile, handleError]);
 
   const navigate = useCallback(
     (id: string) => {
@@ -324,6 +317,7 @@ export function useParentSection(section: string): ParentSectionContext {
     uploadAsset,
     signOutParent,
     refresh,
+    reloadProfile,
     navigate,
   };
 }

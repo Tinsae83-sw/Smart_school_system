@@ -75,6 +75,23 @@ export function childName(child: ParentChild | null | undefined) {
   return child?.full_name || child?.name || 'Child';
 }
 
+const LANGUAGE_CODES: Record<string, string> = { en: 'English', am: 'Amharic' };
+
+/** Values of the profile form for a profile returned by GET /parent/profile. */
+export function profileFormValues(profile: Row): Record<string, string> {
+  const language = String(profile.preferred_language || '');
+  return {
+    profile_first_name: String(profile.first_name || ''),
+    profile_middle_name: String(profile.middle_name || ''),
+    profile_last_name: String(profile.last_name || ''),
+    profile_phone: String(profile.phone_number || ''),
+    profile_relationship: String(profile.relationship || ''),
+    profile_address: String(profile.address || ''),
+    // New accounts are stored with a language code, saved profiles with a name.
+    profile_language: LANGUAGE_CODES[language] || language,
+  };
+}
+
 export function uploadAsset(asset: DocumentPicker.DocumentPickerAsset, fieldName: string) {
   const body = new FormData();
   body.append(fieldName, {

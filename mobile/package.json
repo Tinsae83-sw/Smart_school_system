@@ -39,7 +39,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test": "node tests/validation.test.ts"
+    "test": "node tests/validation.test.ts && node tests/parent-records.test.ts"
   },
   "private": true
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type SetStateAction } from 'react';
 import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 
@@ -116,7 +116,6 @@ export function useParentSection(section: string): ParentSectionContext {
     let active = true;
     const load = async () => {
       setLoading(true);
-      setNotice(null);
       try {
         if (section === 'dashboard') {
           if (childId) {
@@ -214,7 +213,15 @@ export function useParentSection(section: string): ParentSectionContext {
     };
   }, [token, section, childId, reloadId, handleError]);
 
+  // Loading data must not clear the notice: every save reloads the section, and
+  // the parent would never see that it worked.
+  const selectChild = useCallback((value: SetStateAction<number | null>) => {
+    setNotice(null);
+    setSelectedChildId(value);
+  }, []);
+
   const refresh = useCallback(() => {
+    setNotice(null);
     setRefreshing(true);
     setReloadId((value) => value + 1);
     if (section === 'profile') reloadProfile().catch(handleError);
@@ -303,7 +310,7 @@ export function useParentSection(section: string): ParentSectionContext {
     setNotice,
     setMenuOpen,
     setSaving,
-    setSelectedChildId,
+    setSelectedChildId: selectChild,
     setRecords,
     setData,
     setForm,

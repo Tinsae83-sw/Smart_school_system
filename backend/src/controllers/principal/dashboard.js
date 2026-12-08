@@ -1,4 +1,5 @@
 const { prisma, logError, buildNormalizedAllocations } = require('./shared');
+const { toPercentage } = require('../../utils/scores');
 
 
 // ==================== DASHBOARD & OVERVIEW ====================
@@ -97,18 +98,58 @@ async function getExecutiveDashboard(req, res) {
 
 
 /**
+ * Pass rate of the newest year of a national exam: from the exam report when
+ * there is one, otherwise from the individual results (50% or more passes).
+ * Returns null when the school has no data for this exam.
+ */
+async function getLatestPassRate(examType) {
+  const report = await prisma.nationalExamReport.findFirst({
+    where: { exam_type: examType },
+    orderBy: { created_at: 'desc' },
+    select: { pass_rate: true, academic_year: true }
+  });
+  if (report) return { pass_rate: Number(report.pass_rate), academic_year: report.academic_year };
+
+  const latest = await prisma.nationalExamResult.findFirst({
+    where: { exam_type: examType },
+    orderBy: { exam_year: 'desc' },
+    select: { exam_year: true, academic_year: true }
+  });
+  if (!latest) return null;
+
+  const results = await prisma.nationalExamResult.findMany({
+    where: { exam_type: examType, exam_year: latest.exam_year },
+    select: { percentage: true, total_score: true, max_score: true }
+  });
+  const percentages = results
+    .map(result => toPercentage(result.percentage, 100) ?? toPercentage(result.total_score, result.max_score))
+    .filter(percentage => percentage !== null);
+  if (percentages.length === 0) return null;
+
+  const passed = percentages.filter(percentage => percentage >= 50).length;
+  return {
+    pass_rate: Number(((passed / percentages.length) * 100).toFixed(1)),
+    academic_year: latest.academic_year
+  };
+}
+
+
+/**
  * Get Key Performance Indicators
  * GET /api/principal/kpi
  */
 async function getKPIs(req, res) {
   try {
-    // Mock data for national exam performance
-    const nationalExamPerformance = {
-      egsece_pass_rate: 78.5,
-      esslce_pass_rate: 82.3,
-      school_ranking: 3,
-      total_schools_in_district: 15
-    };
+    const [egsece, esslce] = await Promise.all([
+      getLatestPassRate('EGSECE'),
+      getLatestPassRate('ESSLCE')
+    ]);
+    const nationalExamPerformance = egsece || esslce ? {
+      egsece_pass_rate: egsece?.pass_rate ?? null,
+      egsece_year: egsece?.academic_year ?? null,
+      esslce_pass_rate: esslce?.pass_rate ?? null,
+      esslce_year: esslce?.academic_year ?? null
+    } : null;
 
     // Budget utilization
     const budget = await prisma.budget.findFirst({
@@ -144,23 +185,28 @@ async function getKPIs(req, res) {
  */
 async function getComplianceStatus(req, res) {
   try {
-    // Check compliance items
-    const complianceItems = {
-      teacher_licensing: { status: 'COMPLIANT', last_checked: new Date() },
-      safety_requirements: { status: 'COMPLIANT', last_checked: new Date() },
-      reporting_deadlines: { status: 'WARNING', last_checked: new Date() },
-      budget_submission: { status: 'COMPLIANT', last_checked: new Date() }
-    };
+    const reports = await prisma.complianceReport.findMany({
+      orderBy: { created_at: 'desc' },
+      select: { compliance_type: true, status: true, review_date: true, created_at: true }
+    });
 
-    // Overall status
-    const hasWarning = Object.values(complianceItems).some(item => item.status === 'WARNING');
-    const hasNonCompliant = Object.values(complianceItems).some(item => item.status === 'NON_COMPLIANT');
-    
-    const overallStatus = hasNonCompliant ? 'NON_COMPLIANT' : (hasWarning ? 'WARNING' : 'COMPLIANT');
+    // Newest report of each area
+    const items = {};
+    for (const report of reports) {
+      const area = report.compliance_type.toLowerCase();
+      if (items[area]) continue;
+      items[area] = { status: report.status, last_checked: report.review_date || report.created_at };
+    }
+
+    const statuses = Object.values(items).map(item => item.status);
+    let overallStatus = null;
+    if (statuses.includes('NON_COMPLIANT')) overallStatus = 'NON_COMPLIANT';
+    else if (statuses.some(status => status !== 'COMPLIANT')) overallStatus = 'WARNING';
+    else if (statuses.length > 0) overallStatus = 'COMPLIANT';
 
     return res.json({
       overall_status: overallStatus,
-      items: complianceItems
+      items
     });
   } catch (error) {
     logError('Compliance error:', error);

@@ -35,11 +35,11 @@ type DashboardMetrics = {
 
 type KPIData = {
   national_exam_performance: {
-    egsece_pass_rate: number;
-    esslce_pass_rate: number;
-    school_ranking: number;
-    total_schools_in_district: number;
-  };
+    egsece_pass_rate: number | null;
+    egsece_year: string | null;
+    esslce_pass_rate: number | null;
+    esslce_year: string | null;
+  } | null;
   budget_utilization: {
     utilization_rate: string;
   } | null;
@@ -47,7 +47,7 @@ type KPIData = {
 };
 
 type ComplianceData = {
-  overall_status: string;
+  overall_status: string | null;
   items: Record<string, { status: string; last_checked: Date }>;
 };
 
@@ -153,9 +153,20 @@ export default function PrincipalDashboardPage() {
   const getComplianceColor = (status: string) => {
     switch (status) {
       case 'COMPLIANT': return 'bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300';
-      case 'WARNING': return 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300';
+      case 'WARNING':
+      case 'PENDING_REVIEW': return 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300';
       case 'NON_COMPLIANT': return 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300';
       default: return 'bg-slate-50 dark:bg-slate-900/30 text-slate-700 dark:text-slate-300';
+    }
+  };
+
+  const getComplianceLabel = (status: string) => {
+    switch (status) {
+      case 'COMPLIANT': return t.statusCompliant;
+      case 'NON_COMPLIANT': return t.statusNonCompliant;
+      case 'PENDING_REVIEW': return t.statusPendingReview;
+      case 'WARNING': return t.statusWarning;
+      default: return status.replace(/_/g, ' ');
     }
   };
 
@@ -271,42 +282,38 @@ export default function PrincipalDashboardPage() {
       </section>
 
       {/* National Exam Performance */}
-      {kpi?.national_exam_performance && (
+      {kpi && (
         <section className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
-          <div className="flex items-center justify-between gap-4 mb-5">
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.nationalExamPerformance}</h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{t.nationalExamSubtitle}</p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-900/30 px-3 py-1 text-sm font-medium text-sky-700 dark:text-sky-300">
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-                </svg>
-                {t.rank} #{kpi.national_exam_performance.school_ranking} {t.of} {kpi.national_exam_performance.total_schools_in_district}
-              </span>
-            </div>
+          <div className="mb-5">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.nationalExamPerformance}</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t.nationalExamSubtitle}</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{t.egsecePassRate}</span>
-                <span className="text-2xl font-bold text-orange-600 dark:text-orange-400">{kpi.national_exam_performance.egsece_pass_rate}%</span>
+            {[
+              { label: t.egsecePassRate, rate: kpi.national_exam_performance?.egsece_pass_rate, year: kpi.national_exam_performance?.egsece_year },
+              { label: t.esslcePassRate, rate: kpi.national_exam_performance?.esslce_pass_rate, year: kpi.national_exam_performance?.esslce_year },
+            ].map(({ label, rate, year }) => (
+              <div key={label} className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
+                <div className="flex items-center justify-between gap-3 mb-2">
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    {label}
+                    {year && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{year}</span>}
+                  </span>
+                  {rate != null && <span className="text-2xl font-bold text-orange-600 dark:text-orange-400">{rate}%</span>}
+                </div>
+                {rate != null ? (
+                  <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-600 overflow-hidden">
+                    <div className="h-full bg-orange-500 rounded-full transition-all" style={{ width: `${rate}%` }} />
+                  </div>
+                ) : (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{t.noExamData}</p>
+                )}
               </div>
-              <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-600 overflow-hidden">
-                <div className="h-full bg-orange-500 rounded-full transition-all" style={{ width: `${kpi.national_exam_performance.egsece_pass_rate}%` }} />
-              </div>
-            </div>
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{t.esslcePassRate}</span>
-                <span className="text-2xl font-bold text-orange-600 dark:text-orange-400">{kpi.national_exam_performance.esslce_pass_rate}%</span>
-              </div>
-              <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-600 overflow-hidden">
-                <div className="h-full bg-orange-500 rounded-full transition-all" style={{ width: `${kpi.national_exam_performance.esslce_pass_rate}%` }} />
-              </div>
-            </div>
+            ))}
           </div>
+          {!kpi.national_exam_performance && (
+            <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">{t.noExamDataHint}</p>
+          )}
         </section>
       )}
 
@@ -318,10 +325,15 @@ export default function PrincipalDashboardPage() {
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.complianceStatus}</h2>
               <p className="text-sm text-slate-500 dark:text-slate-400">{t.complianceSubtitle}</p>
             </div>
-            <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium ${getComplianceColor(compliance.overall_status)}`}>
-              {compliance.overall_status}
-            </span>
+            {compliance.overall_status && (
+              <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium ${getComplianceColor(compliance.overall_status)}`}>
+                {getComplianceLabel(compliance.overall_status)}
+              </span>
+            )}
           </div>
+          {Object.keys(compliance.items ?? {}).length === 0 && (
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t.noComplianceData}</p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {Object.entries(compliance.items ?? {}).map(([key, item]) => (
               <div key={key} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
@@ -329,10 +341,10 @@ export default function PrincipalDashboardPage() {
                   <span className="text-xs font-medium text-slate-700 dark:text-slate-300 capitalize">
                     {key.replace(/_/g, ' ')}
                   </span>
-                  <span className={`h-2 w-2 rounded-full ${item.status === 'COMPLIANT' ? 'bg-orange-500' : item.status === 'WARNING' ? 'bg-amber-500' : 'bg-rose-500'}`} />
+                  <span className={`h-2 w-2 rounded-full ${item.status === 'COMPLIANT' ? 'bg-orange-500' : item.status === 'PENDING_REVIEW' ? 'bg-amber-500' : 'bg-rose-500'}`} />
                 </div>
                 <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${getComplianceColor(item.status)}`}>
-                  {item.status}
+                  {getComplianceLabel(item.status)}
                 </span>
               </div>
             ))}

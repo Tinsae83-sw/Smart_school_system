@@ -36,14 +36,20 @@ export const principalTranslations = {
     // National Exam Performance
     nationalExamPerformance: "National Exam Performance",
     nationalExamSubtitle: "EGSECE (Grade 10) & ESSLCE (Grade 12) Results",
-    rank: "Rank",
     of: "of",
+    noExamData: "No results recorded yet",
+    noExamDataHint: "Pass rates appear here after national exam results are entered.",
     egsecePassRate: "EGSECE Pass Rate (Grade 10)",
     esslcePassRate: "ESSLCE Pass Rate (Grade 12)",
     
     // Compliance Status
     complianceStatus: "Compliance Status",
     complianceSubtitle: "Ministry of Education Requirements",
+    noComplianceData: "No compliance reports yet. The newest report of each area appears here.",
+    statusCompliant: "Compliant",
+    statusNonCompliant: "Not compliant",
+    statusWarning: "Needs attention",
+    statusPendingReview: "Waiting for review",
     
     // Academic Performance
     academicPerformance: "Academic Performance by Grade Level",
@@ -415,14 +421,20 @@ export const principalTranslations = {
     // National Exam Performance
     nationalExamPerformance: "ብሔራዊ ፈተና ውጤቶች",
     nationalExamSubtitle: "ኢጄሴሲኢ (10ኛ ክፍል) & ኢስስልሲኢ (12ኛ ክፍል) ውጤቶች",
-    rank: "ደረጃ",
     of: "ከ",
+    noExamData: "እስካሁን የተመዘገበ ውጤት የለም",
+    noExamDataHint: "የብሔራዊ ፈተና ውጤቶች ከገቡ በኋላ የማለፊያ መጠን እዚህ ይታያል።",
     egsecePassRate: "ኢጄሴሲኢ የመልሶት አመን (10ኛ ክፍል)",
     esslcePassRate: "ኢስስልሲኢ የመልሶት አመን (12ኛ ክፍል)",
     
     // Compliance Status
     complianceStatus: "ኮምፕላየንስ ሁኔታ",
     complianceSubtitle: "የትምህርት ሚኒስትር የሚፈልጉት",
+    noComplianceData: "እስካሁን የተመዘገበ ሪፖርት የለም። የእያንዳንዱ ዘርፍ የቅርብ ጊዜ ሪፖርት እዚህ ይታያል።",
+    statusCompliant: "መስፈርቱን ያሟላ",
+    statusNonCompliant: "መስፈርቱን ያላሟላ",
+    statusWarning: "ትኩረት ያስፈልገዋል",
+    statusPendingReview: "ግምገማ በመጠባበቅ ላይ",
     
     // Academic Performance
     academicPerformance: "በክፍል ደረጃ አካዳሚክ ውጤቶች",

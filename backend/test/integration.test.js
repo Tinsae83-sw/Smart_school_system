@@ -898,6 +898,58 @@ test('parents can download issued transcripts of their own child until they are 
   }
 });
 
+test('principal indicators come from recorded exams and compliance reports', async () => {
+  const headers = { Authorization: `Bearer ${await loginPrincipal()}` };
+  const read = async (path) => {
+    const response = await fetch(`${BASE}/api/principal/${path}`, { headers });
+    assert.strictEqual(response.status, 200, path);
+    return response.json();
+  };
+
+  const stamp = String(Date.now());
+  const report = await prisma.nationalExamReport.create({
+    data: {
+      exam_type: 'ESSLCE',
+      academic_year: '2025/2026',
+      total_students: 40,
+      passed_count: 26,
+      pass_rate: 65,
+      average_score: 58,
+      subject_breakdown: {},
+      year_over_year: {},
+      generated_by: 1
+    }
+  });
+  const compliance = await prisma.complianceReport.create({
+    data: {
+      report_name: `Safety ${stamp}`,
+      academic_year: '2025/2026',
+      compliance_type: `SAFETY_${stamp}`,
+      status: 'NON_COMPLIANT',
+      findings: []
+    }
+  });
+
+  try {
+    const exams = (await read('kpi')).national_exam_performance;
+    assert.strictEqual(exams.esslce_pass_rate, 65);
+    assert.strictEqual(exams.esslce_year, '2025/2026');
+    assert.ok(!('school_ranking' in exams));
+
+    const status = await read('compliance');
+    assert.strictEqual(status.items[`safety_${stamp}`].status, 'NON_COMPLIANT');
+    assert.strictEqual(status.overall_status, 'NON_COMPLIANT');
+  } finally {
+    await prisma.nationalExamReport.delete({ where: { exam_report_id: report.exam_report_id } });
+    await prisma.complianceReport.delete({ where: { compliance_id: compliance.compliance_id } });
+  }
+
+  // The demo data has EGSECE results only, so nothing is claimed about ESSLCE.
+  const exams = (await read('kpi')).national_exam_performance;
+  assert.strictEqual(exams.egsece_pass_rate, 100);
+  assert.strictEqual(exams.esslce_pass_rate, null);
+});
+
 test('parent and vice principal read endpoints do not fail', async () => {
   const parent = await prisma.studentParent.findFirst({
     where: { parent: { user: { email: 'mary.parent@school.edu' } }, student: { current_class_id: { not: null } } },

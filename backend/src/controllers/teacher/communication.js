@@ -362,7 +362,7 @@ async function getNotifications(req, res) {
 
     res.json(notifications.map(n => ({
       ...n,
-      read: Boolean(n.is_read || n.is_sent),
+      read: n.is_read,
       message: n.content,
       created_at: n.sent_at
     })));

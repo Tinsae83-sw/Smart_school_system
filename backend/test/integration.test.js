@@ -898,6 +898,50 @@ test('parents can download issued transcripts of their own child until they are 
   }
 });
 
+test('parent notifications share one read state with the notification bell', async () => {
+  const [parent, other] = await Promise.all(
+    ['mary.parent@school.edu', 'bikila.demisse@school.edu'].map((email) => prisma.user.findUnique({ where: { email } }))
+  );
+  const headers = {
+    Authorization: `Bearer ${await loginAs('mary.parent@school.edu')}`,
+    'Content-Type': 'application/json'
+  };
+  // Already delivered (is_sent), but nobody opened them yet.
+  const create = (userId, title) => prisma.notification.create({
+    data: { user_id: userId, type: 'GRADE', title, content: title, is_sent: true, is_read: false }
+  });
+  const [first, second, foreign] = [
+    await create(parent.user_id, 'First'),
+    await create(parent.user_id, 'Second'),
+    await create(other.user_id, 'Not yours')
+  ];
+  const ids = [first, second, foreign].map((item) => item.notification_id);
+  const list = async () => (await fetch(`${BASE}/api/parent/notifications`, { headers })).json();
+  const bell = async () => (await fetch(`${BASE}/api/notifications`, { headers })).json();
+  const mark = (notificationId) => fetch(`${BASE}/api/parent/notifications/read`, {
+    method: 'POST', headers, body: JSON.stringify({ notificationId })
+  });
+
+  try {
+    assert.strictEqual((await list()).find((item) => item.id === first.notification_id).read, false);
+
+    const unreadBefore = (await bell()).unreadCount;
+    assert.strictEqual((await mark(first.notification_id)).status, 200);
+    assert.strictEqual((await bell()).unreadCount, unreadBefore - 1);
+    assert.strictEqual((await mark(foreign.notification_id)).status, 404);
+    assert.strictEqual((await mark('some')).status, 400);
+    assert.strictEqual((await mark(undefined)).status, 400);
+
+    assert.strictEqual((await mark('all')).status, 200);
+    assert.ok((await list()).every((item) => item.read));
+    assert.strictEqual((await bell()).unreadCount, 0);
+    const untouched = await prisma.notification.findUnique({ where: { notification_id: foreign.notification_id } });
+    assert.strictEqual(untouched.is_read, false);
+  } finally {
+    await prisma.notification.deleteMany({ where: { notification_id: { in: ids } } });
+  }
+});
+
 test('principal indicators come from recorded exams and compliance reports', async () => {
   const headers = { Authorization: `Bearer ${await loginPrincipal()}` };
   const read = async (path) => {

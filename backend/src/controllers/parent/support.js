@@ -138,17 +138,10 @@ exports.getSupportContact = async (req, res) => {
 
 exports.getNotifications = async (req, res) => {
   try {
-    const parentId = await getParentId(req);
-    const parent = await prisma.parent.findUnique({
-      where: { parent_id: parentId },
-      include: { user: true }
-    });
-    const userId = parent.user_id;
-
     const notifications = await prisma.notification.findMany({
-      where: { user_id: userId },
+      where: { user_id: req.user.user_id },
       orderBy: { sent_at: 'desc' },
-      take: 20
+      take: 50
     });
 
     // Return array format for frontend
@@ -157,7 +150,7 @@ exports.getNotifications = async (req, res) => {
       type: n.type,
       title: n.title || n.content.split(':')[0] || 'Notification',
       body: n.content,
-      read: n.is_sent,
+      read: n.is_read,
       created_at: n.sent_at
     })));
   } catch (error) {
@@ -166,39 +159,32 @@ exports.getNotifications = async (req, res) => {
   }
 };
 
+/** Marks one notification as read, or every unread one when notificationId is 'all'. */
 exports.markNotificationRead = async (req, res) => {
   try {
-    const parentId = await getParentId(req);
     const { notificationId } = req.body;
-
-    const parent = await prisma.parent.findUnique({
-      where: { parent_id: parentId },
-      include: { user: true }
-    });
-
-    if (!parent) {
-      return res.status(404).json({ error: 'Parent not found' });
+    const userId = req.user.user_id;
+    const all = notificationId === 'all';
+    if (!all && !notificationId) {
+      return res.status(400).json({ error: 'notificationId must be "all" or a positive integer' });
     }
 
-    // Verify notification belongs to parent
-    const notification = await prisma.notification.findFirst({
-      where: {
-        notification_id: parseInt(notificationId),
-        user_id: parent.user_id
-      }
+    const { count } = await prisma.notification.updateMany({
+      where: all
+        ? { user_id: userId, is_read: false }
+        : { user_id: userId, notification_id: Number(notificationId) },
+      data: { is_read: true }
     });
-
-    if (!notification) {
+    if (!all && count === 0) {
       return res.status(404).json({ error: 'Notification not found' });
     }
 
-    // Mark as read
-    await prisma.notification.update({
-      where: { notification_id: parseInt(notificationId) },
-      data: { is_sent: true }
-    });
+    // Keeps the notification bell in the page header in step
+    const room = req.app.get('io')?.to(`user_${userId}`);
+    if (all) room?.emit('notifications_read_all');
+    else room?.emit('notification_read', { notificationId: Number(notificationId) });
 
-    res.json({ success: true });
+    res.json({ success: true, updated: count });
   } catch (error) {
     logError('Error marking notification as read:', error);
     res.status(500).json({ error: 'Failed to mark notification as read' });

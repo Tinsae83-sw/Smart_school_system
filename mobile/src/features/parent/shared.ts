@@ -75,6 +75,20 @@ export function childName(child: ParentChild | null | undefined) {
   return child?.full_name || child?.name || 'Child';
 }
 
+/**
+ * Attendance rows of GET /parent/children/:id/attendance. The rows come in an
+ * `attendance` list next to the paging details, or as a plain list.
+ */
+export function attendanceRows(response: unknown): Row[] {
+  return asArray<Row>(Array.isArray(response) ? response : (response as Row | null)?.attendance);
+}
+
+/** What the teacher wrote next to an attendance record, or '' when nothing useful. */
+export function attendanceRemark(record: Row): string {
+  const remark = String(record.remarks ?? record.remark ?? '').trim();
+  return remark.toLowerCase() === 'none' ? '' : remark;
+}
+
 const LANGUAGE_CODES: Record<string, string> = { en: 'English', am: 'Amharic' };
 
 /** Values of the profile form for a profile returned by GET /parent/profile. */

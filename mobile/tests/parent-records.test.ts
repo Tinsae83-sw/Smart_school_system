@@ -1,4 +1,4 @@
-import { profileFormValues } from '../src/features/parent/shared.ts';
+import { attendanceRemark, attendanceRows, profileFormValues } from '../src/features/parent/shared.ts';
 
 let passed = 0;
 let failed = 0;
@@ -38,6 +38,21 @@ test('profile language accepts codes and names', () => {
   eq(profileFormValues({ preferred_language: 'am' }).profile_language, 'Amharic', 'code am');
   eq(profileFormValues({ preferred_language: 'Oromo' }).profile_language, 'Oromo', 'name');
   eq(profileFormValues({}).profile_language, '', 'not set');
+});
+
+test('attendance rows are read from both answer shapes', () => {
+  const row = { attendance_id: 1, status: 'PRESENT' };
+  eq(attendanceRows({ attendance: [row], pagination: { total: 1 } }), [row], 'object');
+  eq(attendanceRows([row]), [row], 'plain list');
+  eq(attendanceRows(null), [], 'nothing');
+  eq(attendanceRows({ error: 'x' }), [], 'unexpected answer');
+});
+
+test('attendance remark ignores empty notes', () => {
+  eq(attendanceRemark({ remarks: ' Doctor appointment ' }), 'Doctor appointment', 'remarks');
+  eq(attendanceRemark({ remark: 'Sick' }), 'Sick', 'older field name');
+  eq(attendanceRemark({ remarks: 'None' }), '', 'none');
+  eq(attendanceRemark({ remarks: null }), '', 'missing');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

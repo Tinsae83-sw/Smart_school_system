@@ -9,6 +9,7 @@ import type { ParentSectionContext } from './context';
 import { localizedNavigation, useParentT } from './i18n';
 import {
   asArray,
+  attendanceRows,
   childName,
   profileFormValues,
   uploadAsset,
@@ -153,7 +154,7 @@ export function useParentSection(section: string): ParentSectionContext {
               parentApi<unknown>(`/parent/children/${childId}/attendance/summary`, token),
             ]);
             if (!active) return;
-            setRecords(asArray<Row>(attendanceData));
+            setRecords(attendanceRows(attendanceData));
             setData({ summary: summaryData });
           } else {
             setRecords([]);

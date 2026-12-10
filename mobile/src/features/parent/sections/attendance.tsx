@@ -17,7 +17,7 @@ import {
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
 import { useParentT } from '../i18n';
-import { asArray, childName, type Row } from '../shared';
+import { asArray, attendanceRemark, childName, type Row } from '../shared';
 import { useStudentTheme } from '../ui';
 
 type ViewMode = 'daily' | 'summary';
@@ -70,9 +70,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
   const overallRate = totalDays ? Math.round((presentDays / totalDays) * 100) : 0;
 
   const recentUnexcusedAbsences = attendance.filter(
-    (a) =>
-      a.status === 'ABSENT' &&
-      (!a.remark || String(a.remark).trim() === '' || String(a.remark).trim().toLowerCase() === 'none'),
+    (entry) => entry.status === 'ABSENT' && !attendanceRemark(entry),
   );
 
   if (!ctx.selectedChild) {
@@ -164,10 +162,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
                     : visual.tint === 'warning'
                       ? { bg: colors.warningSoft, fg: colors.warning }
                       : { bg: colors.surfaceAlt, fg: colors.muted };
-              const hasRemark =
-                entry.remark &&
-                String(entry.remark).trim() !== '' &&
-                String(entry.remark).trim().toLowerCase() !== 'none';
+              const remark = attendanceRemark(entry);
               return (
                 <View
                   key={`${entry.attendance_id ?? index}-${entry.date ?? index}`}
@@ -183,9 +178,9 @@ export function AttendanceSection({ ctx }: SectionProps) {
                     <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
                       {longDate(entry.date)}
                     </Text>
-                    {hasRemark ? (
+                    {remark ? (
                       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
-                        <Text style={{ fontWeight: '600' }}>{a.remark}</Text> {String(entry.remark)}
+                        <Text style={{ fontWeight: '600' }}>{a.remark}</Text> {remark}
                       </Text>
                     ) : null}
                   </View>

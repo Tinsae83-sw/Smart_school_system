@@ -1,6 +1,6 @@
-export const API_BASE = (
-  process.env.EXPO_PUBLIC_API_BASE || 'https://smart-school-system-1-kevh.onrender.com/api'
-).replace(/\/+$/, '');
+import { API_BASE } from './api-base';
+
+export { API_BASE };
 
 export class StudentApiError extends Error {
   constructor(

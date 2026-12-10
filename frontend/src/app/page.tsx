@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
+import MobileLanding from '@/components/landing/MobileLanding';
 
 /* ---------- Data ---------- */
 
@@ -256,7 +257,39 @@ export default function LandingPage() {
   const stats = { ...defaultStatistics, ...(statistics || {}) };
 
   return (
-    <div className={`min-h-screen ${getBgColor(darkMode)} ${getTextColor(darkMode)} font-sans transition-colors duration-300`}>
+    <>
+    {/* Mobile: single-screen landing */}
+    <div className="md:hidden">
+      <MobileLanding
+        schoolName={schoolName}
+        schoolNameAmharic={schoolNameAmharic}
+        tagline={tagline}
+        mission={mission}
+        vision={vision}
+        stats={[
+          { label: 'Students', value: stats.total_students },
+          { label: 'Teachers', value: stats.total_teachers },
+          { label: 'Classes', value: stats.total_classes },
+          { label: 'Dept.', value: stats.total_departments },
+        ]}
+        metaItems={[
+          establishedDate ? { label: 'Established', value: String(new Date(establishedDate).getFullYear()) } : null,
+          schoolType ? { label: 'Type', value: schoolType } : null,
+          gradesOffered ? { label: 'Grades', value: Array.isArray(gradesOffered) ? gradesOffered.map((g) => `G${g}`).join(', ') : `Grade ${gradesOffered}` } : null,
+          principalName ? { label: 'Principal', value: principalName } : null,
+        ].filter(Boolean) as { label: string; value: string }[]}
+        programs={grades.map((g) => ({ grade: g.grade, description: g.description }))}
+        contactRows={contactDetails}
+        phone={contactInfo?.phone}
+        email={contactInfo?.email}
+        address={contactInfo?.address}
+        darkMode={darkMode}
+        onToggleDarkMode={() => setDarkMode(!darkMode)}
+      />
+    </div>
+
+    {/* Desktop / tablet: full landing page */}
+    <div className={`hidden md:block min-h-screen ${getBgColor(darkMode)} ${getTextColor(darkMode)} font-sans transition-colors duration-300`}>
       {/* Navbar */}
       <header className={`fixed top-0 left-0 right-0 z-[100] px-6 py-4 transition-all duration-300 ${scrolled ? 'bg-teal-900/95 backdrop-blur-md shadow-2xl shadow-teal-950/30 text-white border-b border-teal-700/60' : 'bg-white/80 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-700'}`}>
         <div className="max-w-7xl mx-auto flex items-center justify-between">
@@ -758,5 +791,6 @@ export default function LandingPage() {
         </div>
       </footer>
     </div>
+    </>
   );
 }

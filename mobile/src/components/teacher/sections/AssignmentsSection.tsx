@@ -7,6 +7,25 @@ import { ClassPicker } from '../ClassPicker';
 import { teacherStyles as styles } from '../styles';
 import { Empty, Field, Panel, PickerChips, PrimaryButton, SubmissionGrade } from '../ui';
 
+const asg = {
+  dueBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' as const },
+  dueBadgeText: { fontSize: 10.5, fontWeight: '800' as const },
+  metaChip: { backgroundColor: '#E6F0F0', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  metaChipText: { color: '#0F5257', fontSize: 10.5, fontWeight: '700' as const },
+};
+
+function dueInfo(dueDate: unknown) {
+  if (!dueDate) return null;
+  const date = new Date(String(dueDate));
+  if (Number.isNaN(date.getTime())) return null;
+  const diff = Math.ceil((date.getTime() - new Date().getTime()) / 86400000);
+  if (diff < 0) return { label: `Overdue by ${Math.abs(diff)}d`, bg: '#FDECEC', fg: '#B42318' };
+  if (diff === 0) return { label: 'Due today', bg: '#FDECEC', fg: '#B42318' };
+  if (diff === 1) return { label: 'Due tomorrow', bg: '#FEF6E0', fg: '#926F28' };
+  if (diff <= 3) return { label: `Due in ${diff}d`, bg: '#FEF6E0', fg: '#926F28' };
+  return { label: date.toLocaleDateString(), bg: '#E6F0F0', fg: '#0F5257' };
+}
+
 export function AssignmentsSection({ ctx }: SectionProps) {
   const {
     classes,
@@ -218,15 +237,36 @@ export function AssignmentsSection({ ctx }: SectionProps) {
       </Panel>
       <Panel>
         <Text style={styles.panelTitle}>Assignments and submissions</Text>
+        <Text style={styles.muted}>{records.length} assignment{records.length === 1 ? '' : 's'} · {records.reduce((sum, a) => sum + asArray<Row>(a.submissions).length, 0)} submissions</Text>
         {records.length ? (
-          records.map((assignment) => (
+          records.map((assignment) => {
+            const submissions = asArray<Row>(assignment.submissions);
+            const due = dueInfo(assignment.due_date);
+            return (
             <View key={assignment.assignment_id} style={styles.listCard}>
-              <Text style={styles.rowTitle}>{displayValue(assignment.title)}</Text>
-              <Text style={styles.muted}>
-                Due {assignment.due_date ? new Date(assignment.due_date).toLocaleDateString() : '—'} · Max {displayValue(assignment.max_score)}
-              </Text>
+              <View style={styles.rowBetween}>
+                <Text style={[styles.rowTitle, styles.flex]}>{displayValue(assignment.title)}</Text>
+                {due ? (
+                  <View style={[asg.dueBadge, { backgroundColor: due.bg }]}>
+                    <Text style={[asg.dueBadgeText, { color: due.fg }]}>{due.label}</Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+                <View style={asg.metaChip}>
+                  <Text style={asg.metaChipText}>Max {displayValue(assignment.max_score)} pts</Text>
+                </View>
+                <View style={asg.metaChip}>
+                  <Text style={asg.metaChipText}>{submissions.length} submission{submissions.length === 1 ? '' : 's'}</Text>
+                </View>
+                {assignment.allow_resubmission ? (
+                  <View style={asg.metaChip}>
+                    <Text style={asg.metaChipText}>Resubmissions on</Text>
+                  </View>
+                ) : null}
+              </View>
               {assignment.description ? <Text style={styles.bodyText}>{displayValue(assignment.description)}</Text> : null}
-              {asArray<Row>(assignment.submissions).map((submission) => (
+              {submissions.map((submission) => (
                 <SubmissionGrade
                   key={submission.submission_id}
                   submission={submission}
@@ -264,7 +304,8 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                 }
               />
             </View>
-          ))
+            );
+          })
         ) : (
           <Empty text="No assignments have been created yet." />
         )}

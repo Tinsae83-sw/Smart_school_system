@@ -14,13 +14,29 @@ const PROTECTED_PREFIXES = [
   '/department-head',
   '/ptsa-representative',
   '/sic-member',
-  '/finance'
+  '/finance',
+  '/registeral'
+];
+
+const PUBLIC_PREFIXES = [
+  '/student/evaluation/'
 ];
 
 let redirecting = false;
 let logoutInProgress = false;
 
 export function isProtectedPath(pathname: string): boolean {
+  const isPublic = PUBLIC_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix)
+  );
+  if (isPublic) return false;
+
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+export function isSessionPath(pathname: string): boolean {
   return PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
@@ -46,6 +62,9 @@ export async function logout(): Promise<void> {
   const role = getAuthenticatedRole();
   const token = role ? getToken(role) : null;
 
+  clearAllAuth();
+  window.dispatchEvent(new Event('school-session-ended'));
+
   try {
     if (token) {
       const controller = new AbortController();
@@ -66,8 +85,6 @@ export async function logout(): Promise<void> {
       }
     }
   } finally {
-    clearAllAuth();
-    window.dispatchEvent(new Event('school-session-ended'));
     redirectToLogin('logged-out');
     logoutInProgress = false;
   }

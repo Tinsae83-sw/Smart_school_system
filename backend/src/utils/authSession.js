@@ -34,7 +34,11 @@ async function createLoginSession(user, token, req) {
 
     await tx.user.update({
       where: { user_id: user.user_id },
-      data: { last_login: new Date() }
+      data: {
+        last_login: new Date(),
+        login_failed_attempts: 0,
+        login_blocked_until: null
+      }
     });
 
     return tx.userSession.create({

@@ -1,4 +1,4 @@
-import { Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import type { SectionProps } from '@/features/teacher/context';
 import { asArray, attendanceStatuses, displayValue, type Row } from '@/features/teacher/shared';
@@ -7,6 +7,28 @@ import { teacherApi } from '@/lib/teacher-api';
 import { ClassPicker } from '../ClassPicker';
 import { teacherStyles as styles } from '../styles';
 import { Empty, Field, Panel, PickerChips, PrimaryButton, ReportData } from '../ui';
+
+const att = StyleSheet.create({
+  panelHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  panelIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: '#E6F0F0', alignItems: 'center', justifyContent: 'center' },
+  panelIconText: { color: '#0F5257', fontSize: 16, fontWeight: '800' },
+  countRow: { flexDirection: 'row', gap: 8, marginBottom: 12, flexWrap: 'wrap' },
+  countChip: { borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5 },
+  countChipText: { fontSize: 11, fontWeight: '800' },
+  statusDot: { width: 10, height: 10, borderRadius: 5 },
+  historyCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#F7F8FA', borderRadius: 13, borderWidth: 1, borderColor: '#E3E7EE', padding: 12, marginBottom: 9 },
+  statusBadge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden' },
+  statusBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.3 },
+});
+
+function statusColors(status: unknown) {
+  const value = String(status || '').toUpperCase();
+  if (value === 'PRESENT') return { bg: '#E8F6EC', fg: '#1E7A3C', dot: '#22C55E' };
+  if (value === 'ABSENT') return { bg: '#FDECEC', fg: '#B42318', dot: '#EF4444' };
+  if (value === 'LATE') return { bg: '#FEF6E0', fg: '#926F28', dot: '#F59E0B' };
+  if (value === 'EXCUSED') return { bg: '#E8ECF5', fg: '#1B2A4A', dot: '#64748B' };
+  return { bg: '#E6F0F0', fg: '#0F5257', dot: '#0F5257' };
+}
 
 export function AttendanceSection({ ctx }: SectionProps) {
   const {
@@ -48,6 +70,15 @@ export function AttendanceSection({ ctx }: SectionProps) {
     <>
       <ClassPicker ctx={ctx} />
       <Panel>
+        <View style={att.panelHeader}>
+          <View style={att.panelIcon}>
+            <Text style={att.panelIconText}>✓</Text>
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.panelTitle}>Session settings</Text>
+            <Text style={styles.muted}>Date, self-marking and marks</Text>
+          </View>
+        </View>
         <Field
           label="Attendance date (YYYY-MM-DD)"
           value={attendanceDate}
@@ -102,7 +133,31 @@ export function AttendanceSection({ ctx }: SectionProps) {
         ) : null}
       </Panel>
       <Panel>
-        <Text style={styles.panelTitle}>Mark attendance · {records.length} students</Text>
+        <View style={att.panelHeader}>
+          <View style={att.panelIcon}>
+            <Text style={att.panelIconText}>▦</Text>
+          </View>
+          <View style={styles.flex}>
+            <Text style={styles.panelTitle}>Mark attendance · {records.length} students</Text>
+            <Text style={styles.muted}>{attendanceDate || 'Select a date'}</Text>
+          </View>
+        </View>
+        {records.length ? (
+          <View style={att.countRow}>
+            {(['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'] as const).map((status) => {
+              const count = records.filter(
+                (row) => (attendanceStatusesByStudent[Number(row.student_id)] || row.status || 'PRESENT') === status,
+              ).length;
+              if (!count) return null;
+              const colors = statusColors(status);
+              return (
+                <View key={status} style={[att.countChip, { backgroundColor: colors.bg }]}>
+                  <Text style={[att.countChipText, { color: colors.fg }]}>{count} {status.toLowerCase()}</Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
         {records.length ? (
           <View style={styles.buttonRow}>
             {['PRESENT', 'ABSENT'].map((status) => (
@@ -127,6 +182,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
             return (
               <View key={id} style={styles.studentCard}>
                 <View style={styles.studentHeader}>
+                  <View style={[att.statusDot, { backgroundColor: statusColors(status).dot, marginRight: 2 }]} />
                   <View style={styles.flex}>
                     <Text style={styles.rowTitle}>
                       {entry.student_name || entry.user?.full_name || `Student #${id}`}

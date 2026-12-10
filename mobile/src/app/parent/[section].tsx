@@ -868,19 +868,36 @@ export default function ParentSectionScreen() {
         contacts.length ? contacts.map((contact) => {
           const contactMessages = messages.filter((message) => Number(message.sender_id) === Number(contact.user_id) || Number(message.receiver_id) === Number(contact.user_id));
           const lastMessage = contactMessages[contactMessages.length - 1];
-          const unread = contactMessages.some((message) => Number(message.sender_id) === Number(contact.user_id) && !message.is_read);
+          const unreadCount = contactMessages.filter((message) => Number(message.sender_id) === Number(contact.user_id) && !message.is_read).length;
+          const isMine = lastMessage ? Number(lastMessage.sender_id) !== Number(contact.user_id) : false;
+          const lastDate = lastMessage?.timestamp ? new Date(String(lastMessage.timestamp)) : null;
+          const listTime = lastDate && !Number.isNaN(lastDate.getTime())
+            ? lastDate.toDateString() === new Date().toDateString()
+              ? lastDate.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+              : lastDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+            : '';
           return (
             <Pressable key={contact.user_id} onPress={() => setSelectedContact(contact)} style={styles.contactRow}>
-              <View style={[styles.avatar, { backgroundColor: contact.type === 'TEACHER' ? '#1B2A4A' : '#1B2A4A' }]}>
+              <View style={[styles.avatar, { backgroundColor: contact.type === 'TEACHER' ? '#1B2A4A' : '#0F5257' }]}>
                 <Text style={styles.avatarText}>{String(contact.full_name || '?').charAt(0).toUpperCase()}</Text>
               </View>
               <View style={styles.flex}>
                 <View style={styles.rowBetween}>
-                  <Text style={styles.rowTitle}>{displayValue(contact.full_name)}</Text>
-                  {unread ? <View style={styles.unreadDot} /> : null}
+                  <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>{displayValue(contact.full_name)}</Text>
+                  {listTime ? <Text style={[styles.muted, { fontSize: 10.5, fontWeight: '700' }]}>{listTime}</Text> : null}
+                </View>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.muted, { flex: 1 }]} numberOfLines={1}>
+                    {isMine ? 'You: ' : ''}
+                    {lastMessage?.attachment && !String(lastMessage.content || '').trim() ? 'Attachment' : displayValue(lastMessage?.content || (lastMessage ? 'Attachment' : 'No messages yet'))}
+                  </Text>
+                  {unreadCount > 0 ? (
+                    <View style={{ backgroundColor: '#0F5257', borderRadius: 999, minWidth: 20, height: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 10.5, fontWeight: '800' }}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+                    </View>
+                  ) : null}
                 </View>
                 <Text style={styles.muted}>{contact.type === 'TEACHER' ? `Teacher - ${displayValue(contact.class_name)}` : `${displayValue(contact.type)} - ${displayValue(contact.class_name)}`}</Text>
-                <Text style={styles.muted}>{lastMessage ? displayValue(lastMessage.content || 'Attachment') : 'No messages yet'}</Text>
               </View>
             </Pressable>
           );
@@ -899,10 +916,13 @@ export default function ParentSectionScreen() {
               const mine = Number(message.sender_id) !== Number(selectedContact.user_id);
               return (
                 <View key={message.message_id} style={[styles.messageBubbleWrap, mine && styles.messageBubbleWrapMine]}>
-                  <View style={[styles.messageBubble, mine ? styles.messageBubbleMine : styles.messageBubbleOther]}>
+                  <View style={[styles.messageBubble, mine ? [styles.messageBubbleMine, { borderBottomRightRadius: 5 }] : [styles.messageBubbleOther, { borderBottomLeftRadius: 5 }]]}>
                     {message.content && message.content !== ' ' ? <Text style={mine ? styles.messageTextMine : styles.messageText}>{displayValue(message.content)}</Text> : null}
                     {message.attachment ? <Text style={mine ? styles.messageTextMine : styles.tealText}>Attachment: {displayValue(message.attachment)}</Text> : null}
-                    <Text style={mine ? styles.messageTimeMine : styles.messageTime}>{formatDateTime(message.timestamp)}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 5, marginTop: 3 }}>
+                      <Text style={mine ? styles.messageTimeMine : styles.messageTime}>{formatDateTime(message.timestamp)}</Text>
+                      {mine ? <Text style={[styles.messageTimeMine, { color: message.is_read ? '#9BE29B' : 'rgba(255,255,255,0.7)' }]}>{message.is_read ? '✓✓' : '✓'}</Text> : null}
+                    </View>
                   </View>
                 </View>
               );
@@ -915,16 +935,17 @@ export default function ParentSectionScreen() {
             </View>
           ) : null}
           <View style={styles.messageComposer}>
-            <Pressable onPress={() => void selectDocument()} style={styles.attachButton}><Text style={styles.attachIcon}>📎</Text></Pressable>
+            <Pressable onPress={() => void selectDocument()} style={[styles.attachButton, { borderRadius: 21, width: 42, height: 42 }]}><Text style={styles.attachIcon}>📎</Text></Pressable>
             <TextInput
               value={messageDraft}
               onChangeText={setMessageDraft}
               placeholder="Type a message"
               placeholderTextColor="#9AA4B8"
-              style={styles.messageInput}
+              multiline
+              style={[styles.messageInput, { borderRadius: 22, minHeight: 44 }]}
             />
-            <PrimaryButton
-              label="Send"
+            <Pressable
+              accessibilityRole="button"
               disabled={saving || (!messageDraft.trim() && !messageFile)}
               onPress={() => void saveAction(async () => {
                 let attachment: string | undefined;
@@ -936,7 +957,17 @@ export default function ParentSectionScreen() {
                 setMessageDraft('');
                 setMessageFile(null);
               }, 'Message sent.')}
-            />
+              style={{
+                width: 46,
+                height: 46,
+                borderRadius: 23,
+                backgroundColor: '#0F5257',
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: saving || (!messageDraft.trim() && !messageFile) ? 0.45 : 1,
+              }}>
+              {saving ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '800' }}>➤</Text>}
+            </Pressable>
           </View>
         </>
       )}

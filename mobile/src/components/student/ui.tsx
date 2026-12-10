@@ -1,0 +1,569 @@
+import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
+import { LinearGradient } from 'expo-linear-gradient';
+import {
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { useEffect, useState, type PropsWithChildren, type ReactNode } from 'react';
+
+import { useStudentTheme, type StudentPalette } from './theme';
+
+export type IconName = { ios: string; android: string };
+
+export function Icon({
+  ios,
+  android,
+  size = 20,
+  color,
+  fallback,
+  style,
+}: IconName & {
+  size?: number;
+  color?: string;
+  fallback?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const resolved = useStudentTheme().colors;
+  const tint = color ?? resolved.text;
+  return (
+    <SymbolView
+      name={{
+        ios: ios as SFSymbol,
+        android: android as AndroidSymbol,
+        web: android as AndroidSymbol,
+      }}
+      size={size}
+      tintColor={tint}
+      fallback={
+        fallback ? (
+          <Text style={{ color: tint, fontSize: size * 0.9, lineHeight: size * 1.15 }}>{fallback}</Text>
+        ) : undefined
+      }
+      style={style}
+    />
+  );
+}
+
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+export function Avatar({
+  name,
+  size = 40,
+  style,
+}: {
+  name?: string | null;
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useStudentTheme();
+  return (
+    <LinearGradient
+      colors={[colors.primary, colors.navy]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderWidth: 1.5,
+          borderColor: 'rgba(255,255,255,0.35)',
+        },
+        style,
+      ]}>
+      <Text style={{ color: '#FFFFFF', fontSize: size * 0.38, fontWeight: '800' }}>
+        {initials(name || 'Student')}
+      </Text>
+    </LinearGradient>
+  );
+}
+
+export function Card({
+  children,
+  style,
+  padded = true,
+}: PropsWithChildren<{ style?: StyleProp<ViewStyle>; padded?: boolean }>) {
+  const { colors } = useStudentTheme();
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: colors.surface,
+          borderRadius: 20,
+          borderWidth: 1,
+          borderColor: colors.border,
+          padding: padded ? 18 : 0,
+          ...(colors.mode === 'dark'
+            ? {}
+            : {
+                shadowColor: colors.shadow,
+                shadowOpacity: 0.06,
+                shadowRadius: 14,
+                shadowOffset: { width: 0, height: 6 },
+                elevation: 2,
+              }),
+        },
+        style,
+      ]}>
+      {children}
+    </View>
+  );
+}
+
+export function SectionHeader({
+  title,
+  subtitle,
+  right,
+}: {
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+}) {
+  const { colors } = useStudentTheme();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>{title}</Text>
+        {subtitle ? <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 3, lineHeight: 17 }}>{subtitle}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+type Tone = 'primary' | 'success' | 'danger' | 'warning' | 'info' | 'neutral' | 'gold';
+
+function toneColors(colors: StudentPalette, tone: Tone) {
+  switch (tone) {
+    case 'primary': return { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, border: colors.primaryBorder };
+    case 'success': return { bg: colors.successSoft, fg: colors.success, border: colors.successBorder };
+    case 'danger': return { bg: colors.dangerSoft, fg: colors.danger, border: colors.dangerBorder };
+    case 'warning': return { bg: colors.warningSoft, fg: colors.warning, border: colors.warningBorder };
+    case 'info': return { bg: colors.infoSoft, fg: colors.info, border: colors.infoBorder };
+    case 'gold': return { bg: colors.goldSoft, fg: colors.mode === 'dark' ? colors.gold : '#8a5b00', border: 'rgba(244,185,66,0.4)' };
+    default: return { bg: colors.surfaceAlt, fg: colors.muted, border: colors.border };
+  }
+}
+
+export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
+  const { colors } = useStudentTheme();
+  const t = toneColors(colors, tone);
+  return (
+    <View
+      style={{
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: t.border,
+        backgroundColor: t.bg,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        alignSelf: 'flex-start',
+      }}>
+      <Text style={{ color: t.fg, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.2 }}>{children}</Text>
+    </View>
+  );
+}
+
+const SUCCESS_STATUSES = ['PRESENT', 'GRADED', 'COMPLETED', 'SUBMITTED', 'A', 'A+', 'A-', 'B+', 'B', 'B-', 'OPEN', 'PUBLISHED'];
+const DANGER_STATUSES = ['ABSENT', 'CLOSED', 'FAILED', 'F', 'C-', 'C', 'OVERDUE'];
+const WARNING_STATUSES = ['LATE', 'PENDING', 'DRAFT', 'SCHEDULED', 'MEDIUM', 'HIGH'];
+
+export function StatusBadge({ value }: { value: unknown }) {
+  const text = String(value ?? '—').toUpperCase();
+  const tone: Tone = SUCCESS_STATUSES.includes(text)
+    ? 'success'
+    : DANGER_STATUSES.includes(text)
+      ? 'danger'
+      : WARNING_STATUSES.includes(text)
+        ? 'warning'
+        : 'neutral';
+  return <Badge tone={tone}>{String(value ?? '—')}</Badge>;
+}
+
+export function Button({
+  label,
+  onPress,
+  disabled = false,
+  variant = 'primary',
+  icon,
+  loading = false,
+  style,
+  labelStyle,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  icon?: IconName;
+  loading?: boolean;
+  style?: StyleProp<ViewStyle>;
+  labelStyle?: StyleProp<TextStyle>;
+}) {
+  const { colors } = useStudentTheme();
+  const palette = {
+    primary: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
+    secondary: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, border: colors.primaryBorder },
+    ghost: { bg: 'transparent', fg: colors.muted, border: colors.border },
+    danger: { bg: colors.dangerSoft, fg: colors.danger, border: colors.dangerBorder },
+  }[variant];
+  const inactive = disabled || loading;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [
+        {
+          minHeight: 46,
+          borderRadius: 14,
+          borderWidth: 1,
+          borderColor: palette.border,
+          backgroundColor: palette.bg,
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexDirection: 'row',
+          gap: 8,
+          paddingHorizontal: 16,
+          opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
+        },
+        style,
+      ]}>
+      {loading ? <ActivityIndicator size="small" color={palette.fg} /> : null}
+      {!loading && icon ? <Icon {...icon} size={16} color={palette.fg} /> : null}
+      <Text style={{ color: palette.fg, fontSize: 13.5, fontWeight: '700', ...(labelStyle as object) }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Chips({
+  options,
+  selected,
+  onSelect,
+}: {
+  options: { id: string | number; label: string; icon?: IconName }[];
+  selected: string | number;
+  onSelect: (id: string | number) => void;
+}) {
+  const { colors } = useStudentTheme();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: 8, paddingVertical: 2, paddingRight: 8 }}
+      style={{ marginBottom: 14, marginHorizontal: -4 }}>
+      {options.map((option) => {
+        const active = String(selected) === String(option.id);
+        return (
+          <Pressable
+            key={String(option.id)}
+            onPress={() => onSelect(option.id)}
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 6,
+              paddingHorizontal: 14,
+              paddingVertical: 9,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: active ? colors.primary : colors.border,
+              backgroundColor: active ? colors.primary : colors.surface,
+              opacity: pressed ? 0.8 : 1,
+            })}>
+            {option.icon ? (
+              <Icon {...option.icon} size={14} color={active ? colors.onPrimary : colors.muted} />
+            ) : null}
+            <Text style={{ color: active ? colors.onPrimary : colors.muted, fontSize: 12.5, fontWeight: active ? '700' : '600' }}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+export function EmptyState({
+  icon = { ios: 'tray', android: 'inbox' },
+  title = 'Nothing here yet',
+  message,
+}: {
+  icon?: IconName;
+  title?: string;
+  message: string;
+}) {
+  const { colors } = useStudentTheme();
+  return (
+    <View style={{ alignItems: 'center', paddingVertical: 34, paddingHorizontal: 20 }}>
+      <View
+        style={{
+          width: 64,
+          height: 64,
+          borderRadius: 22,
+          backgroundColor: colors.primarySoft,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 14,
+        }}>
+        <Icon {...icon} size={28} color={colors.primary} />
+      </View>
+      <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 4 }}>{title}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>{message}</Text>
+    </View>
+  );
+}
+
+export function StatCard({
+  label,
+  value,
+  icon,
+  tint = 'primary',
+}: {
+  label: string;
+  value: ReactNode;
+  icon: IconName;
+  tint?: 'primary' | 'gold' | 'navy' | 'danger' | 'success' | 'warning';
+}) {
+  const { colors } = useStudentTheme();
+  const tints = {
+    primary: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primaryDeep },
+    gold: { bg: colors.goldSoft, fg: colors.mode === 'dark' ? colors.gold : '#B07E10' },
+    navy: { bg: colors.infoSoft, fg: colors.info },
+    danger: { bg: colors.dangerSoft, fg: colors.danger },
+    success: { bg: colors.successSoft, fg: colors.success },
+    warning: { bg: colors.warningSoft, fg: colors.warning },
+  }[tint];
+  return (
+    <View
+      style={{
+        flex: 1,
+        minWidth: '45%',
+        backgroundColor: colors.surface,
+        borderRadius: 18,
+        borderWidth: 1,
+        borderColor: colors.border,
+        padding: 14,
+      }}>
+      <View
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 12,
+          backgroundColor: tints.bg,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 10,
+        }}>
+        <Icon {...icon} size={18} color={tints.fg} />
+      </View>
+      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }} numberOfLines={1}>
+        {value ?? '—'}
+      </Text>
+      <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>{label}</Text>
+    </View>
+  );
+}
+
+export function ProgressBar({
+  value,
+  color,
+  height = 8,
+}: {
+  value: number;
+  color?: string;
+  height?: number;
+}) {
+  const { colors } = useStudentTheme();
+  const pct = Math.max(0, Math.min(100, value));
+  return (
+    <View style={{ height, borderRadius: height / 2, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
+      <View
+        style={{
+          width: `${pct}%`,
+          height: '100%',
+          borderRadius: height / 2,
+          backgroundColor: color ?? colors.primary,
+        }}
+      />
+    </View>
+  );
+}
+
+export function Skeleton({
+  width = '100%',
+  height = 14,
+  radius = 8,
+  style,
+}: {
+  width?: number | `${number}%` | 'auto';
+  height?: number;
+  radius?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const { colors } = useStudentTheme();
+  const opacity = useState(() => new Animated.Value(0.45))[0];
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { toValue: 1, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0.45, duration: 800, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [opacity]);
+  return (
+    <Animated.View
+      style={[
+        { width: width as ViewStyle['width'], height, borderRadius: radius, backgroundColor: colors.surfaceAlt },
+        { opacity },
+        style,
+      ]}
+    />
+  );
+}
+
+export function SkeletonCard() {
+  return (
+    <View style={{ gap: 10, paddingVertical: 8 }}>
+      <Skeleton width="55%" height={16} />
+      <Skeleton width="85%" height={12} />
+      <Skeleton width="40%" height={12} />
+    </View>
+  );
+}
+
+export function Field({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  multiline = false,
+  keyboardType = 'default',
+  secureTextEntry = false,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (value: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+  keyboardType?: 'default' | 'numeric' | 'decimal-pad' | 'email-address' | 'phone-pad';
+  secureTextEntry?: boolean;
+}) {
+  const { colors } = useStudentTheme();
+  return (
+    <View style={{ marginBottom: 14 }}>
+      <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>{label}</Text>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder || label}
+        placeholderTextColor={colors.faint}
+        multiline={multiline}
+        keyboardType={keyboardType}
+        secureTextEntry={secureTextEntry}
+        textAlignVertical={multiline ? 'top' : 'center'}
+        style={{
+          minHeight: multiline ? 96 : 48,
+          borderRadius: 14,
+          borderWidth: 1,
+          borderColor: colors.border,
+          backgroundColor: colors.surfaceAlt,
+          paddingHorizontal: 14,
+          paddingVertical: multiline ? 12 : 0,
+          color: colors.text,
+          fontSize: 14,
+        }}
+      />
+    </View>
+  );
+}
+
+export function Divider() {
+  const { colors } = useStudentTheme();
+  return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: 4 }} />;
+}
+
+export function ListRow({
+  title,
+  subtitle,
+  right,
+  onPress,
+  icon,
+  iconTint = 'primary',
+  showChevron = true,
+}: {
+  title: string;
+  subtitle?: string;
+  right?: ReactNode;
+  onPress?: () => void;
+  icon?: IconName;
+  iconTint?: 'primary' | 'gold' | 'danger' | 'success' | 'warning' | 'info';
+  showChevron?: boolean;
+}) {
+  const { colors } = useStudentTheme();
+  const tintMap = {
+    primary: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primaryDeep },
+    gold: { bg: colors.goldSoft, fg: colors.mode === 'dark' ? colors.gold : '#B07E10' },
+    danger: { bg: colors.dangerSoft, fg: colors.danger },
+    success: { bg: colors.successSoft, fg: colors.success },
+    warning: { bg: colors.warningSoft, fg: colors.warning },
+    info: { bg: colors.infoSoft, fg: colors.info },
+  }[iconTint];
+  const content = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingVertical: 12,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: colors.border,
+      }}>
+      {icon ? (
+        <View
+          style={{
+            width: 38,
+            height: 38,
+            borderRadius: 12,
+            backgroundColor: tintMap.bg,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Icon {...icon} size={17} color={tintMap.fg} />
+        </View>
+      ) : null}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text numberOfLines={1} style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>{title}</Text>
+        {subtitle ? (
+          <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 16 }}>{subtitle}</Text>
+        ) : null}
+      </View>
+      {right}
+      {onPress && showChevron ? <Icon ios="chevron.right" android="chevron_right" size={16} color={colors.faint} /> : null}
+    </View>
+  );
+  if (onPress) {
+    return (
+      <Pressable onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
+        {content}
+      </Pressable>
+    );
+  }
+  return content;
+}

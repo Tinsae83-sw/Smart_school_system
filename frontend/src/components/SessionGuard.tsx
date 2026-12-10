@@ -4,13 +4,14 @@ import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { API_BASE } from "@/lib/api";
 import { getAuthenticatedRole, getToken, getTokenExpiry } from "@/lib/auth";
-import { expireSession, isProtectedPath } from "@/lib/session";
+import { expireSession, isProtectedPath, isSessionPath, logout } from "@/lib/session";
 
 const SERVER_CHECK_INTERVAL_MS = 60_000;
 
 export default function SessionGuard() {
   const pathname = usePathname();
   const verificationInFlight = useRef(false);
+  const lastPathname = useRef(pathname);
 
   const checkSession = useCallback(async (verifyWithServer = true) => {
     if (typeof window === "undefined" || !isProtectedPath(window.location.pathname)) {
@@ -58,6 +59,7 @@ export default function SessionGuard() {
   }, []);
 
   useEffect(() => {
+    lastPathname.current = pathname;
     void checkSession(false);
   }, [pathname, checkSession]);
 
@@ -75,6 +77,19 @@ export default function SessionGuard() {
     };
 
     const handlePopState = () => {
+      const previousPath = lastPathname.current;
+      const nextPath = window.location.pathname;
+
+      if (
+        previousPath &&
+        isSessionPath(previousPath) &&
+        !isSessionPath(nextPath) &&
+        getAuthenticatedRole()
+      ) {
+        void logout();
+        return;
+      }
+
       window.setTimeout(() => void checkSession(false), 0);
     };
     const handlePageShow = (event: PageTransitionEvent) => {

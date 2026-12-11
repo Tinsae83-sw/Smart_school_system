@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ParentContext, authHeaders, resolveBackendUrl } from "./ParentContext";
-import { isAuthenticated, getUser, getToken } from "@/lib/auth";
+import { ParentContext, resolveBackendUrl } from "./ParentContext";
+import { getUser, getToken } from "@/lib/auth";
 import { expireSession, logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationCenter from "@/components/NotificationCenter";
@@ -26,6 +26,8 @@ const navItems = [
   { href: "/parent/child-association", labelKey: "childAssociation", icon: "M12 4.5v15m7.5-7.5h-15" },
 ];
 
+const SELECTED_CHILD_KEY = "parent_selected_child";
+
 export default function ParentLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -34,14 +36,10 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   const [token, setToken] = useState("");
   const [profile, setProfile] = useState<any>(null);
   const [linkedChildren, setLinkedChildren] = useState<any[]>([]);
+  const [childrenStatus, setChildrenStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-
-  // Early return for login page to bypass all auth logic
-  if (pathname === '/login') {
-    return <>{children}</>;
-  }
 
   // Load token from storage
   useEffect(() => {
@@ -72,8 +70,12 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   }, [token]);
 
 
+  // Remember the chosen child, so a reload does not jump back to the first one
+  useEffect(() => {
+    if (selectedChildId) window.localStorage.setItem(SELECTED_CHILD_KEY, String(selectedChildId));
+  }, [selectedChildId]);
 
-  async function doAuthFetch(path: string, options: RequestInit = {}) {
+  const doAuthFetch = useCallback(async (path: string, options: RequestInit = {}) => {
     if (!token) throw new Error("Not authenticated.");
 
     const headers = new Headers(options.headers);
@@ -84,31 +86,20 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
       headers.set('Content-Type', 'application/json');
     }
 
-    try {
-      const response = await fetch(resolveBackendUrl(path), {
-        ...options,
-        headers,
-      });
+    const response = await fetch(resolveBackendUrl(path), {
+      ...options,
+      headers,
+    });
 
-      console.log('[ParentLayout] Response status:', response.status);
-
-      if (!response.ok) {
-        const data = await response.json();
-        console.log('[ParentLayout] Error response:', data);
-        throw new Error(data.error || 'Request failed');
-      }
-
-      return await response.json();
-    } catch (error: any) {
-      console.log('[ParentLayout] Fetch error:', error.message);
-      if (error.message?.includes('Invalid or expired token') || 
-          error.message?.includes('No token provided') ||
-          error.message?.includes('Token expired')) {
-        error.isAuthError = true;
-      }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      const error: any = new Error(data.error || 'Request failed');
+      error.isAuthError = response.status === 401;
       throw error;
     }
-  }
+
+    return response.json();
+  }, [token]);
 
   async function loadProfile() {
     try {
@@ -141,18 +132,23 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   }
 
   async function loadChildren() {
+    setChildrenStatus("loading");
     try {
       const data = await doAuthFetch("/api/parent/children");
       const childrenArray = data.children || data || [];
       setLinkedChildren(childrenArray);
       if (childrenArray.length && !selectedChildId) {
-        setSelectedChildId(childrenArray[0].student_id);
+        const remembered = Number(window.localStorage.getItem(SELECTED_CHILD_KEY));
+        const child = childrenArray.find((c: any) => c.student_id === remembered) || childrenArray[0];
+        setSelectedChildId(child.student_id);
       }
+      setChildrenStatus("ready");
     } catch (error: any) {
       if (error.isAuthError) {
         expireSession();
         return;
       }
+      setChildrenStatus("failed");
     }
   }
 
@@ -161,6 +157,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
     setProfile(null);
     setLinkedChildren([]);
     setSelectedChildId(null);
+    window.localStorage.removeItem(SELECTED_CHILD_KEY);
     endSession();
   }
 
@@ -183,6 +180,8 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
         token,
         profile,
         children: linkedChildren,
+        childrenStatus,
+        reloadChildren: loadChildren,
         selectedChildId,
         setSelectedChildId,
         selectedChild,

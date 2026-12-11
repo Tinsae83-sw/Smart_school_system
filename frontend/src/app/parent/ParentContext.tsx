@@ -16,6 +16,8 @@ type ParentContextType = {
   token: string;
   profile: any;
   children: any[];
+  childrenStatus: "loading" | "ready" | "failed";
+  reloadChildren: () => void;
   selectedChildId: number | null;
   setSelectedChildId: (id: number | null) => void;
   selectedChild: any;
@@ -28,6 +30,8 @@ const defaultContext: ParentContextType = {
   token: "",
   profile: null,
   children: [],
+  childrenStatus: "loading",
+  reloadChildren: () => {},
   selectedChildId: null,
   setSelectedChildId: () => {},
   selectedChild: null,

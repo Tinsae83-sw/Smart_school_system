@@ -95,6 +95,48 @@ export function getStudentRoster(value: unknown): Student[] {
   return [];
 }
 
+export function formatDate(value: unknown) {
+  if (value === null || value === undefined || value === '') return '—';
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime()) ? displayValue(value) : date.toLocaleDateString();
+}
+
+export function formatDisplayDate(value: unknown) {
+  if (value === null || value === undefined || value === '') return '—';
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime())
+    ? displayValue(value)
+    : date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+export function formatDisplayDateTime(value: unknown) {
+  if (value === null || value === undefined || value === '') return '—';
+  const date = new Date(String(value));
+  return Number.isNaN(date.getTime())
+    ? displayValue(value)
+    : date.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+}
+
+export function isPastDate(value: string) {
+  return new Date(value) < new Date();
+}
+
+export function computeLetterGrade(score: number, maxScore = 100) {
+  if (maxScore <= 0) return 'F';
+  const pct = (score / maxScore) * 100;
+  if (pct >= 90) return 'A';
+  if (pct >= 80) return 'B';
+  if (pct >= 70) return 'C';
+  if (pct >= 60) return 'D';
+  return 'F';
+}
+
 export function uploadAsset(asset: DocumentPicker.DocumentPickerAsset, fieldName: string) {
   const body = new FormData();
   body.append(fieldName, {

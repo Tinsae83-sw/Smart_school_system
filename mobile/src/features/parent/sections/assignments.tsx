@@ -1,0 +1,320 @@
+import { useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import {
+  Badge,
+  Card,
+  Chips,
+  EmptyState,
+  Icon,
+  SectionHeader,
+  StatCard,
+  StatusBadge,
+} from '@/components/student/ui';
+
+import type { SectionProps } from '../context';
+import { commonIcons } from '../icons';
+import { asArray, childName, formatDisplayDate, formatDisplayDateTime, type Row } from '../shared';
+import { useStudentTheme } from '../ui';
+
+type Filter = 'all' | 'open' | 'submitted' | 'graded';
+
+const filterOptions: { id: Filter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'open', label: 'Open' },
+  { id: 'submitted', label: 'Submitted' },
+  { id: 'graded', label: 'Graded' },
+];
+
+function isUnexcusedMissed(assignment: Row) {
+  return assignment.status === 'CLOSED' && !assignment.submission;
+}
+
+export function AssignmentsSection({ ctx }: SectionProps) {
+  const { colors } = useStudentTheme();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const assignments = asArray<Row>(ctx.records);
+
+  const missedDeadlines = assignments.filter(isUnexcusedMissed);
+
+  const filteredAssignments =
+    filter === 'all'
+      ? assignments
+      : assignments.filter((a) => {
+          if (filter === 'open') return a.status === 'OPEN';
+          if (filter === 'submitted') return a.status === 'SUBMITTED';
+          if (filter === 'graded') return a.status === 'GRADED';
+          return true;
+        });
+
+  const openCount = assignments.filter((a) => a.status === 'OPEN').length;
+  const submittedCount = assignments.filter((a) => a.status === 'SUBMITTED').length;
+  const gradedCount = assignments.filter((a) => a.status === 'GRADED').length;
+
+  if (!ctx.selectedChild) {
+    return (
+      <EmptyState
+        icon={{ ios: 'person.2', android: 'groups' }}
+        title="No child selected"
+        message="Please link a child to your account to view assignments."
+      />
+    );
+  }
+
+  return (
+    <View>
+      <SectionHeader
+        title="Assignment Monitoring"
+        subtitle={`${childName(ctx.selectedChild)}${ctx.selectedChild.class_name ? ` · ${ctx.selectedChild.class_name}` : ''}`}
+      />
+
+      {missedDeadlines.length > 0 ? (
+        <Card style={{ marginBottom: 14, borderColor: colors.dangerBorder, backgroundColor: colors.dangerSoft }}>
+          <View style={styles.alertRow}>
+            <View style={[styles.alertIconWrap, { backgroundColor: colors.dangerBorder }]}>
+              <Icon ios="exclamationmark.triangle.fill" android="warning" size={20} color={colors.danger} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: colors.danger, fontSize: 14, fontWeight: '800' }}>
+                Missed Assignment Deadlines
+              </Text>
+              <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>
+                {missedDeadlines.length} assignment{missedDeadlines.length > 1 ? 's' : ''} past due without
+                submission.
+              </Text>
+              <View style={styles.alertChips}>
+                {missedDeadlines.map((a) => (
+                  <View
+                    key={a.assignment_id}
+                    style={{
+                      borderRadius: 8,
+                      backgroundColor: colors.dangerSoft,
+                      borderWidth: 1,
+                      borderColor: colors.dangerBorder,
+                      paddingHorizontal: 8,
+                      paddingVertical: 3,
+                    }}>
+                    <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '700' }} numberOfLines={1}>
+                      {a.title ?? '—'}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          </View>
+        </Card>
+      ) : null}
+
+      <View style={styles.statsRow}>
+        <StatCard label="Open" value={openCount} icon={commonIcons.file} tint="navy" />
+        <StatCard label="Submitted" value={submittedCount} icon={commonIcons.check} tint="warning" />
+        <StatCard label="Graded" value={gradedCount} icon={commonIcons.star} tint="success" />
+      </View>
+
+      <Chips options={filterOptions} selected={filter} onSelect={(id) => setFilter(id as Filter)} />
+
+      {filteredAssignments.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={{ ios: 'doc.text', android: 'assignment' }}
+            title="No assignments"
+            message="No assignments available for this filter."
+          />
+        </Card>
+      ) : (
+        <View style={{ gap: 10 }}>
+          {filteredAssignments.map((assignment) => {
+            const id = Number(assignment.assignment_id);
+            const isExpanded = expandedId === id;
+            const submission = assignment.submission as Row | null | undefined;
+            return (
+              <Card key={assignment.assignment_id ?? id} padded={false} style={{ overflow: 'hidden' }}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setExpandedId(isExpanded ? null : id)}
+                  style={({ pressed }) => [styles.assignmentHeader, { opacity: pressed ? 0.8 : 1 }]}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '700' }}>
+                      {assignment.title ?? '—'}
+                    </Text>
+                    <View style={styles.assignmentMeta}>
+                      <Text style={{ color: colors.muted, fontSize: 12 }}>
+                        Due: <Text style={{ fontWeight: '600', color: colors.text }}>{formatDisplayDate(assignment.due_date)}</Text>
+                      </Text>
+                      {assignment.max_score != null ? (
+                        <Text style={{ color: colors.muted, fontSize: 12 }}>
+                          Max: <Text style={{ fontWeight: '600', color: colors.text }}>{assignment.max_score}pts</Text>
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                    <StatusBadge value={assignment.status} />
+                    <Icon
+                      ios={isExpanded ? 'chevron.up' : 'chevron.down'}
+                      android={isExpanded ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
+                      size={16}
+                      color={colors.faint}
+                    />
+                  </View>
+                </Pressable>
+
+                {isExpanded ? (
+                  <View style={[styles.assignmentBody, { borderTopColor: colors.border }]}>
+                    {assignment.description ? (
+                      <View style={{ marginBottom: 12 }}>
+                        <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginBottom: 4 }}>
+                          DESCRIPTION
+                        </Text>
+                        <Text style={{ color: colors.text, fontSize: 13, lineHeight: 18 }}>
+                          {assignment.description}
+                        </Text>
+                      </View>
+                    ) : null}
+
+                    {submission ? (
+                      <View style={{ gap: 10 }}>
+                        <View style={[styles.submissionBox, { backgroundColor: colors.surfaceAlt }]}>
+                          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>
+                            Submission
+                          </Text>
+                          {submission.file_url ? (
+                            <Pressable
+                              onPress={() => {
+                                const url = String(submission.file_url);
+                                if (/^https?:\/\//i.test(url)) void Linking.openURL(url);
+                              }}
+                              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}>
+                              <Icon {...commonIcons.file} size={16} color={colors.muted} />
+                              <Text
+                                numberOfLines={1}
+                                style={{
+                                  flex: 1,
+                                  color: /^https?:\/\//i.test(String(submission.file_url)) ? colors.primary : colors.text,
+                                  fontSize: 12.5,
+                                  fontWeight: '600',
+                                }}>
+                                {String(submission.file_url)}
+                              </Text>
+                            </Pressable>
+                          ) : null}
+                          <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 6 }}>
+                            Submitted: {formatDisplayDateTime(submission.submitted_at)}
+                            {submission.is_late ? (
+                              <Text style={{ color: colors.danger, fontWeight: '700' }}> (Late)</Text>
+                            ) : null}
+                          </Text>
+                        </View>
+
+                        {submission.score != null ? (
+                          <View
+                            style={[
+                              styles.gradeBox,
+                              { backgroundColor: colors.successSoft, borderColor: colors.successBorder },
+                            ]}>
+                            <View>
+                              <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700' }}>Grade</Text>
+                              <Text style={{ color: colors.success, fontSize: 24, fontWeight: '800', marginTop: 2 }}>
+                                {submission.score}
+                                {assignment.max_score != null ? `/${assignment.max_score}` : ''}
+                              </Text>
+                            </View>
+                            {submission.grade ? (
+                              <Badge tone="success">{String(submission.grade)}</Badge>
+                            ) : null}
+                          </View>
+                        ) : null}
+
+                        {submission.feedback ? (
+                          <View
+                            style={[
+                              styles.feedbackBox,
+                              { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder },
+                            ]}>
+                            <Icon ios="bubble.left" android="chat" size={16} color={colors.info} />
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <Text style={{ color: colors.info, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4 }}>
+                                TEACHER FEEDBACK
+                              </Text>
+                              <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>
+                                {submission.feedback}
+                              </Text>
+                            </View>
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                ) : null}
+              </Card>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  statsRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 14,
+  },
+  alertRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  alertIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alertChips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 10,
+  },
+  assignmentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 15,
+  },
+  assignmentMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginTop: 6,
+  },
+  assignmentBody: {
+    paddingHorizontal: 18,
+    paddingBottom: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 14,
+  },
+  submissionBox: {
+    borderRadius: 12,
+    padding: 13,
+  },
+  gradeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 13,
+  },
+  feedbackBox: {
+    flexDirection: 'row',
+    gap: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 13,
+  },
+});

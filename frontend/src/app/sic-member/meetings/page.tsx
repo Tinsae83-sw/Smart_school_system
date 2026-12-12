@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SIC_API_BASE as API_BASE } from "@/lib/api";
+import { sicFetch } from "@/lib/api";
 
 type Meeting = {
   meeting_id: number;
@@ -62,7 +62,7 @@ export default function MeetingsPage() {
   async function fetchMeetings() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/meetings`);
+      const res = await sicFetch(`/meetings`);
       if (res.ok) {
         const data = await res.json();
         setMeetings(data);
@@ -77,8 +77,8 @@ export default function MeetingsPage() {
   async function fetchMeetingDetails(meetingId: number) {
     try {
       const [agendaRes, minutesRes] = await Promise.all([
-        fetch(`${API_BASE}/meetings/${meetingId}/agenda`),
-        fetch(`${API_BASE}/meetings/${meetingId}/minutes`)
+        sicFetch(`/meetings/${meetingId}/agenda`),
+        sicFetch(`/meetings/${meetingId}/minutes`)
       ]);
 
       if (agendaRes.ok) {
@@ -110,7 +110,7 @@ export default function MeetingsPage() {
   async function submitAgendaItem(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE}/meetings/agenda-items`, {
+      const res = await sicFetch(`/meetings/agenda-items`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newAgendaItem)
@@ -134,7 +134,7 @@ export default function MeetingsPage() {
 
   async function voteOnResolution(resolutionId: number, vote: 'for' | 'against' | 'abstain') {
     try {
-      const res = await fetch(`${API_BASE}/meetings/resolutions/${resolutionId}/vote`, {
+      const res = await sicFetch(`/meetings/resolutions/${resolutionId}/vote`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ vote })

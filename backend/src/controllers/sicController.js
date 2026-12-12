@@ -1,6 +1,18 @@
 const prisma = require('../config/prisma');
 
 /**
+ * Format a TIME column value as "HH:MM".
+ */
+function formatTime(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value).slice(0, 5);
+  const hours = String(date.getUTCHours()).padStart(2, '0');
+  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+/**
  * SIC (School Improvement Committee) MEMBER CONTROLLER
  * Comprehensive controller for SIC Member operations
  */
@@ -151,7 +163,7 @@ async function getSICDashboard(req, res) {
         meeting_id: m.meeting_id,
         title: m.title,
         scheduled_date: m.scheduled_date,
-        scheduled_time: m.scheduled_time,
+        scheduled_time: formatTime(m.scheduled_time),
         location: m.location,
         is_attending: m.attendees.length > 0
       })),
@@ -666,6 +678,7 @@ async function getSICMeetings(req, res) {
 
     return res.json(meetings.map(meeting => ({
       ...meeting,
+      scheduled_time: formatTime(meeting.scheduled_time),
       attendees: meeting.attendees.map(attendee => ({
         ...attendee,
         user: usersById.get(attendee.user_id) || { full_name: '', email: '' }

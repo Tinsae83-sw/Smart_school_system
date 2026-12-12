@@ -111,6 +111,21 @@ export function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 /**
+ * SIC Member API helper - authenticated fetch against /api/sic
+ */
+export function sicFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  const url = `${SIC_API_BASE}${endpoint}`;
+  const headers = createHeaders();
+  return fetch(url, {
+    ...options,
+    headers: {
+      ...headers,
+      ...(options.headers as Record<string, string> | undefined),
+    },
+  });
+}
+
+/**
  * Administrator (registrar) API helper
  */
 export const adminApi = {

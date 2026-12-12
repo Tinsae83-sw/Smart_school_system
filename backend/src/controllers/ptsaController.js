@@ -9,6 +9,61 @@ if (!fs.existsSync(reportsDir)) {
 }
 
 /**
+ * Resolve the academic year that the PTSA pages must use.
+ * Uses the current academic year, then the newest budget year, then the calendar year.
+ */
+async function resolveAcademicYear() {
+  const currentYear = await prisma.academicYear.findFirst({
+    where: { is_current: true }
+  });
+  if (currentYear?.year_name) return currentYear.year_name;
+
+  const latestBudget = await prisma.budget.findFirst({
+    orderBy: { academic_year: 'desc' }
+  });
+  if (latestBudget?.academic_year) return latestBudget.academic_year;
+
+  const year = new Date().getFullYear();
+  return `${year}-${year + 1}`;
+}
+
+/**
+ * Find the SIP for the current year, or the newest SIP when none matches.
+ */
+async function resolveSIP() {
+  const academicYear = await resolveAcademicYear();
+  const current = await prisma.schoolImprovementPlan.findFirst({
+    where: { academic_year: academicYear },
+    orderBy: { created_at: 'desc' }
+  });
+  if (current) return current;
+
+  return prisma.schoolImprovementPlan.findFirst({
+    orderBy: { created_at: 'desc' }
+  });
+}
+
+/**
+ * Convert a "HH:MM" string into the Date value used by TIME columns.
+ */
+function toTimeValue(time) {
+  const [hours, minutes] = String(time || '00:00').split(':').map((part) => Number(part));
+  return new Date(Date.UTC(1970, 0, 1, hours || 0, minutes || 0, 0));
+}
+
+/**
+ * Format a TIME column value as "HH:MM".
+ */
+function formatTime(value) {
+  if (!value) return '09:00';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value).slice(0, 5);
+  const hours = String(date.getUTCHours()).padStart(2, '0');
+  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
+/**
  * Build a PDF file from structured sections.
  * sections: [{ heading: string, lines: string[] }]
  * Returns the absolute file path.
@@ -799,32 +854,31 @@ async function getPerformanceTrends(req, res) {
  */
 async function getBudgetSummary(req, res) {
   try {
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const fiscalYear = await resolveAcademicYear();
 
-    const budget = await prisma.budget.findFirst({
+    let budget = await prisma.budget.findFirst({
       where: { academic_year: fiscalYear }
     });
 
     if (!budget) {
-      return res.json({
-        fiscal_year: fiscalYear,
-        total_income: 0,
-        total_expenditure: 0,
-        balance: 0
+      budget = await prisma.budget.findFirst({
+        orderBy: { academic_year: 'desc' }
       });
     }
 
+    // Income added on the finance page is not linked to a budget, so sum all income.
     const totalIncome = await prisma.incomeTransaction.aggregate({
-      where: { budget_id: budget.budget_id },
       _sum: { amount: true }
     });
 
+    const incomeAmount = parseFloat(totalIncome._sum.amount || 0);
+    const expenditureAmount = budget ? parseFloat(budget.spent_amount) : 0;
+
     res.json({
-      fiscal_year: fiscalYear,
-      total_income: parseFloat(totalIncome._sum.amount || 0),
-      total_expenditure: parseFloat(budget.spent_amount),
-      balance: parseFloat(budget.remaining_amount)
+      fiscal_year: budget?.academic_year || fiscalYear,
+      total_income: incomeAmount,
+      total_expenditure: expenditureAmount,
+      balance: incomeAmount - expenditureAmount
     });
   } catch (error) {
     console.error('Error fetching budget summary:', error);
@@ -838,12 +892,17 @@ async function getBudgetSummary(req, res) {
  */
 async function getExpenditureBreakdown(req, res) {
   try {
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const fiscalYear = await resolveAcademicYear();
 
-    const budget = await prisma.budget.findFirst({
+    let budget = await prisma.budget.findFirst({
       where: { academic_year: fiscalYear }
     });
+
+    if (!budget) {
+      budget = await prisma.budget.findFirst({
+        orderBy: { academic_year: 'desc' }
+      });
+    }
 
     if (!budget) {
       return res.json([]);
@@ -1004,13 +1063,8 @@ async function submitBudgetAdvisory(req, res) {
  */
 async function getSchoolImprovementPlan(req, res) {
   try {
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
-
-    const sip = await prisma.schoolImprovementPlan.findFirst({
-      where: { academic_year: fiscalYear },
-      orderBy: { created_at: 'desc' }
-    });
+    const fiscalYear = await resolveAcademicYear();
+    const sip = await resolveSIP();
 
     if (!sip) {
       return res.json(null);
@@ -1039,15 +1093,15 @@ async function getSchoolImprovementPlan(req, res) {
  */
 async function getSIPProgress(req, res) {
   try {
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const academicYear = await resolveAcademicYear();
+    const resolved = await resolveSIP();
 
-    const sip = await prisma.schoolImprovementPlan.findFirst({
-      where: { academic_year: fiscalYear },
-      include: {
-        progress_items: true
-      }
-    });
+    const sip = resolved
+      ? await prisma.schoolImprovementPlan.findUnique({
+          where: { sip_id: resolved.sip_id },
+          include: { progress_items: true }
+        })
+      : null;
 
     if (!sip) {
       return res.json([]);
@@ -1156,12 +1210,11 @@ async function submitSIPFeedback(req, res) {
       return res.status(400).json({ error: 'Feedback text is required' });
     }
 
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const sip = await resolveSIP();
 
-    const sip = await prisma.schoolImprovementPlan.findFirst({
-      where: { academic_year: fiscalYear }
-    });
+    if (!sip) {
+      return res.status(400).json({ error: 'No school improvement plan is available for feedback' });
+    }
 
     const user = await prisma.pTSARepresentative.findFirst({
       where: { user: { role: 'PTSA_REPRESENTATIVE' } }
@@ -1173,7 +1226,7 @@ async function submitSIPFeedback(req, res) {
 
     await prisma.sIPFeedback.create({
       data: {
-        sip_id: sip ? sip.sip_id : null,
+        sip_id: sip.sip_id,
         submitted_by: user.user_id,
         feedback: feedback
       }
@@ -1202,7 +1255,7 @@ async function getPtsaMeetingsFull(req, res) {
       title: m.title,
       description: m.description || '',
       date: m.scheduled_date,
-      time: m.scheduled_time || '09:00',
+      time: formatTime(m.scheduled_time),
       location: m.location || 'Main Hall',
       agenda: [],
       status: m.status === 'SCHEDULED' ? 'Upcoming' : m.status === 'COMPLETED' ? 'Completed' : m.status,
@@ -1297,7 +1350,7 @@ async function createMeeting(req, res) {
         title,
         description,
         scheduled_date: new Date(date),
-        scheduled_time: time,
+        scheduled_time: toTimeValue(time),
         location,
         created_by: user.user_id,
         status: 'SCHEDULED'

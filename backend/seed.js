@@ -163,6 +163,7 @@ async function main() {
   ];
 
   let schoolClass = null;
+  const createdClasses = {};
   for (const className of classNames) {
     let existingClass = await prisma.schoolClass.findFirst({
       where: {
@@ -180,6 +181,8 @@ async function main() {
         }
       });
     }
+
+    createdClasses[className] = existingClass;
 
     if (className === 'Grade 10B') {
       schoolClass = existingClass;

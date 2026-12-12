@@ -1,4 +1,9 @@
-import { attendanceRemark, attendanceRows, profileFormValues } from '../src/features/parent/shared.ts';
+import {
+  attendanceRemark,
+  attendanceRows,
+  attendanceTotals,
+  profileFormValues,
+} from '../src/features/parent/shared.ts';
 
 let passed = 0;
 let failed = 0;
@@ -53,6 +58,15 @@ test('attendance remark ignores empty notes', () => {
   eq(attendanceRemark({ remark: 'Sick' }), 'Sick', 'older field name');
   eq(attendanceRemark({ remarks: 'None' }), '', 'none');
   eq(attendanceRemark({ remarks: null }), '', 'missing');
+});
+
+test('attendance totals cover every month', () => {
+  const months = [
+    { period: '2026-12', present: 4, absent: 2, late: 1, excused: 1, total: 8 },
+    { period: '2026-11', present: 1, absent: 0, late: 0, excused: 1, total: 2 },
+  ];
+  eq(attendanceTotals(months), { present: 5, absent: 2, late: 1, excused: 2, rate: 50 }, 'two months');
+  eq(attendanceTotals([]).rate, null, 'no records is not 0%');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

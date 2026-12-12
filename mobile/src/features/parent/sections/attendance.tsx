@@ -17,7 +17,7 @@ import {
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
 import { useParentT } from '../i18n';
-import { asArray, attendanceRemark, childName, type Row } from '../shared';
+import { asArray, attendanceRemark, attendanceTotals, childName, type Row } from '../shared';
 import { useStudentTheme } from '../ui';
 
 type ViewMode = 'daily' | 'summary';
@@ -39,6 +39,7 @@ function statusVisual(status: unknown) {
   if (value === 'PRESENT') return { icon: { ios: 'checkmark', android: 'check' }, tint: 'success' as const };
   if (value === 'ABSENT') return { icon: { ios: 'xmark', android: 'close' }, tint: 'danger' as const };
   if (value === 'LATE') return { icon: commonIcons.clock, tint: 'warning' as const };
+  if (value === 'EXCUSED') return { icon: commonIcons.info, tint: 'info' as const };
   return { icon: commonIcons.info, tint: 'neutral' as const };
 }
 
@@ -63,11 +64,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
   const attendance = asArray<Row>(ctx.records);
   const summary = asArray<Row>(ctx.data?.summary);
 
-  const totalDays = attendance.length;
-  const presentDays = attendance.filter((a) => a.status === 'PRESENT').length;
-  const absentDays = attendance.filter((a) => a.status === 'ABSENT').length;
-  const lateDays = attendance.filter((a) => a.status === 'LATE').length;
-  const overallRate = totalDays ? Math.round((presentDays / totalDays) * 100) : 0;
+  const totals = attendanceTotals(summary);
 
   const recentUnexcusedAbsences = attendance.filter(
     (entry) => entry.status === 'ABSENT' && !attendanceRemark(entry),
@@ -127,10 +124,11 @@ export function AttendanceSection({ ctx }: SectionProps) {
       ) : null}
 
       <View style={styles.statsGrid}>
-        <StatCard label={a.overallRate} value={`${overallRate}%`} icon={commonIcons.percent} tint="primary" />
-        <StatCard label={c.present} value={presentDays} icon={commonIcons.check} tint="success" />
-        <StatCard label={c.absent} value={absentDays} icon={{ ios: 'xmark.circle', android: 'cancel' }} tint="danger" />
-        <StatCard label={c.late} value={lateDays} icon={commonIcons.clock} tint="warning" />
+        <StatCard label={a.overallRate} value={totals.rate === null ? '—' : `${totals.rate}%`} icon={commonIcons.percent} tint="primary" />
+        <StatCard label={c.present} value={totals.present} icon={commonIcons.check} tint="success" />
+        <StatCard label={c.absent} value={totals.absent} icon={{ ios: 'xmark.circle', android: 'cancel' }} tint="danger" />
+        <StatCard label={c.late} value={totals.late} icon={commonIcons.clock} tint="warning" />
+        <StatCard label={c.excused} value={totals.excused} icon={commonIcons.info} tint="navy" />
       </View>
 
       <Chips
@@ -161,7 +159,9 @@ export function AttendanceSection({ ctx }: SectionProps) {
                     ? { bg: colors.dangerSoft, fg: colors.danger }
                     : visual.tint === 'warning'
                       ? { bg: colors.warningSoft, fg: colors.warning }
-                      : { bg: colors.surfaceAlt, fg: colors.muted };
+                      : visual.tint === 'info'
+                        ? { bg: colors.infoSoft, fg: colors.info }
+                        : { bg: colors.surfaceAlt, fg: colors.muted };
               const remark = attendanceRemark(entry);
               return (
                 <View
@@ -203,7 +203,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
               const percentage = Number(month.percentage) || 0;
               const tone = monthTone(percentage);
               return (
-                <Card key={month.month}>
+                <Card key={month.period ?? month.month}>
                   <View style={styles.monthHeader}>
                     <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>
                       {month.month ?? '—'}
@@ -228,6 +228,12 @@ export function AttendanceSection({ ctx }: SectionProps) {
                       <Text style={{ color: colors.warning, fontSize: 11, fontWeight: '700' }}>{c.late}</Text>
                       <Text style={{ color: colors.warning, fontSize: 18, fontWeight: '800', marginTop: 2 }}>
                         {month.late ?? 0}
+                      </Text>
+                    </View>
+                    <View style={[styles.monthStat, { backgroundColor: colors.infoSoft }]}>
+                      <Text style={{ color: colors.info, fontSize: 11, fontWeight: '700' }}>{c.excused}</Text>
+                      <Text style={{ color: colors.info, fontSize: 18, fontWeight: '800', marginTop: 2 }}>
+                        {month.excused ?? 0}
                       </Text>
                     </View>
                   </View>

@@ -89,6 +89,22 @@ export function attendanceRemark(record: Row): string {
   return remark.toLowerCase() === 'none' ? '' : remark;
 }
 
+/**
+ * Totals over all months of GET /parent/children/:id/attendance/summary.
+ * The list of records is limited to the latest days, so it cannot be counted.
+ */
+export function attendanceTotals(months: Row[]) {
+  const sum = (key: string) => months.reduce((total, month) => total + (Number(month[key]) || 0), 0);
+  const [total, present] = [sum('total'), sum('present')];
+  return {
+    present,
+    absent: sum('absent'),
+    late: sum('late'),
+    excused: sum('excused'),
+    rate: total > 0 ? Math.round((present / total) * 100) : null,
+  };
+}
+
 const LANGUAGE_CODES: Record<string, string> = { en: 'English', am: 'Amharic' };
 
 /** Values of the profile form for a profile returned by GET /parent/profile. */

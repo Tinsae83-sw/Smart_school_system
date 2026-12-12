@@ -1,0 +1,396 @@
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import {
+  Avatar,
+  Button,
+  Card,
+  Chips,
+  Field,
+  Icon,
+  ListRow,
+  SectionHeader,
+} from '@/components/student/ui';
+
+import type { SectionProps } from '../context';
+import { commonIcons } from '../icons';
+import { ListCard, ToggleRow, useStudentTheme } from '../ui';
+
+type SettingsTab = 'account' | 'notifications' | 'security' | 'appearance';
+
+const TIMEZONES = [
+  { id: 'UTC', label: 'UTC (Coordinated Universal Time)' },
+  { id: 'Africa/Addis_Ababa', label: 'Africa/Addis_Ababa (EAT)' },
+  { id: 'America/New_York', label: 'America/New_York (EST)' },
+  { id: 'America/Los_Angeles', label: 'America/Los_Angeles (PST)' },
+  { id: 'Europe/London', label: 'Europe/London (GMT)' },
+  { id: 'Asia/Dubai', label: 'Asia/Dubai (GST)' },
+];
+
+const LANGUAGES = [
+  { id: 'en', label: 'English' },
+  { id: 'am', label: 'አማርኛ (Amharic)' },
+  { id: 'or', label: 'Afaan Oromoo (Oromo)' },
+  { id: 'ti', label: 'ትግርኛ (Tigrinya)' },
+];
+
+const THEMES = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'system', label: 'System Default' },
+];
+
+const SECURITY_TIPS = [
+  'Use a strong password with at least 8 characters, including numbers and symbols',
+  "Don't share your password with anyone",
+  'Change your password regularly',
+];
+
+export function SettingsSection({ ctx }: SectionProps) {
+  const { colors, mode, toggleTheme } = useStudentTheme();
+  const [tab, setTab] = useState<SettingsTab>('account');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [timezone, setTimezone] = useState('UTC');
+  const [language, setLanguage] = useState('en');
+  const [themeChoice, setThemeChoice] = useState('light');
+
+  const data = ctx.data;
+
+  useEffect(() => {
+    if (!data) return;
+    queueMicrotask(() => {
+      setTimezone(String(data.timezone || 'UTC'));
+      setLanguage(String(data.language || 'en'));
+      setThemeChoice(String(data.theme || 'light'));
+    });
+  }, [data]);
+
+  const fieldValue = (key: string, fallback: unknown) =>
+    ctx.form[key] !== undefined ? ctx.form[key] : String(fallback ?? '');
+
+  const profileName = fieldValue('profile_name', ctx.profile?.full_name);
+  const profileEmail = fieldValue('profile_email', ctx.profile?.email);
+  const profilePhone = fieldValue('profile_phone', ctx.profile?.phone_number);
+  const profileQualification = fieldValue('profile_qualification', ctx.profile?.qualification);
+
+  const saveAccount = () =>
+    ctx.saveAction(async () => {
+      await ctx.request('/teacher/profile', 'PUT', {
+        full_name: profileName,
+        email: profileEmail,
+        phone_number: profilePhone,
+        qualification: profileQualification,
+      });
+    }, 'Account settings updated successfully!');
+
+  const saveNotifications = () =>
+    ctx.saveAction(async () => {
+      await ctx.request('/teacher/settings', 'PUT', {
+        notification_preferences: ctx.preferences,
+      });
+    }, 'Notification preferences updated!');
+
+  const savePassword = () => {
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      ctx.notify('Fill in all password fields.', 'error');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      ctx.notify('Passwords do not match', 'error');
+      return;
+    }
+    if (newPassword.length < 6) {
+      ctx.notify('Password must be at least 6 characters', 'error');
+      return;
+    }
+    return ctx.saveAction(async () => {
+      await ctx.request('/teacher/change-password', 'POST', {
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    }, 'Password changed successfully!');
+  };
+
+  const saveAppearance = () =>
+    ctx.saveAction(async () => {
+      await ctx.request('/teacher/settings', 'PUT', {
+        timezone,
+        language,
+        theme: themeChoice,
+      });
+      // Mobile theme only supports light/dark overrides; 'system' is stored server-side.
+      if (themeChoice === 'dark' && mode !== 'dark') toggleTheme();
+      if (themeChoice === 'light' && mode === 'dark') toggleTheme();
+    }, 'Appearance settings saved!');
+
+  const teacherName = String(ctx.profile?.full_name || ctx.profile?.user?.full_name || 'Teacher');
+
+  return (
+    <View>
+      <SectionHeader title="Settings" subtitle="Manage your account preferences and security" />
+
+      <Chips
+        options={[
+          { id: 'account', label: 'Account' },
+          { id: 'notifications', label: 'Notifications' },
+          { id: 'security', label: 'Security' },
+          { id: 'appearance', label: 'Appearance' },
+        ]}
+        selected={tab}
+        onSelect={(id) => setTab(id as SettingsTab)}
+      />
+
+      {tab === 'account' ? (
+        <Card>
+          <SectionHeader title="Account Information" subtitle="Update your personal details" />
+          <View style={styles.profileRow}>
+            <Avatar name={teacherName} size={56} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }} numberOfLines={1}>
+                {teacherName}
+              </Text>
+              <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
+                {String(ctx.profile?.email || ctx.profile?.user?.email || '')}
+              </Text>
+              <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
+                {String(ctx.profile?.department || ctx.profile?.role || 'TEACHER')}
+              </Text>
+            </View>
+          </View>
+          <Field
+            label="Full Name"
+            value={profileName}
+            onChangeText={(value) => ctx.setField('profile_name', value)}
+          />
+          <Field
+            label="Email Address"
+            value={profileEmail}
+            onChangeText={(value) => ctx.setField('profile_email', value)}
+            keyboardType="email-address"
+          />
+          <Field
+            label="Phone Number"
+            value={profilePhone}
+            onChangeText={(value) => ctx.setField('profile_phone', value)}
+            keyboardType="phone-pad"
+          />
+          <Field
+            label="Qualification"
+            value={profileQualification}
+            onChangeText={(value) => ctx.setField('profile_qualification', value)}
+          />
+          <Button
+            label={ctx.saving ? 'Saving...' : 'Save Changes'}
+            onPress={() => void saveAccount()}
+            disabled={ctx.saving}
+            loading={ctx.saving}
+            icon={commonIcons.save}
+          />
+        </Card>
+      ) : null}
+
+      {tab === 'notifications' ? (
+        <Card>
+          <SectionHeader title="Notification Preferences" subtitle="Choose how you want to be notified" />
+          <ToggleRow
+            label="Email Notifications"
+            description="Receive notifications via email"
+            value={ctx.preferences.email_notifications}
+            onValueChange={(value) => ctx.setPreferences({ ...ctx.preferences, email_notifications: value })}
+          />
+          <ToggleRow
+            label="Assignment Reminders"
+            description="Get reminded about upcoming deadlines"
+            value={ctx.preferences.assignment_reminders}
+            onValueChange={(value) => ctx.setPreferences({ ...ctx.preferences, assignment_reminders: value })}
+          />
+          <ToggleRow
+            label="Grade Notifications"
+            description="Notify when grades are posted"
+            value={ctx.preferences.grade_notifications}
+            onValueChange={(value) => ctx.setPreferences({ ...ctx.preferences, grade_notifications: value })}
+          />
+          <ToggleRow
+            label="Attendance Alerts"
+            description="Alerts for attendance issues"
+            value={ctx.preferences.attendance_alerts}
+            onValueChange={(value) => ctx.setPreferences({ ...ctx.preferences, attendance_alerts: value })}
+          />
+          <Button
+            label={ctx.saving ? 'Saving...' : 'Save Preferences'}
+            onPress={() => void saveNotifications()}
+            disabled={ctx.saving}
+            loading={ctx.saving}
+            icon={commonIcons.bell}
+            style={{ marginTop: 14 }}
+          />
+        </Card>
+      ) : null}
+
+      {tab === 'security' ? (
+        <Card>
+          <SectionHeader title="Security Settings" subtitle="Manage your password and security" />
+          <Field
+            label="Current Password"
+            value={currentPassword}
+            onChangeText={setCurrentPassword}
+            secureTextEntry
+          />
+          <Field
+            label="New Password"
+            value={newPassword}
+            onChangeText={setNewPassword}
+            secureTextEntry
+          />
+          <Field
+            label="Confirm New Password"
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            secureTextEntry
+          />
+          <Button
+            label={ctx.saving ? 'Changing...' : 'Update Password'}
+            onPress={() => void savePassword()}
+            disabled={ctx.saving}
+            loading={ctx.saving}
+            icon={commonIcons.lock}
+          />
+          <View style={[styles.tips, { borderTopColor: colors.border }]}>
+            <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: 10 }}>
+              Security Tips
+            </Text>
+            {SECURITY_TIPS.map((tip) => (
+              <View key={tip} style={styles.tipRow}>
+                <Icon {...commonIcons.check} size={14} color={colors.success} />
+                <Text style={{ color: colors.muted, fontSize: 12.5, flex: 1, lineHeight: 18 }}>{tip}</Text>
+              </View>
+            ))}
+          </View>
+        </Card>
+      ) : null}
+
+      {tab === 'appearance' ? (
+        <Card>
+          <SectionHeader title="Appearance Settings" subtitle="Customize your interface" />
+          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>Timezone</Text>
+          <View style={styles.chipWrap}>
+            {TIMEZONES.map((item) => (
+              <ChipOption
+                key={item.id}
+                label={item.label}
+                selected={timezone === item.id}
+                onPress={() => setTimezone(item.id)}
+              />
+            ))}
+          </View>
+          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>Language</Text>
+          <View style={styles.chipWrap}>
+            {LANGUAGES.map((item) => (
+              <ChipOption
+                key={item.id}
+                label={item.label}
+                selected={language === item.id}
+                onPress={() => setLanguage(item.id)}
+              />
+            ))}
+          </View>
+          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>Theme</Text>
+          <View style={styles.chipWrap}>
+            {THEMES.map((item) => (
+              <ChipOption
+                key={item.id}
+                label={item.label}
+                selected={themeChoice === item.id}
+                onPress={() => setThemeChoice(item.id)}
+                icon={
+                  item.id === 'dark'
+                    ? commonIcons.moon
+                    : item.id === 'light'
+                      ? commonIcons.sun
+                      : undefined
+                }
+              />
+            ))}
+          </View>
+          <Button
+            label={ctx.saving ? 'Saving...' : 'Save Appearance'}
+            onPress={() => void saveAppearance()}
+            disabled={ctx.saving}
+            loading={ctx.saving}
+            icon={commonIcons.sparkles}
+          />
+        </Card>
+      ) : null}
+
+      {/* Account actions */}
+      <ListCard>
+        <ListRow
+          title="Sign out"
+          subtitle="End your teacher session on this device"
+          icon={commonIcons.logout}
+          iconTint="danger"
+          onPress={() => void ctx.signOutTeacher()}
+        />
+      </ListCard>
+    </View>
+  );
+}
+
+function ChipOption({
+  label,
+  selected,
+  onPress,
+  icon,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  icon?: { ios: string; android: string };
+}) {
+  return (
+    <Button
+      label={label}
+      variant={selected ? 'primary' : 'secondary'}
+      onPress={onPress}
+      icon={icon}
+      style={styles.chipButton}
+      labelStyle={{ fontSize: 12 }}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  profileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 16,
+  },
+  tips: {
+    marginTop: 22,
+    paddingTop: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  tipRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginBottom: 8,
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+  },
+  chipButton: {
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+  },
+});

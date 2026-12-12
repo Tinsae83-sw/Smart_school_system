@@ -155,6 +155,43 @@ async function main() {
     });
   }
 
+  // Create tinsaeabera04 teacher account
+  const tinsae04User = await prisma.user.upsert({
+    where: { email: 'tinsaeabera04@gmail.com' },
+    update: {
+      full_name: 'Tinsae Abera',
+      phone_number: '+251911000004',
+      password_hash,
+      role: 'TEACHER',
+      is_active: true,
+      preferred_language: 'en'
+    },
+    create: {
+      full_name: 'Tinsae Abera',
+      email: 'tinsaeabera04@gmail.com',
+      phone_number: '+251911000004',
+      password_hash,
+      role: 'TEACHER',
+      is_active: true,
+      preferred_language: 'en'
+    }
+  });
+
+  const tinsae04Teacher = await prisma.teacher.upsert({
+    where: { employee_id: 'TCH-1003' },
+    update: {
+      user_id: tinsae04User.user_id,
+      department: 'Natural',
+      hire_date: new Date('2020-09-01')
+    },
+    create: {
+      user_id: tinsae04User.user_id,
+      employee_id: 'TCH-1003',
+      department: 'Natural',
+      hire_date: new Date('2020-09-01')
+    }
+  });
+
   const classNames = [
     'Grade 9A', 'Grade 9B',
     'Grade 10A', 'Grade 10B',
@@ -163,6 +200,7 @@ async function main() {
   ];
 
   let schoolClass = null;
+  const createdClasses = {};
   for (const className of classNames) {
     let existingClass = await prisma.schoolClass.findFirst({
       where: {
@@ -180,6 +218,8 @@ async function main() {
         }
       });
     }
+
+    createdClasses[className] = existingClass;
 
     if (className === 'Grade 10B') {
       schoolClass = existingClass;

@@ -67,3 +67,7 @@ CREATE TABLE IF NOT EXISTS transport_schedules (
   CONSTRAINT transport_schedules_vehicle_id_fkey
     FOREIGN KEY (vehicle_id) REFERENCES vehicles(vehicle_id) ON DELETE CASCADE
 );
+
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS login_failed_attempts INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS login_blocked_until TIMESTAMP(3);

@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { useEffect, useState, type PropsWithChildren } from 'react';
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import {
   Animated,
   Modal,
   Pressable,
   ScrollView,
-  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -60,6 +60,8 @@ type ContactInfo = {
 };
 
 type ApiResponse<T> = { data?: T };
+
+type ViewId = 'home' | 'about' | 'academics' | 'campus' | 'contact';
 
 const defaultPrograms: Program[] = [
   {
@@ -117,11 +119,16 @@ const features: { icon: string; title: string; body: string }[] = [
   },
 ];
 
-const navLinks = [
+const navLinks: { id: Exclude<ViewId, 'home'>; label: string }[] = [
   { id: 'about', label: 'About' },
   { id: 'academics', label: 'Academics' },
   { id: 'campus', label: 'Campus' },
   { id: 'contact', label: 'Contact' },
+];
+
+const drawerItems: { id: ViewId; label: string }[] = [
+  { id: 'home', label: 'Home' },
+  ...navLinks,
 ];
 
 async function fetchPublic<T>(endpoint: string): Promise<T | null> {
@@ -166,6 +173,53 @@ function FadeIn({
   );
 }
 
+function FloatOrb({
+  size,
+  color,
+  delay = 0,
+  duration = 4600,
+  style,
+}: {
+  size: number;
+  color: string;
+  delay?: number;
+  duration?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [y] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(y, { toValue: -16, duration: duration / 2, useNativeDriver: true }),
+        Animated.timing(y, { toValue: 0, duration: duration / 2, useNativeDriver: true }),
+      ]),
+    );
+    const timer = setTimeout(() => anim.start(), delay);
+    return () => {
+      clearTimeout(timer);
+      anim.stop();
+    };
+  }, [delay, duration, y]);
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: color,
+        },
+        { transform: [{ translateY: y }] },
+        style,
+      ]}
+    />
+  );
+}
+
 function SectionTitle({
   title,
   subtitle,
@@ -194,17 +248,14 @@ function Section({
   id,
   colors,
   alt = false,
-  onMeasure,
   children,
 }: PropsWithChildren<{
   id: string;
   colors: Palette;
   alt?: boolean;
-  onMeasure: (id: string, y: number) => void;
 }>) {
   return (
     <View
-      onLayout={(event) => onMeasure(id, event.nativeEvent.layout.y)}
       style={[
         styles.section,
         {
@@ -237,11 +288,10 @@ export default function LandingPage() {
   const { token: studentToken } = useStudentAuth();
   const [darkMode, setDarkMode] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeView, setActiveView] = useState<ViewId>('home');
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [academicPrograms, setAcademicPrograms] = useState<Program[]>([]);
   const [contactInfo, setContactInfo] = useState<ContactInfo | null>(null);
-  const scrollRef = useRef<ScrollViewInstance | null>(null);
-  const sectionOffsets = useRef<Record<string, number>>({});
   const colors: Palette = darkMode
     ? {
         background: '#10182B',
@@ -322,17 +372,6 @@ export default function LandingPage() {
       ]
     : null;
 
-  const scrollToSection = (id: string) => {
-    const offset = sectionOffsets.current[id];
-    if (offset !== undefined) {
-      scrollRef.current?.scrollTo({ y: offset, animated: true });
-    }
-  };
-
-  const measureSection = (id: string, y: number) => {
-    sectionOffsets.current[id] = y;
-  };
-
   const openLogin = () => {
     if (teacherToken) {
       router.push({ pathname: '/teacher/[section]', params: { section: 'dashboard' } });
@@ -345,9 +384,14 @@ export default function LandingPage() {
     }
   };
 
+  const selectView = (view: ViewId) => {
+    setActiveView(view);
+    setMenuOpen(false);
+  };
+
   return (
     <SafeAreaView
-      edges={['top']}
+      edges={['top', 'bottom']}
       style={[styles.safeArea, { backgroundColor: colors.surface }]}>
       <View
         style={[
@@ -366,7 +410,7 @@ export default function LandingPage() {
               የካቲት 25/67
             </Text>
             <Text numberOfLines={1} style={[styles.brandEnglish, { color: colors.muted }]}>
-              Yekatit 25/67 Secondary School
+              Smart School Connect
             </Text>
           </View>
           <Pressable
@@ -419,7 +463,7 @@ export default function LandingPage() {
               <View style={styles.drawerBrandCopy}>
                 <Text style={[styles.brandAmharic, { color: '#FFFFFF' }]}>የካቲት 25/67</Text>
                 <Text style={[styles.brandEnglish, { color: '#CFE3E4' }]}>
-                  Yekatit 25/67 Secondary School
+                  Smart School Connect
                 </Text>
               </View>
               <Pressable
@@ -443,19 +487,24 @@ export default function LandingPage() {
               </Text>
               <Text style={[styles.drawerLoginArrow, { color: '#1B2A4A' }]}>›</Text>
             </Pressable>
-            {navLinks.map((link) => (
+            {drawerItems.map((item) => (
               <Pressable
-                key={link.id}
+                key={item.id}
                 accessibilityRole="button"
-                onPress={() => {
-                  setMenuOpen(false);
-                  scrollToSection(link.id);
-                }}
+                accessibilityState={{ selected: activeView === item.id }}
+                onPress={() => selectView(item.id)}
                 style={({ pressed }) => [
                   styles.drawerLink,
-                  { backgroundColor: pressed ? 'rgba(255,255,255,0.12)' : 'transparent' },
+                  activeView === item.id && styles.drawerLinkActive,
+                  { backgroundColor: pressed ? 'rgba(255,255,255,0.12)' : undefined },
                 ]}>
-                <Text style={[styles.drawerLinkText, { color: '#CFE3E4' }]}>{link.label}</Text>
+                <Text
+                  style={[
+                    styles.drawerLinkText,
+                    { color: activeView === item.id ? '#F4B942' : '#CFE3E4' },
+                  ]}>
+                  {item.label}
+                </Text>
                 <Text style={[styles.drawerLinkArrow, { color: '#F4B942' }]}>›</Text>
               </Pressable>
             ))}
@@ -472,22 +521,32 @@ export default function LandingPage() {
         </View>
       </Modal>
 
-      <ScrollView
-        ref={scrollRef}
-        style={[styles.scrollView, { backgroundColor: colors.background }]}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}>
-        <View style={styles.content}>
-          {/* Hero */}
-          <View style={[styles.hero, { backgroundColor: colors.navy }]}>
+      {/* Main screen: hero only on home, selected section otherwise */}
+      <View style={[styles.mainArea, { backgroundColor: colors.background }]}>
+        {activeView === 'home' ? (
+          <LinearGradient
+            colors={['#0A1A2F', '#0F2E44', '#0F5257']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.heroScreen}>
+            <FloatOrb size={190} color="rgba(15, 82, 87, 0.6)" style={{ top: -70, right: -60 }} />
+            <FloatOrb
+              size={150}
+              color="rgba(244, 185, 66, 0.16)"
+              delay={500}
+              duration={5400}
+              style={{ bottom: 140, left: -70 }}
+            />
+            <FloatOrb
+              size={90}
+              color="rgba(255, 255, 255, 0.08)"
+              delay={900}
+              duration={3800}
+              style={{ top: '38%', right: 24 }}
+            />
             <View style={styles.heroCircleTop} />
             <View style={styles.heroCircleBottom} />
             <View style={styles.heroRing} />
-            <View style={styles.heroDotGrid}>
-              {Array.from({ length: 24 }).map((_, i) => (
-                <View key={i} style={styles.heroDot} />
-              ))}
-            </View>
             <View style={styles.heroGoldBar} />
 
             <FadeIn delay={0}>
@@ -497,7 +556,7 @@ export default function LandingPage() {
                   {schoolInfo?.established_date
                     ? `EST. ${new Date(schoolInfo.established_date).getFullYear()} · `
                     : ''}
-                  EXCELLENCE IN EDUCATION
+                  ADMISSIONS OPEN
                 </Text>
               </View>
             </FadeIn>
@@ -508,14 +567,28 @@ export default function LandingPage() {
             </FadeIn>
 
             <FadeIn delay={220}>
-              <Text style={styles.heroTagline}>{tagline}</Text>
+              <View style={styles.heroGlass}>
+                <Text style={styles.heroWelcome}>Welcome to Smart School Connect</Text>
+                <Text style={styles.heroDesc} numberOfLines={3}>
+                  {tagline}
+                </Text>
+              </View>
             </FadeIn>
 
-            <FadeIn delay={320}>
+            <FadeIn delay={300}>
+              <Image
+                source={schoolImages[0]}
+                contentFit="cover"
+                style={styles.heroImage}
+                accessibilityLabel="Yekatit 25/67 School students"
+              />
+            </FadeIn>
+
+            <FadeIn delay={380}>
               <View style={styles.heroActions}>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => scrollToSection('contact')}
+                  onPress={() => selectView('contact')}
                   style={[styles.primaryButton, { backgroundColor: colors.gold }]}>
                   <Text style={[styles.primaryButtonText, { color: colors.navy }]}>
                     Apply Now  ›
@@ -523,7 +596,7 @@ export default function LandingPage() {
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => scrollToSection('about')}
+                  onPress={() => selectView('about')}
                   style={[styles.secondaryButton, { borderColor: 'rgba(255,255,255,0.4)' }]}>
                   <Text style={[styles.secondaryButtonText, { color: '#FFFFFF' }]}>
                     Learn More
@@ -533,7 +606,7 @@ export default function LandingPage() {
             </FadeIn>
 
             {stats ? (
-              <FadeIn delay={420}>
+              <FadeIn delay={460}>
                 <View style={styles.heroStats}>
                   {stats.map(([label, value]) => (
                     <View key={String(label)} style={styles.heroStat}>
@@ -544,326 +617,335 @@ export default function LandingPage() {
                 </View>
               </FadeIn>
             ) : null}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Scroll to about section"
-              onPress={() => scrollToSection('about')}
-              style={styles.scrollCue}>
-              <Text style={styles.scrollCueText}>SCROLL</Text>
-              <Text style={styles.scrollCueArrow}>∨</Text>
-            </Pressable>
-          </View>
-
-          {/* Features */}
-          <Section id="features" colors={colors} onMeasure={measureSection}>
-            <SectionTitle
-              title="Why Choose Us"
-              subtitle="Everything your child needs to thrive — under one roof."
-              colors={colors}
-            />
-            <View style={styles.featureGrid}>
-              {features.map((feature, index) => (
-                <FadeIn key={feature.title} delay={index * 70} style={styles.featureCell}>
-                  <View
-                    style={[
-                      styles.featureCard,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
-                    ]}>
-                    <View style={[styles.featureIcon, { backgroundColor: colors.teal }]}>
-                      <Text style={styles.featureIconText}>{feature.icon}</Text>
-                    </View>
-                    <Text style={[styles.featureTitle, { color: colors.text }]}>
-                      {feature.title}
-                    </Text>
-                    <Text style={[styles.featureBody, { color: colors.muted }]}>
-                      {feature.body}
-                    </Text>
-                  </View>
-                </FadeIn>
-              ))}
-            </View>
-          </Section>
-
-          {/* Statistics band */}
-          {stats ? (
-            <View style={[styles.statsBand, { backgroundColor: colors.navy }]}>
-              {stats.map(([label, value]) => (
-                <View key={String(label)} style={styles.statsBandItem}>
-                  <Text style={[styles.statsBandValue, { color: colors.gold }]}>
-                    {value ?? '—'}
-                  </Text>
-                  <Text style={styles.statsBandLabel}>{label}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          <Section id="about" colors={colors} alt onMeasure={measureSection}>
-            <SectionTitle
-              title={`About ${schoolName}`}
-              subtitle="Providing quality education in a safe, inclusive, and student-centered environment."
-              colors={colors}
-            />
-            <FadeIn>
-              <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <View style={[styles.cardIcon, { backgroundColor: colors.teal }]}>
-                  <Text style={styles.cardIconText}>★</Text>
-                </View>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Our Mission</Text>
-                <Text style={[styles.bodyText, { color: colors.muted }]}>{mission}</Text>
-              </View>
-            </FadeIn>
-            <Image
-              source={schoolImages[1]}
-              contentFit="cover"
-              style={styles.featureImage}
-              accessibilityLabel="Yekatit 25/67 School students"
-            />
-            {schoolInfo?.vision ? (
-              <FadeIn delay={100}>
-                <View
-                  style={[
-                    styles.card,
-                    { backgroundColor: colors.teal, borderColor: 'transparent' },
-                  ]}>
-                  <View style={[styles.cardIcon, { backgroundColor: colors.gold }]}>
-                    <Text style={[styles.cardIconText, { color: colors.navy }]}>✦</Text>
-                  </View>
-                  <Text style={[styles.cardTitle, { color: '#FFFFFF' }]}>Our Vision</Text>
-                  <Text style={[styles.bodyText, { color: 'rgba(255,255,255,0.85)' }]}>
-                    {schoolInfo.vision}
-                  </Text>
-                </View>
-              </FadeIn>
-            ) : null}
-            <View style={styles.detailsGrid}>
-              {schoolInfo?.established_date ? (
-                <DetailCard
-                  label="Established"
-                  value={new Date(schoolInfo.established_date).getFullYear().toString()}
-                  colors={colors}
-                />
-              ) : null}
-              {schoolInfo?.school_type ? (
-                <DetailCard label="School Type" value={schoolInfo.school_type} colors={colors} />
-              ) : null}
-              {schoolInfo?.grades_offered ? (
-                <DetailCard
-                  label="Grades Offered"
-                  value={
-                    Array.isArray(schoolInfo.grades_offered)
-                      ? schoolInfo.grades_offered.map((grade) => `Grade ${grade}`).join(', ')
-                      : `Grade ${schoolInfo.grades_offered}`
-                  }
-                  colors={colors}
-                />
-              ) : null}
-              {schoolInfo?.principal_name ? (
-                <DetailCard label="Principal" value={schoolInfo.principal_name} colors={colors} />
-              ) : null}
-            </View>
-          </Section>
-
-          <Section id="academics" colors={colors} onMeasure={measureSection}>
-            <SectionTitle
-              title="Academic Programs"
-              subtitle="Comprehensive education from Grade 9 through Grade 12."
-              colors={colors}
-            />
-            {programs.map((program, index) => (
-              <FadeIn key={`${program.grade}-${index}`} delay={index * 80}>
-                <View
-                  style={[
-                    styles.programCard,
-                    { backgroundColor: colors.surface, borderColor: colors.border },
-                  ]}>
-                  <View>
-                    <Image
-                      source={schoolImages[index % schoolImages.length]}
-                      contentFit="cover"
-                      style={styles.programImage}
-                      accessibilityLabel={`${program.grade} students`}
+          </LinearGradient>
+        ) : (
+          <ScrollView
+            style={styles.scrollView}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}>
+            <View style={styles.content}>
+              {activeView === 'about' && (
+                <>
+                  <Section id="features" colors={colors}>
+                    <SectionTitle
+                      title="Why Choose Us"
+                      subtitle="Everything your child needs to thrive — under one roof."
+                      colors={colors}
                     />
-                    <View style={[styles.programBadge, { backgroundColor: colors.gold }]}>
-                      <Text style={[styles.programBadgeText, { color: colors.navy }]}>
-                        {program.grade.replace('Grade ', 'G')}
-                      </Text>
+                    <View style={styles.featureGrid}>
+                      {features.map((feature, index) => (
+                        <FadeIn key={feature.title} delay={index * 70} style={styles.featureCell}>
+                          <View
+                            style={[
+                              styles.featureCard,
+                              { backgroundColor: colors.surface, borderColor: colors.border },
+                            ]}>
+                            <View style={[styles.featureIcon, { backgroundColor: colors.teal }]}>
+                              <Text style={styles.featureIconText}>{feature.icon}</Text>
+                            </View>
+                            <Text style={[styles.featureTitle, { color: colors.text }]}>
+                              {feature.title}
+                            </Text>
+                            <Text style={[styles.featureBody, { color: colors.muted }]}>
+                              {feature.body}
+                            </Text>
+                          </View>
+                        </FadeIn>
+                      ))}
                     </View>
-                  </View>
-                  <View style={styles.programCopy}>
+                  </Section>
+
+                  {stats ? (
+                    <View style={[styles.statsBand, { backgroundColor: colors.navy }]}>
+                      {stats.map(([label, value]) => (
+                        <View key={String(label)} style={styles.statsBandItem}>
+                          <Text style={[styles.statsBandValue, { color: colors.gold }]}>
+                            {value ?? '—'}
+                          </Text>
+                          <Text style={styles.statsBandLabel}>{label}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  ) : null}
+
+                  <Section id="about" colors={colors} alt>
+                    <SectionTitle
+                      title={`About ${schoolName}`}
+                      subtitle="Providing quality education in a safe, inclusive, and student-centered environment."
+                      colors={colors}
+                    />
+                    <FadeIn>
+                      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                        <View style={[styles.cardIcon, { backgroundColor: colors.teal }]}>
+                          <Text style={styles.cardIconText}>★</Text>
+                        </View>
+                        <Text style={[styles.cardTitle, { color: colors.text }]}>Our Mission</Text>
+                        <Text style={[styles.bodyText, { color: colors.muted }]}>{mission}</Text>
+                      </View>
+                    </FadeIn>
+                    <Image
+                      source={schoolImages[1]}
+                      contentFit="cover"
+                      style={styles.featureImage}
+                      accessibilityLabel="Yekatit 25/67 School students"
+                    />
+                    {schoolInfo?.vision ? (
+                      <FadeIn delay={100}>
+                        <View
+                          style={[
+                            styles.card,
+                            { backgroundColor: colors.teal, borderColor: 'transparent' },
+                          ]}>
+                          <View style={[styles.cardIcon, { backgroundColor: colors.gold }]}>
+                            <Text style={[styles.cardIconText, { color: colors.navy }]}>✦</Text>
+                          </View>
+                          <Text style={[styles.cardTitle, { color: '#FFFFFF' }]}>Our Vision</Text>
+                          <Text style={[styles.bodyText, { color: 'rgba(255,255,255,0.85)' }]}>
+                            {schoolInfo.vision}
+                          </Text>
+                        </View>
+                      </FadeIn>
+                    ) : null}
+                    <View style={styles.detailsGrid}>
+                      {schoolInfo?.established_date ? (
+                        <DetailCard
+                          label="Established"
+                          value={new Date(schoolInfo.established_date).getFullYear().toString()}
+                          colors={colors}
+                        />
+                      ) : null}
+                      {schoolInfo?.school_type ? (
+                        <DetailCard label="School Type" value={schoolInfo.school_type} colors={colors} />
+                      ) : null}
+                      {schoolInfo?.grades_offered ? (
+                        <DetailCard
+                          label="Grades Offered"
+                          value={
+                            Array.isArray(schoolInfo.grades_offered)
+                              ? schoolInfo.grades_offered.map((grade) => `Grade ${grade}`).join(', ')
+                              : `Grade ${schoolInfo.grades_offered}`
+                          }
+                          colors={colors}
+                        />
+                      ) : null}
+                      {schoolInfo?.principal_name ? (
+                        <DetailCard label="Principal" value={schoolInfo.principal_name} colors={colors} />
+                      ) : null}
+                    </View>
+                  </Section>
+                </>
+              )}
+
+              {activeView === 'academics' && (
+                <Section id="academics" colors={colors}>
+                  <SectionTitle
+                    title="Academic Programs"
+                    subtitle="Comprehensive education from Grade 9 through Grade 12."
+                    colors={colors}
+                  />
+                  {programs.map((program, index) => (
+                    <FadeIn key={`${program.grade}-${index}`} delay={index * 80}>
+                      <View
+                        style={[
+                          styles.programCard,
+                          { backgroundColor: colors.surface, borderColor: colors.border },
+                        ]}>
+                        <View>
+                          <Image
+                            source={schoolImages[index % schoolImages.length]}
+                            contentFit="cover"
+                            style={styles.programImage}
+                            accessibilityLabel={`${program.grade} students`}
+                          />
+                          <View style={[styles.programBadge, { backgroundColor: colors.gold }]}>
+                            <Text style={[styles.programBadgeText, { color: colors.navy }]}>
+                              {program.grade.replace('Grade ', 'G')}
+                            </Text>
+                          </View>
+                        </View>
+                        <View style={styles.programCopy}>
+                          <View
+                            style={[
+                              styles.programIcon,
+                              { backgroundColor: index % 2 === 0 ? colors.navy : colors.teal },
+                            ]}>
+                            <Text style={styles.cardIconText}>✦</Text>
+                          </View>
+                          <Text style={[styles.cardTitle, { color: colors.text }]}>{program.grade}</Text>
+                          <Text style={[styles.bodyText, { color: colors.muted }]}>
+                            {program.description}
+                          </Text>
+                        </View>
+                      </View>
+                    </FadeIn>
+                  ))}
+                </Section>
+              )}
+
+              {activeView === 'campus' && (
+                <Section id="campus" colors={colors} alt>
+                  <SectionTitle
+                    title="Our Campus"
+                    subtitle="A modern learning environment designed for student success."
+                    colors={colors}
+                  />
+                  <View style={styles.campusImageWrap}>
+                    <Image
+                      source={schoolImages[2]}
+                      contentFit="cover"
+                      style={styles.featureImage}
+                      accessibilityLabel="Yekatit 25/67 School students"
+                    />
                     <View
                       style={[
-                        styles.programIcon,
-                        { backgroundColor: index % 2 === 0 ? colors.navy : colors.teal },
+                        styles.campusBadge,
+                        { backgroundColor: colors.surface, borderColor: colors.border },
                       ]}>
-                      <Text style={styles.cardIconText}>✦</Text>
+                      <View style={[styles.programIcon, { backgroundColor: colors.teal }]}>
+                        <Text style={styles.cardIconText}>✦</Text>
+                      </View>
+                      <View>
+                        <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>
+                          Smart Learning
+                        </Text>
+                        <Text style={[styles.bodyText, { color: colors.muted, fontSize: 12 }]}>
+                          Modern facilities
+                        </Text>
+                      </View>
                     </View>
-                    <Text style={[styles.cardTitle, { color: colors.text }]}>{program.grade}</Text>
-                    <Text style={[styles.bodyText, { color: colors.muted }]}>
-                      {program.description}
-                    </Text>
                   </View>
-                </View>
-              </FadeIn>
-            ))}
-          </Section>
+                  {[
+                    {
+                      title: 'Modern Facilities',
+                      body: 'Well-equipped classrooms, science laboratories, library, and computer labs to support comprehensive learning.',
+                    },
+                    {
+                      title: 'Safe Environment',
+                      body: 'A safe, secure, and conducive learning environment where students can thrive academically and socially.',
+                    },
+                    {
+                      title: 'Green Spaces',
+                      body: 'Beautiful outdoor spaces and recreational areas for students to relax, socialize, and engage in physical activities.',
+                    },
+                  ].map((item) => (
+                    <View
+                      key={item.title}
+                      style={[
+                        styles.card,
+                        styles.checkCard,
+                        { backgroundColor: colors.surface, borderColor: colors.border },
+                      ]}>
+                      <View style={[styles.checkBadge, { backgroundColor: colors.gold }]}>
+                        <Text style={[styles.checkBadgeText, { color: colors.navy }]}>✓</Text>
+                      </View>
+                      <View style={styles.contactCopy}>
+                        <Text style={[styles.cardTitle, { color: colors.text }]}>{item.title}</Text>
+                        <Text style={[styles.bodyText, { color: colors.muted }]}>{item.body}</Text>
+                      </View>
+                    </View>
+                  ))}
+                </Section>
+              )}
 
-          <Section id="campus" colors={colors} alt onMeasure={measureSection}>
-            <SectionTitle
-              title="Our Campus"
-              subtitle="A modern learning environment designed for student success."
-              colors={colors}
-            />
-            <View style={styles.campusImageWrap}>
-              <Image
-                source={schoolImages[2]}
-                contentFit="cover"
-                style={styles.featureImage}
-                accessibilityLabel="Yekatit 25/67 School students"
-              />
-              <View
-                style={[
-                  styles.campusBadge,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}>
-                <View style={[styles.programIcon, { backgroundColor: colors.teal }]}>
-                  <Text style={styles.cardIconText}>✦</Text>
-                </View>
-                <View>
-                  <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>
-                    Smart Learning
-                  </Text>
-                  <Text style={[styles.bodyText, { color: colors.muted, fontSize: 12 }]}>
-                    Modern facilities
-                  </Text>
-                </View>
-              </View>
+              {activeView === 'contact' && (
+                <>
+                  <View style={[styles.ctaBand, { backgroundColor: colors.navy }]}>
+                    <FadeIn>
+                      <Text style={styles.ctaTitle}>Ready to Join Our School Community?</Text>
+                      <Text style={styles.ctaBody}>
+                        Admissions are open. Contact us today to learn more about our programs, schedule a
+                        campus visit, or begin the enrollment process.
+                      </Text>
+                      <View style={styles.ctaActions}>
+                        <Pressable
+                          accessibilityRole="button"
+                          style={[styles.primaryButton, styles.ctaButton, { backgroundColor: colors.gold }]}>
+                          <Text style={[styles.primaryButtonText, { color: colors.navy }]}>
+                            Contact Admissions  ›
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={openLogin}
+                          style={[styles.secondaryButton, styles.ctaButton, { borderColor: 'rgba(255,255,255,0.35)' }]}>
+                          <Text style={[styles.secondaryButtonText, { color: '#FFFFFF' }]}>
+                            Staff & Student Login
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </FadeIn>
+                  </View>
+
+                  <Section id="contact" colors={colors}>
+                    <SectionTitle
+                      title="Get in Touch"
+                      subtitle="Reach out with any questions or to schedule a visit."
+                      colors={colors}
+                    />
+                    <Image
+                      source={schoolImages[0]}
+                      contentFit="cover"
+                      style={styles.featureImage}
+                      accessibilityLabel="Yekatit 25/67 School students"
+                    />
+                    {contactDetails.map((detail) => (
+                      <View
+                        key={detail.label}
+                        style={[
+                          styles.contactCard,
+                          { backgroundColor: colors.surface, borderColor: colors.border },
+                        ]}>
+                        <View style={[styles.contactIcon, { backgroundColor: colors.teal }]}>
+                          <Text style={styles.contactIconText}>
+                            {detail.label === 'Phone' ? '☎' : detail.label === 'Email' ? '@' : '•'}
+                          </Text>
+                        </View>
+                        <View style={styles.contactCopy}>
+                          <Text style={[styles.cardTitle, { color: colors.text }]}>{detail.label}</Text>
+                          <Text style={[styles.bodyText, { color: colors.muted }]}>{detail.value}</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </Section>
+                </>
+              )}
             </View>
-            {[
-              {
-                title: 'Modern Facilities',
-                body: 'Well-equipped classrooms, science laboratories, library, and computer labs to support comprehensive learning.',
-              },
-              {
-                title: 'Safe Environment',
-                body: 'A safe, secure, and conducive learning environment where students can thrive academically and socially.',
-              },
-              {
-                title: 'Green Spaces',
-                body: 'Beautiful outdoor spaces and recreational areas for students to relax, socialize, and engage in physical activities.',
-              },
-            ].map((item) => (
-              <View
-                key={item.title}
-                style={[
-                  styles.card,
-                  styles.checkCard,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}>
-                <View style={[styles.checkBadge, { backgroundColor: colors.gold }]}>
-                  <Text style={[styles.checkBadgeText, { color: colors.navy }]}>✓</Text>
-                </View>
-                <View style={styles.contactCopy}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>{item.title}</Text>
-                  <Text style={[styles.bodyText, { color: colors.muted }]}>{item.body}</Text>
-                </View>
-              </View>
-            ))}
-          </Section>
 
-          {/* CTA band */}
-          <View style={[styles.ctaBand, { backgroundColor: colors.navy }]}>
-            <FadeIn>
-              <Text style={styles.ctaTitle}>Ready to Join Our School Community?</Text>
-              <Text style={styles.ctaBody}>
-                Admissions are open. Contact us today to learn more about our programs, schedule a
-                campus visit, or begin the enrollment process.
+            <View
+              style={[
+                styles.footer,
+                { backgroundColor: colors.footer, borderTopWidth: 3, borderTopColor: colors.gold },
+              ]}>
+              <Image
+                source={require('../../assets/images/school-logo.jpg')}
+                contentFit="cover"
+                style={styles.footerLogo}
+                accessibilityLabel="School logo"
+              />
+              <Text style={styles.footerSchoolName}>{schoolName}</Text>
+              <Text style={styles.footerCaption}>
+                Building Knowledge. Inspiring Character. Shaping the Future.
               </Text>
-              <View style={styles.ctaActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => scrollToSection('contact')}
-                  style={[styles.primaryButton, styles.ctaButton, { backgroundColor: colors.gold }]}>
-                  <Text style={[styles.primaryButtonText, { color: colors.navy }]}>
-                    Contact Admissions  ›
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={openLogin}
-                  style={[styles.secondaryButton, styles.ctaButton, { borderColor: 'rgba(255,255,255,0.35)' }]}>
-                  <Text style={[styles.secondaryButtonText, { color: '#FFFFFF' }]}>
-                    Staff & Student Login
-                  </Text>
+              <View style={styles.footerLinks}>
+                {navLinks.map((link) => (
+                  <Pressable key={link.id} onPress={() => selectView(link.id)}>
+                    <Text style={styles.footerLink}>{link.label}</Text>
+                  </Pressable>
+                ))}
+                <Pressable onPress={() => selectView('home')}>
+                  <Text style={styles.footerLink}>Home</Text>
                 </Pressable>
               </View>
-            </FadeIn>
-          </View>
-
-          <Section id="contact" colors={colors} onMeasure={measureSection}>
-            <SectionTitle
-              title="Get in Touch"
-              subtitle="Reach out with any questions or to schedule a visit."
-              colors={colors}
-            />
-            <Image
-              source={schoolImages[0]}
-              contentFit="cover"
-              style={styles.featureImage}
-              accessibilityLabel="Yekatit 25/67 School students"
-            />
-            {contactDetails.map((detail) => (
-              <View
-                key={detail.label}
-                style={[
-                  styles.contactCard,
-                  { backgroundColor: colors.surface, borderColor: colors.border },
-                ]}>
-                <View style={[styles.contactIcon, { backgroundColor: colors.teal }]}>
-                  <Text style={styles.contactIconText}>
-                    {detail.label === 'Phone' ? '☎' : detail.label === 'Email' ? '@' : '•'}
-                  </Text>
-                </View>
-                <View style={styles.contactCopy}>
-                  <Text style={[styles.cardTitle, { color: colors.text }]}>{detail.label}</Text>
-                  <Text style={[styles.bodyText, { color: colors.muted }]}>{detail.value}</Text>
-                </View>
-              </View>
-            ))}
-          </Section>
-        </View>
-
-        <View
-          style={[
-            styles.footer,
-            { backgroundColor: colors.footer, borderTopWidth: 3, borderTopColor: colors.gold },
-          ]}>
-          <Image
-            source={require('../../assets/images/school-logo.jpg')}
-            contentFit="cover"
-            style={styles.footerLogo}
-            accessibilityLabel="School logo"
-          />
-          <Text style={styles.footerSchoolName}>{schoolName}</Text>
-          <Text style={styles.footerCaption}>
-            Building Knowledge. Inspiring Character. Shaping the Future.
-          </Text>
-          <View style={styles.footerLinks}>
-            {navLinks.map((link) => (
-              <Pressable key={link.id} onPress={() => scrollToSection(link.id)}>
-                <Text style={styles.footerLink}>{link.label}</Text>
-              </Pressable>
-            ))}
-          </View>
-          {contactInfo?.phone ? (
-            <Text style={styles.footerContact}>☎ {contactInfo.phone}</Text>
-          ) : null}
-          <Text style={styles.footerCopyright}>
-            © {new Date().getFullYear()} {schoolName}. All rights reserved.
-          </Text>
-        </View>
-      </ScrollView>
+              {contactInfo?.phone ? (
+                <Text style={styles.footerContact}>☎ {contactInfo.phone}</Text>
+              ) : null}
+              <Text style={styles.footerCopyright}>
+                © {new Date().getFullYear()} {schoolName}. All rights reserved.
+              </Text>
+            </View>
+          </ScrollView>
+        )}
+      </View>
     </SafeAreaView>
   );
 }
@@ -898,6 +980,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
     paddingTop: 8,
+    paddingBottom: 8,
   },
   brand: {
     minHeight: 52,
@@ -1002,6 +1085,9 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     marginBottom: 4,
   },
+  drawerLinkActive: {
+    backgroundColor: 'rgba(244, 185, 66, 0.18)',
+  },
   drawerLinkText: {
     fontSize: 16,
     fontWeight: '600',
@@ -1039,22 +1125,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-  scrollView: {
+  mainArea: {
     flex: 1,
   },
-  scrollContent: {
-    alignItems: 'center',
-  },
-  content: {
-    width: '100%',
-    maxWidth: 900,
-  },
-  hero: {
-    minHeight: 620,
-    paddingHorizontal: 26,
-    paddingTop: 52,
-    paddingBottom: 96,
-    justifyContent: 'flex-end',
+  heroScreen: {
+    flex: 1,
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 18,
+    justifyContent: 'center',
     overflow: 'hidden',
   },
   heroCircleTop: {
@@ -1124,7 +1203,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.22)',
     paddingHorizontal: 14,
     paddingVertical: 8,
-    marginBottom: 22,
+    marginBottom: 18,
   },
   heroEyebrowDot: {
     width: 7,
@@ -1140,37 +1219,62 @@ const styles = StyleSheet.create({
   },
   heroAmharic: {
     color: '#FFFFFF',
-    fontSize: 36,
+    fontSize: 30,
     fontWeight: '800',
-    lineHeight: 46,
+    lineHeight: 38,
     textShadowColor: 'rgba(0,0,0,0.4)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
   },
   heroTitle: {
     color: '#F4B942',
-    fontSize: 32,
+    fontSize: 26,
     fontWeight: '800',
-    lineHeight: 40,
-    marginTop: 6,
+    lineHeight: 32,
+    marginTop: 4,
     textShadowColor: 'rgba(0,0,0,0.4)',
     textShadowOffset: { width: 0, height: 2 },
     textShadowRadius: 8,
   },
-  heroTagline: {
-    color: 'rgba(255,255,255,0.92)',
+  heroGlass: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    marginTop: 12,
+  },
+  heroWelcome: {
+    color: '#FFFFFF',
     fontSize: 16,
-    lineHeight: 25,
-    marginTop: 16,
-    marginBottom: 24,
+    fontWeight: '800',
+    textShadowColor: 'rgba(0,0,0,0.4)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 6,
+  },
+  heroDesc: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 4,
+  },
+  heroImage: {
+    width: '100%',
+    height: 104,
+    borderRadius: 18,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.18)',
   },
   heroActions: {
     flexDirection: 'row',
     gap: 10,
+    marginTop: 14,
   },
   primaryButton: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 48,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1183,7 +1287,7 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     flex: 1,
-    minHeight: 52,
+    minHeight: 48,
     borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.12)',
     borderWidth: 1,
@@ -1199,49 +1303,41 @@ const styles = StyleSheet.create({
   heroStats: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 18,
-    marginTop: 30,
+    gap: 14,
+    marginTop: 14,
   },
   heroStat: {
-    minWidth: 70,
+    minWidth: 64,
   },
   heroStatValue: {
     color: '#FFFFFF',
-    fontSize: 26,
+    fontSize: 20,
     fontWeight: '800',
   },
   heroStatLabel: {
     color: 'rgba(255,255,255,0.65)',
-    fontSize: 10,
+    fontSize: 9,
     fontWeight: '600',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
     marginTop: 2,
   },
-  scrollCue: {
-    position: 'absolute',
-    bottom: 18,
-    alignSelf: 'center',
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
     alignItems: 'center',
-    gap: 2,
   },
-  scrollCueText: {
-    color: 'rgba(255,255,255,0.55)',
-    fontSize: 9,
-    fontWeight: '700',
-    letterSpacing: 2,
-  },
-  scrollCueArrow: {
-    color: 'rgba(255,255,255,0.55)',
-    fontSize: 16,
-    lineHeight: 18,
+  content: {
+    width: '100%',
+    maxWidth: 900,
   },
   statsBand: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     gap: 10,
-    paddingVertical: 26,
+    paddingVertical: 22,
     paddingHorizontal: 24,
   },
   statsBandItem: {
@@ -1250,7 +1346,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   statsBandValue: {
-    fontSize: 30,
+    fontSize: 26,
     fontWeight: '800',
   },
   statsBandLabel: {
@@ -1264,14 +1360,14 @@ const styles = StyleSheet.create({
   section: {
     width: '100%',
     paddingHorizontal: 20,
-    paddingVertical: 48,
+    paddingVertical: 40,
   },
   sectionInner: {
     width: '100%',
   },
   sectionTitle: {
     alignItems: 'center',
-    marginBottom: 30,
+    marginBottom: 26,
   },
   sectionPill: {
     borderWidth: 1,
@@ -1288,7 +1384,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   sectionHeading: {
-    fontSize: 27,
+    fontSize: 26,
     fontWeight: '800',
     textAlign: 'center',
     marginBottom: 10,
@@ -1311,7 +1407,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 18,
     padding: 18,
-    minHeight: 170,
+    minHeight: 160,
   },
   featureIcon: {
     width: 44,
@@ -1458,7 +1554,7 @@ const styles = StyleSheet.create({
   ctaBand: {
     marginHorizontal: 0,
     paddingHorizontal: 26,
-    paddingVertical: 44,
+    paddingVertical: 40,
     alignItems: 'center',
   },
   ctaTitle: {
@@ -1512,7 +1608,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     paddingHorizontal: 24,
-    paddingVertical: 40,
+    paddingVertical: 36,
   },
   footerLogo: {
     width: 48,

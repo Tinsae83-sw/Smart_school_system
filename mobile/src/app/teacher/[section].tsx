@@ -1,10 +1,5 @@
-import { useLocalSearchParams } from 'expo-router';
-
-import { TeacherSectionScreen } from '@/components/teacher/TeacherSectionScreen';
+import TeacherScreenBase from '@/features/teacher/TeacherScreen';
 
 export default function TeacherSectionRoute() {
-  const { section: rawSection } = useLocalSearchParams<{ section: string }>();
-  const section = Array.isArray(rawSection) ? rawSection[0] : rawSection || 'dashboard';
-
-  return <TeacherSectionScreen section={section} />;
+  return <TeacherScreenBase />;
 }

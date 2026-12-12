@@ -1,0 +1,225 @@
+import { useMemo, useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { API_BASE } from '@/lib/student-api';
+import { Button, Chips, EmptyState, Icon, SectionHeader } from '@/components/student/ui';
+import { useStudentTheme } from '@/components/student/theme';
+
+import type { SectionProps } from '../context';
+import { commonIcons } from '../icons';
+import { asArray, formatDisplayDateTime, type Row } from '../shared';
+import { ListCard } from '@/features/teacher/ui';
+
+const notificationTypes = [
+  'ALL',
+  'ASSIGNMENT',
+  'GRADE',
+  'ATTENDANCE',
+  'MESSAGE',
+  'SYSTEM',
+  'EVALUATION',
+] as const;
+
+const typeLabels: Record<string, string> = {
+  ASSIGNMENT: 'A',
+  GRADE: 'G',
+  ATTENDANCE: 'AT',
+  MESSAGE: 'M',
+  EVALUATION: 'E',
+  SYSTEM: 'S',
+};
+
+const notificationTints = {
+  ASSIGNMENT: 'warning',
+  GRADE: 'success',
+  ATTENDANCE: 'info',
+  MESSAGE: 'primary',
+  EVALUATION: 'warning',
+  SYSTEM: 'neutral',
+} as const;
+
+// saveAction reloads ctx.records, which briefly swaps this section for the
+// shared loading view. Persist the filter so it survives mark-as-read.
+let persistedNotificationFilter: string = 'ALL';
+
+export function NotificationsSection({ ctx }: SectionProps) {
+  const { colors } = useStudentTheme();
+  const [filter, setFilterState] = useState<string>(persistedNotificationFilter);
+  const setFilter = (value: string) => {
+    persistedNotificationFilter = value;
+    setFilterState(value);
+  };
+  const notifications = asArray<Row>(ctx.records);
+
+  const unreadNotifications = useMemo(
+    () => notifications.filter((notification) => !notification.read),
+    [notifications],
+  );
+  const filteredNotifications = useMemo(
+    () =>
+      filter === 'ALL'
+        ? notifications
+        : notifications.filter((notification) => String(notification.type || '').toUpperCase() === filter),
+    [notifications, filter],
+  );
+
+  const markAsRead = (notificationId: number | string) => {
+    void ctx.saveAction(async () => {
+      await ctx.request('/student/notifications/read', 'POST', { notificationId });
+      ctx.setRecords((current) =>
+        current.map((item) => (Number(item.id) === Number(notificationId) ? { ...item, read: true } : item)),
+      );
+    }, 'Notification marked as read.');
+  };
+
+  const markAllAsRead = () => {
+    void ctx.saveAction(async () => {
+      await ctx.request('/student/notifications/read', 'POST', { notificationId: 'all' });
+      ctx.setRecords((current) => current.map((item) => ({ ...item, read: true })));
+    }, 'All notifications marked as read.');
+  };
+
+  const openEvaluation = (url: unknown) => {
+    const href = String(url || '');
+    if (!href) return;
+    void Linking.openURL(href.startsWith('http') ? href : `${API_BASE}${href}`).catch(() =>
+      ctx.notify('Could not open the evaluation link.', 'error'),
+    );
+  };
+
+  return (
+    <View>
+      <SectionHeader
+        title="Notifications"
+        subtitle="Stay on top of deadlines and announcements."
+        right={
+          unreadNotifications.length ? (
+            <Button
+              label={`Mark all read (${unreadNotifications.length})`}
+              variant="secondary"
+              disabled={ctx.saving}
+              onPress={markAllAsRead}
+              style={{ minHeight: 34, paddingHorizontal: 10 }}
+              labelStyle={{ fontSize: 11.5 }}
+            />
+          ) : undefined
+        }
+      />
+      <Chips
+        options={notificationTypes.map((type) => ({
+          id: type,
+          label: type === 'ALL' ? `All (${notifications.length})` : type,
+        }))}
+        selected={filter}
+        onSelect={(id) => setFilter(String(id))}
+      />
+
+      {filteredNotifications.length === 0 ? (
+        <ListCard>
+          <EmptyState
+            icon={commonIcons.bell}
+            title="No notifications"
+            message="No notifications match the selected filter."
+          />
+        </ListCard>
+      ) : (
+        filteredNotifications.map((notification) => {
+          const type = String(notification.type || '').toUpperCase();
+          const unread = !notification.read;
+          const tint = notificationTints[type as keyof typeof notificationTints] || 'neutral';
+          const iconColors = {
+            primary: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primaryDeep },
+            success: { bg: colors.successSoft, fg: colors.success },
+            danger: { bg: colors.dangerSoft, fg: colors.danger },
+            warning: { bg: colors.warningSoft, fg: colors.warning },
+            info: { bg: colors.infoSoft, fg: colors.info },
+            neutral: { bg: colors.surfaceAlt, fg: colors.muted },
+          }[tint];
+          return (
+            <ListCard
+              key={notification.id || String(notification.title)}
+              style={
+                unread
+                  ? { borderColor: colors.infoBorder, backgroundColor: colors.infoSoft }
+                  : undefined
+              }>
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
+                <View
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 13,
+                    backgroundColor: iconColors.bg,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Text style={{ color: iconColors.fg, fontSize: 11, fontWeight: '800' }}>
+                    {typeLabels[type] || 'S'}
+                  </Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }} numberOfLines={2}>
+                      {String(notification.title || 'Notification')}
+                    </Text>
+                    {unread ? (
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />
+                    ) : null}
+                  </View>
+                  {notification.content || notification.body ? (
+                    <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+                      {String(notification.content || notification.body)}
+                    </Text>
+                  ) : null}
+                  <Text style={{ color: colors.faint, fontSize: 11, marginTop: 7 }}>
+                    {formatDisplayDateTime(notification.sent_at || notification.created_at)}
+                  </Text>
+                  {type === 'EVALUATION' && notification.metadata?.evaluation_url ? (
+                    <Pressable
+                      onPress={() => openEvaluation(notification.metadata.evaluation_url)}
+                      style={({ pressed }) => [
+                        styles.evalButton,
+                        {
+                          backgroundColor: colors.warning,
+                          opacity: pressed ? 0.85 : 1,
+                        },
+                      ]}>
+                      <Icon ios="arrow.up.right.square" android="open_in_new" size={14} color="#FFFFFF" />
+                      <Text style={styles.evalButtonText}>Complete Evaluation</Text>
+                    </Pressable>
+                  ) : null}
+                  {unread ? (
+                    <View style={{ alignItems: 'flex-end', marginTop: 10 }}>
+                      <Button
+                        label="Mark read"
+                        variant="secondary"
+                        disabled={ctx.saving}
+                        onPress={() => markAsRead(notification.id)}
+                        style={{ minHeight: 32, paddingHorizontal: 12 }}
+                        labelStyle={{ fontSize: 11.5 }}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            </ListCard>
+          );
+        })
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  evalButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    marginTop: 10,
+  },
+  evalButtonText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
+});

@@ -1,0 +1,353 @@
+import { useState } from 'react';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import {
+  Badge,
+  Button,
+  Card,
+  Chips,
+  EmptyState,
+  Icon,
+  SectionHeader,
+  StatCard,
+  StatusBadge,
+} from '@/components/student/ui';
+import { useStudentTheme } from '@/components/student/theme';
+import { API_BASE, studentApi } from '@/lib/student-api';
+
+import type { SectionProps } from '../context';
+import { commonIcons } from '../icons';
+import { asArray, formatDisplayDate, formatDisplayDateTime, type Row } from '../shared';
+
+const NOW = Date.now();
+const allowedExtensions = ['pdf', 'docx', 'doc', 'jpg', 'jpeg', 'png'];
+const maxFileSize = 10 * 1024 * 1024;
+
+type Filter = 'ALL' | 'OPEN' | 'OVERDUE' | 'SUBMITTED' | 'GRADED';
+
+const filterOptions: { id: Filter; label: string }[] = [
+  { id: 'ALL', label: 'All' },
+  { id: 'OPEN', label: 'Open' },
+  { id: 'OVERDUE', label: 'Overdue' },
+  { id: 'SUBMITTED', label: 'Submitted' },
+  { id: 'GRADED', label: 'Graded' },
+];
+
+function fileUrl(url: unknown): string {
+  const value = String(url || '');
+  if (!value) return '';
+  return /^https?:\/\//i.test(value) ? value : `${API_BASE}${value.startsWith('/') ? '' : '/'}${value}`;
+}
+
+export function AssignmentsSection({ ctx }: SectionProps) {
+  const { colors } = useStudentTheme();
+  const [filter, setFilter] = useState<Filter>('ALL');
+  const [pickerFor, setPickerFor] = useState<number | null>(null);
+
+  const assignments = asArray<Row>(ctx.records);
+
+  const counts: Record<Filter, number> = {
+    ALL: assignments.length,
+    OPEN: assignments.filter((a) => a.status === 'OPEN').length,
+    OVERDUE: assignments.filter((a) => a.status === 'OVERDUE').length,
+    SUBMITTED: assignments.filter((a) => a.status === 'SUBMITTED').length,
+    GRADED: assignments.filter((a) => a.status === 'GRADED').length,
+  };
+
+  const filtered = filter === 'ALL' ? assignments : assignments.filter((a) => a.status === filter);
+
+  const chooseFile = (assignmentId: number) => {
+    setPickerFor(assignmentId);
+    void ctx.selectDocument();
+  };
+
+  const submitAssignment = (assignment: Row) => {
+    const id = Number(assignment.assignment_id);
+    const file = pickerFor === id ? ctx.messageFile : null;
+    if (!file) {
+      ctx.notify('Please choose a file before submitting.', 'error');
+      return;
+    }
+    const extension = file.name.split('.').pop()?.toLowerCase() || '';
+    if (!allowedExtensions.includes(extension)) {
+      ctx.notify(`Invalid file format. Allowed: ${allowedExtensions.join(', ')}.`, 'error');
+      return;
+    }
+    if (file.size && file.size > maxFileSize) {
+      ctx.notify('File size must be 10MB or smaller.', 'error');
+      return;
+    }
+    void ctx.saveAction(async () => {
+      const body = ctx.uploadAsset(file, 'file');
+      await studentApi(`/student/assignments/${id}/submit`, ctx.token!, {
+        method: 'POST',
+        body,
+      });
+      setPickerFor(null);
+      ctx.setMessageFile(null);
+    }, 'Submission successful!');
+  };
+
+  return (
+    <View>
+      <SectionHeader
+        title="Assignments"
+        subtitle="View open work and submit before deadlines."
+      />
+
+      <View style={styles.statsRow}>
+        <StatCard label="Open" value={counts.OPEN} icon={commonIcons.file} tint="navy" />
+        <StatCard label="Overdue" value={counts.OVERDUE} icon={commonIcons.alert} tint="danger" />
+        <StatCard label="Submitted" value={counts.SUBMITTED} icon={commonIcons.check} tint="warning" />
+        <StatCard label="Graded" value={counts.GRADED} icon={commonIcons.star} tint="success" />
+      </View>
+
+      <Chips
+        options={filterOptions.map((option) => ({
+          id: option.id,
+          label: `${option.label} (${counts[option.id]})`,
+        }))}
+        selected={filter}
+        onSelect={(id) => setFilter(id as Filter)}
+      />
+
+      {filtered.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={commonIcons.file}
+            title="No assignments"
+            message="No assignments match the selected filter."
+          />
+        </Card>
+      ) : (
+        <View style={{ gap: 12 }}>
+          {filtered.map((assignment) => {
+            const id = Number(assignment.assignment_id);
+            const submission = assignment.submission as Row | null | undefined;
+            const dueDate = new Date(String(assignment.due_date));
+            const canSubmit = !Number.isNaN(dueDate.getTime()) && dueDate.getTime() > NOW;
+            const isOverdue = !canSubmit && !submission;
+            const file = pickerFor === id ? ctx.messageFile : null;
+            const showSubmitArea = canSubmit || assignment.status === 'SUBMITTED';
+            return (
+              <Card key={assignment.assignment_id ?? id}>
+                <View style={styles.assignmentHeader}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>
+                      {assignment.subject || `Class ${assignment.class_id}`}
+                    </Text>
+                    <View style={styles.titleRow}>
+                      <Text style={{ color: colors.text, fontSize: 15.5, fontWeight: '800', flex: 1 }} numberOfLines={2}>
+                        {assignment.title ?? '—'}
+                      </Text>
+                      {assignment.is_individual ? (
+                        <Badge tone="primary">Individual Task</Badge>
+                      ) : null}
+                    </View>
+                  </View>
+                  <StatusBadge value={assignment.status} />
+                </View>
+
+                {assignment.description ? (
+                  <Text style={{ color: colors.text, fontSize: 13, lineHeight: 18, marginBottom: 10 }}>
+                    {assignment.description}
+                  </Text>
+                ) : null}
+
+                <View style={styles.metaRow}>
+                  <Text style={{ color: colors.muted, fontSize: 12.5 }}>
+                    Due{' '}
+                    <Text style={{ color: colors.text, fontWeight: '700' }}>
+                      {formatDisplayDate(assignment.due_date)}
+                    </Text>
+                  </Text>
+                  <Text style={{ color: colors.muted, fontSize: 12.5 }}>
+                    Max{' '}
+                    <Text style={{ color: colors.text, fontWeight: '700' }}>
+                      {assignment.max_score ?? '—'} pts
+                    </Text>
+                  </Text>
+                  {isOverdue ? (
+                    <Text style={{ color: colors.danger, fontSize: 12.5, fontWeight: '700' }}>Overdue</Text>
+                  ) : null}
+                </View>
+
+                {asArray<string>(assignment.attachments).length > 0 ? (
+                  <View style={{ marginTop: 12 }}>
+                    <Text style={[styles.sectionLabel, { color: colors.muted }]}>RESOURCES</Text>
+                    <View style={styles.chipWrap}>
+                      {asArray<string>(assignment.attachments).map((attachment) => (
+                        <View
+                          key={attachment}
+                          style={[styles.resourceChip, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                          <Text style={{ color: colors.text, fontSize: 11.5, fontWeight: '600' }} numberOfLines={1}>
+                            {attachment}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                {showSubmitArea ? (
+                  <View style={[styles.submitArea, { borderTopColor: colors.border }]}>
+                    {file ? (
+                      <View style={[styles.selectedFile, { backgroundColor: colors.surfaceAlt }]}>
+                        <Icon {...commonIcons.file} size={15} color={colors.muted} />
+                        <Text style={{ color: colors.text, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                          {file.name}
+                          {file.size ? ` (${(file.size / 1024).toFixed(1)} KB)` : ''}
+                        </Text>
+                        <Pressable onPress={() => { setPickerFor(null); ctx.setMessageFile(null); }} hitSlop={8}>
+                          <Icon {...commonIcons.close} size={14} color={colors.danger} />
+                        </Pressable>
+                      </View>
+                    ) : null}
+                    <View style={styles.submitButtons}>
+                      <Button
+                        label={file ? 'Change File' : 'Choose File'}
+                        variant="secondary"
+                        icon={commonIcons.attach}
+                        onPress={() => chooseFile(id)}
+                        style={{ flex: 1 }}
+                      />
+                      <Button
+                        label={ctx.saving ? 'Submitting…' : submission ? 'Update Submission' : 'Submit'}
+                        icon={commonIcons.check}
+                        loading={ctx.saving}
+                        onPress={() => submitAssignment(assignment)}
+                        style={{ flex: 1 }}
+                      />
+                    </View>
+                  </View>
+                ) : null}
+
+                {submission ? (
+                  <View style={[styles.submissionBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                    <Text style={[styles.sectionLabel, { color: colors.muted }]}>SUBMISSION</Text>
+                    {submission.file_url ? (
+                      <Pressable
+                        onPress={() => {
+                          const url = fileUrl(submission.file_url);
+                          if (url) void Linking.openURL(url);
+                        }}
+                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}>
+                        <Icon {...commonIcons.file} size={16} color={colors.primary} />
+                        <Text numberOfLines={1} style={{ flex: 1, color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>
+                          {String(submission.file_url).split('/').pop() || String(submission.file_url)}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                    <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 6 }}>
+                      Submitted: {formatDisplayDateTime(submission.submitted_at)}
+                    </Text>
+                    <Text style={{ color: colors.text, fontSize: 12.5, marginTop: 2 }}>
+                      Status:{' '}
+                      <Text style={{ fontWeight: '700', color: submission.is_late ? colors.danger : colors.success }}>
+                        {submission.is_late ? 'Late' : 'On time'}
+                      </Text>
+                    </Text>
+                    {submission.score != null ? (
+                      <View style={[styles.gradeRow, { borderTopColor: colors.border }]}>
+                        <Text style={{ color: colors.text, fontSize: 12.5 }}>
+                          Score:{' '}
+                          <Text style={{ fontWeight: '800' }}>
+                            {submission.score}/{assignment.max_score ?? '—'}
+                          </Text>
+                        </Text>
+                        {submission.grade ? (
+                          <Badge tone="success">{String(submission.grade)}</Badge>
+                        ) : null}
+                      </View>
+                    ) : null}
+                    {submission.feedback ? (
+                      <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 6 }}>
+                        Feedback: {submission.feedback}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
+              </Card>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  statsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 14,
+  },
+  assignmentHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBottom: 8,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginTop: 3,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    marginBottom: 4,
+  },
+  sectionLabel: {
+    fontSize: 10.5,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    marginBottom: 8,
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  resourceChip: {
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    maxWidth: '100%',
+  },
+  submitArea: {
+    marginTop: 14,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  selectedFile: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 10,
+    padding: 10,
+  },
+  submitButtons: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  submissionBox: {
+    marginTop: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 13,
+  },
+  gradeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    marginTop: 10,
+    paddingTop: 10,
+  },
+});

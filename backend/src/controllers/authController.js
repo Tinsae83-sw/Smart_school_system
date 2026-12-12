@@ -15,6 +15,8 @@ const configuredTemporaryPasswordTtl = Number(process.env.TEMPORARY_PASSWORD_EXP
 const TEMPORARY_PASSWORD_TTL_MINUTES = Number.isFinite(configuredTemporaryPasswordTtl) && configuredTemporaryPasswordTtl > 0
   ? configuredTemporaryPasswordTtl
   : 30;
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+const LOGIN_BLOCK_DURATION_MS = 60 * 60 * 1000;
 
 /**
  * Generate JWT token
@@ -30,6 +32,35 @@ function generateToken(user) {
     JWT_SECRET,
     { expiresIn: JWT_EXPIRES_IN }
   );
+}
+
+function sendLoginBlocked(res, blockedUntil) {
+  const retryAfter = Math.max(1, Math.ceil((blockedUntil.getTime() - Date.now()) / 1000));
+  res.set('Retry-After', String(retryAfter));
+  return res.status(429).json({
+    error: 'Too many failed login attempts. Please try again in 1 hour.',
+    code: 'LOGIN_BLOCKED',
+    retryAfter
+  });
+}
+
+async function recordFailedLoginAttempt(userId) {
+  const updatedUser = await prisma.user.update({
+    where: { user_id: userId },
+    data: { login_failed_attempts: { increment: 1 } },
+    select: { login_failed_attempts: true }
+  });
+
+  if (updatedUser.login_failed_attempts < MAX_FAILED_LOGIN_ATTEMPTS) {
+    return null;
+  }
+
+  const blockedUntil = new Date(Date.now() + LOGIN_BLOCK_DURATION_MS);
+  await prisma.user.update({
+    where: { user_id: userId },
+    data: { login_blocked_until: blockedUntil }
+  });
+  return blockedUntil;
 }
 
 /**
@@ -58,7 +89,9 @@ async function login(req, res) {
         role: true,
         is_active: true,
         must_change_password: true,
-        temporary_password_expires_at: true
+        temporary_password_expires_at: true,
+        login_failed_attempts: true,
+        login_blocked_until: true
       }
     });
 
@@ -71,10 +104,28 @@ async function login(req, res) {
       return res.status(403).json({ error: 'Account is disabled. Please contact administrator.' });
     }
 
+    const now = Date.now();
+    let blockedUntil = user.login_blocked_until;
+    if (blockedUntil && blockedUntil.getTime() <= now) {
+      await prisma.user.update({
+        where: { user_id: user.user_id },
+        data: { login_failed_attempts: 0, login_blocked_until: null }
+      });
+      blockedUntil = null;
+    }
+
+    if (blockedUntil && blockedUntil.getTime() > now) {
+      return sendLoginBlocked(res, blockedUntil);
+    }
+
     // Verify password
     const isValidPassword = await bcrypt.compare(password, user.password_hash);
     
     if (!isValidPassword) {
+      const newBlockedUntil = await recordFailedLoginAttempt(user.user_id);
+      if (newBlockedUntil) {
+        return sendLoginBlocked(res, newBlockedUntil);
+      }
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 

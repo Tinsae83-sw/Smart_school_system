@@ -1,315 +1,237 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParent } from "./ParentContext";
-import { MOCK_DASHBOARD, MOCK_DASHBOARD_2, MOCK_NOTIFICATIONS } from "./mockData";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { parentTranslations } from "@/translations/parent";
+import Link from "next/link";
+import {
+  Award, Bell, CalendarCheck, CalendarDays, CalendarX, ChartColumn, ClipboardCheck, Clock, Headset, MessageCircle, TrendingDown, TriangleAlert, Users,
+} from "lucide-react";
+import TrendChart, { TrendPoint } from "./TrendChart";
+import { Badge, Card, Child, ForSelectedChild, LoadFailed, PageHeader, PageSkeleton, StatCard } from "./ui";
+import { letterFor, useParentData, useParentDates, useParentText } from "./useParentData";
+
+type Alert = { type: "ABSENCE" | "LOW_GRADE" | "DEADLINE"; message: string; date?: string; subject?: string; percent?: number; title?: string };
+
+type Dashboard = {
+  summary: {
+    average_grade: number | null;
+    attendance_rate: number | null;
+    assignments_submitted: number;
+    total_assignments: number;
+    pending_assignments: number;
+    upcoming_exams: number;
+    conduct_grade: string | null;
+  };
+  alerts: Alert[];
+  performance_trend: TrendPoint[];
+  announcements: { announcement_id: number | string; title: string; body: string; created_at?: string; is_urgent?: boolean }[];
+};
+
+type Notice = { notice_id: number; title: string; message: string; severity?: string; type?: string; published_at?: string };
+type SchoolEvent = { event_id: number | string; title: string; date: string; time?: string; location?: string; description?: string };
+
+const ALERT_STYLE = {
+  ABSENCE: { tone: "bad", icon: CalendarX, href: "/parent/attendance" },
+  LOW_GRADE: { tone: "warning", icon: TrendingDown, href: "/parent/grades" },
+  DEADLINE: { tone: "info", icon: Clock, href: "/parent/assignments" },
+} as const;
 
 export default function ParentDashboard() {
-  const { selectedChildId, selectedChild, authFetch } = useParent();
-  const { language } = useLanguage();
-  const t = parentTranslations[language === "am" ? "am" : "en"];
+  return <ForSelectedChild page={DashboardPage} />;
+}
+
+function DashboardPage({ child }: { child: Child }) {
+  const t = useParentText();
   const d = t.dashboard;
-  const [dashboard, setDashboard] = useState<any>(null);
-  const [notifications, setNotifications] = useState<any[]>(MOCK_NOTIFICATIONS);
-  const [urgentNotices, setUrgentNotices] = useState<any[]>([]);
-  const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
+  const dates = useParentDates();
+  const now = new Date();
 
-  useEffect(() => {
-    if (!selectedChildId) return;
-    loadDashboard();
-    loadNotifications();
-    loadUrgentNotices();
-    loadUpcomingEvents();
-  }, [selectedChildId]);
+  const dashboard = useParentData<Dashboard>(`/api/parent/children/${child.student_id}/dashboard`);
+  const notifications = useParentData<{ read: boolean }[]>("/api/parent/notifications");
+  const notices = useParentData<{ notices?: Notice[] }>("/api/parent/announcements/urgent");
+  const calendar = useParentData<{ events?: SchoolEvent[] }>(`/api/parent/events/calendar?month=${now.getMonth() + 1}&year=${now.getFullYear()}`);
 
-  async function loadDashboard() {
-    try {
-      const data = await authFetch(`/api/parent/children/${selectedChildId}/dashboard`);
-      setDashboard(data);
-    } catch {
-      setDashboard(selectedChildId === 4 ? MOCK_DASHBOARD_2 : MOCK_DASHBOARD);
-    }
-  }
-
-  async function loadNotifications() {
-    try {
-      const data = await authFetch("/api/parent/notifications");
-      setNotifications(data);
-    } catch {
-      setNotifications(MOCK_NOTIFICATIONS);
-    }
-  }
-
-  async function loadUrgentNotices() {
-    try {
-      const data = await authFetch("/api/parent/announcements/urgent");
-      setUrgentNotices(data?.notices || []);
-    } catch {
-      setUrgentNotices([]);
-    }
-  }
-
-  async function loadUpcomingEvents() {
-    try {
-      const now = new Date();
-      const data = await authFetch(`/api/parent/events/calendar?month=${now.getMonth() + 1}&year=${now.getFullYear()}`);
-      const events = (data?.events || []).filter((e: any) => new Date(e.date) >= new Date(now.toISOString().split("T")[0]));
-      setUpcomingEvents(events.slice(0, 5));
-    } catch {
-      setUpcomingEvents([]);
-    }
-  }
-
-  const unreadCount = notifications.filter((n) => !n.read).length;
-
-  if (!selectedChild) {
+  if (dashboard.failed) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <div className="text-center">
-          <div className="w-16 h-16 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </div>
-          <p className="text-slate-500 dark:text-slate-400 font-medium">{d.noChildSelected}</p>
-          <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">{d.linkChild}</p>
-        </div>
+      <div className="space-y-6">
+        <PageHeader title={d.title} child={child} />
+        <LoadFailed onRetry={dashboard.reload} />
       </div>
     );
   }
+  if (!dashboard.data) return <PageSkeleton />;
+
+  const { summary, alerts, performance_trend: trend, announcements } = dashboard.data;
+  const unread = notifications.data ? notifications.data.filter((item) => !item.read).length : null;
+  const urgent = notices.data?.notices ?? [];
+  const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+  const events = (calendar.data?.events ?? []).filter((event) => event.date.slice(0, 10) >= today).slice(0, 6);
+
+  function alertText(alert: Alert) {
+    if (alert.type === "ABSENCE" && alert.date) return d.absenceMsg.replace("{date}", dates.day(alert.date.slice(0, 10)));
+    if (alert.type === "LOW_GRADE" && alert.subject) return d.lowGradeMsg.replace("{subject}", alert.subject).replace("{percent}", String(alert.percent));
+    if (alert.type === "DEADLINE" && alert.title && alert.date) return d.deadlineMsg.replace("{title}", alert.title).replace("{date}", dates.day(alert.date));
+    return alert.message;
+  }
+  const alertLabel = { ABSENCE: d.absence, LOW_GRADE: d.lowGrade, DEADLINE: d.deadline };
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{d.title}</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          {d.overviewFor} {selectedChild.full_name} &middot; {selectedChild.class_name}
-        </p>
+      <PageHeader title={d.title} child={child} />
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatCard
+          href="/parent/grades"
+          icon={<ChartColumn aria-hidden className="w-5 h-5" />}
+          label={d.avgGrade}
+          value={summary.average_grade == null ? null : `${summary.average_grade}%`}
+          hint={summary.average_grade == null ? d.noGradesYet : `${t.common.grade} ${letterFor(summary.average_grade)}`}
+        />
+        <StatCard
+          href="/parent/attendance"
+          icon={<CalendarCheck aria-hidden className="w-5 h-5" />}
+          label={d.attendance}
+          value={summary.attendance_rate == null ? null : `${summary.attendance_rate}%`}
+          hint={summary.attendance_rate == null ? d.noAttendanceYet : d.last3Months}
+        />
+        <StatCard
+          href="/parent/assignments"
+          icon={<ClipboardCheck aria-hidden className="w-5 h-5" />}
+          label={d.submitted}
+          value={`${summary.assignments_submitted}/${summary.total_assignments}`}
+          hint={summary.pending_assignments > 0 ? d.stillToHandIn.replace("{count}", String(summary.pending_assignments)) : d.nothingDue}
+        />
+        <StatCard
+          href="/parent/notifications"
+          icon={<Bell aria-hidden className="w-5 h-5" />}
+          label={d.unreadNotifications}
+          value={unread}
+        />
       </div>
 
-      {/* FR-P10: Summary Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{d.avgGrade}</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white">{dashboard?.summary?.average_grade ?? "—"}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{d.attendance}</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white">{dashboard?.summary?.attendance_rate ?? "—"}%</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{d.submitted}</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white">{dashboard?.summary?.assignments_submitted ?? 0}/{dashboard?.summary?.total_assignments ?? 0}</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.058-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-              </svg>
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{d.alerts}</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white">{unreadCount}</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* FR-P11: Recent Alerts */}
-      {urgentNotices.length > 0 && (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-rose-200 dark:border-rose-800 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-rose-700 dark:text-rose-400 mb-4">{d.urgentNotices}</h2>
-          <div className="grid gap-3 md:grid-cols-2">
-            {urgentNotices.map((notice: any) => (
-              <div key={notice.notice_id} className="rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-100 dark:border-rose-800 p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                    {notice.severity || notice.type || d.urgent}
-                  </span>
-                </div>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">{notice.title}</p>
-                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{notice.message}</p>
-                {notice.published_at && (
-                  <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{new Date(notice.published_at).toLocaleString()}</p>
-                )}
-              </div>
-            ))}
-          </div>
+      {(summary.conduct_grade || summary.upcoming_exams > 0) && (
+        <div className="flex flex-wrap gap-2">
+          {summary.conduct_grade && (
+            <Link href="/parent/conduct" className="rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500">
+              <Badge>
+                <Award aria-hidden className="w-3.5 h-3.5" />
+                {t.conduct.conductGrade}: {t.conduct.levels[summary.conduct_grade as keyof typeof t.conduct.levels] ?? summary.conduct_grade}
+              </Badge>
+            </Link>
+          )}
+          {summary.upcoming_exams > 0 && (
+            <Badge>
+              <CalendarDays aria-hidden className="w-3.5 h-3.5" />
+              {d.upcomingExams.replace("{count}", String(summary.upcoming_exams))}
+            </Badge>
+          )}
         </div>
       )}
 
-      {dashboard?.alerts?.length > 0 && (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.recentAlerts}</h2>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {dashboard.alerts.map((alert: any, index: number) => (
-              <div
-                key={index}
-                className={`rounded-xl p-4 border ${
-                  alert.type === "ABSENCE"
-                    ? "bg-red-50 dark:bg-red-900/30 border-red-100 dark:border-red-800"
-                    : alert.type === "LOW_GRADE"
-                    ? "bg-amber-50 dark:bg-amber-900/30 border-amber-100 dark:border-amber-800"
-                    : "bg-blue-50 dark:bg-blue-900/30 border-blue-100 dark:border-blue-800"
-                }`}
-              >
-                <div className="flex items-center gap-2 mb-2">
-                  <span className={`text-xs font-bold uppercase tracking-wider ${
-                    alert.type === "ABSENCE"
-                      ? "text-red-600 dark:text-red-400"
-                      : alert.type === "LOW_GRADE"
-                      ? "text-amber-600 dark:text-amber-400"
-                      : "text-blue-600 dark:text-blue-400"
-                  }`}>
-                    {alert.type === "ABSENCE" ? d.absence : alert.type === "LOW_GRADE" ? d.lowGrade : d.deadline}
-                  </span>
-                </div>
-                <p className="text-sm text-slate-700 dark:text-slate-300">{alert.message}</p>
-              </div>
+      {urgent.length > 0 && (
+        <section className="rounded-2xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-5">
+          <h2 className="flex items-center gap-2 font-semibold text-red-800 dark:text-red-300">
+            <TriangleAlert aria-hidden className="w-5 h-5" />
+            {d.urgentNotices}
+          </h2>
+          <ul className="mt-3 grid gap-3 md:grid-cols-2">
+            {urgent.map((notice) => (
+              <li key={notice.notice_id} className="rounded-xl bg-white dark:bg-slate-800 border border-red-100 dark:border-red-900 p-4">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">{notice.title}</p>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{notice.message}</p>
+                {notice.published_at && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{dates.dateTime(notice.published_at)}</p>}
+              </li>
             ))}
+          </ul>
+        </section>
+      )}
+
+      {alerts.length > 0 && (
+        <section>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-3">{d.recentAlerts}</h2>
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {alerts.map((alert) => {
+              const { tone, icon: Icon, href } = ALERT_STYLE[alert.type];
+              return (
+                <Link
+                  key={alert.type}
+                  href={href}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm transition hover:border-orange-300 dark:hover:border-orange-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+                >
+                  <Badge tone={tone}>
+                    <Icon aria-hidden className="w-3.5 h-3.5" />
+                    {alertLabel[alert.type]}
+                  </Badge>
+                  <p className="mt-2 text-sm text-slate-700 dark:text-slate-300">{alertText(alert)}</p>
+                </Link>
+              );
+            })}
           </div>
-        </div>
+        </section>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* FR-P12: Performance Trend Chart */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.performanceTrend}</h2>
-          {dashboard?.performance_trend?.length > 0 ? (
-            <div className="space-y-3">
-              {dashboard.performance_trend.map((point: any) => (
-                <div key={point.month} className="flex items-center gap-4">
-                  <span className="w-12 text-sm font-medium text-slate-600 dark:text-slate-400">{point.month}</span>
-                  <div className="flex-1 h-6 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full flex items-center justify-end pr-2 transition-all duration-500"
-                      style={{ width: `${Math.max(point.score, 8)}%` }}
-                    >
-                      <span className="text-xs font-bold text-white">{point.score}%</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">{d.noPerformanceData}</p>
-          )}
-        </div>
+        <Card className="p-5 sm:p-6">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{d.performanceTrend}</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-4">{d.performanceTrendHint}</p>
+          {trend.length > 0 ? <TrendChart points={trend} /> : <p className="text-sm text-slate-500 dark:text-slate-400">{d.noPerformanceData}</p>}
+        </Card>
 
-        {/* FR-P13: Recent Announcements */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+        <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.recentAnnouncements}</h2>
-          {dashboard?.announcements?.length > 0 ? (
-            <div className="space-y-3">
-              {dashboard.announcements.map((announcement: any) => (
-                <div key={announcement.announcement_id} className="rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 p-4">
-                  <p className="font-semibold text-slate-900 dark:text-white text-sm">{announcement.title}</p>
+          {announcements.length > 0 ? (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-700">
+              {announcements.map((announcement) => (
+                <li key={announcement.announcement_id} className="py-3 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-semibold text-slate-900 dark:text-white text-sm">{announcement.title}</p>
+                    {announcement.is_urgent && <Badge tone="bad">{d.urgent}</Badge>}
+                  </div>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{announcement.body}</p>
-                  {announcement.created_at && (
-                    <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{new Date(announcement.created_at).toLocaleDateString()}</p>
-                  )}
-                </div>
+                  {announcement.created_at && <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{dates.day(announcement.created_at)}</p>}
+                </li>
               ))}
-            </div>
+            </ul>
           ) : (
             <p className="text-sm text-slate-500 dark:text-slate-400">{d.noAnnouncements}</p>
           )}
-        </div>
+        </Card>
       </div>
 
-      {/* Upcoming School Events */}
-      {upcomingEvents.length > 0 && (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+      {events.length > 0 && (
+        <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.upcomingSchoolEvents}</h2>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {upcomingEvents.map((event: any) => (
-              <div key={event.event_id} className="rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 p-4">
+          <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {events.map((event) => (
+              <li key={event.event_id} className="rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-700 p-4">
                 <p className="font-semibold text-slate-900 dark:text-white text-sm">{event.title}</p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {event.date}{event.time ? ` · ${event.time}` : ""}
+                  {dates.day(event.date.slice(0, 10))}{event.time ? ` · ${event.time}` : ""}{event.location ? ` · ${event.location}` : ""}
                 </p>
-                {event.location && (
-                  <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{event.location}</p>
-                )}
-                {event.description && (
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-2">{event.description}</p>
-                )}
-              </div>
+                {event.description && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-2">{event.description}</p>}
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </Card>
       )}
 
-      {/* Quick Links */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.quickActions}</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <a href="/parent/grades" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{d.viewGrades}</span>
-          </a>
-          <a href="/parent/attendance" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{d.attendance}</span>
-          </a>
-          <a href="/parent/messages" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-            </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{d.messageTeacher}</span>
-          </a>
-          <a href="/parent/conferences" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{t.conferences.title}</span>
-          </a>
-          <a href="/parent/support" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" />
-            </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{t.support.title}</span>
-          </a>
+      <section>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-3">{d.quickActions}</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            { href: "/parent/messages", label: d.messageTeacher, icon: MessageCircle },
+            { href: "/parent/conferences", label: t.conferences.title, icon: Users },
+            { href: "/parent/support", label: t.support.title, icon: Headset },
+          ].map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="flex items-center gap-3 rounded-xl border border-orange-100 dark:border-orange-800 bg-orange-50 dark:bg-orange-900/30 p-4 text-sm font-medium text-orange-700 dark:text-orange-300 transition hover:bg-orange-100 dark:hover:bg-orange-900/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+            >
+              <Icon aria-hidden className="w-5 h-5" />
+              {label}
+            </Link>
+          ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

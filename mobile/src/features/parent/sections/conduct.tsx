@@ -6,17 +6,22 @@ import { Badge, EmptyState, SectionHeader } from '@/components/student/ui';
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
 import { useParentT } from '../i18n';
-import { asArray, childName, formatDate, type Row } from '../shared';
+import {
+  asArray,
+  childName,
+  conductTone,
+  formatDate,
+  formatDisplayDate,
+  periodLabel,
+  type Row,
+} from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
 type ConductTab = 'conduct' | 'peer';
 
-function conductTone(grade: unknown) {
-  const value = String(grade || '').trim().toUpperCase();
-  if (value.startsWith('A')) return 'success' as const;
-  if (value.startsWith('B')) return 'primary' as const;
-  if (value.startsWith('C')) return 'warning' as const;
-  return 'danger' as const;
+function conductLabel(grade: unknown, levels: Record<string, string>) {
+  const value = String(grade ?? '').trim();
+  return levels[value.toUpperCase()] ?? (value || '—');
 }
 
 function peerEvaluationsOf(data: Row | null): Row[] {
@@ -81,17 +86,19 @@ export function ConductSection({ ctx }: SectionProps) {
         <View>
           {conduct.length > 0 ? (
             conduct.map((record) => (
-              <ListCard key={`${record.student_id}-${record.class_id}`}>
+              <ListCard key={record.conduct_id}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: record.notes ? 10 : 0 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800' }} numberOfLines={1}>
-                      {record.student_name}
+                      {periodLabel(record.term, record.academic_year)}
                     </Text>
-                    <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
-                      {co.classId} {record.class_id}
-                    </Text>
+                    {record.graded_at ? (
+                      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+                        {co.gradedOn.replace('{date}', formatDisplayDate(record.graded_at))}
+                      </Text>
+                    ) : null}
                   </View>
-                  <Badge tone={conductTone(record.conduct)}>{record.conduct ?? '—'}</Badge>
+                  <Badge tone={conductTone(record.conduct)}>{conductLabel(record.conduct, co.levels)}</Badge>
                 </View>
                 {record.notes ? (
                   <View

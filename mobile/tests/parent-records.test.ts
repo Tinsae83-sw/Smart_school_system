@@ -2,6 +2,8 @@ import {
   attendanceRemark,
   attendanceRows,
   attendanceTotals,
+  conductTone,
+  periodLabel,
   profileFormValues,
 } from '../src/features/parent/shared.ts';
 
@@ -67,6 +69,23 @@ test('attendance totals cover every month', () => {
   ];
   eq(attendanceTotals(months), { present: 5, absent: 2, late: 1, excused: 2, rate: 50 }, 'two months');
   eq(attendanceTotals([]).rate, null, 'no records is not 0%');
+});
+
+test('conduct levels and letters get the right colour', () => {
+  eq(conductTone('EXCELLENT'), 'success', 'EXCELLENT');
+  eq(conductTone('GOOD'), 'success', 'GOOD');
+  eq(conductTone('SATISFACTORY'), 'primary', 'SATISFACTORY');
+  eq(conductTone('NEEDS_IMPROVEMENT'), 'warning', 'NEEDS_IMPROVEMENT');
+  eq(conductTone('POOR'), 'danger', 'POOR');
+  eq(['A', 'B+', 'c', 'D', 'F'].map(conductTone), ['success', 'primary', 'warning', 'danger', 'danger'], 'letters');
+  eq(conductTone(null), 'neutral', 'missing grade');
+  eq(conductTone('ABSENT'), 'neutral', 'unknown word');
+});
+
+test('period label leaves out a missing term', () => {
+  eq(periodLabel('Term 1', '2026/2027'), 'Term 1 · 2026/2027', 'term and year');
+  eq(periodLabel('CURRENT', '2026/2027'), '2026/2027', 'sent by students');
+  eq(periodLabel(null, undefined), '—', 'nothing');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

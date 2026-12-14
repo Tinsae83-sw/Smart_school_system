@@ -132,6 +132,31 @@ export function uploadAsset(asset: DocumentPicker.DocumentPickerAsset, fieldName
   return body;
 }
 
+const CONDUCT_TONES: Record<string, 'success' | 'primary' | 'warning' | 'danger'> = {
+  EXCELLENT: 'success',
+  GOOD: 'success',
+  SATISFACTORY: 'primary',
+  NEEDS_IMPROVEMENT: 'warning',
+  POOR: 'danger',
+  A: 'success',
+  B: 'primary',
+  C: 'warning',
+  D: 'danger',
+  F: 'danger',
+};
+
+/** Colour of a conduct grade: one of the five levels, or a letter in older records. */
+export function conductTone(grade: unknown) {
+  const value = String(grade ?? '').trim().toUpperCase();
+  return CONDUCT_TONES[value] ?? CONDUCT_TONES[value.replace(/^([A-F])[+-]$/, '$1')] ?? ('neutral' as const);
+}
+
+/** "Term 1 · 2026/2027"; records sent by students carry no term of their own. */
+export function periodLabel(term: unknown, academicYear: unknown) {
+  const parts = [term === 'CURRENT' ? '' : term, academicYear].map((part) => String(part ?? '').trim());
+  return parts.filter(Boolean).join(' · ') || '—';
+}
+
 export function letterGradeTone(grade: unknown): 'success' | 'primary' | 'warning' | 'danger' | 'neutral' {
   const value = String(grade || '').trim().toUpperCase();
   if (['A+', 'A', 'A-'].includes(value)) return 'success';

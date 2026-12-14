@@ -27,6 +27,16 @@ type Meeting = {
   }>;
 };
 
+type PtsaMeeting = {
+  meeting_id: number;
+  title: string;
+  date: string;
+  time: string;
+  meeting_type: string;
+  meeting_link: string | null;
+  status: string;
+};
+
 type AgendaItem = {
   agenda_id: number;
   meeting_id: number;
@@ -50,6 +60,7 @@ export default function MeetingsPage() {
   const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
   const [minutes, setMinutes] = useState<MeetingMinutes | null>(null);
   const [loading, setLoading] = useState(true);
+  const [ptsaMeetings, setPtsaMeetings] = useState<PtsaMeeting[]>([]);
   const [showAgendaForm, setShowAgendaForm] = useState(false);
   
   const [newAgendaItem, setNewAgendaItem] = useState({
@@ -97,8 +108,21 @@ export default function MeetingsPage() {
     }
   }
 
+  async function fetchPtsaMeetings() {
+    try {
+      const res = await sicFetch(`/ptsa-meetings`);
+      if (res.ok) {
+        const data = await res.json();
+        setPtsaMeetings(Array.isArray(data) ? data : []);
+      }
+    } catch (error) {
+      console.error("Error fetching PTSA meetings:", error);
+    }
+  }
+
   useEffect(() => {
     fetchMeetings();
+    fetchPtsaMeetings();
   }, []);
 
   function handleMeetingSelect(meeting: Meeting) {
@@ -161,6 +185,40 @@ export default function MeetingsPage() {
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Meeting Management</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">View and manage SIC meetings</p>
       </div>
+
+      {ptsaMeetings.length > 0 && (
+        <div className="mb-6 rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1">PTSA meeting invitations</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Meetings sent to you by the PTSA representative.</p>
+          <div className="space-y-3">
+            {ptsaMeetings.map((m) => (
+              <div key={m.meeting_id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-slate-900 dark:text-white text-sm">{m.title}</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {new Date(m.date).toLocaleDateString()} at {m.time}
+                    </p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500">
+                      {m.meeting_type === "ONLINE" ? "Online" : "In person"}
+                    </p>
+                  </div>
+                  {m.meeting_type === "ONLINE" && m.meeting_link && (
+                    <a
+                      href={m.meeting_link}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 transition"
+                    >
+                      Join online
+                    </a>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         {/* Meetings List */}

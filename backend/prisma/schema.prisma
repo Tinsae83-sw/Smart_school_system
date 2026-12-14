@@ -1439,6 +1439,8 @@ model PTSAMeeting {
   scheduled_date DateTime @db.Date
   scheduled_time DateTime @db.Time
   location       String?  @db.VarChar(100)
+  meeting_type   String   @default("IN_PERSON") @db.VarChar(20) // IN_PERSON, ONLINE
+  meeting_link   String?  @db.VarChar(500)
   created_by     Int      @map("created_by")
   approved_by    Int?     @map("approved_by")
   status         String   @default("SCHEDULED") @db.VarChar(20) // SCHEDULED, APPROVED, COMPLETED, CANCELLED

@@ -25,6 +25,8 @@ type Meeting = {
   date: string;
   time: string;
   location: string;
+  meeting_type: string;
+  meeting_link: string | null;
   agenda: string[];
   status: string;
   created_at: string;
@@ -60,6 +62,8 @@ export default function MeetingsPage() {
     date: "",
     time: "",
     location: "",
+    meeting_type: "IN_PERSON",
+    meeting_link: "",
     agenda: "",
   });
   const [newMinutes, setNewMinutes] = useState({ content: "", action_items: "" });
@@ -98,8 +102,10 @@ export default function MeetingsPage() {
         }),
       });
       if (!res.ok) throw new Error("Failed to schedule meeting");
-      setNewMeeting({ title: "", description: "", date: "", time: "", location: "", agenda: "" });
+      const saved = await res.json();
+      setNewMeeting({ title: "", description: "", date: "", time: "", location: "", meeting_type: "IN_PERSON", meeting_link: "", agenda: "" });
       setShowScheduleForm(false);
+      toast.success(saved?.meeting_link ? `Meeting scheduled. Online link: ${saved.meeting_link}` : "Meeting scheduled.");
       loadData();
     } catch (error) {
       console.error("Error scheduling meeting:", error);
@@ -134,8 +140,13 @@ export default function MeetingsPage() {
 
   async function sendInvitations(meetingId: number) {
     try {
-      await ptsaFetch(`/meetings/${meetingId}/invite`, { method: "POST" });
-      toast.success("Invitations sent successfully!");
+      const res = await ptsaFetch(`/meetings/${meetingId}/invite`, { method: "POST" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(body?.error || "Failed to send invitations.");
+        return;
+      }
+      toast.success(body?.message || "Invitations sent successfully!");
     } catch (error) {
       console.error("Error sending invitations:", error);
       toast.error("Failed to send invitations. Please try again.");
@@ -226,15 +237,43 @@ export default function MeetingsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Location</label>
+              <label className="block text-sm font-medium text-slate-700 mb-1">Meeting type</label>
+              <select
+                value={newMeeting.meeting_type}
+                onChange={(e) => setNewMeeting({ ...newMeeting, meeting_type: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+              >
+                <option value="IN_PERSON">In person</option>
+                <option value="ONLINE">Online</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                {newMeeting.meeting_type === "ONLINE" ? "Location (optional)" : "Location"}
+              </label>
               <input
                 type="text"
                 value={newMeeting.location}
                 onChange={(e) => setNewMeeting({ ...newMeeting, location: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
-                placeholder="Meeting location"
+                placeholder={newMeeting.meeting_type === "ONLINE" ? "e.g. Online" : "Meeting location"}
               />
             </div>
+            {newMeeting.meeting_type === "ONLINE" && (
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1">Meeting link</label>
+                <input
+                  type="url"
+                  value={newMeeting.meeting_link}
+                  onChange={(e) => setNewMeeting({ ...newMeeting, meeting_link: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                  placeholder="Leave empty to create a free online room link"
+                />
+                <p className="mt-1 text-xs text-slate-500">
+                  Leave empty and the system creates a real online room link for you.
+                </p>
+              </div>
+            )}
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
               <textarea
@@ -329,11 +368,22 @@ export default function MeetingsPage() {
                       {meeting.description && (
                         <p className="text-xs text-slate-500 mt-1">{meeting.description}</p>
                       )}
-                      <div className="flex gap-4 mt-2 text-xs text-slate-400">
+                      <div className="flex flex-wrap gap-4 mt-2 text-xs text-slate-400">
                         <span>{new Date(meeting.date).toLocaleDateString()}</span>
                         <span>{meeting.time}</span>
                         {meeting.location && <span>{meeting.location}</span>}
+                        <span>{meeting.meeting_type === "ONLINE" ? "Online" : "In person"}</span>
                       </div>
+                      {meeting.meeting_type === "ONLINE" && meeting.meeting_link && (
+                        <a
+                          href={meeting.meeting_link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-2 inline-block text-xs font-medium text-teal-700 underline break-all"
+                        >
+                          Join online: {meeting.meeting_link}
+                        </a>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[meeting.status] || "bg-slate-50 text-slate-700"}`}>

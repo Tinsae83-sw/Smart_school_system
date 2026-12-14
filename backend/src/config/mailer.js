@@ -128,9 +128,47 @@ async function sendCredentialsEmail(email, fullName, password, role, employeeId 
   });
 }
 
+async function sendMeetingInvitationEmail(email, details) {
+  if (!isEmailConfigured()) {
+    throw new Error('SMTP is not configured');
+  }
+
+  const { title, date, time, location, meetingType, meetingLink, description } = details;
+  const isOnline = meetingType === 'ONLINE';
+  const placeText = isOnline
+    ? `Join online: ${meetingLink}`
+    : `Location: ${location || 'Main Hall'}`;
+  const joinRowHtml = isOnline
+    ? `<tr><td style="padding:4px 16px 4px 0;color:#64748B">Join link</td><td><a href="${meetingLink}">${meetingLink}</a></td></tr>`
+    : `<tr><td style="padding:4px 16px 4px 0;color:#64748B">Location</td><td><strong>${location || 'Main Hall'}</strong></td></tr>`;
+
+  return getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
+    to: email,
+    subject: `PTSA meeting invitation: ${title}`,
+    text: `You are invited to a PTSA meeting.\n\nTitle: ${title}\nDate: ${date}\nTime: ${time}\n${placeText}\n${description ? `\nDetails: ${description}\n` : ''}\nThank you.`,
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#16233E;line-height:1.6">
+        <h2>PTSA meeting invitation</h2>
+        <p>You are invited to a PTSA meeting.</p>
+        <table style="border-collapse:collapse;margin:16px 0">
+          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Title</td><td><strong>${title}</strong></td></tr>
+          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Date</td><td><strong>${date}</strong></td></tr>
+          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Time</td><td><strong>${time}</strong></td></tr>
+          ${joinRowHtml}
+        </table>
+        ${description ? `<p>${description}</p>` : ''}
+        ${isOnline ? `<p><a href="${meetingLink}" style="display:inline-block;background:#F4B942;color:#16233E;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Join the meeting</a></p>` : ''}
+        <p>Thank you.</p>
+      </div>
+    `
+  });
+}
+
 module.exports = {
   isEmailConfigured,
   sendPasswordResetEmail,
   sendTemporaryPasswordEmail,
-  sendCredentialsEmail
+  sendCredentialsEmail,
+  sendMeetingInvitationEmail
 };

@@ -1,7 +1,9 @@
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const PDFDocument = require('pdfkit');
 const prisma = require('../config/prisma');
+const { sendMeetingInvitationEmail, isEmailConfigured } = require('../config/mailer');
 
 const reportsDir = path.join(__dirname, '../../reports');
 if (!fs.existsSync(reportsDir)) {
@@ -49,6 +51,14 @@ async function resolveSIP() {
 function toTimeValue(time) {
   const [hours, minutes] = String(time || '00:00').split(':').map((part) => Number(part));
   return new Date(Date.UTC(1970, 0, 1, hours || 0, minutes || 0, 0));
+}
+
+/**
+ * Build a real, working online meeting room link (Jitsi Meet, no account needed).
+ */
+function buildMeetingLink() {
+  const room = `SmartSchoolPTSA-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
+  return `https://meet.jit.si/${room}`;
 }
 
 /**
@@ -236,6 +246,8 @@ async function getPtsaMeetings(req, res) {
       title: m.title,
       date: m.scheduled_date,
       location: m.location || 'Main Hall',
+      meeting_type: m.meeting_type || 'IN_PERSON',
+      meeting_link: m.meeting_link || null,
       status: m.status === 'SCHEDULED' ? 'Upcoming' : 'Completed'
     })));
   } catch (error) {
@@ -1257,6 +1269,8 @@ async function getPtsaMeetingsFull(req, res) {
       date: m.scheduled_date,
       time: formatTime(m.scheduled_time),
       location: m.location || 'Main Hall',
+      meeting_type: m.meeting_type || 'IN_PERSON',
+      meeting_link: m.meeting_link || null,
       agenda: [],
       status: m.status === 'SCHEDULED' ? 'Upcoming' : m.status === 'COMPLETED' ? 'Completed' : m.status,
       created_at: m.created_at
@@ -1331,11 +1345,16 @@ async function getMeetingAttendance(req, res) {
  */
 async function createMeeting(req, res) {
   try {
-    const { title, description, date, time, location, agenda } = req.body;
+    const { title, description, date, time, location, agenda, meeting_type, meeting_link } = req.body;
 
     if (!title || !date || !time) {
       return res.status(400).json({ error: 'Title, date, and time are required' });
     }
+
+    const meetingType = meeting_type === 'ONLINE' ? 'ONLINE' : 'IN_PERSON';
+    const link = meetingType === 'ONLINE'
+      ? (String(meeting_link || '').trim() || buildMeetingLink())
+      : null;
 
     const user = await prisma.pTSARepresentative.findFirst({
       where: { user: { role: 'PTSA_REPRESENTATIVE' } }
@@ -1351,13 +1370,15 @@ async function createMeeting(req, res) {
         description,
         scheduled_date: new Date(date),
         scheduled_time: toTimeValue(time),
-        location,
+        location: meetingType === 'ONLINE' ? (location || 'Online') : location,
+        meeting_type: meetingType,
+        meeting_link: link,
         created_by: user.user_id,
         status: 'SCHEDULED'
       }
     });
 
-    res.json({ success: true, meeting_id: meeting.meeting_id });
+    res.json({ success: true, meeting_id: meeting.meeting_id, meeting_link: link });
   } catch (error) {
     console.error('Error creating meeting:', error);
     res.status(500).json({ error: 'Failed to create meeting' });
@@ -1416,9 +1437,95 @@ async function sendMeetingInvitations(req, res) {
       return res.status(404).json({ error: 'Meeting not found' });
     }
 
-    // In a real implementation, this would send emails/notifications
-    // For now, we'll just return success
-    res.json({ success: true, message: 'Invitations sent successfully' });
+    const meetingLink = meeting.meeting_type === 'ONLINE' && !meeting.meeting_link
+      ? buildMeetingLink()
+      : meeting.meeting_link;
+
+    if (meetingLink !== meeting.meeting_link) {
+      await prisma.pTSAMeeting.update({
+        where: { meeting_id: meeting.meeting_id },
+        data: { meeting_link: meetingLink }
+      });
+    }
+
+    // Recipients: invited attendees, or every PTSA member when nobody is listed yet.
+    const attendees = await prisma.pTSAMeetingAttendee.findMany({
+      where: { meeting_id: meeting.meeting_id },
+      include: { user: { select: { user_id: true, email: true, full_name: true } } }
+    });
+
+    const recipients = attendees.length > 0
+      ? attendees.map(a => a.user).filter(u => u?.email)
+      : await prisma.user.findMany({
+          where: {
+            role: { in: ['PTSA_REPRESENTATIVE', 'SIC_MEMBER', 'PRINCIPAL'] },
+            is_active: true
+          },
+          select: { user_id: true, email: true, full_name: true }
+        });
+
+    if (recipients.length === 0) {
+      return res.status(400).json({ error: 'No members found to invite.' });
+    }
+
+    const dateText = new Date(meeting.scheduled_date).toISOString().split('T')[0];
+    const timeText = formatTime(meeting.scheduled_time);
+    const emailConfigured = isEmailConfigured();
+    let sent = 0;
+    const failures = [];
+
+    for (const recipient of recipients) {
+      if (emailConfigured && recipient.email) {
+        try {
+          await sendMeetingInvitationEmail(recipient.email, {
+            title: meeting.title,
+            date: dateText,
+            time: timeText,
+            location: meeting.location,
+            meetingType: meeting.meeting_type,
+            meetingLink,
+            description: meeting.description
+          });
+          sent += 1;
+        } catch (error) {
+          failures.push(recipient.email);
+        }
+      }
+
+      // Always post the invitation on the member's own page as a notification.
+      try {
+        await prisma.notification.create({
+          data: {
+            user_id: recipient.user_id,
+            type: 'SYSTEM',
+            title: `PTSA meeting: ${meeting.title}`.slice(0, 200),
+            content: (`${dateText} at ${timeText}. ` +
+              (meeting.meeting_type === 'ONLINE'
+                ? `Join online: ${meetingLink}`
+                : `Place: ${meeting.location || 'Main Hall'}`)).slice(0, 500),
+            metadata: {
+              meeting_id: meeting.meeting_id,
+              meeting_type: meeting.meeting_type,
+              meeting_link: meetingLink
+            }
+          }
+        });
+      } catch (error) {
+        console.error('Failed to create meeting notification:', error.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      recipients: recipients.length,
+      emails_sent: sent,
+      email_failed: failures.length,
+      email_configured: emailConfigured,
+      meeting_link: meetingLink,
+      message: emailConfigured
+        ? `Invitations sent to ${sent} member(s).`
+        : `Invitations posted to ${recipients.length} member page(s). No email was sent because SMTP is not set.`
+    });
   } catch (error) {
     console.error('Error sending invitations:', error);
     res.status(500).json({ error: 'Failed to send invitations' });

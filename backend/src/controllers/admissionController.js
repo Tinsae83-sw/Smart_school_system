@@ -194,12 +194,16 @@ exports.createApplication = async (req, res) => {
 
       // Some classes store the grade only in the class name (for example "Grade 9A")
       // and leave grade_level/stream empty. Accept those too.
-      const candidates = allClasses.filter(c => {
+      const gradeClasses = allClasses.filter(c => {
         const nameGrade = Number((String(c.class_name || '').match(/grade\s*(\d+)/i) || [])[1]) || null;
         const classGrade = c.grade_level != null ? Number(c.grade_level) : nameGrade;
-        const classStream = c.stream || null;
-        return classGrade === gradeLevel && (!classStream || classStream === academic.stream);
+        return classGrade === gradeLevel;
       });
+
+      // Prefer classes of the requested stream. If this grade has no class labeled
+      // with that stream, use any class of the grade (its stream may be empty).
+      const streamClasses = gradeClasses.filter(c => c.stream === academic.stream);
+      const candidates = streamClasses.length > 0 ? streamClasses : gradeClasses;
 
       // Prefer classes in the current academic year, then any year
       const ordered = [...candidates].sort((a, b) => {

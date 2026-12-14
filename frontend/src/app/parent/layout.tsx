@@ -225,7 +225,8 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
                     <select
                       value={selectedChildId || ""}
                       onChange={(e) => setSelectedChildId(Number(e.target.value))}
-                      className="max-w-[7.5rem] sm:max-w-none rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-2 sm:px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      aria-label={t.common.chooseChild}
+                      className="max-w-[7.5rem] sm:max-w-[14rem] rounded-xl border border-white/20 bg-white/15 px-2 sm:px-3 py-2 text-xs sm:text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-orange-500 [&>option]:bg-white [&>option]:text-black"
                     >
                       {linkedChildren.map((child) => (
                         <option key={child.student_id} value={child.student_id}>
@@ -276,15 +277,15 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
         >
           {token && selectedChild && (
             <div className="p-4 border-b border-slate-100 dark:border-slate-700">
-              <div className="rounded-2xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 p-4">
+              <div className="rounded-2xl bg-white/10 border border-white/15 p-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-orange-200 dark:bg-orange-800 flex items-center justify-center text-orange-800 dark:text-orange-200 font-bold text-sm">
                     {selectedChild.full_name.charAt(0)}
                   </div>
-                  <div>
-                    <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{selectedChild.full_name}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{selectedChild.class_name}</p>
-                    <p className="text-xs text-orange-600 dark:text-orange-400">{selectedChild.school_name}</p>
+                  <div className="min-w-0">
+                    <p className="font-semibold text-white text-sm">{selectedChild.full_name}</p>
+                    <p className="text-xs text-white/75">{selectedChild.class_name}</p>
+                    <p className="text-xs text-white/75">{selectedChild.school_name}</p>
                   </div>
                 </div>
               </div>

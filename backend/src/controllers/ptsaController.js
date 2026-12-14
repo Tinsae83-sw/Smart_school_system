@@ -1381,6 +1381,15 @@ async function createMeeting(req, res) {
     res.json({ success: true, meeting_id: meeting.meeting_id, meeting_link: link });
   } catch (error) {
     console.error('Error creating meeting:', error);
+    const message = String(error?.message || '');
+    const columnsMissing = error?.code === 'P2022'
+      || /meeting_type|meeting_link/.test(message)
+      || /column .* does not exist/i.test(message);
+    if (columnsMissing) {
+      return res.status(500).json({
+        error: 'The meeting columns are missing in the database. Run npm run db:ptsa-meeting-mode on the server.'
+      });
+    }
     res.status(500).json({ error: 'Failed to create meeting' });
   }
 }

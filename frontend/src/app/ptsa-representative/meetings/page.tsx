@@ -101,7 +101,10 @@ export default function MeetingsPage() {
           agenda: newMeeting.agenda.split("\n").filter((i) => i.trim()),
         }),
       });
-      if (!res.ok) throw new Error("Failed to schedule meeting");
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body?.error || `Server error ${res.status}`);
+      }
       const saved = await res.json();
       setNewMeeting({ title: "", description: "", date: "", time: "", location: "", meeting_type: "IN_PERSON", meeting_link: "", agenda: "" });
       setShowScheduleForm(false);
@@ -109,7 +112,8 @@ export default function MeetingsPage() {
       loadData();
     } catch (error) {
       console.error("Error scheduling meeting:", error);
-      toast.error("Failed to schedule meeting. Please try again.");
+      const reason = error instanceof Error && error.message ? error.message : "";
+      toast.error(reason ? `Failed to schedule meeting: ${reason}` : "Failed to schedule meeting. Please try again.");
     }
   }
 

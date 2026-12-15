@@ -81,7 +81,7 @@ export function StatCard({ label, value, hint, icon, href }: {
       )}
       <div className="min-w-0">
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
-        <p className="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">{value ?? "—"}</p>
+        <p className={`${String(value ?? "").length > 8 ? "text-lg leading-snug" : "text-2xl"} font-bold text-slate-900 dark:text-white mt-0.5`}>{value ?? "—"}</p>
         {hint && <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{hint}</p>}
       </div>
     </div>

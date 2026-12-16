@@ -35,18 +35,20 @@ exports.getAttendanceSummary = async (req, res) => {
     const monthlyData = {};
     attendanceRecords.forEach(ar => {
       const date = new Date(ar.date);
-      const monthKey = date.toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
-      
+      const monthKey = date.toISOString().slice(0, 7);
+
       if (!monthlyData[monthKey]) {
         monthlyData[monthKey] = {
-          month: monthKey,
+          period: monthKey,
+          month: date.toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' }),
           present: 0,
           absent: 0,
           late: 0,
+          excused: 0,
           total: 0
         };
       }
-      
+
       monthlyData[monthKey].total++;
       if (ar.status === 'PRESENT') {
         monthlyData[monthKey].present++;
@@ -54,22 +56,22 @@ exports.getAttendanceSummary = async (req, res) => {
         monthlyData[monthKey].absent++;
       } else if (ar.status === 'LATE') {
         monthlyData[monthKey].late++;
+      } else if (ar.status === 'EXCUSED') {
+        monthlyData[monthKey].excused++;
       }
     });
 
     // Calculate percentages and convert to array
     const summaryArray = Object.values(monthlyData).map(month => ({
+      period: month.period,
       month: month.month,
       present: month.present,
       absent: month.absent,
       late: month.late,
+      excused: month.excused,
+      total: month.total,
       percentage: month.total > 0 ? Math.round((month.present / month.total) * 100) : 0
-    })).sort((a, b) => {
-      // Sort by date (most recent first)
-      const dateA = new Date(a.month);
-      const dateB = new Date(b.month);
-      return dateB - dateA;
-    });
+    })).sort((a, b) => b.period.localeCompare(a.period)); // most recent first
 
     res.json(summaryArray);
   } catch (error) {

@@ -347,6 +347,11 @@ async function saveAttendance(req, res) {
       }
     }
 
+    const markVal = give_mark ? (parseFloat(mark_value) || 10.00) : null;
+    if (give_mark && (markVal < 1 || markVal > 100)) {
+      return res.status(400).json({ error: 'Attendance mark points must be between 1 and 100' });
+    }
+
     // Verify teacher has access to this class (class_id is class_subject_id from frontend)
     const classSubject = await prisma.classSubject.findFirst({
       where: {
@@ -386,25 +391,20 @@ async function saveAttendance(req, res) {
       });
     }
 
-    // Create new attendance records
-    const records = await Promise.all(entries.map(entry =>
-      prisma.attendanceRecord.create({
-        data: {
-          student_id: entry.student_id,
-          class_id: classSubject.class_id,
-          date: attendanceDate,
-          status: entry.status,
-          remarks: entry.remarks || '',
-          recorded_by: teacherId
-        }
-      })
-    ));
+    // All records or none: a half-saved day could not be corrected afterwards,
+    // because saved attendance is final.
+    const records = await prisma.attendanceRecord.createManyAndReturn({
+      data: entries.map(entry => ({
+        student_id: entry.student_id,
+        class_id: classSubject.class_id,
+        date: attendanceDate,
+        status: entry.status,
+        remarks: entry.remarks || '',
+        recorded_by: teacherId
+      }))
+    });
 
     // Lock the session so it cannot be modified and close student self-marking
-    const markVal = give_mark ? (parseFloat(mark_value) || 10.00) : null;
-    if (give_mark && (markVal < 1 || markVal > 100)) {
-      return res.status(400).json({ error: 'Attendance mark points must be between 1 and 100' });
-    }
     await prisma.attendanceSession.upsert({
       where: {
         class_id_date: {

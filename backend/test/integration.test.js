@@ -898,6 +898,56 @@ test('parents can download issued transcripts of their own child until they are 
   }
 });
 
+test('excused absences can be saved and reach the parent', async () => {
+  const student = await prisma.student.findFirst({ where: { user: { email: 'john.student@school.edu' } } });
+  const classSubject = await prisma.classSubject.findFirst({
+    where: { class_id: student.current_class_id, teacher: { user: { email: 'jane.doe@school.edu' } } }
+  });
+  const call = async (email, path, body) => fetch(`${BASE}${path}`, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: `Bearer ${await loginAs(email)}`, 'Content-Type': 'application/json' },
+    ...(body && { body: JSON.stringify(body) })
+  });
+
+  // A school day without attendance yet
+  const day = new Date();
+  const taken = async () => {
+    const sameDay = { class_id: classSubject.class_id, date: new Date(day.toISOString().slice(0, 10)) };
+    return await prisma.attendanceRecord.count({ where: sameDay }) + await prisma.attendanceSession.count({ where: sameDay });
+  };
+  do {
+    day.setUTCDate(day.getUTCDate() - 1);
+  } while ([0, 6].includes(day.getUTCDay()) || await taken());
+  const date = day.toISOString().slice(0, 10);
+  const where = { class_id: classSubject.class_id, date: new Date(date) };
+  const save = (entries, extra) => call('jane.doe@school.edu', '/api/teacher/attendance', {
+    class_id: classSubject.class_subject_id, date, entries, ...extra
+  });
+
+  try {
+    // One unusable entry must not leave the others behind
+    const broken = await save([
+      { student_id: student.student_id, status: 'PRESENT' },
+      { student_id: 999999, status: 'PRESENT' }
+    ]);
+    assert.ok(broken.status >= 400);
+    const badMark = await save([{ student_id: student.student_id, status: 'PRESENT' }], { give_mark: true, mark_value: 500 });
+    assert.strictEqual(badMark.status, 400);
+    assert.strictEqual(await prisma.attendanceRecord.count({ where }), 0);
+
+    const saved = await save([{ student_id: student.student_id, status: 'EXCUSED', remarks: 'Family event' }]);
+    assert.strictEqual(saved.status, 200, await saved.text());
+
+    const summary = await (await call('mary.parent@school.edu', `/api/parent/children/${student.student_id}/attendance/summary`)).json();
+    const month = summary.find((item) => item.period === date.slice(0, 7));
+    assert.ok(month.excused >= 1);
+    assert.strictEqual(month.total, month.present + month.absent + month.late + month.excused);
+  } finally {
+    await prisma.attendanceRecord.deleteMany({ where });
+    await prisma.attendanceSession.deleteMany({ where });
+  }
+});
+
 test('parent notifications share one read state with the notification bell', async () => {
   const [parent, other] = await Promise.all(
     ['mary.parent@school.edu', 'bikila.demisse@school.edu'].map((email) => prisma.user.findUnique({ where: { email } }))

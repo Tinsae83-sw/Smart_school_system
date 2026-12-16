@@ -34,6 +34,7 @@ enum AttendanceStatus {
   PRESENT
   ABSENT
   LATE
+  EXCUSED
 }
 
 enum NotificationType {

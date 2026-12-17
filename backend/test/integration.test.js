@@ -948,6 +948,94 @@ test('excused absences can be saved and reach the parent', async () => {
   }
 });
 
+test('a parent can save the profile and gets a truthful answer', async () => {
+  const headers = {
+    Authorization: `Bearer ${await loginAs('mary.parent@school.edu')}`,
+    'Content-Type': 'application/json'
+  };
+  const read = async () => (await fetch(`${BASE}/api/parent/profile`, { headers })).json();
+  const save = (body) => fetch(`${BASE}/api/parent/profile`, { method: 'PUT', headers, body: JSON.stringify(body) });
+  const before = await read();
+  const names = { first_name: 'Mary', middle_name: 'Grace', last_name: 'Smith' };
+
+  try {
+    const saved = await save({ ...names, address: 'Bole, Addis Ababa', relationship: 'Mother', preferred_language: 'Amharic' });
+    assert.strictEqual(saved.status, 200, await saved.text());
+    const after = await read();
+    assert.strictEqual(after.first_name, 'Mary');
+    assert.strictEqual(after.address, 'Bole, Addis Ababa');
+    assert.strictEqual(after.preferred_language, 'Amharic');
+
+    const invalid = await save({ ...names, last_name: '<b>' });
+    assert.strictEqual(invalid.status, 400);
+    assert.strictEqual((await read()).last_name, 'Smith');
+  } finally {
+    await prisma.user.update({
+      where: { user_id: before.user_id },
+      data: {
+        full_name: before.full_name, first_name: before.first_name,
+        middle_name: before.middle_name, last_name: before.last_name, phone_number: before.phone_number
+      }
+    });
+    await prisma.parent.update({
+      where: { user_id: before.user_id },
+      data: { address: before.address, relationship: before.relationship, preferred_language: before.preferred_language }
+    });
+  }
+});
+
+test('a parent can change the password only with the current one', async () => {
+  const user = await prisma.user.findUnique({ where: { email: 'bikila.demisse@school.edu' } });
+  const headers = { Authorization: `Bearer ${await loginAs(user.email)}`, 'Content-Type': 'application/json' };
+  const change = (currentPassword, newPassword) => fetch(`${BASE}/api/parent/change-password`, {
+    method: 'POST', headers, body: JSON.stringify({ currentPassword, newPassword })
+  });
+  const currentHash = async () => (await prisma.user.findUnique({ where: { user_id: user.user_id } })).password_hash;
+
+  try {
+    assert.strictEqual((await change('Wrong-password1!', 'Another-secret9!')).status, 400);
+    assert.strictEqual((await change('Password123!', 'weak')).status, 400);
+    assert.strictEqual(await currentHash(), user.password_hash);
+
+    const changed = await change('Password123!', 'Another-secret9!');
+    assert.strictEqual(changed.status, 200, await changed.text());
+    assert.notStrictEqual(await currentHash(), user.password_hash);
+    assert.strictEqual((await change('Password123!', 'Third-secret9!')).status, 400);
+  } finally {
+    await prisma.user.update({ where: { user_id: user.user_id }, data: { password_hash: user.password_hash } });
+  }
+});
+
+test('the academic vice principal can assign subjects to a teacher', async () => {
+  const [teacher, other] = await Promise.all(['jane.doe@school.edu', 'tinsaeabera02@gmail.com'].map((email) =>
+    prisma.teacher.findFirst({ where: { user: { email } } })));
+  const subjects = await prisma.classSubject.findMany({ take: 2, orderBy: { class_subject_id: 'asc' } });
+  const ids = subjects.map((item) => item.class_subject_id);
+  const headers = {
+    Authorization: `Bearer ${await loginAs('vp.academic@school.edu')}`,
+    'Content-Type': 'application/json'
+  };
+  const assign = (classSubjectIds) => fetch(`${BASE}/api/vp-academic/teachers/${teacher.teacher_id}/subjects`, {
+    method: 'PUT', headers, body: JSON.stringify({ class_subject_ids: classSubjectIds })
+  });
+  const assignedTo = (teacherId) => prisma.classSubject.count({
+    where: { class_subject_id: { in: ids }, teacher_id: teacherId }
+  });
+
+  try {
+    await prisma.classSubject.updateMany({ where: { class_subject_id: { in: ids } }, data: { teacher_id: other.teacher_id } });
+    assert.ok((await assign([ids[0], 999999])).status >= 400);
+    assert.strictEqual(await assignedTo(other.teacher_id), ids.length, 'a failed request must not assign anything');
+
+    assert.strictEqual((await assign(ids)).status, 200);
+    assert.strictEqual(await assignedTo(teacher.teacher_id), ids.length);
+  } finally {
+    for (const item of subjects) {
+      await prisma.classSubject.update({ where: { class_subject_id: item.class_subject_id }, data: { teacher_id: item.teacher_id } });
+    }
+  }
+});
+
 test('parent notifications share one read state with the notification bell', async () => {
   const [parent, other] = await Promise.all(
     ['mary.parent@school.edu', 'bikila.demisse@school.edu'].map((email) => prisma.user.findUnique({ where: { email } }))

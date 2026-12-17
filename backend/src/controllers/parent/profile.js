@@ -59,8 +59,8 @@ exports.updateParentProfile = async (req, res) => {
       return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
     }
 
-    await prisma.$transaction([
-      prisma.user.update({
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
         where: { user_id: parent.user_id },
         data: {
           full_name: buildFullName({ first_name, middle_name, last_name }),
@@ -69,16 +69,12 @@ exports.updateParentProfile = async (req, res) => {
           last_name: normalizeNamePart(last_name),
           phone_number: cleanPhone
         }
-      }),
-      prisma.parent.update({
+      });
+      await tx.parent.update({
         where: { parent_id: parentId },
-        data: {
-          address,
-          preferred_language,
-          relationship
-        }
-      })
-    ]);
+        data: { address, preferred_language, relationship }
+      });
+    });
 
     res.json({
       status: 'UPDATED',
@@ -137,43 +133,6 @@ exports.updateNotificationPreferences = async (req, res) => {
   } catch (error) {
     logError('Error in updateNotificationPreferences:', error);
     res.status(500).json({ error: 'Failed to update notification preferences' });
-  }
-};
-
-exports.changePassword = async (req, res) => {
-  try {
-    const { currentPassword, newPassword } = req.body;
-    const parentId = await getParentId(req);
-
-    const parent = await prisma.parent.findUnique({
-      where: { parent_id: parentId },
-      include: { user: true }
-    });
-
-    if (!parent) {
-      return res.status(404).json({ error: 'Parent not found' });
-    }
-
-    // Verify current password (in production, use bcrypt compare)
-    if (parent.user.password !== currentPassword) {
-      return res.status(400).json({ error: 'Current password is incorrect' });
-    }
-
-    // Update password (in production, use bcrypt hash)
-    await prisma.user.update({
-      where: { user_id: parent.user_id },
-      data: {
-        password: newPassword
-      }
-    });
-
-    res.json({
-      status: 'SUCCESS',
-      message: 'Password changed successfully'
-    });
-  } catch (error) {
-    logError('Error in changePassword:', error);
-    res.status(500).json({ error: 'Failed to change password' });
   }
 };
 

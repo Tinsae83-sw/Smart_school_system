@@ -450,14 +450,14 @@ async function assignTeacherToSubjects(req, res) {
     const { id } = req.params;
     const { class_subject_ids } = req.body;
 
-    const updates = class_subject_ids.map(class_subject_id =>
-      prisma.classSubject.update({
-        where: { class_subject_id },
-        data: { teacher_id: parseInt(id) }
-      })
-    );
-
-    await prisma.$transaction(updates);
+    await prisma.$transaction(async (tx) => {
+      for (const class_subject_id of class_subject_ids) {
+        await tx.classSubject.update({
+          where: { class_subject_id },
+          data: { teacher_id: parseInt(id) }
+        });
+      }
+    });
 
     return res.json({ message: 'Teacher assigned to subjects successfully' });
   } catch (error) {

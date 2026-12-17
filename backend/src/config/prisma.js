@@ -84,6 +84,8 @@ function wrapDelegate(delegate) {
   });
 }
 
+// Wrapped calls return ordinary promises, so `$transaction([a, b])` is rejected
+// after the queries have already started. Use `$transaction(async (tx) => …)`.
 const resilientPrisma = new Proxy(prisma, {
   get(target, prop) {
     const value = target[prop];

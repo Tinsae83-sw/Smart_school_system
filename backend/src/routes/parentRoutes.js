@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const parentController = require('../controllers/parentController');
+const authController = require('../controllers/authController');
 
 const parentAuth = require('../middleware/parentAuth');
 const {
@@ -237,7 +238,9 @@ router.get('/profile', parentController.getParentProfile);
 router.put('/profile', validate({
   body: {
     fields: {
-      full_name: { type: 'string', maxLength: 120, label: 'Full name' },
+      first_name: { type: 'string', maxLength: 50, label: 'First name' },
+      middle_name: { type: 'string', maxLength: 50, label: 'Middle name' },
+      last_name: { type: 'string', maxLength: 50, label: 'Last name' },
       phone_number: { type: 'phone', maxLength: 20, label: 'Phone number' },
       address: longText(1000),
       preferred_language: shortText(30),
@@ -255,9 +258,8 @@ router.put('/notifications/preferences', validate({
     }
   }
 }), parentController.updateNotificationPreferences);
-// NOTE: 'password' type would enforce the strong-password policy; the
-// controller contract only requires a non-empty current password and any
-// new password, so plain bounded strings are used.
+// Same handler as /api/auth/change-password: it applies the password policy and
+// signs out the other sessions.
 router.post('/change-password', validate({
   body: {
     fields: {
@@ -265,7 +267,7 @@ router.post('/change-password', validate({
       newPassword: { type: 'string', required: true, minLength: 1, maxLength: 128, label: 'New password' }
     }
   }
-}), parentController.changePassword);
+}), authController.changePassword);
 router.get('/children', parentController.getAssociatedChildren);
 router.post('/children/request', validate({
   body: {

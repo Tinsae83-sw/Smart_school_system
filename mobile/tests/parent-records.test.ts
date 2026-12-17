@@ -6,6 +6,7 @@ import {
   periodLabel,
   profileFormValues,
 } from '../src/features/parent/shared.ts';
+import { fileNameOf, resolveFileUrl } from '../src/lib/file-url.ts';
 
 let passed = 0;
 let failed = 0;
@@ -86,6 +87,24 @@ test('period label leaves out a missing term', () => {
   eq(periodLabel('Term 1', '2026/2027'), 'Term 1 · 2026/2027', 'term and year');
   eq(periodLabel('CURRENT', '2026/2027'), '2026/2027', 'sent by students');
   eq(periodLabel(null, undefined), '—', 'nothing');
+});
+
+test('uploaded files are opened from the server root with the token', () => {
+  const api = 'http://localhost:5000/api';
+  eq(resolveFileUrl('/uploads/messages/a.pdf', api, 'a+b'), 'http://localhost:5000/uploads/messages/a.pdf?token=a%2Bb', 'upload');
+  eq(resolveFileUrl('/uploads/a.pdf', api, null), 'http://localhost:5000/uploads/a.pdf', 'signed out');
+  eq(resolveFileUrl('/api/files/1', api, 'secret'), 'http://localhost:5000/api/files/1', 'API path without token');
+  eq(resolveFileUrl('', api, 'secret'), null, 'no file');
+});
+
+test('links to other sites never receive the token', () => {
+  const link = 'https://example.com/uploads/a.pdf';
+  eq(resolveFileUrl(link, 'http://localhost:5000/api', 'secret'), link, 'other site');
+});
+
+test('file name is readable', () => {
+  eq(fileNameOf('/uploads/a/My%20work.pdf?x=1'), 'My work.pdf', 'encoded');
+  eq(fileNameOf('/uploads/100%.pdf'), '100%.pdf', 'broken encoding');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

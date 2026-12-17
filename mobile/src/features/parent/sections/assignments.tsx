@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   Badge,
@@ -11,6 +11,8 @@ import {
   StatCard,
   StatusBadge,
 } from '@/components/student/ui';
+
+import { fileNameOf } from '@/lib/file-url';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -186,21 +188,19 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                           </Text>
                           {submission.file_url ? (
                             <Pressable
-                              onPress={() => {
-                                const url = String(submission.file_url);
-                                if (/^https?:\/\//i.test(url)) void Linking.openURL(url);
-                              }}
+                              accessibilityRole="link"
+                              onPress={() => void ctx.openFile(submission.file_url)}
                               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}>
                               <Icon {...commonIcons.file} size={16} color={colors.muted} />
                               <Text
                                 numberOfLines={1}
                                 style={{
                                   flex: 1,
-                                  color: /^https?:\/\//i.test(String(submission.file_url)) ? colors.primary : colors.text,
+                                  color: colors.primary,
                                   fontSize: 12.5,
                                   fontWeight: '600',
                                 }}>
-                                {String(submission.file_url)}
+                                {fileNameOf(submission.file_url)}
                               </Text>
                             </Pressable>
                           ) : null}

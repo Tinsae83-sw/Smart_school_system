@@ -54,6 +54,7 @@ export const parentTranslations = {
     errors: {
       sessionExpired: 'Your parent session has expired. Please sign in again.',
       generic: 'Something went wrong.',
+      couldNotOpenFile: 'The file could not be opened.',
     },
     dashboard: {
       title: 'Dashboard',
@@ -215,7 +216,6 @@ export const parentTranslations = {
       startConversation: 'Start the conversation!',
       typeMessageTo: 'Type a message to {name}...',
       attachFile: 'Attach file',
-      couldNotOpenAttachment: 'Could not open attachment.',
       selectRecipientError: 'Please select a recipient from your contact list.',
       bodyOrAttachmentRequired: 'Message body or attachment is required.',
       fileTooLarge: 'File size must be under 50MB',
@@ -322,6 +322,7 @@ export const parentTranslations = {
     errors: {
       sessionExpired: 'የወላጅ ክፍለ ጊዜዎ አልቋል። እባክዎ እንደገና ይግቡ።',
       generic: 'የሆነ ችግር ተፈጥሯል።',
+      couldNotOpenFile: 'ፋይሉን መክፈት አልተቻለም።',
     },
     dashboard: {
       title: 'ዳሽቦርድ',
@@ -483,7 +484,6 @@ export const parentTranslations = {
       startConversation: 'ውይይቱን ይጀምሩ!',
       typeMessageTo: 'ለ{name} መልዕክት ይጻፉ...',
       attachFile: 'ፋይል አያይዝ',
-      couldNotOpenAttachment: 'አባሪውን መክፈት አልተቻለም።',
       selectRecipientError: 'እባክዎ ከዕውቂያ ዝርዝርዎ ተቀባይ ይምረጡ።',
       bodyOrAttachmentRequired: 'የመልዕክት ዋና ጽሑፍ ወይም አባሪ ያስፈልጋል።',
       fileTooLarge: 'የፋይሉ መጠን ከ50MB በታች መሆን አለበት',

@@ -423,6 +423,9 @@ export default function StaffManagementPage() {
       'VP_ADMINISTRATION': t.vicePrincipalAdministration,
       'VP_ADMIN': t.vicePrincipalAdministration,
       'DEPARTMENT_HEAD': t.departmentHead,
+      'REGISTRAR': t.registrar,
+      'FINANCIAL_OFFICER': t.financialOfficer,
+      'NON_ACADEMIC_STAFF': t.nonAcademicStaff,
       'TEACHER': t.teacher,
     };
     return roleMap[role] || role;
@@ -449,7 +452,7 @@ export default function StaffManagementPage() {
           onClick={() => setActiveTab("senior")}
           className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
             activeTab === "senior"
-              ? "bg-white dark:bg-slate-700 text-teal-700 dark:text-white shadow-xs"
+              ? "bg-white dark:bg-slate-700 text-orange-600 dark:text-white shadow-xs"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
           }`}
         >
@@ -459,7 +462,7 @@ export default function StaffManagementPage() {
           onClick={() => setActiveTab("teachers")}
           className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
             activeTab === "teachers"
-              ? "bg-white dark:bg-slate-700 text-teal-700 dark:text-white shadow-xs"
+              ? "bg-white dark:bg-slate-700 text-orange-600 dark:text-white shadow-xs"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
           }`}
         >
@@ -476,7 +479,7 @@ export default function StaffManagementPage() {
               placeholder={t.searchStaff}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 w-60"
+              className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500 w-60"
             />
             <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -485,7 +488,7 @@ export default function StaffManagementPage() {
           <select
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500"
+            className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
           >
             <option value="">{t.allDepartments}</option>
             <option value="Unassigned">{t.unassigned}</option>
@@ -534,7 +537,7 @@ export default function StaffManagementPage() {
             });
             setShowModal(true);
           }}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#EB9347] px-4 py-2 text-xs font-semibold text-white hover:bg-[#D9823B] transition-colors"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -587,7 +590,7 @@ export default function StaffManagementPage() {
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         onClick={() => handleEdit(staff)}
-                        className="rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-slate-50"
+                        className="rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-semibold text-orange-600 dark:text-orange-300 hover:bg-slate-50"
                       >
                         {t.edit}
                       </button>
@@ -618,7 +621,7 @@ export default function StaffManagementPage() {
       {/* Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-800 p-4 sm:p-6 shadow-xl">
+          <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-800 p-3 sm:p-5 shadow-xl">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 {editingStaff ? t.editStaff : (activeTab === "senior" ? t.addSeniorStaff : t.addTeacher)}
@@ -634,9 +637,9 @@ export default function StaffManagementPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} noValidate className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.fullName} <span className="text-red-500">*</span></label>
+            <form onSubmit={handleSubmit} noValidate className="grid grid-cols-2 gap-x-3 gap-y-2.5 sm:gap-x-4 sm:gap-y-3">
+              <div className="col-span-2">
+                <label className="block text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.fullName} <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   required
@@ -668,6 +671,9 @@ export default function StaffManagementPage() {
                       <option value="VP_ACADEMIC">{t.vicePrincipalAcademic}</option>
                       <option value="VP_ADMINISTRATION">{t.vicePrincipalAdministration}</option>
                       <option value="DEPARTMENT_HEAD">{t.departmentHead}</option>
+                      <option value="REGISTRAR">{t.registrar}</option>
+                      <option value="FINANCIAL_OFFICER">{t.financialOfficer}</option>
+                      <option value="NON_ACADEMIC_STAFF">{t.nonAcademicStaff}</option>
                     </>
                   ) : (
                     <option value="TEACHER">{t.teacher}</option>
@@ -695,8 +701,8 @@ export default function StaffManagementPage() {
                 )}
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email} <span className="text-red-500">*</span></label>
+              <div className="col-span-2">
+                <label className="block text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email} <span className="text-red-500">*</span></label>
                 <input
                   type="email"
                   required
@@ -711,13 +717,13 @@ export default function StaffManagementPage() {
               </div>
 
               {!editingStaff && (
-                <div className="rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-900/20 px-3 py-2.5 text-xs text-teal-800 dark:text-teal-200">
+                <div className="col-span-2 rounded-lg border border-orange-200 dark:border-orange-800 bg-orange-50/70 dark:bg-orange-900/20 px-3 py-2 text-xs text-orange-800 dark:text-orange-200">
                   A strong temporary password will be auto-generated and sent together with the login username &amp; Employee ID to this email address.
                 </div>
               )}
 
               {activeTab === "senior" && !editingStaff && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="col-span-2 grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
                       Age (&gt; 20) <span className="text-red-500">*</span>
@@ -733,7 +739,7 @@ export default function StaffManagementPage() {
                         setFormData({ ...formData, age: parseInt(e.target.value) || 0 });
                         if (formErrors.age) setFormErrors({ ...formErrors, age: "" });
                       }}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                     {formErrors.age && <p className="mt-1 text-xs text-rose-600">{formErrors.age}</p>}
                   </div>
@@ -742,7 +748,7 @@ export default function StaffManagementPage() {
                     <select
                       value={formData.gender}
                       onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
                     >
                       <option value="">{t.selectGender}</option>
                       <option value="MALE">{t.male}</option>
@@ -767,13 +773,14 @@ export default function StaffManagementPage() {
                 {formErrors.phone_number && <p className="mt-1 text-xs text-rose-600">{formErrors.phone_number}</p>}
               </div>
 
-              {activeTab === "senior" && formData.role === "DEPARTMENT_HEAD" && (
+              {activeTab === "senior" && (formData.role === "DEPARTMENT_HEAD" || formData.role === "NON_ACADEMIC_STAFF") && (
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Assign to Department <span className="text-red-500">*</span>
+                    {formData.role === "DEPARTMENT_HEAD" ? t.selectDepartment : (language === "am" ? "ክፍል (አማራጭ)" : "Department (optional)")}{" "}
+                    {formData.role === "DEPARTMENT_HEAD" && <span className="text-red-500">*</span>}
                   </label>
                   <select
-                    required
+                    required={formData.role === "DEPARTMENT_HEAD"}
                     value={formData.department}
                     onChange={(e) => {
                       setFormData({ ...formData, department: e.target.value });
@@ -791,13 +798,17 @@ export default function StaffManagementPage() {
                   {formErrors.department ? (
                     <p className="mt-1 text-xs text-rose-600">{formErrors.department}</p>
                   ) : (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{t.departmentHeadAssignment}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                      {formData.role === "DEPARTMENT_HEAD"
+                        ? t.departmentHeadAssignment
+                        : (language === "am" ? "ክፍል ለመመደብ ይምረጡ።" : "Select a department to assign, or leave blank.")}
+                    </p>
                   )}
                 </div>
               )}
 
               {activeTab === "senior" && (formData.role === "VP_ACADEMIC" || formData.role === "VP_ADMINISTRATION") && (
-                <div className="bg-slate-50 dark:bg-slate-700/50 rounded-lg p-3">
+                <div className="col-span-2 bg-slate-50 dark:bg-slate-700/50 rounded-lg p-3">
                   <p className="text-sm text-slate-600 dark:text-slate-400">
                     <svg className="w-4 h-4 inline-block mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -860,7 +871,7 @@ export default function StaffManagementPage() {
                     <select
                       value={formData.gender}
                       onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
                     >
                       <option value="">{t.selectGender}</option>
                       <option value="MALE">{t.male}</option>
@@ -886,7 +897,7 @@ export default function StaffManagementPage() {
                 </>
               )}
 
-              <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4">
+              <div className="col-span-2 flex flex-col-reverse sm:flex-row justify-end gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -900,7 +911,7 @@ export default function StaffManagementPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full sm:w-auto rounded-xl bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full sm:w-auto rounded-xl bg-[#EB9347] px-5 py-2 text-xs font-semibold text-white hover:bg-[#D9823B] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (editingStaff ? t.updating : t.creating) : (editingStaff ? t.update : t.create)}
                 </button>

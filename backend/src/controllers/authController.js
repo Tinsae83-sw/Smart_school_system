@@ -10,6 +10,7 @@ const {
   verifyAccessToken,
   revokeSession
 } = require('../utils/authSession');
+const { logError } = require('../utils/safeLog');
 
 const configuredTemporaryPasswordTtl = Number(process.env.TEMPORARY_PASSWORD_EXPIRES_MINUTES || 30);
 const TEMPORARY_PASSWORD_TTL_MINUTES = Number.isFinite(configuredTemporaryPasswordTtl) && configuredTemporaryPasswordTtl > 0
@@ -156,7 +157,7 @@ async function login(req, res) {
       requiresOtp: false
     });
   } catch (error) {
-    console.error('Login error:', error);
+    logError('Login error', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -204,7 +205,7 @@ async function verifyToken(req, res) {
         ...(error.code && { code: error.code })
       });
     }
-    console.error('Token verification error:', error);
+    logError('Token verification error', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -224,7 +225,7 @@ async function logout(req, res) {
 
     res.json({ success: true, message: 'Logged out successfully' });
   } catch (error) {
-    console.error('Logout error:', error);
+    logError('Logout error', error);
     res.status(500).json({ error: 'Logout failed' });
   }
 }
@@ -300,7 +301,7 @@ async function forgotPassword(req, res) {
     try {
       await sendTemporaryPasswordEmail(user.email, temporaryPassword, expiresAt);
     } catch (mailError) {
-      console.error('Temporary password email failed:', mailError);
+      logError('Temporary password email failed', mailError);
       if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
         console.error('Configure SMTP_HOST/SMTP_URL and SMTP credentials to enable password reset emails.');
       }
@@ -318,13 +319,13 @@ async function forgotPassword(req, res) {
           }
         });
       } catch (rollbackError) {
-        console.error('Temporary password rollback failed:', rollbackError);
+        logError('Temporary password rollback failed', rollbackError);
       }
     }
 
     res.json({ success: true, message: genericMessage });
   } catch (error) {
-    console.error('Forgot password error:', error);
+    logError('Forgot password error', error);
     res.status(500).json({ error: 'Unable to process the password reset request.' });
   }
 }
@@ -409,7 +410,7 @@ async function resetPassword(req, res) {
     if (error.name === 'InvalidResetTokenError') {
       return res.status(400).json({ error: error.message });
     }
-    console.error('Reset password error:', error);
+    logError('Reset password error', error);
     res.status(500).json({ error: 'Unable to reset the password.' });
   }
 }
@@ -493,7 +494,7 @@ async function changePassword(req, res) {
 
     res.json({ success: true, message: 'Password changed successfully.' });
   } catch (error) {
-    console.error('Change password error:', error);
+    logError('Change password error', error);
     res.status(500).json({ error: 'Unable to change the password.' });
   }
 }

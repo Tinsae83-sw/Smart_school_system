@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  Download, FileText, Plus, Search, ShieldCheck, Upload, X,
+  CheckCircle2, Download, FileText, Info, Plus, Search, ShieldCheck, Upload, X, XCircle,
 } from "lucide-react";
 import { admissionsApi } from "@/lib/api";
 import { getAuthenticatedRole, getToken } from "@/lib/auth";
@@ -108,6 +108,11 @@ export default function ApplicationsPage() {
   const [docComment, setDocComment] = useState<Record<number, string>>({});
   const [uploading, setUploading] = useState(false);
   const [canApprove, setCanApprove] = useState(false);
+  const [pendingAction, setPendingAction] = useState<{
+    action: "approve" | "reject" | "request-information";
+    reason: string;
+  } | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
   useEffect(() => {
     const role = getAuthenticatedRole();
@@ -177,25 +182,35 @@ export default function ApplicationsPage() {
     }
   }
 
-  async function applicationAction(action: "approve" | "reject" | "request-information") {
+  function applicationAction(action: "approve" | "reject" | "request-information") {
     if (!detail) return;
-    const reason = action === "approve" ? undefined : window.prompt(
-      action === "reject" ? "Rejection reason (required):" : "Information needed (required):"
-    );
-    if (action !== "approve" && !reason) return;
-    if (action === "reject" && !window.confirm("Reject this application?")) return;
-    if (action === "approve" && !window.confirm("Approve and activate the student account?")) return;
+    setPendingAction({ action, reason: "" });
+  }
 
+  async function submitApplicationAction() {
+    if (!detail || !pendingAction || actionBusy) return;
+    const { action, reason } = pendingAction;
+    const trimmedReason = reason.trim();
+    if (action !== "approve" && !trimmedReason) {
+      setError(action === "reject" ? "A rejection reason is required." : "Please describe the information needed.");
+      return;
+    }
+
+    setActionBusy(true);
     setBusyId(-1);
     try {
-      const res = await admissionsApi.patch(`/applications/${detail.application_id}/${action}`, { reason });
+      const res = await admissionsApi.patch(`/applications/${detail.application_id}/${action}`, {
+        reason: trimmedReason || undefined,
+      });
       if (!res.ok) {
         setError(await readError(res, "Action failed."));
         return;
       }
+      setPendingAction(null);
       await refreshDetail(detail.application_id);
       loadApplications();
     } finally {
+      setActionBusy(false);
       setBusyId(null);
     }
   }
@@ -445,6 +460,118 @@ export default function ApplicationsPage() {
                 )}
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {pendingAction && detail && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+          onClick={() => { if (!actionBusy) setPendingAction(null); }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            {(() => {
+              const config = {
+                approve: {
+                  icon: ShieldCheck,
+                  iconWrap: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400",
+                  title: "Approve admission?",
+                  description: `This will activate the student account for ${detail.student?.user?.full_name || "the student"} and mark application ${detail.application_number} as ACTIVE.`,
+                  confirmLabel: "Approve & activate",
+                  confirmClass: "bg-emerald-600 hover:bg-emerald-700",
+                },
+                reject: {
+                  icon: XCircle,
+                  iconWrap: "bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400",
+                  title: "Reject application?",
+                  description: "The student account will remain inactive. A reason is required and will be recorded.",
+                  confirmLabel: "Reject application",
+                  confirmClass: "bg-rose-600 hover:bg-rose-700",
+                },
+                "request-information": {
+                  icon: Info,
+                  iconWrap: "bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400",
+                  title: "Request more information",
+                  description: "The application will be moved back to INCOMPLETE until the missing information is provided.",
+                  confirmLabel: "Send request",
+                  confirmClass: "bg-blue-600 hover:bg-blue-700",
+                },
+              }[pendingAction.action];
+              const Icon = config.icon;
+              const needsReason = pendingAction.action !== "approve";
+
+              return (
+                <>
+                  <div className="flex items-start gap-4 px-6 pt-6 pb-4">
+                    <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${config.iconWrap}`}>
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white">{config.title}</h3>
+                      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{config.description}</p>
+                    </div>
+                    <button
+                      onClick={() => { if (!actionBusy) setPendingAction(null); }}
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition"
+                      aria-label="Close"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  <div className="px-6 pb-4">
+                    {needsReason ? (
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">
+                          {pendingAction.action === "reject" ? "Rejection reason" : "Information needed"} <span className="text-rose-500">*</span>
+                        </label>
+                        <textarea
+                          autoFocus
+                          rows={3}
+                          value={pendingAction.reason}
+                          onChange={e => setPendingAction(p => p ? { ...p, reason: e.target.value } : p)}
+                          placeholder={pendingAction.action === "reject"
+                            ? "e.g. Documents are incomplete or unreadable..."
+                            : "e.g. Please provide a clearer copy of the birth certificate..."}
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 px-3.5 py-2.5 text-sm text-emerald-800 dark:text-emerald-300">
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                        Student will be able to sign in immediately after approval.
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 px-6 py-4">
+                    <button
+                      onClick={() => setPendingAction(null)}
+                      disabled={actionBusy}
+                      className="w-full sm:w-auto rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 transition"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={submitApplicationAction}
+                      disabled={actionBusy || (needsReason && !pendingAction.reason.trim())}
+                      className={`w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed ${config.confirmClass}`}
+                    >
+                      {actionBusy && (
+                        <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+                        </svg>
+                      )}
+                      {actionBusy ? "Processing..." : config.confirmLabel}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

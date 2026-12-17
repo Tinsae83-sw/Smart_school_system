@@ -17,7 +17,7 @@ import type { FinanceCashFlowPoint } from "./types";
 import { formatFinanceCurrency } from "./utils";
 import { useFinanceTranslations } from "./useFinanceTranslations";
 
-const DONUT_COLORS = ["#0F5257", "#D96B43", "#F4B942", "#1B2A4A", "#0ea5e9", "#8b5cf6", "#14b8a6", "#ef4444"];
+const DONUT_COLORS = ["#f97316", "#fb923c", "#fbbf24", "#fb7185", "#f43f5e", "#94a3b8", "#fdba74", "#f87171"];
 
 type Props = {
   cashFlowData: FinanceCashFlowPoint[];
@@ -38,19 +38,19 @@ export function FinanceInsights({ cashFlowData, incomeBySourceData, expenditures
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)]">
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800 sm:p-6">
           <h3 className="mb-4 text-base font-semibold text-slate-900 dark:text-white">{t.cashFlow}</h3>
           {cashFlowData.length > 0 ? (
             <ResponsiveContainer width="100%" height={260}>
               <AreaChart data={cashFlowData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="incomeFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10b981" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="#10b981" stopOpacity={0.02} />
-                  </linearGradient>
-                  <linearGradient id="expenseFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#f97316" stopOpacity={0.35} />
                     <stop offset="100%" stopColor="#f97316" stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="expenseFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#e11d48" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="#e11d48" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-700" />
@@ -58,8 +58,8 @@ export function FinanceInsights({ cashFlowData, incomeBySourceData, expenditures
                 <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={currencyFormatter} width={70} />
                 <Tooltip formatter={currencyFormatter} />
                 <Legend />
-                <Area type="monotone" dataKey="income" name={t.income} stroke="#10b981" fill="url(#incomeFill)" strokeWidth={2} />
-                <Area type="monotone" dataKey="expenditure" name={t.expenditures} stroke="#f97316" fill="url(#expenseFill)" strokeWidth={2} />
+                <Area type="monotone" dataKey="income" name={t.income} stroke="#f97316" fill="url(#incomeFill)" strokeWidth={2} />
+                <Area type="monotone" dataKey="expenditure" name={t.expenditures} stroke="#e11d48" fill="url(#expenseFill)" strokeWidth={2} />
               </AreaChart>
             </ResponsiveContainer>
           ) : (
@@ -67,7 +67,7 @@ export function FinanceInsights({ cashFlowData, incomeBySourceData, expenditures
           )}
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800 sm:p-6">
           <h3 className="mb-4 text-base font-semibold text-slate-900 dark:text-white">{t.incomeBySource}</h3>
           {incomeBySourceData.length > 0 ? (
             <ResponsiveContainer width="100%" height={260}>
@@ -95,7 +95,7 @@ export function FinanceInsights({ cashFlowData, incomeBySourceData, expenditures
           )}
         </article>
 
-        <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800 sm:p-6">
+        <article className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800 sm:p-6">
           <h3 className="mb-4 text-base font-semibold text-slate-900 dark:text-white">{t.expendituresByCategory}</h3>
           {expendituresByCategory.length > 0 ? (
             <ResponsiveContainer width="100%" height={260}>

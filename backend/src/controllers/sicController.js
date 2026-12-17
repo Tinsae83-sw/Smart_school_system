@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 /**
  * SIC (School Improvement Committee) MEMBER CONTROLLER
@@ -23,6 +24,47 @@ async function getSICMemberId(req) {
   }
   
   return sicMember.user_id;
+}
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
+// Extract numeric 1-5 ratings from survey answer payloads (object or array shapes)
+function collectRatings(value, out = []) {
+  if (value == null) return out;
+  if (typeof value === 'number') {
+    if (value >= 1 && value <= 5) out.push(value);
+    return out;
+  }
+  if (typeof value === 'string') {
+    const n = parseFloat(value);
+    if (!Number.isNaN(n) && n >= 1 && n <= 5) out.push(n);
+    return out;
+  }
+  if (Array.isArray(value)) {
+    value.forEach(item => collectRatings(item, out));
+    return out;
+  }
+  if (typeof value === 'object') {
+    ['answer', 'rating', 'value', 'score'].forEach(key => {
+      if (value[key] !== undefined) collectRatings(value[key], out);
+    });
+    if (!('answer' in value) && !('rating' in value) && !('value' in value) && !('score' in value)) {
+      Object.values(value).forEach(v => collectRatings(v, out));
+    }
+  }
+  return out;
+}
+
+// Average parent satisfaction from parent survey responses (1-5 scale, 0 when no data)
+async function getParentSatisfaction() {
+  const responses = await prisma.parentSurveyResponse.findMany({ select: { answers: true } });
+  const ratings = responses.flatMap(r => collectRatings(r.answers));
+  return ratings.length > 0 ? round1(ratings.reduce((a, b) => a + b, 0) / ratings.length) : 0;
+}
+
+// Percentage of enrolled students currently assigned to a class
+function activeRate(rows) {
+  return rows.length > 0 ? (rows.filter(s => s.current_class_id != null).length / rows.length) * 100 : 0;
 }
 
 // ==================== DASHBOARD & OVERVIEW ====================
@@ -114,10 +156,7 @@ async function getSICDashboard(req, res) {
     });
     const studentRetentionRate = totalStudents > 0 ? (activeStudents / totalStudents) * 100 : 0;
 
-    const parentSurveyResponses = await prisma.parentSurveyResponse.findMany();
-    const parentSatisfaction = parentSurveyResponses.length > 0
-      ? parentSurveyResponses.reduce((sum, r) => sum + (r.satisfaction_rating || 0), 0) / parentSurveyResponses.length
-      : 4.2;
+    const parentSatisfaction = await getParentSatisfaction();
 
     const kpiSummary = {
       student_pass_rate: Math.round(studentPassRate * 10) / 10,
@@ -161,7 +200,7 @@ async function getSICDashboard(req, res) {
       academic_year: currentYear?.year_name || '2024-2025'
     });
   } catch (error) {
-    console.error('SIC Dashboard error:', error);
+    logError('SIC Dashboard error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -199,7 +238,7 @@ async function getCurrentSIP(req, res) {
 
     return res.json(sip);
   } catch (error) {
-    console.error('Get SIP error:', error);
+    logError('Get SIP error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -255,7 +294,7 @@ async function getSIPProgress(req, res) {
       progress_items: sip.progress_items
     });
   } catch (error) {
-    console.error('Get SIP Progress error:', error);
+    logError('Get SIP Progress error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -295,7 +334,7 @@ async function getSIPFeedback(req, res) {
 
     return res.json(feedback);
   } catch (error) {
-    console.error('Get SIP Feedback error:', error);
+    logError('Get SIP Feedback error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -323,7 +362,7 @@ async function submitSIPFeedback(req, res) {
 
     return res.status(201).json(sipFeedback);
   } catch (error) {
-    console.error('Submit SIP Feedback error:', error);
+    logError('Submit SIP Feedback error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -356,7 +395,7 @@ async function proposeSIPAmendment(req, res) {
 
     return res.status(201).json(amendment);
   } catch (error) {
-    console.error('Propose SIP Amendment error:', error);
+    logError('Propose SIP Amendment error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -372,8 +411,21 @@ async function getKPIs(req, res) {
     const currentYear = await prisma.academicYear.findFirst({
       where: { is_current: true }
     });
+    const allYears = await prisma.academicYear.findMany({
+      orderBy: { start_date: 'asc' }
+    });
+    const previousYear = currentYear
+      ? [...allYears].reverse().find(y => y.year_id !== currentYear.year_id && y.start_date < currentYear.start_date) || null
+      : null;
 
-    // Calculate academic performance from grades
+    const now = new Date();
+    const curStart = currentYear?.start_date || new Date(now.getFullYear(), 0, 1);
+    const curEnd = currentYear?.end_date || now;
+    const prevStart = previousYear?.start_date || new Date(now.getFullYear() - 1, 0, 1);
+    const prevEnd = previousYear?.end_date || new Date(now.getFullYear(), 0, 1);
+    const inWindow = (d, s, e) => d >= s && d <= e;
+
+    // Academic performance from grades, bucketed into current vs previous academic year
     const grades = await prisma.grade.findMany({
       include: {
         submission: {
@@ -388,100 +440,116 @@ async function getKPIs(req, res) {
       }
     });
 
-    let totalGrades = 0;
-    let passingGrades = 0;
-    let grade10Passing = 0;
-    let grade10Total = 0;
-    let grade12Passing = 0;
-    let grade12Total = 0;
-
-    grades.forEach(grade => {
-      const score = Number(grade.score);
-      totalGrades++;
-      if (score >= 50) passingGrades++;
-
-      const studentClass = grade.submission.student.current_class?.class_name;
-      if (studentClass && studentClass.includes('10')) {
-        grade10Total++;
-        if (score >= 50) grade10Passing++;
-      } else if (studentClass && studentClass.includes('12')) {
-        grade12Total++;
-        if (score >= 50) grade12Passing++;
-      }
-    });
-
-    const studentPassRate = totalGrades > 0 ? (passingGrades / totalGrades) * 100 : 0;
-    const grade10PassRate = grade10Total > 0 ? (grade10Passing / grade10Total) * 100 : 0;
-    const grade12PassRate = grade12Total > 0 ? (grade12Passing / grade12Total) * 100 : 0;
-
-    // Calculate attendance rates
-    const attendanceRecords = await prisma.attendanceRecord.findMany({
-      where: {
-        date: {
-          gte: new Date(new Date().getFullYear(), 0, 1)
+    const passStats = (list) => {
+      let total = 0, passing = 0, g10Total = 0, g10Passing = 0, g12Total = 0, g12Passing = 0;
+      list.forEach(grade => {
+        const score = Number(grade.score);
+        total++;
+        if (score >= 50) passing++;
+        const studentClass = grade.submission?.student?.current_class?.class_name || '';
+        if (studentClass.includes('10')) {
+          g10Total++;
+          if (score >= 50) g10Passing++;
+        } else if (studentClass.includes('12')) {
+          g12Total++;
+          if (score >= 50) g12Passing++;
         }
-      }
-    });
+      });
+      return {
+        passRate: total > 0 ? (passing / total) * 100 : 0,
+        grade10: g10Total > 0 ? (g10Passing / g10Total) * 100 : 0,
+        grade12: g12Total > 0 ? (g12Passing / g12Total) * 100 : 0
+      };
+    };
 
-    const totalAttendanceSlots = attendanceRecords.length;
-    const presentRecords = attendanceRecords.filter(r => r.status === 'PRESENT').length;
-    const studentAttendanceRate = totalAttendanceSlots > 0 ? (presentRecords / totalAttendanceSlots) * 100 : 0;
+    const curStats = passStats(grades.filter(g => inWindow(g.graded_at, curStart, curEnd)));
+    const prevStats = passStats(grades.filter(g => inWindow(g.graded_at, prevStart, prevEnd)));
 
-    const staffAttendance = await prisma.staffAttendance.findMany({
-      where: {
-        date: {
-          gte: new Date(new Date().getFullYear(), 0, 1)
-        }
-      }
-    });
+    // Attendance rates for current and previous academic year
+    const [attendanceRecords, staffAttendance] = await Promise.all([
+      prisma.attendanceRecord.findMany({
+        where: { date: { gte: prevStart } },
+        select: { date: true, status: true }
+      }),
+      prisma.staffAttendance.findMany({
+        where: { date: { gte: prevStart } },
+        select: { date: true, status: true }
+      })
+    ]);
 
-    const totalStaffSlots = staffAttendance.length;
-    const presentStaff = staffAttendance.filter(s => s.status === 'PRESENT').length;
-    const teacherAttendanceRate = totalStaffSlots > 0 ? (presentStaff / totalStaffSlots) * 100 : 0;
+    const presentRate = (records) => records.length > 0
+      ? (records.filter(r => r.status === 'PRESENT').length / records.length) * 100
+      : 0;
 
-    // Calculate retention rates
-    const totalStudents = await prisma.student.count();
-    const activeStudents = await prisma.student.count({
-      where: {
-        current_class_id: { not: null }
-      }
-    });
+    const studentAttendanceRate = presentRate(attendanceRecords.filter(r => inWindow(r.date, curStart, curEnd)));
+    const prevStudentAttendanceRate = presentRate(attendanceRecords.filter(r => inWindow(r.date, prevStart, prevEnd)));
+    const teacherAttendanceRate = presentRate(staffAttendance.filter(r => inWindow(r.date, curStart, curEnd)));
+
+    // Retention: share of students/teachers still active, plus cohort-based YoY change
+    const [totalStudents, activeStudents, currentCohort, previousCohort, teachers] = await Promise.all([
+      prisma.student.count(),
+      prisma.student.count({ where: { current_class_id: { not: null } } }),
+      prisma.student.findMany({
+        where: { enrollment_date: { gte: curStart, lte: curEnd } },
+        select: { current_class_id: true }
+      }),
+      prisma.student.findMany({
+        where: { enrollment_date: { gte: prevStart, lte: prevEnd } },
+        select: { current_class_id: true }
+      }),
+      prisma.teacher.findMany({
+        select: { user: { select: { is_active: true } } }
+      })
+    ]);
+
     const studentRetentionRate = totalStudents > 0 ? (activeStudents / totalStudents) * 100 : 0;
+    const activeTeachers = teachers.filter(t => t.user?.is_active).length;
+    const teacherRetentionRate = teachers.length > 0 ? (activeTeachers / teachers.length) * 100 : 0;
+    const currentCohortRate = activeRate(currentCohort);
+    const previousCohortRate = activeRate(previousCohort);
+    const retentionYoY = (currentCohort.length > 0 && previousCohort.length > 0)
+      ? round1(currentCohortRate - previousCohortRate)
+      : 0;
 
-    const totalTeachers = await prisma.teacher.count();
-    // Assume all teachers in database are active (no employment_status field)
-    const teacherRetentionRate = 100;
-
-    // Get community satisfaction from surveys (use default if no survey data)
-    const parentSatisfaction = 4.2; // Default value
+    // Community satisfaction from surveys, peer evaluations, and participation
+    const [parentSatisfaction, peerEvalAvg, parentCount, surveyResponseCount] = await Promise.all([
+      getParentSatisfaction(),
+      prisma.studentPeerEvaluation.aggregate({ _avg: { overall_rating: true } }),
+      prisma.parent.count(),
+      prisma.parentSurveyResponse.count()
+    ]);
+    const studentSatisfaction = round1(Number(peerEvalAvg._avg.overall_rating) || 0);
+    const communityEngagementScore = parentCount > 0
+      ? round1(Math.min(5, (surveyResponseCount / parentCount) * 5))
+      : 0;
 
     const kpis = {
       academic_performance: {
-        student_pass_rate: Math.round(studentPassRate * 10) / 10,
-        grade_10_pass_rate: Math.round(grade10PassRate * 10) / 10,
-        grade_12_pass_rate: Math.round(grade12PassRate * 10) / 10,
-        year_over_year_change: 3.2 // Would need historical data for actual calculation
+        student_pass_rate: round1(curStats.passRate),
+        grade_10_pass_rate: round1(curStats.grade10),
+        grade_12_pass_rate: round1(curStats.grade12),
+        year_over_year_change: round1(curStats.passRate - prevStats.passRate)
       },
       attendance: {
-        student_attendance_rate: Math.round(studentAttendanceRate * 10) / 10,
-        teacher_attendance_rate: Math.round(teacherAttendanceRate * 10) / 10,
-        year_over_year_change: 1.5 // Would need historical data for actual calculation
+        student_attendance_rate: round1(studentAttendanceRate),
+        teacher_attendance_rate: round1(teacherAttendanceRate),
+        year_over_year_change: round1(studentAttendanceRate - prevStudentAttendanceRate)
       },
       retention: {
-        student_retention_rate: Math.round(studentRetentionRate * 10) / 10,
-        teacher_retention_rate: Math.round(teacherRetentionRate * 10) / 10,
-        year_over_year_change: 2.1 // Would need historical data for actual calculation
+        student_retention_rate: round1(studentRetentionRate),
+        teacher_retention_rate: round1(teacherRetentionRate),
+        year_over_year_change: retentionYoY
       },
       community: {
-        parent_satisfaction: Math.round(parentSatisfaction * 10) / 10 || 4.2,
-        student_satisfaction: 4.0, // Would need student survey data
-        community_engagement_score: 3.8 // Would need engagement metrics
+        parent_satisfaction: parentSatisfaction,
+        student_satisfaction: studentSatisfaction,
+        community_engagement_score: communityEngagementScore
       }
     };
 
     return res.json(kpis);
   } catch (error) {
-    console.error('Get KPIs error:', error);
+    logError('Get KPIs error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -587,7 +655,7 @@ async function getAcademicPerformance(req, res) {
 
     return res.json(performanceData);
   } catch (error) {
-    console.error('Get Academic Performance error:', error);
+    logError('Get Academic Performance error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -631,7 +699,7 @@ async function getFinancialProgress(req, res) {
       breakdown: budget.breakdown
     });
   } catch (error) {
-    console.error('Get Financial Progress error:', error);
+    logError('Get Financial Progress error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -672,7 +740,7 @@ async function getSICMeetings(req, res) {
       }))
     })));
   } catch (error) {
-    console.error('Get SIC Meetings error:', error);
+    logError('Get SIC Meetings error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -692,7 +760,7 @@ async function getMeetingAgenda(req, res) {
 
     return res.json(agendaItems);
   } catch (error) {
-    console.error('Get Meeting Agenda error:', error);
+    logError('Get Meeting Agenda error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -715,7 +783,7 @@ async function getMeetingMinutes(req, res) {
 
     return res.json(minutes);
   } catch (error) {
-    console.error('Get Meeting Minutes error:', error);
+    logError('Get Meeting Minutes error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -745,7 +813,7 @@ async function submitAgendaItem(req, res) {
 
     return res.status(201).json(agendaItem);
   } catch (error) {
-    console.error('Submit Agenda Item error:', error);
+    logError('Submit Agenda Item error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -786,7 +854,7 @@ async function voteOnResolution(req, res) {
 
     return res.json(updatedResolution);
   } catch (error) {
-    console.error('Vote on Resolution error:', error);
+    logError('Vote on Resolution error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -808,7 +876,7 @@ async function getNeedsAssessments(req, res) {
 
     return res.json(assessments);
   } catch (error) {
-    console.error('Get Needs Assessments error:', error);
+    logError('Get Needs Assessments error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -840,7 +908,7 @@ async function createNeedsAssessment(req, res) {
 
     return res.status(201).json(assessment);
   } catch (error) {
-    console.error('Create Needs Assessment error:', error);
+    logError('Create Needs Assessment error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -865,7 +933,7 @@ async function getSelfAssessment(req, res) {
 
     return res.json(assessment);
   } catch (error) {
-    console.error('Get Self Assessment error:', error);
+    logError('Get Self Assessment error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -884,7 +952,7 @@ async function getPartnerships(req, res) {
 
     return res.json(partnerships);
   } catch (error) {
-    console.error('Get Partnerships error:', error);
+    logError('Get Partnerships error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -904,7 +972,7 @@ async function getPartnershipTracking(req, res) {
 
     return res.json(tracking);
   } catch (error) {
-    console.error('Get Partnership Tracking error:', error);
+    logError('Get Partnership Tracking error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -937,7 +1005,7 @@ async function suggestPartner(req, res) {
 
     return res.status(201).json(partnership);
   } catch (error) {
-    console.error('Suggest Partner error:', error);
+    logError('Suggest Partner error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -957,7 +1025,7 @@ async function getActionLog(req, res) {
 
     return res.json(actionLog);
   } catch (error) {
-    console.error('Get Action Log error:', error);
+    logError('Get Action Log error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -974,7 +1042,7 @@ async function getInspectionReports(req, res) {
 
     return res.json(reports);
   } catch (error) {
-    console.error('Get Inspection Reports error:', error);
+    logError('Get Inspection Reports error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1005,7 +1073,7 @@ async function submitAnnualReport(req, res) {
 
     return res.status(201).json(report);
   } catch (error) {
-    console.error('Submit Annual Report error:', error);
+    logError('Submit Annual Report error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1027,7 +1095,7 @@ async function getRecommendations(req, res) {
 
     return res.json(recommendations);
   } catch (error) {
-    console.error('Get Recommendations error:', error);
+    logError('Get Recommendations error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1059,7 +1127,7 @@ async function submitRecommendation(req, res) {
 
     return res.status(201).json(recommendation);
   } catch (error) {
-    console.error('Submit Recommendation error:', error);
+    logError('Submit Recommendation error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1070,18 +1138,45 @@ async function submitRecommendation(req, res) {
  */
 async function getAnnouncements(req, res) {
   try {
-    const announcements = await prisma.schoolAnnouncement.findMany({
-      where: {
-        status: 'PUBLISHED',
-        target_audience: { in: ['ALL', 'STAFF'] }
-      },
-      orderBy: { publish_date: 'desc' },
-      take: 20
-    });
+    const [announcements, alerts] = await Promise.all([
+      prisma.schoolAnnouncement.findMany({
+        where: {
+          status: 'PUBLISHED',
+          target_audience: { in: ['ALL', 'STAFF'] }
+        },
+        orderBy: { publish_date: 'desc' },
+        take: 20
+      }),
+      prisma.urgentAlert.findMany({
+        where: {
+          status: 'SENT',
+          target_audience: { in: ['ALL', 'STAFF'] },
+          OR: [{ expires_at: null }, { expires_at: { gte: new Date() } }]
+        },
+        orderBy: { sent_at: 'desc' },
+        take: 10
+      })
+    ]);
 
-    return res.json(announcements);
+    const items = [
+      ...announcements,
+      ...alerts.map(a => ({
+        announcement_id: `alert-${a.alert_id}`,
+        title: a.title,
+        content: a.message,
+        announcement_type: 'URGENT',
+        target_audience: a.target_audience,
+        created_by: a.created_by,
+        status: 'SENT',
+        publish_date: a.sent_at,
+        is_urgent: true,
+        severity: a.severity
+      }))
+    ].sort((x, y) => new Date(y.publish_date || y.created_at) - new Date(x.publish_date || x.created_at)).slice(0, 30);
+
+    return res.json(items);
   } catch (error) {
-    console.error('Get Announcements error:', error);
+    logError('Get Announcements error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1113,7 +1208,7 @@ async function postAnnouncement(req, res) {
 
     return res.status(201).json(announcement);
   } catch (error) {
-    console.error('Post Announcement error:', error);
+    logError('Post Announcement error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1137,7 +1232,7 @@ async function getTraining(req, res) {
 
     return res.json(trainings);
   } catch (error) {
-    console.error('Get Training error:', error);
+    logError('Get Training error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1163,7 +1258,7 @@ async function completeTraining(req, res) {
 
     return res.status(201).json(completion);
   } catch (error) {
-    console.error('Complete Training error:', error);
+    logError('Complete Training error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1198,7 +1293,7 @@ async function getProfile(req, res) {
 
     return res.json(sicMember);
   } catch (error) {
-    console.error('Get Profile error:', error);
+    logError('Get Profile error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1223,7 +1318,7 @@ async function updateProfile(req, res) {
 
     return res.json(updatedUser);
   } catch (error) {
-    console.error('Update Profile error:', error);
+    logError('Update Profile error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }

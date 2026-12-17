@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useStudentTheme } from '@/components/student/theme';
 import {
@@ -9,6 +9,8 @@ import {
   EmptyState,
   Icon,
   SectionHeader,
+  TText,
+  TTextInput,
 } from '@/components/student/ui';
 
 import type { StudentSectionContext, SectionProps } from '../context';
@@ -191,9 +193,9 @@ function EvaluationFormModal({
       <View style={styles.modalOverlay}>
         <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
-            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', flex: 1 }} numberOfLines={1}>
+            <TText style={{ color: colors.text, fontSize: 16, fontWeight: '800', flex: 1 }} numberOfLines={1}>
               {isSimplified ? 'Teacher Evaluation Form' : displayValue(form.title)}
-            </Text>
+            </TText>
             <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Close">
               <Icon {...commonIcons.close} size={20} color={colors.muted} />
             </Pressable>
@@ -201,11 +203,11 @@ function EvaluationFormModal({
 
           <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ padding: 16, gap: 14 }} keyboardShouldPersistTaps="handled">
             {loading ? (
-              <Text style={{ color: colors.muted, textAlign: 'center', paddingVertical: 30 }}>Loading evaluation…</Text>
+              <TText style={{ color: colors.muted, textAlign: 'center', paddingVertical: 30 }}>Loading evaluation…</TText>
             ) : error ? (
               <Card>
-                <Text style={{ color: colors.danger, fontSize: 13.5, fontWeight: '700', marginBottom: 10 }}>Error</Text>
-                <Text style={{ color: colors.text, fontSize: 13 }}>{error}</Text>
+                <TText style={{ color: colors.danger, fontSize: 13.5, fontWeight: '700', marginBottom: 10 }}>Error</TText>
+                <TText style={{ color: colors.text, fontSize: 13 }}>{error}</TText>
               </Card>
             ) : submitted ? (
               <Card>
@@ -213,64 +215,64 @@ function EvaluationFormModal({
                   <View style={[styles.successBubble, { backgroundColor: colors.successSoft }]}>
                     <Icon ios="checkmark.circle.fill" android="check_circle" size={34} color={colors.success} />
                   </View>
-                  <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800', marginTop: 10 }}>Evaluation Submitted</Text>
-                  <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 4, textAlign: 'center' }}>
+                  <TText style={{ color: colors.text, fontSize: 17, fontWeight: '800', marginTop: 10 }}>Evaluation Submitted</TText>
+                  <TText style={{ color: colors.muted, fontSize: 12.5, marginTop: 4, textAlign: 'center' }}>
                     Thank you! Your evaluation has been recorded.
-                  </Text>
+                  </TText>
                   <Button label="Back to Evaluations" onPress={() => { onClose(); ctx.refresh(); }} style={{ marginTop: 16, alignSelf: 'stretch' }} />
                 </View>
               </Card>
             ) : !link ? null : link.used ? (
               <Card>
-                <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800', textAlign: 'center' }}>Already Submitted</Text>
-                <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 4, textAlign: 'center' }}>
+                <TText style={{ color: colors.text, fontSize: 17, fontWeight: '800', textAlign: 'center' }}>Already Submitted</TText>
+                <TText style={{ color: colors.muted, fontSize: 12.5, marginTop: 4, textAlign: 'center' }}>
                   This evaluation has already been submitted.
-                </Text>
+                </TText>
               </Card>
             ) : (
               <>
                 <Card>
                   {!isSimplified && form.description ? (
-                    <Text style={{ color: colors.muted, fontSize: 12.5, marginBottom: 8 }}>{String(form.description)}</Text>
+                    <TText style={{ color: colors.muted, fontSize: 12.5, marginBottom: 8 }}>{String(form.description)}</TText>
                   ) : null}
-                  <Text style={{ color: colors.text, fontSize: 12.5 }}>
-                    <Text style={{ fontWeight: '700' }}>Teacher:</Text> {teacherName || '—'}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>
+                  <TText style={{ color: colors.text, fontSize: 12.5 }}>
+                    <TText style={{ fontWeight: '700' }}>Teacher:</TText> {teacherName || '—'}
+                  </TText>
+                  <TText style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>
                     Expires: {formatDisplayDateTime(link.expires_at)}
-                  </Text>
+                  </TText>
                 </Card>
 
                 {isSimplified ? (
                   <Card>
-                    <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 12 }]}>Teacher Information</Text>
+                    <TText style={[styles.cardTitle, { color: colors.text, marginBottom: 12 }]}>Teacher Information</TText>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 14 }}>
                       <View style={{ flex: 1, minWidth: '45%' }}>
-                        <Text style={styles.fieldLabel}>Teacher Name</Text>
+                        <TText style={styles.fieldLabel}>Teacher Name</TText>
                         <View style={[styles.readOnlyBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                          <Text style={{ color: colors.muted, fontSize: 12.5 }} numberOfLines={1}>{teacherName || '—'}</Text>
+                          <TText style={{ color: colors.muted, fontSize: 12.5 }} numberOfLines={1}>{teacherName || '—'}</TText>
                         </View>
                       </View>
                       <View style={{ flex: 1, minWidth: '45%' }}>
-                        <Text style={styles.fieldLabel}>Employee ID</Text>
-                        <TextInput value={simplified.employee_id} onChangeText={(v) => setSimplified((s) => ({ ...s, employee_id: v }))} style={inputStyle} placeholder="Employee ID" placeholderTextColor={colors.faint} />
+                        <TText style={styles.fieldLabel}>Employee ID</TText>
+                        <TTextInput value={simplified.employee_id} onChangeText={(v) => setSimplified((s) => ({ ...s, employee_id: v }))} style={inputStyle} placeholder="Employee ID" placeholderTextColor={colors.faint} />
                       </View>
                       <View style={{ flex: 1, minWidth: '45%' }}>
-                        <Text style={styles.fieldLabel}>Department</Text>
-                        <TextInput value={simplified.department} onChangeText={(v) => setSimplified((s) => ({ ...s, department: v }))} style={inputStyle} placeholder="Department" placeholderTextColor={colors.faint} />
+                        <TText style={styles.fieldLabel}>Department</TText>
+                        <TTextInput value={simplified.department} onChangeText={(v) => setSimplified((s) => ({ ...s, department: v }))} style={inputStyle} placeholder="Department" placeholderTextColor={colors.faint} />
                       </View>
                       <View style={{ flex: 1, minWidth: '45%' }}>
-                        <Text style={styles.fieldLabel}>Evaluation Date</Text>
-                        <TextInput value={simplified.evaluation_date} onChangeText={(v) => setSimplified((s) => ({ ...s, evaluation_date: v }))} style={inputStyle} placeholder="YYYY-MM-DD" placeholderTextColor={colors.faint} />
+                        <TText style={styles.fieldLabel}>Evaluation Date</TText>
+                        <TTextInput value={simplified.evaluation_date} onChangeText={(v) => setSimplified((s) => ({ ...s, evaluation_date: v }))} style={inputStyle} placeholder="YYYY-MM-DD" placeholderTextColor={colors.faint} />
                       </View>
                     </View>
 
-                    <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 10 }]}>Evaluation Criteria</Text>
+                    <TText style={[styles.cardTitle, { color: colors.text, marginBottom: 10 }]}>Evaluation Criteria</TText>
                     {SIMPLIFIED_CRITERIA.map((criterion, index) => (
                       <View key={criterion.id} style={[styles.criterionBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                        <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '600', marginBottom: 8 }}>
+                        <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '600', marginBottom: 8 }}>
                           {index + 1}. {criterion.name}
-                        </Text>
+                        </TText>
                         <View style={styles.ratingRow}>
                           {[1, 2, 3, 4, 5].map((value) => {
                             const active = simplifiedRatings[criterion.id] === value;
@@ -279,7 +281,7 @@ function EvaluationFormModal({
                                 key={value}
                                 onPress={() => setSimplifiedRatings((prev) => ({ ...prev, [criterion.id]: value }))}
                                 style={[styles.ratingChip, active ? { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder } : { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                                <Text style={{ color: active ? colors.info : colors.muted, fontSize: 11.5, fontWeight: '700' }}>{value}</Text>
+                                <TText style={{ color: active ? colors.info : colors.muted, fontSize: 11.5, fontWeight: '700' }}>{value}</TText>
                               </Pressable>
                             );
                           })}
@@ -287,13 +289,13 @@ function EvaluationFormModal({
                       </View>
                     ))}
 
-                    <Text style={styles.fieldLabel}>Strengths</Text>
-                    <TextInput value={simplified.strengths} onChangeText={(v) => setSimplified((s) => ({ ...s, strengths: v }))} style={[inputStyle, { minHeight: 76 }]} multiline placeholder="What are the teacher's strengths?" placeholderTextColor={colors.faint} />
-                    <Text style={styles.fieldLabel}>Areas for Improvement</Text>
-                    <TextInput value={simplified.areas_for_improvement} onChangeText={(v) => setSimplified((s) => ({ ...s, areas_for_improvement: v }))} style={[inputStyle, { minHeight: 76 }]} multiline placeholder="What areas could the teacher improve?" placeholderTextColor={colors.faint} />
-                    <Text style={styles.fieldLabel}>Evaluator Comments</Text>
-                    <TextInput value={simplified.evaluator_comments} onChangeText={(v) => setSimplified((s) => ({ ...s, evaluator_comments: v }))} style={[inputStyle, { minHeight: 90 }]} multiline placeholder="Overall comments…" placeholderTextColor={colors.faint} />
-                    <Text style={styles.fieldLabel}>Overall Recommendation</Text>
+                    <TText style={styles.fieldLabel}>Strengths</TText>
+                    <TTextInput value={simplified.strengths} onChangeText={(v) => setSimplified((s) => ({ ...s, strengths: v }))} style={[inputStyle, { minHeight: 76 }]} multiline placeholder="What are the teacher's strengths?" placeholderTextColor={colors.faint} />
+                    <TText style={styles.fieldLabel}>Areas for Improvement</TText>
+                    <TTextInput value={simplified.areas_for_improvement} onChangeText={(v) => setSimplified((s) => ({ ...s, areas_for_improvement: v }))} style={[inputStyle, { minHeight: 76 }]} multiline placeholder="What areas could the teacher improve?" placeholderTextColor={colors.faint} />
+                    <TText style={styles.fieldLabel}>Evaluator Comments</TText>
+                    <TTextInput value={simplified.evaluator_comments} onChangeText={(v) => setSimplified((s) => ({ ...s, evaluator_comments: v }))} style={[inputStyle, { minHeight: 90 }]} multiline placeholder="Overall comments…" placeholderTextColor={colors.faint} />
+                    <TText style={styles.fieldLabel}>Overall Recommendation</TText>
                     <View style={styles.ratingRow}>
                       {RECOMMENDATIONS.map((rec) => {
                         const active = simplified.overall_recommendation === rec;
@@ -302,7 +304,7 @@ function EvaluationFormModal({
                             key={rec}
                             onPress={() => setSimplified((s) => ({ ...s, overall_recommendation: rec }))}
                             style={[styles.ratingChip, active ? { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder } : { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                            <Text style={{ color: active ? colors.info : colors.muted, fontSize: 11, fontWeight: '700' }} numberOfLines={1}>{rec}</Text>
+                            <TText style={{ color: active ? colors.info : colors.muted, fontSize: 11, fontWeight: '700' }} numberOfLines={1}>{rec}</TText>
                           </Pressable>
                         );
                       })}
@@ -313,14 +315,14 @@ function EvaluationFormModal({
                     {sections.map((section, sectionIndex) => (
                       <Card key={sectionIndex}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                          <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', flex: 1 }}>{displayValue(section.name)}</Text>
+                          <TText style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', flex: 1 }}>{displayValue(section.name)}</TText>
                           <Badge tone="primary">{displayValue(section.weight)}%</Badge>
                         </View>
                         {asArray<Row>(section.criteria).map((criterion) => (
                           <View key={String(criterion.id)} style={[styles.criterionBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                            <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '600', marginBottom: 8 }} numberOfLines={2}>
+                            <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '600', marginBottom: 8 }} numberOfLines={2}>
                               {displayValue(criterion.name)}
-                            </Text>
+                            </TText>
                             <View style={{ gap: 6 }}>
                               {ratingScale.map((rating) => {
                                 const active = scores[String(criterion.id)] === Number(rating.value);
@@ -329,9 +331,9 @@ function EvaluationFormModal({
                                     key={String(rating.value)}
                                     onPress={() => setScores((prev) => ({ ...prev, [String(criterion.id)]: Number(rating.value) }))}
                                     style={[styles.ratingOption, active ? { borderColor: colors.infoBorder, backgroundColor: colors.infoSoft } : { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                                    <Text style={{ color: active ? colors.info : colors.text, fontSize: 12, fontWeight: '600' }}>
+                                    <TText style={{ color: active ? colors.info : colors.text, fontSize: 12, fontWeight: '600' }}>
                                       {displayValue(rating.value)} - {displayValue(rating.description)}
-                                    </Text>
+                                    </TText>
                                   </Pressable>
                                 );
                               })}
@@ -342,9 +344,9 @@ function EvaluationFormModal({
                     ))}
 
                     <Card>
-                      <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 10 }]}>Additional Comments</Text>
-                      <Text style={styles.fieldLabel}>Comments</Text>
-                      <TextInput
+                      <TText style={[styles.cardTitle, { color: colors.text, marginBottom: 10 }]}>Additional Comments</TText>
+                      <TText style={styles.fieldLabel}>Comments</TText>
+                      <TTextInput
                         value={additionalFields.comments || ''}
                         onChangeText={(v) => setAdditionalFields((prev) => ({ ...prev, comments: v }))}
                         style={[inputStyle, { minHeight: 80 }]}
@@ -354,8 +356,8 @@ function EvaluationFormModal({
                       />
                       {additionalFieldNames.includes('strengths') ? (
                         <>
-                          <Text style={styles.fieldLabel}>Strengths</Text>
-                          <TextInput
+                          <TText style={styles.fieldLabel}>Strengths</TText>
+                          <TTextInput
                             value={additionalFields.strengths || ''}
                             onChangeText={(v) => setAdditionalFields((prev) => ({ ...prev, strengths: v }))}
                             style={[inputStyle, { minHeight: 70 }]}
@@ -367,8 +369,8 @@ function EvaluationFormModal({
                       ) : null}
                       {additionalFieldNames.includes('areas_for_improvement') ? (
                         <>
-                          <Text style={styles.fieldLabel}>Areas for Improvement</Text>
-                          <TextInput
+                          <TText style={styles.fieldLabel}>Areas for Improvement</TText>
+                          <TTextInput
                             value={additionalFields.areas_for_improvement || ''}
                             onChangeText={(v) => setAdditionalFields((prev) => ({ ...prev, areas_for_improvement: v }))}
                             style={[inputStyle, { minHeight: 70 }]}
@@ -382,14 +384,14 @@ function EvaluationFormModal({
 
                     {ratingScale.length > 0 ? (
                       <Card>
-                        <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 10 }]}>Rating Scale</Text>
+                        <TText style={[styles.cardTitle, { color: colors.text, marginBottom: 10 }]}>Rating Scale</TText>
                         <View style={styles.ratingRow}>
                           {ratingScale.map((rating) => (
                             <View key={String(rating.value)} style={[styles.scaleBox, { backgroundColor: colors.surfaceAlt }]}>
-                              <Text style={{ color: colors.info, fontSize: 16, fontWeight: '800' }}>{displayValue(rating.value)}</Text>
-                              <Text style={{ color: colors.muted, fontSize: 10, textAlign: 'center', marginTop: 2 }} numberOfLines={2}>
+                              <TText style={{ color: colors.info, fontSize: 16, fontWeight: '800' }}>{displayValue(rating.value)}</TText>
+                              <TText style={{ color: colors.muted, fontSize: 10, textAlign: 'center', marginTop: 2 }} numberOfLines={2}>
                                 {displayValue(rating.description)}
-                              </Text>
+                              </TText>
                             </View>
                           ))}
                         </View>
@@ -398,10 +400,10 @@ function EvaluationFormModal({
 
                     {evaluationSources.length > 0 ? (
                       <Card>
-                        <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 10 }]}>Evaluation Sources</Text>
+                        <TText style={[styles.cardTitle, { color: colors.text, marginBottom: 10 }]}>Evaluation Sources</TText>
                         {evaluationSources.map((source, index) => (
                           <View key={index} style={[styles.sourceRow, { borderTopColor: colors.border }]}>
-                            <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '600', flex: 1 }}>{displayValue(source.source)}</Text>
+                            <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '600', flex: 1 }}>{displayValue(source.source)}</TText>
                             <Badge tone="primary">{displayValue(source.weight)}%</Badge>
                           </View>
                         ))}
@@ -527,12 +529,12 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
                     opacity: pressed ? 0.85 : 1,
                   },
                 ]}>
-                <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
+                <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
                   {displayValue(evaluation.title)}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
                   Due {formatDate(evaluation.due_date)} · {displayValue(evaluation.status)}
-                </Text>
+                </TText>
               </Pressable>
             );
           })}
@@ -541,24 +543,24 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
             <Card>
               {questions.length > 0 ? (
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={[styles.fieldLabel, { color: colors.muted }]}>EVALUATION CRITERIA</Text>
+                  <TText style={[styles.fieldLabel, { color: colors.muted }]}>EVALUATION CRITERIA</TText>
                   {questions.map((q, i) => (
-                    <Text key={i} style={{ color: colors.text, fontSize: 12.5, lineHeight: 19, marginBottom: 3 }}>
+                    <TText key={i} style={{ color: colors.text, fontSize: 12.5, lineHeight: 19, marginBottom: 3 }}>
                       • {q}
-                    </Text>
+                    </TText>
                   ))}
                 </View>
               ) : null}
 
               {displayValue(selectedEval.status).toUpperCase() === 'OPEN' ? (
                 <View style={[styles.submissionBox, { borderTopColor: colors.border }]}>
-                  <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700', marginBottom: 10 }}>Evaluate a peer</Text>
+                  <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700', marginBottom: 10 }}>Evaluate a peer</TText>
 
-                  <Text style={styles.fieldLabel}>Select peer</Text>
+                  <TText style={styles.fieldLabel}>Select peer</TText>
                   {reviewees.length === 0 ? (
-                    <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 10 }}>
+                    <TText style={{ color: colors.muted, fontSize: 12, marginBottom: 10 }}>
                       No classmates available to evaluate for this form.
-                    </Text>
+                    </TText>
                   ) : (
                     <View style={styles.chipWrap}>
                       {reviewees.map((peer) => {
@@ -568,15 +570,15 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
                             key={peer.id}
                             onPress={() => setRevieweeId(active ? null : peer.id)}
                             style={[styles.peerChip, active ? { borderColor: colors.primary, backgroundColor: colors.primarySoft } : { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
-                            <Text style={{ color: active ? colors.primaryDeep : colors.text, fontSize: 12, fontWeight: '600' }}>{peer.name}</Text>
+                            <TText style={{ color: active ? colors.primaryDeep : colors.text, fontSize: 12, fontWeight: '600' }}>{peer.name}</TText>
                           </Pressable>
                         );
                       })}
                     </View>
                   )}
 
-                  <Text style={styles.fieldLabel}>Score (0-10)</Text>
-                  <TextInput
+                  <TText style={styles.fieldLabel}>Score (0-10)</TText>
+                  <TTextInput
                     value={reviewScore}
                     onChangeText={setReviewScore}
                     keyboardType="numeric"
@@ -585,8 +587,8 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
                     style={[styles.scoreInput, { color: colors.text, backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
                   />
 
-                  <Text style={styles.fieldLabel}>Comments</Text>
-                  <TextInput
+                  <TText style={styles.fieldLabel}>Comments</TText>
+                  <TTextInput
                     value={reviewComment}
                     onChangeText={setReviewComment}
                     multiline
@@ -608,7 +610,7 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
               {selectedEval.released ? (
                 <View style={[styles.submissionBox, { borderTopColor: colors.border }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>Results (released)</Text>
+                    <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>Results (released)</TText>
                     <Button
                       label={peerResults ? 'Refresh results' : 'View my results'}
                       variant="secondary"
@@ -621,16 +623,16 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
                     <View style={{ gap: 8 }}>
                       {asArray<Row>(peerResults?.my_results).map((result, i) => (
                         <View key={i} style={[styles.resultCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>From {displayValue(result.reviewer_name)}</Text>
-                          <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>Score: {displayValue(result.score)}/10</Text>
+                          <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>From {displayValue(result.reviewer_name)}</TText>
+                          <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>Score: {displayValue(result.score)}/10</TText>
                           {result.comments ? (
-                            <Text style={{ color: colors.text, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>{String(result.comments)}</Text>
+                            <TText style={{ color: colors.text, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>{String(result.comments)}</TText>
                           ) : null}
                         </View>
                       ))}
                     </View>
                   ) : peerResults ? (
-                    <Text style={{ color: colors.muted, fontSize: 12.5 }}>No results available for you yet.</Text>
+                    <TText style={{ color: colors.muted, fontSize: 12.5 }}>No results available for you yet.</TText>
                   ) : null}
                 </View>
               ) : null}
@@ -663,19 +665,19 @@ export function EvaluationsSection({ ctx }: SectionProps) {
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1 }} numberOfLines={2}>
+              <TText style={{ color: colors.text, fontSize: 14, fontWeight: '700', flexShrink: 1 }} numberOfLines={2}>
                 {e.form_title}
-              </Text>
+              </TText>
               <Badge tone={status.tone}>{status.label}</Badge>
             </View>
-            <Text style={{ color: colors.text, fontSize: 12.5, marginTop: 6 }}>
-              Teacher: <Text style={{ fontWeight: '700' }}>{e.teacher_name}</Text>
-            </Text>
-            <Text style={{ color: colors.faint, fontSize: 11.5, marginTop: 3 }}>
+            <TText style={{ color: colors.text, fontSize: 12.5, marginTop: 6 }}>
+              Teacher: <TText style={{ fontWeight: '700' }}>{e.teacher_name}</TText>
+            </TText>
+            <TText style={{ color: colors.faint, fontSize: 11.5, marginTop: 3 }}>
               Assigned {formatDate(e.created_at)}
               {canOpen ? ` · Expires ${formatDate(e.expires_at)}` : ''}
               {e.used && e.used_at ? ` · Submitted ${formatDate(e.used_at)}` : ''}
-            </Text>
+            </TText>
           </View>
         </View>
         {canOpen ? (
@@ -710,13 +712,13 @@ export function EvaluationsSection({ ctx }: SectionProps) {
         <View>
           {pending.length > 0 ? (
             <View style={{ marginBottom: 14 }}>
-              <Text style={[styles.groupLabel, { color: colors.faint }]}>PENDING ({pending.length})</Text>
+              <TText style={[styles.groupLabel, { color: colors.faint }]}>PENDING ({pending.length})</TText>
               {pending.map(renderLinkCard)}
             </View>
           ) : null}
           {others.length > 0 ? (
             <View>
-              <Text style={[styles.groupLabel, { color: colors.faint }]}>HISTORY ({others.length})</Text>
+              <TText style={[styles.groupLabel, { color: colors.faint }]}>HISTORY ({others.length})</TText>
               {others.map(renderLinkCard)}
             </View>
           ) : null}

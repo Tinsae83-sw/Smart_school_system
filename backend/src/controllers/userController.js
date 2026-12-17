@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 /**
  * Generate a secure random password
@@ -338,7 +339,7 @@ async function registerUser(req, res) {
     return res.status(201).json(responseData);
 
   } catch (error) {
-    console.error('Registration error:', error);
+    logError('Registration error:', error);
     
     // Handle Prisma unique constraint errors
     if (error.code === 'P2002') {
@@ -410,7 +411,7 @@ async function linkParentToStudent(req, res) {
     });
 
   } catch (error) {
-    console.error('Link parent error:', error);
+    logError('Link parent error:', error);
     return res.status(500).json({ error: 'Internal server error while linking parent to student' });
   }
 }
@@ -516,7 +517,7 @@ async function getUsers(req, res) {
     return res.json(flattenedUsers);
 
   } catch (error) {
-    console.error('Get users error:', error);
+    logError('Get users error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -552,7 +553,7 @@ async function getUserById(req, res) {
     return res.json(userWithoutPassword);
 
   } catch (error) {
-    console.error('Get user error:', error);
+    logError('Get user error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -587,7 +588,7 @@ async function getStudentGrades(req, res) {
 
     return res.json(grades);
   } catch (error) {
-    console.error('Get student grades error:', error);
+    logError('Get student grades error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -614,7 +615,7 @@ async function getTeacherAssignedGrades(req, res) {
 
     return res.json(grades);
   } catch (error) {
-    console.error('Get teacher assigned grades error:', error);
+    logError('Get teacher assigned grades error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -738,7 +739,7 @@ async function updateUser(req, res) {
     });
 
   } catch (error) {
-    console.error('Update user error:', error);
+    logError('Update user error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -771,7 +772,7 @@ async function toggleUserStatus(req, res) {
     });
 
   } catch (error) {
-    console.error('Toggle status error:', error);
+    logError('Toggle status error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -810,7 +811,7 @@ async function resetPassword(req, res) {
     });
 
   } catch (error) {
-    console.error('Reset password error:', error);
+    logError('Reset password error', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -843,7 +844,7 @@ async function deleteUser(req, res) {
     });
 
   } catch (error) {
-    console.error('Delete user error:', error);
+    logError('Delete user error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -893,7 +894,7 @@ async function registerFinancialOfficer(req, res) {
 
     return res.status(201).json({ user });
   } catch (error) {
-    console.error('Register financial officer error:', error);
+    logError('Register financial officer error:', error);
     return res.status(500).json({ error: 'Failed to register financial officer' });
   }
 }

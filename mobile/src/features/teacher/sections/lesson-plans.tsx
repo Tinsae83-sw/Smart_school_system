@@ -1,14 +1,7 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import {
-  Badge,
-  Button,
-  EmptyState,
-  Field,
-  Icon,
-  SectionHeader,
-} from '@/components/student/ui';
+import { Badge, Button, EmptyState, Field, Icon, SectionHeader, TText } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -189,17 +182,17 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                   paddingVertical: 4,
                   alignSelf: 'flex-start',
                 }}>
-                <Text style={{ color: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, fontSize: 10.5, fontWeight: '800' }}>
+                <TText style={{ color: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, fontSize: 10.5, fontWeight: '800' }}>
                   {planClassSubject(plan)}
-                </Text>
+                </TText>
               </View>
               {statusBadge(plan.status)}
             </View>
 
-            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>{plan.title}</Text>
-            <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
+            <TText style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>{plan.title}</TText>
+            <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
               Term: {plan.term || '1'} · Week: {plan.week_number || '1'}
-            </Text>
+            </TText>
 
             {plan.status === 'REJECTED' && plan.review_comments ? (
               <View
@@ -211,22 +204,22 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                   backgroundColor: colors.dangerSoft,
                   padding: 11,
                 }}>
-                <Text style={{ color: colors.danger, fontSize: 11.5, fontWeight: '700', marginBottom: 3 }}>
+                <TText style={{ color: colors.danger, fontSize: 11.5, fontWeight: '700', marginBottom: 3 }}>
                   Department Head Feedback:
-                </Text>
-                <Text style={{ color: colors.danger, fontSize: 11.5, lineHeight: 17 }}>{plan.review_comments}</Text>
+                </TText>
+                <TText style={{ color: colors.danger, fontSize: 11.5, lineHeight: 17 }}>{plan.review_comments}</TText>
               </View>
             ) : null}
 
             <View style={{ marginTop: 12, gap: 6 }}>
-              <Text style={{ color: colors.text, fontSize: 11.5, lineHeight: 17 }}>
-                <Text style={{ fontWeight: '800' }}>Objectives: </Text>
+              <TText style={{ color: colors.text, fontSize: 11.5, lineHeight: 17 }}>
+                <TText style={{ fontWeight: '800' }}>Objectives: </TText>
                 {previewLines(plan.objectives) || '—'}
-              </Text>
-              <Text style={{ color: colors.text, fontSize: 11.5, lineHeight: 17 }}>
-                <Text style={{ fontWeight: '800' }}>Activities: </Text>
+              </TText>
+              <TText style={{ color: colors.text, fontSize: 11.5, lineHeight: 17 }}>
+                <TText style={{ fontWeight: '800' }}>Activities: </TText>
                 {previewLines(plan.activities) || '—'}
-              </Text>
+              </TText>
             </View>
 
             <View
@@ -241,7 +234,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                 gap: 8,
               }}>
               <Pressable onPress={() => setViewingPlan(plan)} hitSlop={6}>
-                <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '700' }}>View Details →</Text>
+                <TText style={{ color: colors.muted, fontSize: 12, fontWeight: '700' }}>View Details →</TText>
               </Pressable>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {plan.status !== 'APPROVED' ? (
@@ -275,9 +268,9 @@ export function LessonPlansSection({ ctx }: SectionProps) {
         <View style={modalStyles.overlay}>
           <View style={[modalStyles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, paddingBottom: 12, marginBottom: 14 }}>
-              <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>
+              <TText style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>
                 {editingPlan ? 'Edit Lesson Plan' : 'Create New Lesson Plan'}
-              </Text>
+              </TText>
               <Pressable onPress={closeForm} hitSlop={8} accessibilityLabel="Close form">
                 <Icon {...commonIcons.close} size={18} color={colors.muted} />
               </Pressable>
@@ -295,9 +288,9 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                     marginBottom: 12,
                   }}>
                   {formErrors.map((error, index) => (
-                    <Text key={index} style={{ color: colors.danger, fontSize: 12, fontWeight: '600', lineHeight: 18 }}>
+                    <TText key={index} style={{ color: colors.danger, fontSize: 12, fontWeight: '600', lineHeight: 18 }}>
                       • {error}
-                    </Text>
+                    </TText>
                   ))}
                 </View>
               ) : null}
@@ -309,7 +302,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                 placeholder="e.g., Photosynthesis and Cellular Respiration Lab"
               />
 
-              <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Class & Subject *</Text>
+              <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Class & Subject *</TText>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -325,7 +318,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                 ))}
               </ScrollView>
 
-              <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Term</Text>
+              <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Term</TText>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
                 {['1', '2', '3'].map((term) => (
                   <ChoiceChip
@@ -394,11 +387,11 @@ export function LessonPlansSection({ ctx }: SectionProps) {
             <View style={[modalStyles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{viewingPlan.title}</Text>
-                  <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
+                  <TText style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{viewingPlan.title}</TText>
+                  <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
                     {viewingPlan.class_subject?.school_class?.class_name || 'Class'} · Term {viewingPlan.term || '1'} · Week{' '}
                     {viewingPlan.week_number || '1'}
-                  </Text>
+                  </TText>
                 </View>
                 {statusBadge(viewingPlan.status)}
               </View>
@@ -410,26 +403,26 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                   { label: 'Activities & Procedure', items: asLines(viewingPlan.activities) },
                 ].map((section) => (
                   <View key={section.label} style={{ marginBottom: 12 }}>
-                    <Text style={{ color: colors.text, fontSize: 11, fontWeight: '800', letterSpacing: 0.6, marginBottom: 5 }}>
+                    <TText style={{ color: colors.text, fontSize: 11, fontWeight: '800', letterSpacing: 0.6, marginBottom: 5 }}>
                       {section.label.toUpperCase()}
-                    </Text>
+                    </TText>
                     {section.items.length === 0 ? (
-                      <Text style={{ color: colors.faint, fontSize: 12 }}>—</Text>
+                      <TText style={{ color: colors.faint, fontSize: 12 }}>—</TText>
                     ) : (
                       section.items.map((item, index) => (
-                        <Text key={index} style={{ color: colors.text, fontSize: 12.5, lineHeight: 19 }}>
+                        <TText key={index} style={{ color: colors.text, fontSize: 12.5, lineHeight: 19 }}>
                           • {item}
-                        </Text>
+                        </TText>
                       ))
                     )}
                   </View>
                 ))}
                 {viewingPlan.assessment ? (
                   <View style={{ marginBottom: 8 }}>
-                    <Text style={{ color: colors.text, fontSize: 11, fontWeight: '800', letterSpacing: 0.6, marginBottom: 5 }}>
+                    <TText style={{ color: colors.text, fontSize: 11, fontWeight: '800', letterSpacing: 0.6, marginBottom: 5 }}>
                       ASSESSMENT
-                    </Text>
-                    <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 19 }}>{viewingPlan.assessment}</Text>
+                    </TText>
+                    <TText style={{ color: colors.text, fontSize: 12.5, lineHeight: 19 }}>{viewingPlan.assessment}</TText>
                   </View>
                 ) : null}
               </ScrollView>

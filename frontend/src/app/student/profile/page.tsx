@@ -83,7 +83,7 @@ export default function StudentProfile() {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-sky-200 dark:border-slate-600 border-t-sky-600 dark:border-t-sky-400 rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-slate-600 dark:text-slate-400">Loading profile...</p>
         </div>
       </div>
@@ -98,7 +98,7 @@ export default function StudentProfile() {
       </div>
 
       {feedback && (
-        <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 p-4 text-sm text-emerald-800 dark:text-emerald-300">
+        <div className="rounded-2xl bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 p-4 text-sm text-orange-800 dark:text-orange-300">
           {feedback}
         </div>
       )}
@@ -117,7 +117,7 @@ export default function StudentProfile() {
                   onError={(e) => (e.currentTarget.style.display = 'none')}
                 />
               ) : (
-                <div className="w-20 h-20 rounded-2xl bg-sky-100 dark:bg-sky-900/50 flex items-center justify-center text-sky-700 dark:text-sky-400 font-bold text-2xl">
+                <div className="w-20 h-20 rounded-2xl bg-orange-100 dark:bg-orange-900/50 flex items-center justify-center text-orange-700 dark:text-orange-400 font-bold text-2xl">
                   {profileName.charAt(0).toUpperCase()}
                 </div>
               )}
@@ -171,7 +171,7 @@ export default function StudentProfile() {
 
             <button
               onClick={handleSaveProfile}
-              className="w-full rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition"
+              className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
             >
               Save changes
             </button>
@@ -217,7 +217,7 @@ export default function StudentProfile() {
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Change Password</h2>
             {passwordMessage && (
               <div className={`rounded-xl p-3 text-sm mb-4 ${
-                passwordMessage.includes("successfully") ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800" : "bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                passwordMessage.includes("successfully") ? "bg-orange-50 dark:bg-orange-900/20 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800" : "bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
               }`}>
                 {passwordMessage}
               </div>
@@ -252,7 +252,7 @@ export default function StudentProfile() {
               </div>
               <button
                 onClick={handleChangePassword}
-                className="w-full rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition"
+                className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
               >
                 Change password
               </button>

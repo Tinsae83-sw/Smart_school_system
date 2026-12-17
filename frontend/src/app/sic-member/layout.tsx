@@ -6,17 +6,19 @@ import React, { useEffect, useState } from "react";
 import { isAuthenticated, getUser } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
-import { SIC_API_BASE as API_BASE } from "@/lib/api";
+import LanguageToggle from "@/components/LanguageToggle";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { sicMemberTranslations } from "@/translations/sic-member";
 
 type NavItem = {
-  label: string;
+  labelKey: keyof typeof sicMemberTranslations.en.nav;
   href: string;
   icon: React.ReactNode;
 };
 
 const navigation: NavItem[] = [
   {
-    label: "Dashboard",
+    labelKey: "dashboard",
     href: "/sic-member",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -25,7 +27,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "SIP Management",
+    labelKey: "sipManagement",
     href: "/sic-member/sip",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -34,7 +36,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Monitoring & Evaluation",
+    labelKey: "monitoring",
     href: "/sic-member/monitoring",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -43,7 +45,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Recommendations",
+    labelKey: "recommendations",
     href: "/sic-member/recommendations",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -52,7 +54,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Meetings",
+    labelKey: "meetings",
     href: "/sic-member/meetings",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -61,7 +63,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Communication",
+    labelKey: "communication",
     href: "/sic-member/communication",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -70,7 +72,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Needs Assessment",
+    labelKey: "needsAssessment",
     href: "/sic-member/needs-assessment",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -79,7 +81,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Settings",
+    labelKey: "settings",
     href: "/sic-member/settings",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -93,6 +95,8 @@ const navigation: NavItem[] = [
 export default function SICMemberLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { language } = useLanguage();
+  const t = sicMemberTranslations[language === "am" ? "am" : "en"];
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sicUser, setSicUser] = useState<{ full_name: string; role: string; sic_role: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -123,7 +127,7 @@ export default function SICMemberLayout({ children }: { children: React.ReactNod
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-navy-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-slate-600 dark:text-slate-400">Loading...</p>
+          <p className="text-slate-600 dark:text-slate-400">{t.common.loading}</p>
         </div>
       </div>
     );
@@ -147,8 +151,8 @@ export default function SICMemberLayout({ children }: { children: React.ReactNod
               <img src="/school-logo.jpg" alt="School Logo" className="w-full h-full object-cover" />
             </div>
             <div>
-              <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Yekatit 25/67</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">SIC Panel</p>
+              <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{t.layout.schoolName}</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t.layout.sicPanel}</p>
             </div>
             <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
               <svg className="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -172,7 +176,7 @@ export default function SICMemberLayout({ children }: { children: React.ReactNod
                   }`}
                 >
                   <span className={isActive ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500"}>{item.icon}</span>
-                  {item.label}
+                  {t.nav[item.labelKey]}
                 </Link>
               );
             })}
@@ -184,10 +188,10 @@ export default function SICMemberLayout({ children }: { children: React.ReactNod
                 {sicUser?.full_name?.charAt(0)?.toUpperCase() || "S"}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{sicUser?.full_name || "SIC Member"}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{sicUser?.sic_role || "Member"}</p>
+                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{sicUser?.full_name || t.common.sicMember}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{sicUser?.sic_role || t.common.member}</p>
               </div>
-              <button onClick={handleLogout} title="Sign out" className="text-slate-400 dark:text-slate-500 hover:text-rose-500 transition">
+              <button onClick={handleLogout} title={t.layout.signOut} className="text-slate-400 dark:text-slate-500 hover:text-rose-500 transition">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
                 </svg>
@@ -207,6 +211,7 @@ export default function SICMemberLayout({ children }: { children: React.ReactNod
           <div className="flex-1" />
           <div className="flex items-center gap-3">
             <ThemeToggle />
+            <LanguageToggle />
             <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>
           </div>
         </header>

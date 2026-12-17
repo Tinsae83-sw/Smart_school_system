@@ -1,12 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import {
-  Card,
-  EmptyState,
-  Icon,
-  SectionHeader,
-  StatCard,
-} from '@/components/student/ui';
+import { Card, EmptyState, Icon, SectionHeader, StatCard, TText } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -73,9 +67,9 @@ export function DashboardSection({ ctx }: SectionProps) {
       </View>
 
       <Card style={{ marginBottom: 14 }}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Today’s Schedule</Text>
+        <TText style={[styles.cardTitle, { color: colors.text }]}>Today’s Schedule</TText>
         {schedule.length === 0 ? (
-          <Text style={{ color: colors.muted, fontSize: 13 }}>No classes scheduled for today</Text>
+          <TText style={{ color: colors.muted, fontSize: 13 }}>No classes scheduled for today</TText>
         ) : (
           schedule.map((item, index) => (
             <View
@@ -85,18 +79,18 @@ export function DashboardSection({ ctx }: SectionProps) {
                 { backgroundColor: colors.surfaceAlt, borderColor: colors.border },
               ]}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
+                <TText numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
                   {item.subject ?? '—'}
-                </Text>
-                <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+                </TText>
+                <TText numberOfLines={1} style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
                   Class {item.class ?? '—'}{item.room ? ` · ${item.room}` : ''}
-                </Text>
+                </TText>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{item.time ?? '—'}</Text>
-                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+                <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{item.time ?? '—'}</TText>
+                <TText style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
                   Period {item.period ?? '—'}
-                </Text>
+                </TText>
               </View>
             </View>
           ))
@@ -117,8 +111,8 @@ export function DashboardSection({ ctx }: SectionProps) {
               <Icon {...action.icon} size={20} color={colors.primary} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{action.title}</Text>
-              <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>{action.subtitle}</Text>
+              <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{action.title}</TText>
+              <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>{action.subtitle}</TText>
             </View>
             <Icon ios="chevron.right" android="chevron_right" size={15} color={colors.faint} />
           </Pressable>
@@ -126,7 +120,7 @@ export function DashboardSection({ ctx }: SectionProps) {
       </View>
 
       <Card>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Recent Activity</Text>
+        <TText style={[styles.cardTitle, { color: colors.text }]}>Recent Activity</TText>
         {activity.length === 0 ? (
           <EmptyState
             icon={commonIcons.clock}
@@ -146,12 +140,12 @@ export function DashboardSection({ ctx }: SectionProps) {
                 <Icon {...activityIcon(item.type)} size={15} color={colors.muted} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '600' }}>
+                <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '600' }}>
                   {item.description ?? '—'}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>
                   {formatDisplayDateTime(item.timestamp)}
-                </Text>
+                </TText>
               </View>
             </View>
           ))

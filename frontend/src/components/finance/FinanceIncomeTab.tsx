@@ -56,7 +56,7 @@ export function FinanceIncomeTab({ income, onAddIncome }: Props) {
                   {translateFinanceValue(inc.income_source, t)}
                 </td>
                 <td className="px-5 py-4 text-sm text-slate-600">{inc.description}</td>
-                <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold tabular-nums text-emerald-700">
+                <td className="whitespace-nowrap px-5 py-4 text-right text-sm font-semibold tabular-nums text-orange-700">
                   +{formatFinanceCurrency(inc.amount, language)}
                 </td>
               </tr>

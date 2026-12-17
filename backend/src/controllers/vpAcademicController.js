@@ -2,6 +2,8 @@ const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
 const { sendCredentialsEmail, isEmailConfigured } = require('../config/mailer');
 const { generateEmployeeId } = require('../utils/employeeId');
+const { logError } = require('../utils/safeLog');
+const { notifyAudience } = require('../utils/schoolCommunications');
 const {
   ALLOWED_GENDERS,
   generateStrongPassword,
@@ -272,7 +274,7 @@ async function getAnalyticsOverview(req, res) {
       }
     });
   } catch (error) {
-    console.error('Get analytics overview error:', error);
+    logError('Get analytics overview error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -379,7 +381,7 @@ async function getAcademicDashboard(req, res) {
       academic_year: currentYear?.year_name || '2024-2025'
     });
   } catch (error) {
-    console.error('Dashboard error:', error);
+    logError('Dashboard error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -450,7 +452,7 @@ async function getQuickStats(req, res) {
       teacher_student_ratio: parseFloat(ratio)
     });
   } catch (error) {
-    console.error('Quick stats error:', error);
+    logError('Quick stats error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -483,7 +485,7 @@ async function getAcademicCalendar(req, res) {
       terms: buildNormalizedTerms(currentYear)
     });
   } catch (error) {
-    console.error('Academic calendar error:', error);
+    logError('Academic calendar error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -547,7 +549,7 @@ async function getRecentActivity(req, res) {
       assignments: recentAssignments
     });
   } catch (error) {
-    console.error('Recent activity error:', error);
+    logError('Recent activity error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -594,7 +596,7 @@ async function getNotifications(req, res) {
       teacher_leave_requests: teacherLeaveRequests.length
     });
   } catch (error) {
-    console.error('Notifications error:', error);
+    logError('Notifications error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -616,7 +618,7 @@ async function getCurriculum(req, res) {
 
     return res.json(curriculumMaps);
   } catch (error) {
-    console.error('Get curriculum error:', error);
+    logError('Get curriculum error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -662,7 +664,7 @@ async function manageSubjectOffering(req, res) {
 
     return res.json(subject);
   } catch (error) {
-    console.error('Manage subject offering error:', error);
+    logError('Manage subject offering error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -718,7 +720,7 @@ async function setCurriculumObjectives(req, res) {
 
     return res.json(curriculumMap);
   } catch (error) {
-    console.error('Set curriculum objectives error:', error);
+    logError('Set curriculum objectives error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -742,7 +744,7 @@ async function mapSubjectToDepartment(req, res) {
 
     return res.json(updated);
   } catch (error) {
-    console.error('Map subject to department error:', error);
+    logError('Map subject to department error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -767,7 +769,7 @@ async function getCurriculumCompliance(req, res) {
 
     return res.json(compliance);
   } catch (error) {
-    console.error('Curriculum compliance error:', error);
+    logError('Curriculum compliance error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -790,7 +792,7 @@ async function exportCurriculumGuide(req, res) {
       format: req.query.format || 'json'
     });
   } catch (error) {
-    console.error('Export curriculum guide error:', error);
+    logError('Export curriculum guide error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -827,7 +829,7 @@ async function getSemesterEvents(req, res) {
 
     return res.json(enriched);
   } catch (error) {
-    console.error('Get semester events error:', error);
+    logError('Get semester events error:', error);
     return res.json([]);
   }
 }
@@ -919,7 +921,7 @@ async function createSemesterEvent(req, res) {
       term_number: chosenTermNum || 1,
     });
   } catch (error) {
-    console.error('Create semester event error:', error);
+    logError('Create semester event error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -941,7 +943,7 @@ async function deleteSemesterEvent(req, res) {
 
     return res.json({ message: 'Event deleted successfully' });
   } catch (error) {
-    console.error('Delete semester event error:', error);
+    logError('Delete semester event error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -965,7 +967,7 @@ async function createMasterTimetable(req, res) {
       count: createdSchedules.count
     });
   } catch (error) {
-    console.error('Create master timetable error:', error);
+    logError('Create master timetable error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1012,7 +1014,7 @@ async function assignTeacherToClass(req, res) {
 
     return res.status(201).json(schedule);
   } catch (error) {
-    console.error('Assign teacher to class error:', error);
+    logError('Assign teacher to class error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1032,7 +1034,7 @@ async function assignClassroom(req, res) {
 
     return res.json(schedule);
   } catch (error) {
-    console.error('Assign classroom error:', error);
+    logError('Assign classroom error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1075,7 +1077,7 @@ async function getTimetableConflicts(req, res) {
       classroom_conflicts: classroomConflicts
     });
   } catch (error) {
-    console.error('Get timetable conflicts error:', error);
+    logError('Get timetable conflicts error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1119,7 +1121,7 @@ async function getIndividualTimetable(req, res) {
 
     return res.json(schedules);
   } catch (error) {
-    console.error('Get individual timetable error:', error);
+    logError('Get individual timetable error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1148,7 +1150,7 @@ async function editTimetable(req, res) {
 
     return res.json(schedule);
   } catch (error) {
-    console.error('Edit timetable error:', error);
+    logError('Edit timetable error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1177,7 +1179,7 @@ async function getSubstituteAssignments(req, res) {
 
     return res.json(teacherLeave);
   } catch (error) {
-    console.error('Get substitute assignments error:', error);
+    logError('Get substitute assignments error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1232,7 +1234,7 @@ async function exportTimetable(req, res) {
       format: format || 'json'
     });
   } catch (error) {
-    console.error('Export timetable error:', error);
+    logError('Export timetable error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1346,7 +1348,7 @@ async function registerTeacher(req, res) {
         emailSent = true;
       } catch (err) {
         emailError = err.message;
-        console.error('Failed to send teacher credentials email:', err);
+        logError('Failed to send teacher credentials email', err);
       }
     }
 
@@ -1367,7 +1369,7 @@ async function registerTeacher(req, res) {
       }
     });
   } catch (error) {
-    console.error('Register teacher error:', error);
+    logError('Register teacher error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1413,7 +1415,7 @@ async function registerTeachingAssistant(req, res) {
       teacher
     });
   } catch (error) {
-    console.error('Register TA error:', error);
+    logError('Register TA error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1484,7 +1486,7 @@ async function getAllTeachers(req, res) {
       }
     });
   } catch (error) {
-    console.error('Get all teachers error:', error);
+    logError('Get all teachers error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1584,7 +1586,7 @@ async function editTeacher(req, res) {
 
     return res.json(teacher);
   } catch (error) {
-    console.error('Edit teacher error:', error);
+    logError('Edit teacher error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1605,7 +1607,7 @@ async function assignTeacherToDepartment(req, res) {
 
     return res.json(teacher);
   } catch (error) {
-    console.error('Assign teacher to department error:', error);
+    logError('Assign teacher to department error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1629,7 +1631,7 @@ async function assignTeacherToHomeroom(req, res) {
 
     return res.json(schoolClass);
   } catch (error) {
-    console.error('Assign homeroom error:', error);
+    logError('Assign homeroom error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1654,7 +1656,7 @@ async function assignTeacherToSubjects(req, res) {
 
     return res.json({ message: 'Teacher assigned to subjects successfully' });
   } catch (error) {
-    console.error('Assign teacher to subjects error:', error);
+    logError('Assign teacher to subjects error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1683,7 +1685,7 @@ async function removeTeacher(req, res) {
 
     return res.json({ message: 'Teacher removed successfully' });
   } catch (error) {
-    console.error('Remove teacher error:', error);
+    logError('Remove teacher error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1714,7 +1716,7 @@ async function getTeacherWorkload(req, res) {
       weekly_periods: schedules.length
     });
   } catch (error) {
-    console.error('Get teacher workload error:', error);
+    logError('Get teacher workload error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1790,7 +1792,7 @@ async function getTeacherPerformance(req, res) {
         : 0
     });
   } catch (error) {
-    console.error('Get teacher performance error:', error);
+    logError('Get teacher performance error:', error);
     return res.status(500).json({ error: 'Internal server error', details: error.message });
   }
 }
@@ -1849,7 +1851,7 @@ async function getAllTeachersPerformance(req, res) {
 
     return res.json(performanceData);
   } catch (error) {
-    console.error('Get all teachers performance error:', error);
+    logError('Get all teachers performance error:', error);
     return res.status(500).json({ error: 'Internal server error', details: error.message });
   }
 }
@@ -2127,7 +2129,7 @@ async function registerStudent(req, res) {
       password: defaultPassword
     });
   } catch (error) {
-    console.error('Register student error:', error);
+    logError('Register student error:', error);
     
     // Handle specific Prisma errors
     if (error.code === 'P2002') {
@@ -2187,7 +2189,7 @@ async function getParentStudentRelationships(req, res) {
 
     return res.json(relationships);
   } catch (error) {
-    console.error('Get parent-student relationships error:', error);
+    logError('Get parent-student relationships error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2265,7 +2267,7 @@ async function bulkImportStudents(req, res) {
       errors
     });
   } catch (error) {
-    console.error('Bulk import students error:', error);
+    logError('Bulk import students error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2286,7 +2288,7 @@ async function assignStudentToClass(req, res) {
 
     return res.json(student);
   } catch (error) {
-    console.error('Assign student to class error:', error);
+    logError('Assign student to class error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2342,7 +2344,7 @@ async function getAcademicOptions(req, res) {
       classes: classes
     });
   } catch (error) {
-    console.error('Get academic options error:', error);
+    logError('Get academic options error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2404,7 +2406,7 @@ async function getAllStudents(req, res) {
       all: students
     });
   } catch (error) {
-    console.error('Get all students error:', error);
+    logError('Get all students error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2469,7 +2471,7 @@ async function editStudent(req, res) {
 
     return res.json(student);
   } catch (error) {
-    console.error('Edit student error:', error);
+    logError('Edit student error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2530,7 +2532,7 @@ async function promoteStudents(req, res) {
       students: promoted
     });
   } catch (error) {
-    console.error('Promote students error:', error);
+    logError('Promote students error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2559,7 +2561,7 @@ async function transferStudent(req, res) {
 
     return res.json(student);
   } catch (error) {
-    console.error('Transfer student error:', error);
+    logError('Transfer student error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2588,7 +2590,7 @@ async function archiveStudent(req, res) {
 
     return res.json({ message: 'Student archived successfully' });
   } catch (error) {
-    console.error('Archive student error:', error);
+    logError('Archive student error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2638,7 +2640,7 @@ async function deleteStudent(req, res) {
 
     return res.json({ message: 'Student and associated parents deleted successfully' });
   } catch (error) {
-    console.error('Delete student error:', error);
+    logError('Delete student error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2689,7 +2691,7 @@ async function getStudentHistory(req, res) {
       transcripts
     });
   } catch (error) {
-    console.error('Get student history error:', error);
+    logError('Get student history error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -2825,7 +2827,7 @@ async function getAllExams(req, res) {
       total_exams: processedExams.length
     });
   } catch (error) {
-    console.error('Get all exams error:', error);
+    logError('Get all exams error:', error);
     return res.status(500).json({ error: 'Internal server error', details: error.message });
   }
 }
@@ -2994,7 +2996,7 @@ async function createExamSchedule(req, res) {
 
     return res.status(201).json(exam);
   } catch (error) {
-    console.error('Create exam schedule error:', error);
+    logError('Create exam schedule error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3209,7 +3211,7 @@ async function autoScheduleExams(req, res) {
       exams: createdExams
     });
   } catch (error) {
-    console.error('Auto schedule exams error:', error);
+    logError('Auto schedule exams error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3304,7 +3306,7 @@ async function updateExamSchedule(req, res) {
 
     return res.json(updated);
   } catch (error) {
-    console.error('Update exam schedule error:', error);
+    logError('Update exam schedule error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3332,7 +3334,7 @@ async function deleteExam(req, res) {
 
     return res.json({ message: 'Exam deleted successfully' });
   } catch (error) {
-    console.error('Delete exam error:', error);
+    logError('Delete exam error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3384,7 +3386,7 @@ async function assignInvigilators(req, res) {
 
     return res.json({ message: 'Invigilators assigned successfully' });
   } catch (error) {
-    console.error('Assign invigilators error:', error);
+    logError('Assign invigilators error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3416,7 +3418,7 @@ async function approveExamPaper(req, res) {
 
     return res.json(exam);
   } catch (error) {
-    console.error('Approve exam paper error:', error);
+    logError('Approve exam paper error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3443,7 +3445,7 @@ async function getExamResults(req, res) {
 
     return res.json(results);
   } catch (error) {
-    console.error('Get exam results error:', error);
+    logError('Get exam results error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3487,7 +3489,7 @@ async function analyzeExamPerformance(req, res) {
       total_students: scores.length
     });
   } catch (error) {
-    console.error('Analyze exam performance error:', error);
+    logError('Analyze exam performance error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3514,7 +3516,7 @@ async function generateNationalExamResults(req, res) {
       count: created.count
     });
   } catch (error) {
-    console.error('Generate national exam results error:', error);
+    logError('Generate national exam results error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3600,7 +3602,7 @@ async function compareExamResults(req, res) {
 
     return res.json(trendData);
   } catch (error) {
-    console.error('Compare exam results error:', error);
+    logError('Compare exam results error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3640,7 +3642,7 @@ async function exportExamResults(req, res) {
       format: format || 'json'
     });
   } catch (error) {
-    console.error('Export exam results error:', error);
+    logError('Export exam results error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3782,7 +3784,7 @@ async function getReportsOverview(req, res) {
       }
     });
   } catch (error) {
-    console.error('Get reports overview error:', error);
+    logError('Get reports overview error:', error);
     return res.status(500).json({ error: 'Internal server error', details: error.message });
   }
 }
@@ -3879,7 +3881,7 @@ async function getSchoolWideGrades(req, res) {
 
     return res.json(performanceData);
   } catch (error) {
-    console.error('Get school-wide grades error:', error);
+    logError('Get school-wide grades error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -3945,7 +3947,7 @@ async function getGradeDistribution(req, res) {
 
     return res.json(performanceData);
   } catch (error) {
-    console.error('Get grade distribution error:', error);
+    logError('Get grade distribution error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4018,7 +4020,7 @@ async function getAttendanceSummary(req, res) {
 
     return res.json(summary);
   } catch (error) {
-    console.error('Get attendance summary error:', error);
+    logError('Get attendance summary error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4105,7 +4107,7 @@ async function getAtRiskStudents(req, res) {
       at_risk_by_attendance: atRiskByAttendance
     });
   } catch (error) {
-    console.error('Get at-risk students error:', error);
+    logError('Get at-risk students error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4184,7 +4186,7 @@ async function generateAcademicReport(req, res) {
 
     return res.status(201).json(report);
   } catch (error) {
-    console.error('Generate academic report error:', error);
+    logError('Generate academic report error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4265,7 +4267,7 @@ async function generateTranscript(req, res) {
 
     return res.status(201).json(transcript);
   } catch (error) {
-    console.error('Generate transcript error:', error);
+    logError('Generate transcript error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4391,7 +4393,7 @@ async function getStudentAttendanceAndGrades(req, res) {
 
     return res.json(result);
   } catch (error) {
-    console.error('Get student attendance & grades error:', error);
+    logError('Get student attendance & grades error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4465,7 +4467,7 @@ async function getSchoolWideStudentGrades(req, res) {
 
     return res.json(rows);
   } catch (error) {
-    console.error('Get school-wide student grades error:', error);
+    logError('Get school-wide student grades error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4505,7 +4507,7 @@ async function getAllLessonPlans(req, res) {
 
     return res.json(lessonPlans);
   } catch (error) {
-    console.error('Get all lesson plans error:', error);
+    logError('Get all lesson plans error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4536,7 +4538,7 @@ async function getPendingLessonPlans(req, res) {
 
     return res.json(lessonPlans);
   } catch (error) {
-    console.error('Get pending lesson plans error:', error);
+    logError('Get pending lesson plans error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4562,7 +4564,7 @@ async function reviewLessonPlan(req, res) {
 
     return res.json(lessonPlan);
   } catch (error) {
-    console.error('Review lesson plan error:', error);
+    logError('Review lesson plan error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4594,7 +4596,7 @@ async function getLessonPlanStatistics(req, res) {
       by_teacher: byTeacher
     });
   } catch (error) {
-    console.error('Get lesson plan statistics error:', error);
+    logError('Get lesson plan statistics error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4638,7 +4640,7 @@ async function exportLessonPlanReport(req, res) {
       format: format || 'json'
     });
   } catch (error) {
-    console.error('Export lesson plan report error:', error);
+    logError('Export lesson plan report error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4663,7 +4665,7 @@ async function getParentFeedback(req, res) {
 
     return res.json(parentSurveys);
   } catch (error) {
-    console.error('Get parent feedback error:', error);
+    logError('Get parent feedback error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4691,7 +4693,7 @@ async function scheduleConference(req, res) {
 
     return res.json(meeting);
   } catch (error) {
-    console.error('Schedule conference error:', error);
+    logError('Schedule conference error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4719,7 +4721,7 @@ async function sendParentAlert(req, res) {
 
     return res.json({ message: 'Parent alerts sent successfully' });
   } catch (error) {
-    console.error('Send parent alert error:', error);
+    logError('Send parent alert error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4740,7 +4742,7 @@ async function getAllDepartmentHeads(req, res) {
 
     return res.json(departmentHeads);
   } catch (error) {
-    console.error('Get all department heads error:', error);
+    logError('Get all department heads error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4764,7 +4766,7 @@ async function assignDepartmentHead(req, res) {
 
     return res.json(deptHead);
   } catch (error) {
-    console.error('Assign department head error:', error);
+    logError('Assign department head error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4797,7 +4799,7 @@ async function getDepartmentPerformance(req, res) {
 
     return res.json(performance);
   } catch (error) {
-    console.error('Get department performance error:', error);
+    logError('Get department performance error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4824,7 +4826,7 @@ async function createTeacherEvaluation(req, res) {
 
     return res.json(evaluation);
   } catch (error) {
-    console.error('Create teacher evaluation error:', error);
+    logError('Create teacher evaluation error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4837,21 +4839,45 @@ async function createTeacherEvaluation(req, res) {
  */
 async function createAnnouncement(req, res) {
   try {
-    const { title, message, target_roles, target_class_id } = req.body;
+    const { title, content, message, target_audience, target_roles, is_urgent } = req.body;
+    const cleanTitle = normalizeTrimmedString(title);
+    const cleanContent = normalizeTrimmedString(content || message);
+    const cleanAudience = normalizeTrimmedString(target_audience || target_roles || 'ALL').toUpperCase();
 
-    const announcement = await prisma.announcement.create({
+    if (!cleanTitle || cleanTitle.length < 3 || cleanTitle.length > 200) {
+      return res.status(400).json({ error: 'Title must be between 3 and 200 characters.' });
+    }
+    if (!cleanContent || cleanContent.length < 5) {
+      return res.status(400).json({ error: 'Announcement content must be at least 5 characters.' });
+    }
+    const validAudiences = ['ALL', 'STUDENTS', 'TEACHERS', 'PARENTS', 'STAFF'];
+    if (!validAudiences.includes(cleanAudience)) {
+      return res.status(400).json({ error: `Target audience must be one of: ${validAudiences.join(', ')}.` });
+    }
+
+    const announcement = await prisma.schoolAnnouncement.create({
       data: {
-        title,
-        message,
+        title: cleanTitle,
+        content: cleanContent,
+        announcement_type: 'ACADEMIC',
+        target_audience: cleanAudience,
         created_by: await getVPAcademicId(req),
-        target_roles: target_roles || 'ALL',
-        target_class_id: target_class_id ? parseInt(target_class_id) : null
+        status: 'PUBLISHED',
+        publish_date: new Date(),
+        is_urgent: Boolean(is_urgent)
       }
     });
 
-    return res.json(announcement);
+    await notifyAudience(cleanAudience, {
+      kind: 'ANNOUNCEMENT',
+      title: cleanTitle,
+      content: cleanContent,
+      refId: announcement.announcement_id,
+    });
+
+    return res.status(201).json(announcement);
   } catch (error) {
-    console.error('Create announcement error:', error);
+    logError('Create announcement error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4862,15 +4888,54 @@ async function createAnnouncement(req, res) {
  */
 async function getAnnouncements(req, res) {
   try {
-    const announcements = await prisma.announcement.findMany({
-      where: { is_active: true },
-      orderBy: { published_at: 'desc' },
-      take: 20
-    });
+    const [schoolAnnouncements, legacy] = await Promise.all([
+      prisma.schoolAnnouncement.findMany({
+        where: { status: 'PUBLISHED' },
+        orderBy: { created_at: 'desc' },
+        take: 50
+      }),
+      prisma.announcement.findMany({
+        where: { is_active: true },
+        orderBy: { published_at: 'desc' },
+        take: 20
+      })
+    ]);
 
-    return res.json(announcements);
+    const creatorIds = [...new Set(schoolAnnouncements.map(a => a.created_by).filter(Boolean))];
+    const creators = await prisma.user.findMany({
+      where: { user_id: { in: creatorIds } },
+      select: { user_id: true, full_name: true }
+    });
+    const creatorMap = new Map(creators.map(u => [u.user_id, u.full_name]));
+
+    const items = [
+      ...schoolAnnouncements.map(a => ({
+        announcement_id: a.announcement_id,
+        title: a.title,
+        content: a.content,
+        announcement_type: a.announcement_type,
+        target_audience: a.target_audience,
+        created_by: creatorMap.get(a.created_by) || 'School',
+        status: a.status,
+        is_urgent: a.is_urgent,
+        created_at: a.publish_date || a.created_at,
+        source: 'SCHOOL'
+      })),
+      ...legacy.map(a => ({
+        announcement_id: `legacy-${a.announcement_id}`,
+        title: a.title,
+        content: a.message,
+        announcement_type: 'GENERAL',
+        target_audience: a.target_roles,
+        created_by: 'Academic Office',
+        created_at: a.published_at,
+        source: 'ACADEMIC'
+      }))
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
+
+    return res.json(items);
   } catch (error) {
-    console.error('Get announcements error:', error);
+    logError('Get announcements error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4907,7 +4972,7 @@ async function manageAcademicCalendar(req, res) {
 
     return res.json(academicYear);
   } catch (error) {
-    console.error('Manage academic calendar error:', error);
+    logError('Manage academic calendar error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4936,7 +5001,7 @@ async function manageGradingScale(req, res) {
 
     return res.json(gradingScale);
   } catch (error) {
-    console.error('Manage grading scale error:', error);
+    logError('Manage grading scale error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -4977,7 +5042,7 @@ async function getProfile(req, res) {
       appointment_date: vpRecord?.appointment_date || null
     });
   } catch (error) {
-    console.error('Get VP Academic profile error:', error);
+    logError('Get VP Academic profile error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -5045,7 +5110,7 @@ async function updateProfile(req, res) {
 
     return res.json({ message: 'Profile updated successfully', user });
   } catch (error) {
-    console.error('Update profile error:', error);
+    logError('Update profile error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -5082,7 +5147,7 @@ async function getAuditLog(req, res) {
 
     return res.json(auditLogs);
   } catch (error) {
-    console.error('Get audit log error:', error);
+    logError('Get audit log error:', error);
     return res.status(500).json({ error: 'Internal server error' });
   }
 }

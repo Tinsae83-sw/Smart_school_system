@@ -1,4 +1,5 @@
 const { verifyAccessToken } = require('../utils/authSession');
+const { logError } = require('../utils/safeLog');
 
 const PASSWORD_CHANGE_EXEMPT_PATHS = new Set([
   '/api/auth/change-password',
@@ -57,7 +58,7 @@ async function authenticate(req, res, next) {
         ...(error.code && { code: error.code })
       });
     }
-    console.error('Authentication error:', error);
+    logError('Authentication error:', error);
     res.status(500).json({ error: 'Authentication failed' });
   }
 }
@@ -83,7 +84,7 @@ function createRoleAuth(allowedRoles, attachProfile) {
           const ok = await attachProfile(req, res);
           if (ok === false) return;
         } catch (error) {
-          console.error('Role profile authentication error:', error);
+          logError('Role profile authentication error:', error);
           return res.status(500).json({ error: 'Authentication failed' });
         }
       }

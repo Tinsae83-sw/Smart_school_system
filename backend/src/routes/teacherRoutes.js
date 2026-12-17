@@ -19,6 +19,7 @@ const {
   saveAttendance,
   updateAttendance,
   getAttendanceSummary,
+  getStudentAttendanceRates,
   toggleAttendanceSession,
   getAttendanceByDay,
   getRecordedAttendanceDates,
@@ -80,6 +81,7 @@ const {
   // Notifications
   getNotifications,
   markNotificationRead,
+  getAnnouncements,
   
   // Reports
   generateClassReport,
@@ -164,6 +166,7 @@ router.put('/attendance/:attendanceId', updateAttendance);
 
 // GET /api/teacher/attendance/summary/:classId - Get attendance summary
 router.get('/attendance/summary/:classId', getAttendanceSummary);
+router.get('/attendance/student-rates/:classId', getStudentAttendanceRates);
 
 // POST /api/teacher/attendance/session/toggle - Toggle student self-marking
 router.post('/attendance/session/toggle', toggleAttendanceSession);
@@ -183,6 +186,22 @@ router.get('/assignments', getAssignments);
 
 // POST /api/teacher/assignments - Create assignment (single class, many classes, or individual student assignments)
 router.post('/assignments', validateAssignmentCreation, createAssignment);
+
+// POST /api/teacher/assignments/upload-attachment - Upload an assignment attachment file
+router.post('/assignments/upload-attachment', (req, res, next) => {
+  req.upload.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    next();
+  });
+}, (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+  res.json({
+    url: `/uploads/assignments/${req.file.filename}`,
+    originalName: req.file.originalname,
+    size: req.file.size,
+    mimeType: req.file.mimetype
+  });
+});
 
 // PUT /api/teacher/assignments/:assignmentId - Update assignment
 router.put('/assignments/:assignmentId', validateAssignmentUpdate, updateAssignment);
@@ -348,6 +367,9 @@ router.get('/contacts', getRelatedContacts);
 
 // GET /api/teacher/notifications - Get notifications
 router.get('/notifications', getNotifications);
+
+// GET /api/teacher/announcements - Get school announcements & urgent alerts
+router.get('/announcements', getAnnouncements);
 
 // PUT /api/teacher/notifications/:notificationId/read - Mark notification as read
 router.put('/notifications/:notificationId/read', markNotificationRead);

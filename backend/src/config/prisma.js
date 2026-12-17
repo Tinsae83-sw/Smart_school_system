@@ -28,7 +28,15 @@ const adapter = new PrismaPg(pool);
 
 const prisma = new PrismaClient({
   adapter,
-  log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
+  // Query events are emitted programmatically only (consumed by the slow-query
+  // handler below) so SQL parameters — which can contain password hashes and
+  // other sensitive values — are never written to stdout by Prisma itself.
+  // Prisma 'error' events are intentionally NOT sent to stdout: they dump full
+  // unsanitized error objects. Callers log failures through utils/safeLog instead.
+  log: [
+    { emit: 'event', level: 'query' },
+    { emit: 'stdout', level: 'warn' }
+  ],
   errorFormat: 'minimal',
 });
 
@@ -37,9 +45,57 @@ const prisma = new PrismaClient({
 
 // Handle disconnection errors
 prisma.$on('query', (e) => {
-  if (e.duration > 1000) {
-    console.log(`⚠️ Slow query: ${e.query} took ${e.duration}ms`);
+  // Only the SQL shape is logged — `e.params` (which can contain password
+  // hashes and other sensitive values) is deliberately never printed.
+  if (e.duration > 3000) {
+    const query = String(e.query || '').replace(/\s+/g, ' ').slice(0, 300);
+    console.log(`⚠️ Slow query: ${query}… took ${Math.round(e.duration)}ms`);
   }
 });
 
-module.exports = prisma;
+// Neon serverless can drop pooled connections when its compute suspends or the
+// pooler recycles. Retry once on transient connection errors so a single dropped
+// connection doesn't fail the whole request.
+const TRANSIENT_ERROR = /Connection terminated|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EPIPE|P1001|P1017|P2024|Connection refused|timeout exceeded/i;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function withRetry(fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    const msg = `${err?.message || ''} ${err?.code || ''}`;
+    if (TRANSIENT_ERROR.test(msg)) {
+      await sleep(750);
+      return await fn();
+    }
+    throw err;
+  }
+}
+
+function wrapDelegate(delegate) {
+  return new Proxy(delegate, {
+    get(target, prop) {
+      const value = target[prop];
+      if (typeof value === 'function') {
+        return (...args) => withRetry(() => value.apply(target, args));
+      }
+      return value;
+    },
+  });
+}
+
+const resilientPrisma = new Proxy(prisma, {
+  get(target, prop) {
+    const value = target[prop];
+    if (typeof value === 'function') {
+      // Top-level methods like $queryRaw, $connect, $transaction
+      return (...args) => withRetry(() => value.apply(target, args));
+    }
+    if (value && typeof value === 'object') {
+      return wrapDelegate(value);
+    }
+    return value;
+  },
+});
+
+module.exports = resilientPrisma;

@@ -81,6 +81,7 @@ router.post('/evaluations/send-to-student', departmentHeadController.sendEvaluat
 
 router.get('/meetings', departmentHeadController.getMeetings);
 router.post('/meetings', departmentHeadController.createMeeting);
+router.get('/announcements', departmentHeadController.getAnnouncements);
 router.post('/announcements', departmentHeadController.sendAnnouncement);
 
 // ==================== STUDENT SUPPORT ====================

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
@@ -9,6 +9,8 @@ import {
   ProgressBar,
   SectionHeader,
   StatusBadge,
+  TText,
+  TTextInput,
 } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
@@ -138,9 +140,9 @@ export function GradesSection({ ctx }: SectionProps) {
 
       {/* Assessment type selector + max score */}
       <ListCard>
-        <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 10 }}>
+        <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 10 }}>
           Assessment Type
-        </Text>
+        </TText>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
           {assessmentTypes.map((type) => (
             <ChoiceChip
@@ -154,10 +156,10 @@ export function GradesSection({ ctx }: SectionProps) {
         </ScrollView>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>
+            <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>
               Maximum Score
-            </Text>
-            <TextInput
+            </TText>
+            <TTextInput
               value={ctx.gradeMax}
               onChangeText={ctx.setGradeMax}
               keyboardType="decimal-pad"
@@ -176,7 +178,7 @@ export function GradesSection({ ctx }: SectionProps) {
               }}
             />
           </View>
-          <Text style={{ color: colors.faint, fontSize: 11, fontWeight: '700', marginTop: 24 }}>PTS</Text>
+          <TText style={{ color: colors.faint, fontSize: 11, fontWeight: '700', marginTop: 24 }}>PTS</TText>
         </View>
       </ListCard>
 
@@ -191,9 +193,9 @@ export function GradesSection({ ctx }: SectionProps) {
             marginBottom: 10,
           }}>
           {validationErrors.map((error, index) => (
-            <Text key={index} style={{ color: colors.danger, fontSize: 12.5, lineHeight: 18 }}>
+            <TText key={index} style={{ color: colors.danger, fontSize: 12.5, lineHeight: 18 }}>
               • {error}
-            </Text>
+            </TText>
           ))}
         </View>
       ) : null}
@@ -201,12 +203,12 @@ export function GradesSection({ ctx }: SectionProps) {
       {/* Score entry list */}
       <ListCard style={{ paddingVertical: 6 }}>
         <View style={{ paddingHorizontal: 8, paddingTop: 8, paddingBottom: 6 }}>
-          <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>
+          <TText style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>
             Enter Student Scores
-          </Text>
-          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+          </TText>
+          <TText style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
             {ctx.students.length} students · max {maxScore} pts
-          </Text>
+          </TText>
         </View>
 
         {ctx.students.length === 0 ? (
@@ -236,12 +238,12 @@ export function GradesSection({ ctx }: SectionProps) {
                 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
+                    <TText numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
                       {index + 1}. {studentName(student)}
-                    </Text>
-                    <Text numberOfLines={1} style={{ color: colors.faint, fontSize: 11 }}>
+                    </TText>
+                    <TText numberOfLines={1} style={{ color: colors.faint, fontSize: 11 }}>
                       {student.user?.email || student.student_number || `STU-${student.student_id}`}
-                    </Text>
+                    </TText>
                   </View>
                   <View
                     style={{
@@ -255,7 +257,7 @@ export function GradesSection({ ctx }: SectionProps) {
                       paddingHorizontal: 10,
                       height: 40,
                     }}>
-                    <TextInput
+                    <TTextInput
                       value={scoreVal ?? ''}
                       onChangeText={(value) =>
                         ctx.setGradeScores((current) => ({ ...current, [student.student_id]: value }))
@@ -271,14 +273,14 @@ export function GradesSection({ ctx }: SectionProps) {
                         textAlign: 'center',
                       }}
                     />
-                    <Text style={{ color: colors.faint, fontSize: 11, fontWeight: '700' }}>/ {maxScore}</Text>
+                    <TText style={{ color: colors.faint, fontSize: 11, fontWeight: '700' }}>/ {maxScore}</TText>
                   </View>
                 </View>
 
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingLeft: 4 }}>
-                  <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600', width: 78 }}>
+                  <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600', width: 78 }}>
                     {pct !== null ? `${pct}%` : '—'}
-                  </Text>
+                  </TText>
                   <View
                     style={{
                       width: 26,
@@ -290,7 +292,7 @@ export function GradesSection({ ctx }: SectionProps) {
                       borderWidth: 1,
                       borderColor: letter === '-' ? colors.border : letterTone(letter),
                     }}>
-                    <Text style={{ color: letterTone(letter), fontSize: 11, fontWeight: '800' }}>{letter}</Text>
+                    <TText style={{ color: letterTone(letter), fontSize: 11, fontWeight: '800' }}>{letter}</TText>
                   </View>
                   <View style={{ flex: 1, alignItems: 'flex-end' }}>
                     {toDate.hasAny ? (
@@ -303,7 +305,7 @@ export function GradesSection({ ctx }: SectionProps) {
                         </View>
                       </View>
                     ) : (
-                      <Text style={{ color: colors.faint, fontSize: 11 }}>- / 100</Text>
+                      <TText style={{ color: colors.faint, fontSize: 11 }}>- / 100</TText>
                     )}
                   </View>
                 </View>
@@ -352,17 +354,17 @@ export function GradesSection({ ctx }: SectionProps) {
               }}>
               <Icon ios="exclamationmark.triangle" android="warning" size={22} color={colors.warning} />
             </View>
-            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>
+            <TText style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 6 }}>
               Submit Grades for Approval?
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginBottom: 16 }}>
+            </TText>
+            <TText style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginBottom: 16 }}>
               You are about to submit the {ctx.assessmentType} grades for{' '}
-              <Text style={{ color: colors.text, fontWeight: '700' }}>
+              <TText style={{ color: colors.text, fontWeight: '700' }}>
                 {selectedClass?.school_class?.class_name || 'selected class'}
-              </Text>{' '}
+              </TText>{' '}
               to the Department Head. Once approved, grades become final and cannot be modified without
               departmental authorization.
-            </Text>
+            </TText>
             <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
               <Button label="Cancel" variant="ghost" onPress={() => setShowConfirm(false)} style={{ minHeight: 40, paddingHorizontal: 14 }} />
               <Button

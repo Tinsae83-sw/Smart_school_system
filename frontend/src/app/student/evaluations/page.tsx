@@ -36,7 +36,7 @@ export default function StudentEvaluations() {
   }, []);
 
   function getStatus(e: EvaluationLink) {
-    if (e.used) return { label: "Submitted", className: "bg-emerald-50 text-emerald-700 border-emerald-200" };
+    if (e.used) return { label: "Submitted", className: "bg-orange-50 text-orange-700 border-orange-200" };
     if (new Date(e.expires_at) < new Date()) return { label: "Expired", className: "bg-slate-50 text-slate-600 border-slate-200" };
     return { label: "Pending", className: "bg-orange-50 text-orange-700 border-orange-200" };
   }
@@ -93,7 +93,7 @@ export default function StudentEvaluations() {
 
 function EvaluationCard({ evaluation: e }: { evaluation: EvaluationLink }) {
   const status = (() => {
-    if (e.used) return { label: "Submitted", className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800" };
+    if (e.used) return { label: "Submitted", className: "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800" };
     if (new Date(e.expires_at) < new Date()) return { label: "Expired", className: "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600" };
     return { label: "Pending", className: "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800" };
   })();

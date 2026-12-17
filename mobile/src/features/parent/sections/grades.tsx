@@ -13,18 +13,21 @@ import {
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { useParentT } from '../i18n';
 import { asArray, childName, letterGradeTone, type Row } from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
 type GradesTab = 'grades' | 'marks' | 'analysis' | 'predictions' | 'transcript';
 
-const tabs: { key: GradesTab; label: string }[] = [
-  { key: 'grades', label: 'Grades by Subject' },
-  { key: 'marks', label: 'Student Marks' },
-  { key: 'analysis', label: 'Academic Analysis' },
-  { key: 'predictions', label: 'AI Predictions' },
-  { key: 'transcript', label: 'Transcript' },
-];
+function gradeTabs(t: ReturnType<typeof useParentT>): { key: GradesTab; label: string }[] {
+  return [
+    { key: 'grades', label: t.grades.tabs.gradesBySubject },
+    { key: 'marks', label: t.grades.tabs.studentMarks },
+    { key: 'analysis', label: t.grades.tabs.academicAnalysis },
+    { key: 'predictions', label: t.grades.tabs.aiPredictions },
+    { key: 'transcript', label: t.grades.tabs.transcript },
+  ];
+}
 
 function getLetterGrade(score: number | null | undefined): string {
   if (score === null || score === undefined) return '—';
@@ -64,6 +67,9 @@ function gradeBarColor(letter: string, colors: ReturnType<typeof useStudentTheme
 
 export function GradesSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useParentT();
+  const g = t.grades;
+  const c = t.common;
   const [activeSection, setActiveSection] = useState<GradesTab>('grades');
 
   const child = ctx.selectedChild;
@@ -85,22 +91,22 @@ export function GradesSection({ ctx }: SectionProps) {
     : 0;
 
   const markColumns: { key: string; label: string }[] = [
-    { key: 'test', label: 'Test' },
-    { key: 'mid', label: 'Mid' },
-    { key: 'final', label: 'Final' },
-    { key: 'assignment', label: 'Assign' },
-    { key: 'other', label: 'Other' },
+    { key: 'test', label: g.colTest },
+    { key: 'mid', label: g.colMid },
+    { key: 'final', label: g.colFinal },
+    { key: 'assignment', label: g.colAssignment },
+    { key: 'other', label: g.colOther },
   ];
 
   if (!ctx.selectedChildId || !child) {
     return (
       <View>
-        <SectionHeader title="Grades & Academic Performance" subtitle="Select a linked child to view grades" />
+        <SectionHeader title={g.title} subtitle={g.selectChildSubtitle} />
         <ListCard>
           <EmptyState
             icon={commonIcons.users}
-            title="No child selected"
-            message="No linked children found. Ask your school administrator to link your account to a student."
+            title={g.noChildSelected}
+            message={g.noLinkedChildren}
           />
         </ListCard>
       </View>
@@ -118,19 +124,19 @@ export function GradesSection({ ctx }: SectionProps) {
               {childName(child)}
             </Text>
             <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
-              Student ID: {String(child.student_number ?? child.student_id ?? 'N/A')}
+              {c.studentId} {String(child.student_number ?? child.student_id ?? 'N/A')}
             </Text>
             <Text style={{ color: colors.muted, fontSize: 12 }} numberOfLines={1}>
-              {child.class_name || 'Class not assigned'}
+              {child.class_name || c.classNotAssigned}
               {child.school_name ? ` · ${child.school_name}` : ''}
             </Text>
           </View>
-          <Badge tone="success">Registered</Badge>
+          <Badge tone="success">{c.registered}</Badge>
         </View>
       </ListCard>
 
       <SectionHeader
-        title="Grades & Academic Performance"
+        title={g.title}
         subtitle={`${childName(child)} · ${child.class_name || ''}`}
       />
 
@@ -139,7 +145,7 @@ export function GradesSection({ ctx }: SectionProps) {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 8, paddingRight: 8, marginBottom: 14 }}>
-        {tabs.map((tab) => (
+        {gradeTabs(t).map((tab) => (
           <ChoiceChip
             key={tab.key}
             label={tab.label}
@@ -154,9 +160,9 @@ export function GradesSection({ ctx }: SectionProps) {
       {activeSection === 'marks' && (
         <ListCard>
           <View style={{ marginBottom: 12 }}>
-            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>Student Marks</Text>
+            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{g.tabs.studentMarks}</Text>
             <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
-              Test, Midterm, Final, Assignment, and Other marks by subject
+              {g.studentMarksDesc}
             </Text>
           </View>
           {studentMarks.length > 0 ? (
@@ -209,7 +215,7 @@ export function GradesSection({ ctx }: SectionProps) {
                     })}
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
-                    <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>Total</Text>
+                    <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>{c.total}</Text>
                     <Text style={{ color: Number(total) > 0 ? colors.text : colors.faint, fontSize: 14, fontWeight: '800' }}>
                       {Number(total) > 0 ? Number(total).toFixed(1) : '-'}
                     </Text>
@@ -220,8 +226,8 @@ export function GradesSection({ ctx }: SectionProps) {
           ) : (
             <EmptyState
               icon={commonIcons.chart}
-              title="No student marks"
-              message="No student marks recorded yet."
+              title={g.noStudentMarks}
+              message={g.noStudentMarksMsg}
             />
           )}
         </ListCard>
@@ -233,7 +239,7 @@ export function GradesSection({ ctx }: SectionProps) {
           {/* Overall average */}
           <ListCard>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', flex: 1 }}>Overall Average</Text>
+              <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', flex: 1 }}>{g.overallAverage}</Text>
               <Badge tone={scoreTone(averageScore)}>{averageScore}% ({getLetterGrade(averageScore)})</Badge>
             </View>
           </ListCard>
@@ -249,11 +255,11 @@ export function GradesSection({ ctx }: SectionProps) {
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
                       {grade.score !== null && grade.score !== undefined ? (
                         <Text style={{ color: colors.muted, fontSize: 12 }}>
-                          Score: <Text style={{ color: colors.text, fontWeight: '800' }}>{grade.score}</Text>
+                          {g.score} <Text style={{ color: colors.text, fontWeight: '800' }}>{grade.score}</Text>
                         </Text>
                       ) : null}
                       {grade.grade ? <Badge tone={letterGradeTone(grade.grade)}>{grade.grade}</Badge> : null}
-                      {grade.is_late ? <Badge tone="danger">Late</Badge> : null}
+                      {grade.is_late ? <Badge tone="danger">{g.late}</Badge> : null}
                       {grade.status ? <Text style={{ color: colors.faint, fontSize: 11.5 }}>{grade.status}</Text> : null}
                     </View>
                   </View>
@@ -293,7 +299,7 @@ export function GradesSection({ ctx }: SectionProps) {
                     <Icon ios="bubble.left" android="chat" size={16} color={colors.info} />
                     <View style={{ flex: 1 }}>
                       <Text style={{ color: colors.info, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.6 }}>
-                        TEACHER FEEDBACK
+                        {g.teacherFeedback}
                       </Text>
                       <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 18, marginTop: 3 }}>
                         {grade.feedback}
@@ -307,8 +313,8 @@ export function GradesSection({ ctx }: SectionProps) {
             <ListCard>
               <EmptyState
                 icon={commonIcons.chart}
-                title="No grade records"
-                message="No grade records found."
+                title={g.noGradeRecords}
+                message={g.noGradeRecordsMsg}
               />
             </ListCard>
           )}
@@ -320,7 +326,7 @@ export function GradesSection({ ctx }: SectionProps) {
         <View>
           <ListCard>
             <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', marginBottom: 10 }}>
-              Performance Trends
+              {g.performanceTrends}
             </Text>
 
             {/* Strengths */}
@@ -334,7 +340,7 @@ export function GradesSection({ ctx }: SectionProps) {
                 marginBottom: 10,
               }}>
               <Text style={{ color: colors.success, fontSize: 13.5, fontWeight: '800', marginBottom: 8 }}>
-                Strengths
+                {g.strengths}
               </Text>
               {gradedAssignments.filter((g) => Number(g.score) >= 80).length > 0 ? (
                 gradedAssignments
@@ -348,7 +354,7 @@ export function GradesSection({ ctx }: SectionProps) {
                     </View>
                   ))
               ) : (
-                <Text style={{ color: colors.muted, fontSize: 12.5 }}>No high-scoring assignments yet.</Text>
+                <Text style={{ color: colors.muted, fontSize: 12.5 }}>{g.noHighScores}</Text>
               )}
             </View>
 
@@ -362,7 +368,7 @@ export function GradesSection({ ctx }: SectionProps) {
                 padding: 14,
               }}>
               <Text style={{ color: colors.warning, fontSize: 13.5, fontWeight: '800', marginBottom: 8 }}>
-                Areas for Improvement
+                {g.areasForImprovement}
               </Text>
               {gradedAssignments.filter((g) => Number(g.score) < 70).length > 0 ? (
                 gradedAssignments
@@ -376,7 +382,7 @@ export function GradesSection({ ctx }: SectionProps) {
                     </View>
                   ))
               ) : (
-                <Text style={{ color: colors.muted, fontSize: 12.5 }}>No low-scoring assignments. Great job!</Text>
+                <Text style={{ color: colors.muted, fontSize: 12.5 }}>{g.noLowScores}</Text>
               )}
             </View>
           </ListCard>
@@ -384,7 +390,7 @@ export function GradesSection({ ctx }: SectionProps) {
           {/* Grade distribution */}
           <ListCard>
             <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', marginBottom: 12 }}>
-              Grade Distribution
+              {g.gradeDistribution}
             </Text>
             {['A', 'B', 'C', 'D', 'F'].map((letter) => {
               const count = gradedAssignments.filter((g) => getLetterGrade(g.score).startsWith(letter)).length;
@@ -412,19 +418,19 @@ export function GradesSection({ ctx }: SectionProps) {
             <View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
                 <View style={[cardStatStyle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                  <Text style={[cardStatLabel, { color: colors.muted }]}>PREDICTED FINAL GRADE</Text>
+                  <Text style={[cardStatLabel, { color: colors.muted }]}>{g.predictedFinalGrade}</Text>
                   <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', marginTop: 6 }} numberOfLines={1}>
                     {performance.predicted_grade ?? '—'}
                   </Text>
                 </View>
                 <View style={[cardStatStyle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                  <Text style={[cardStatLabel, { color: colors.muted }]}>RISK LEVEL</Text>
+                  <Text style={[cardStatLabel, { color: colors.muted }]}>{g.riskLevel}</Text>
                   <View style={{ marginTop: 8 }}>
                     <Badge tone={riskTone(performance.risk_level)}>{performance.risk_level ?? '—'}</Badge>
                   </View>
                 </View>
                 <View style={[cardStatStyle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                  <Text style={[cardStatLabel, { color: colors.muted }]}>AVERAGE SCORE</Text>
+                  <Text style={[cardStatLabel, { color: colors.muted }]}>{g.averageScore}</Text>
                   <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', marginTop: 6 }}>
                     {performance.average_score ?? '—'}%
                   </Text>
@@ -445,7 +451,7 @@ export function GradesSection({ ctx }: SectionProps) {
                     <Icon ios="lightbulb" android="lightbulb" size={18} color={colors.primary} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>AI Recommendation</Text>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>{g.aiRecommendation}</Text>
                     <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
                       {performance.recommendation}
                     </Text>
@@ -455,7 +461,7 @@ export function GradesSection({ ctx }: SectionProps) {
 
               <ListCard>
                 <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', marginBottom: 10 }}>
-                  Attendance Impact
+                  {g.attendanceImpact}
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <View style={{ flex: 1 }}>
@@ -476,7 +482,7 @@ export function GradesSection({ ctx }: SectionProps) {
                   </Text>
                 </View>
                 <Text style={{ color: colors.faint, fontSize: 11, marginTop: 8 }}>
-                  Attendance rate has a direct impact on predicted performance.
+                  {g.attendanceImpactDesc}
                 </Text>
               </ListCard>
             </View>
@@ -484,8 +490,8 @@ export function GradesSection({ ctx }: SectionProps) {
             <ListCard>
               <EmptyState
                 icon={commonIcons.sparkles}
-                title="No predictions"
-                message="No performance prediction available yet."
+                title={g.noPredictions}
+                message={g.noPredictionMsg}
               />
             </ListCard>
           )}
@@ -497,14 +503,14 @@ export function GradesSection({ ctx }: SectionProps) {
         <ListCard>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>Official Transcript</Text>
+              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{g.officialTranscript}</Text>
               <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3, lineHeight: 17 }}>
-                Download the official academic transcript for {childName(child)}.
+                {g.transcriptDesc.replace('{name}', childName(child))}
               </Text>
             </View>
             {transcript?.pdf_url ? (
               <Button
-                label="Download PDF"
+                label={g.downloadPdf}
                 icon={commonIcons.download}
                 onPress={() => void Linking.openURL(String(transcript.pdf_url))}
                 style={{ minHeight: 42, paddingHorizontal: 14 }}
@@ -524,15 +530,15 @@ export function GradesSection({ ctx }: SectionProps) {
             }}>
             <Icon ios="doc.text" android="description" size={40} color={colors.faint} />
             <Text style={{ color: colors.muted, fontSize: 13.5, fontWeight: '700', marginTop: 10 }}>
-              Transcript Document
+              {g.transcriptDocument}
             </Text>
             <Text style={{ color: colors.faint, fontSize: 12, marginTop: 2 }}>
               {childName(child)} · {child.class_name || ''}
             </Text>
             <Text style={{ color: transcript?.pdf_url ? colors.success : colors.faint, fontSize: 12, marginTop: 8 }}>
               {transcript?.pdf_url
-                ? 'Tap "Download PDF" to save the transcript.'
-                : 'Transcript not yet generated.'}
+                ? g.clickDownload
+                : g.transcriptNotGenerated}
             </Text>
           </View>
         </ListCard>

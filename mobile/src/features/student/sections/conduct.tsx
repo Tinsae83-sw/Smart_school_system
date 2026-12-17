@@ -1,25 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useStudentTheme } from '@/components/student/theme';
-import {
-  Button,
-  Card,
-  EmptyState,
-  Icon,
-  SectionHeader,
-} from '@/components/student/ui';
+import { Button, Card, EmptyState, Icon, SectionHeader, TText, TTextInput } from '@/components/student/ui';
 
 import type { StudentSectionContext, SectionProps } from '../context';
 import { commonIcons } from '../icons';
-import {
-  asArray,
-  displayValue,
-  formatDate,
-  formatDisplayDate,
-  letterGradeTone,
-  type Row,
-} from '../shared';
+import { asArray, displayValue, formatDate, formatDisplayDate, letterGradeTone, type Row } from '../shared';
 
 function StarRating({ value, size = 18 }: { value: number; size?: number }) {
   const { colors } = useStudentTheme();
@@ -34,9 +21,9 @@ function StarRating({ value, size = 18 }: { value: number; size?: number }) {
           color={rating >= star ? colors.gold : colors.borderStrong}
         />
       ))}
-      <Text style={{ color: colors.text, fontSize: size * 0.75, fontWeight: '700', marginLeft: 6 }}>
+      <TText style={{ color: colors.text, fontSize: size * 0.75, fontWeight: '700', marginLeft: 6 }}>
         {rating}/5
-      </Text>
+      </TText>
     </View>
   );
 }
@@ -140,12 +127,12 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
                     opacity: pressed ? 0.85 : 1,
                   },
                 ]}>
-                <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
+                <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
                   {displayValue(evaluation.title)}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
                   Due {formatDate(evaluation.due_date)} · {displayValue(evaluation.status)}
-                </Text>
+                </TText>
               </Pressable>
             );
           })}
@@ -154,24 +141,24 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
             <Card>
               {questions.length > 0 ? (
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={[styles.fieldLabel, { color: colors.muted }]}>EVALUATION CRITERIA</Text>
+                  <TText style={[styles.fieldLabel, { color: colors.muted }]}>EVALUATION CRITERIA</TText>
                   {questions.map((q, i) => (
-                    <Text key={i} style={{ color: colors.text, fontSize: 12.5, lineHeight: 19, marginBottom: 3 }}>
+                    <TText key={i} style={{ color: colors.text, fontSize: 12.5, lineHeight: 19, marginBottom: 3 }}>
                       • {q}
-                    </Text>
+                    </TText>
                   ))}
                 </View>
               ) : null}
 
               {displayValue(selectedEval.status).toUpperCase() === 'OPEN' ? (
                 <View style={[styles.submissionBox, { borderTopColor: colors.border }]}>
-                  <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700', marginBottom: 10 }}>Evaluate a peer</Text>
+                  <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700', marginBottom: 10 }}>Evaluate a peer</TText>
 
-                  <Text style={styles.fieldLabel}>Select peer</Text>
+                  <TText style={styles.fieldLabel}>Select peer</TText>
                   {reviewees.length === 0 ? (
-                    <Text style={{ color: colors.muted, fontSize: 12, marginBottom: 10 }}>
+                    <TText style={{ color: colors.muted, fontSize: 12, marginBottom: 10 }}>
                       No classmates available to evaluate for this form.
-                    </Text>
+                    </TText>
                   ) : (
                     <View style={styles.chipWrap}>
                       {reviewees.map((peer) => {
@@ -181,15 +168,15 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
                             key={peer.id}
                             onPress={() => setRevieweeId(active ? null : peer.id)}
                             style={[styles.peerChip, active ? { borderColor: colors.primary, backgroundColor: colors.primarySoft } : { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
-                            <Text style={{ color: active ? colors.primaryDeep : colors.text, fontSize: 12, fontWeight: '600' }}>{peer.name}</Text>
+                            <TText style={{ color: active ? colors.primaryDeep : colors.text, fontSize: 12, fontWeight: '600' }}>{peer.name}</TText>
                           </Pressable>
                         );
                       })}
                     </View>
                   )}
 
-                  <Text style={styles.fieldLabel}>Score (0-10)</Text>
-                  <TextInput
+                  <TText style={styles.fieldLabel}>Score (0-10)</TText>
+                  <TTextInput
                     value={reviewScore}
                     onChangeText={setReviewScore}
                     keyboardType="numeric"
@@ -198,8 +185,8 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
                     style={[styles.scoreInput, { color: colors.text, backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
                   />
 
-                  <Text style={styles.fieldLabel}>Comments</Text>
-                  <TextInput
+                  <TText style={styles.fieldLabel}>Comments</TText>
+                  <TTextInput
                     value={reviewComment}
                     onChangeText={setReviewComment}
                     multiline
@@ -221,7 +208,7 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
               {selectedEval.released ? (
                 <View style={[styles.submissionBox, { borderTopColor: colors.border }]}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>Results (released)</Text>
+                    <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>Results (released)</TText>
                     <Button
                       label={peerResults ? 'Refresh results' : 'View my results'}
                       variant="secondary"
@@ -234,16 +221,16 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
                     <View style={{ gap: 8 }}>
                       {asArray<Row>(peerResults?.my_results).map((result, i) => (
                         <View key={i} style={[styles.resultCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>From {displayValue(result.reviewer_name)}</Text>
-                          <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>Score: {displayValue(result.score)}/10</Text>
+                          <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>From {displayValue(result.reviewer_name)}</TText>
+                          <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>Score: {displayValue(result.score)}/10</TText>
                           {result.comments ? (
-                            <Text style={{ color: colors.text, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>{String(result.comments)}</Text>
+                            <TText style={{ color: colors.text, fontSize: 12.5, marginTop: 6, lineHeight: 18 }}>{String(result.comments)}</TText>
                           ) : null}
                         </View>
                       ))}
                     </View>
                   ) : peerResults ? (
-                    <Text style={{ color: colors.muted, fontSize: 12.5 }}>No results available for you yet.</Text>
+                    <TText style={{ color: colors.muted, fontSize: 12.5 }}>No results available for you yet.</TText>
                   ) : null}
                 </View>
               ) : null}
@@ -273,48 +260,48 @@ export function ConductSection({ ctx }: SectionProps) {
       <Card style={{ marginBottom: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 16 }}>
           <Icon ios="rosette" android="workspace_premium" size={22} color={colors.success} />
-          <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>Current Conduct Grade</Text>
+          <TText style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>Current Conduct Grade</TText>
         </View>
 
         {conduct ? (
           <>
             <View style={styles.gradeGrid}>
               <View style={[styles.gradeBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Text style={[styles.boxLabel, { color: colors.muted }]}>GRADE</Text>
+                <TText style={[styles.boxLabel, { color: colors.muted }]}>GRADE</TText>
                 <View style={[styles.gradeCircle, gradeCircleStyle(colors, conduct.conduct)]}>
-                  <Text style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '800' }}>
+                  <TText style={{ color: '#FFFFFF', fontSize: 22, fontWeight: '800' }}>
                     {displayValue(conduct.conduct)}
-                  </Text>
+                  </TText>
                 </View>
               </View>
               <View style={[styles.gradeBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Text style={[styles.boxLabel, { color: colors.muted }]}>RATING</Text>
+                <TText style={[styles.boxLabel, { color: colors.muted }]}>RATING</TText>
                 <StarRating value={rating} />
               </View>
               <View style={[styles.gradeBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Text style={[styles.boxLabel, { color: colors.muted }]}>TERM</Text>
-                <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>Term {displayValue(conduct.term)}</Text>
+                <TText style={[styles.boxLabel, { color: colors.muted }]}>TERM</TText>
+                <TText style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>Term {displayValue(conduct.term)}</TText>
               </View>
               <View style={[styles.gradeBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Text style={[styles.boxLabel, { color: colors.muted }]}>ACADEMIC YEAR</Text>
-                <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>{displayValue(conduct.academic_year)}</Text>
+                <TText style={[styles.boxLabel, { color: colors.muted }]}>ACADEMIC YEAR</TText>
+                <TText style={{ color: colors.text, fontSize: 15, fontWeight: '700' }}>{displayValue(conduct.academic_year)}</TText>
               </View>
             </View>
             {conduct.notes ? (
               <View style={{ marginTop: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.successBorder, backgroundColor: colors.successSoft, padding: 14 }}>
-                <Text style={{ color: colors.success, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, marginBottom: 4 }}>
+                <TText style={{ color: colors.success, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8, marginBottom: 4 }}>
                   TEACHER REMARKS
-                </Text>
-                <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{String(conduct.notes)}</Text>
+                </TText>
+                <TText style={{ color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{String(conduct.notes)}</TText>
               </View>
             ) : null}
           </>
         ) : (
           <View style={{ alignItems: 'center', paddingVertical: 20 }}>
             <Icon ios="rosette" android="workspace_premium" size={40} color={colors.borderStrong} />
-            <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 10, textAlign: 'center' }}>
+            <TText style={{ color: colors.muted, fontSize: 12.5, marginTop: 10, textAlign: 'center' }}>
               No conduct grade has been assigned yet.
-            </Text>
+            </TText>
           </View>
         )}
       </Card>
@@ -324,7 +311,7 @@ export function ConductSection({ ctx }: SectionProps) {
         <Card style={{ marginBottom: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
             <Icon ios="chart.line.uptrend.xyaxis" android="trending_up" size={20} color={colors.success} />
-            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>Conduct History</Text>
+            <TText style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>Conduct History</TText>
           </View>
           <View style={{ gap: 10 }}>
             {history.map((entry, index) => (
@@ -333,15 +320,15 @@ export function ConductSection({ ctx }: SectionProps) {
                 style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderRadius: 12, backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, padding: 12 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
                   <View style={[styles.gradeCircleSmall, gradeCircleStyle(colors, entry.grade)]}>
-                    <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>{displayValue(entry.grade)}</Text>
+                    <TText style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '800' }}>{displayValue(entry.grade)}</TText>
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
+                    <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
                       Term {displayValue(entry.term)} - {displayValue(entry.academic_year)}
-                    </Text>
-                    <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>
+                    </TText>
+                    <TText style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>
                       Graded: {formatDisplayDate(entry.graded_at)}
-                    </Text>
+                    </TText>
                   </View>
                 </View>
                 <StarRating value={entry.rating != null ? Number(entry.rating) : 4} size={13} />
@@ -353,7 +340,7 @@ export function ConductSection({ ctx }: SectionProps) {
 
       {/* Peer evaluations */}
       <Card>
-        <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 14 }}>Peer Evaluations</Text>
+        <TText style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginBottom: 14 }}>Peer Evaluations</TText>
         <PeerEvaluationsBlock ctx={ctx} />
       </Card>
     </View>

@@ -2,6 +2,7 @@ const express = require("express");
 const crypto = require("crypto");
 const pool = require("../config/db");
 const { authenticate, authorizeRoles } = require("../middleware/authMiddleware");
+const { logError } = require("../utils/safeLog");
 
 const router = express.Router();
 router.use(authenticate, authorizeRoles("ADMIN", "SUPER_ADMIN"));
@@ -38,7 +39,7 @@ router.get("/dashboard", async (req, res) => {
 
     res.json(result.rows[0]);
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch dashboard metrics." });
   }
 });
@@ -80,7 +81,7 @@ router.get("/users", async (req, res) => {
 
     res.json(users.rows);
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch users." });
   }
 });
@@ -161,7 +162,7 @@ router.post("/users", async (req, res) => {
     });
   } catch (error) {
     await client.query("ROLLBACK");
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to create user." });
   } finally {
     client.release();
@@ -204,7 +205,7 @@ router.put("/users/:id", async (req, res) => {
 
     res.json({ message: "User updated successfully." });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to update user." });
   }
 });
@@ -226,7 +227,7 @@ router.patch("/users/:id/status", async (req, res) => {
     );
     res.json({ message: `User ${is_active ? "enabled" : "disabled"}.` });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to update user status." });
   }
 });
@@ -258,7 +259,7 @@ router.post("/users/link-parent", async (req, res) => {
 
     res.json({ message: "Parent linked to student successfully." });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to link parent and student." });
   }
 });
@@ -276,7 +277,7 @@ router.get("/classes", async (req, res) => {
     );
     res.json(result.rows);
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch classes." });
   }
 });
@@ -303,7 +304,7 @@ router.post("/classes", async (req, res) => {
 
     res.status(201).json({ class_id: result.rows[0].class_id });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to create class." });
   }
 });
@@ -319,7 +320,7 @@ router.put("/classes/:id", async (req, res) => {
     );
     res.json({ message: "Class updated successfully." });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to update class." });
   }
 });
@@ -331,7 +332,7 @@ router.delete("/classes/:id", async (req, res) => {
     await pool.query(`DELETE FROM school_classes WHERE class_id = $1`, [classId]);
     res.json({ message: "Class deleted successfully." });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to delete class." });
   }
 });
@@ -350,7 +351,7 @@ router.get("/classes/:id/roster", async (req, res) => {
     );
     res.json(result.rows);
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch class roster." });
   }
 });
@@ -360,7 +361,7 @@ router.get("/subjects", async (req, res) => {
     const result = await pool.query(`SELECT * FROM subjects ORDER BY subject_name ASC`);
     res.json(result.rows);
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch subjects." });
   }
 });
@@ -379,7 +380,7 @@ router.post("/subjects", async (req, res) => {
     );
     res.status(201).json({ subject_id: result.rows[0].subject_id });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to create subject." });
   }
 });
@@ -395,7 +396,7 @@ router.put("/subjects/:id", async (req, res) => {
     );
     res.json({ message: "Subject updated successfully." });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to update subject." });
   }
 });
@@ -407,7 +408,7 @@ router.delete("/subjects/:id", async (req, res) => {
     await pool.query(`DELETE FROM subjects WHERE subject_id = $1`, [subjectId]);
     res.json({ message: "Subject deleted successfully." });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to delete subject." });
   }
 });
@@ -427,7 +428,7 @@ router.post("/class-subject", async (req, res) => {
     );
     res.status(201).json({ message: "Teacher assigned to subject for class." });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to assign teacher to class subject." });
   }
 });
@@ -448,7 +449,7 @@ router.get("/schedule/:classId", async (req, res) => {
     );
     res.json(result.rows);
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch class schedule." });
   }
 });
@@ -478,7 +479,7 @@ router.get("/analytics", async (req, res) => {
 
     res.json({ summary: summary.rows[0], teacherPerformance: teacherPerformance.rows });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch analytics." });
   }
 });
@@ -494,7 +495,7 @@ router.get("/audit-log", async (req, res) => {
     );
     res.json(result.rows);
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch audit log." });
   }
 });
@@ -504,7 +505,7 @@ router.get("/settings", async (req, res) => {
     const result = await pool.query(`SELECT key_name, value FROM system_settings ORDER BY key_name ASC`);
     res.json(result.rows);
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch settings." });
   }
 });
@@ -525,7 +526,7 @@ router.put("/settings", async (req, res) => {
     );
     res.json({ message: "Settings updated successfully." });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to update settings." });
   }
 });
@@ -535,7 +536,7 @@ router.get("/notifications", async (req, res) => {
     const result = await pool.query(`SELECT * FROM announcements ORDER BY published_at DESC LIMIT 50`);
     res.json(result.rows);
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to fetch announcements." });
   }
 });
@@ -555,7 +556,7 @@ router.post("/announcements", async (req, res) => {
     );
     res.status(201).json({ announcement_id: result.rows[0].announcement_id });
   } catch (error) {
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to create announcement." });
   }
 });
@@ -584,7 +585,7 @@ router.post("/users/:id/reset-password", async (req, res) => {
     res.json({ message: "Password reset successfully.", password: newPassword });
   } catch (error) {
     await client.query('ROLLBACK').catch(() => null);
-    console.error(error);
+    logError('Admin route error', error);
     res.status(500).json({ error: "Unable to reset password." });
   } finally {
     client.release();

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   Avatar,
@@ -12,6 +12,7 @@ import {
   ProgressBar,
   SectionHeader,
   StatCard,
+  TText,
 } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
@@ -203,8 +204,8 @@ export function PerformanceSection({ ctx }: SectionProps) {
             {gradeDistribution.map((item) => (
               <View key={item.grade} style={{ gap: 4 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>Grade {item.grade}</Text>
-                  <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>{item.count} student{item.count === 1 ? '' : 's'}</Text>
+                  <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>Grade {item.grade}</TText>
+                  <TText style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>{item.count} student{item.count === 1 ? '' : 's'}</TText>
                 </View>
                 <ProgressBar
                   value={evaluatedStudents.length ? (item.count / evaluatedStudents.length) * 100 : 0}
@@ -244,12 +245,12 @@ export function PerformanceSection({ ctx }: SectionProps) {
               <Icon {...commonIcons.alert} size={20} color={colors.danger} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '800' }}>
+              <TText style={{ color: colors.danger, fontSize: 15, fontWeight: '800' }}>
                 Academic Intervention Alert ({atRiskStudents.length} Students At Risk)
-              </Text>
-              <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>
+              </TText>
+              <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>
                 Students with an overall average below 60% or failing marks (D/F) require immediate support.
-              </Text>
+              </TText>
             </View>
           </View>
           <View style={{ gap: 10 }}>
@@ -268,17 +269,17 @@ export function PerformanceSection({ ctx }: SectionProps) {
                 }}>
                 <Avatar name={studentDisplayName(student)} size={36} />
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
+                  <TText numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
                     {studentDisplayName(student)}
-                  </Text>
-                  <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 11, fontFamily: 'monospace' }}>
+                  </TText>
+                  <TText numberOfLines={1} style={{ color: colors.muted, fontSize: 11, fontFamily: 'monospace' }}>
                     {studentNumber(student)}
-                  </Text>
+                  </TText>
                   <View style={{ flexDirection: 'row', gap: 8, marginTop: 5, flexWrap: 'wrap' }}>
                     <Badge tone="danger">Avg: {student.average.toFixed(1)}% ({student.letterGrade})</Badge>
-                    <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '700', alignSelf: 'center' }}>
+                    <TText style={{ color: colors.danger, fontSize: 11, fontWeight: '700', alignSelf: 'center' }}>
                       {student.average < 50 ? 'High Risk' : 'Moderate Risk'}
-                    </Text>
+                    </TText>
                   </View>
                 </View>
                 <Button
@@ -340,15 +341,15 @@ export function PerformanceSection({ ctx }: SectionProps) {
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                       <Avatar name={studentDisplayName(student)} size={38} />
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
+                        <TText numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
                           {studentDisplayName(student)}
-                        </Text>
-                        <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 11 }}>{studentNumber(student)}</Text>
+                        </TText>
+                        <TText numberOfLines={1} style={{ color: colors.muted, fontSize: 11 }}>{studentNumber(student)}</TText>
                       </View>
                       {student.total > 0 ? (
                         <Badge tone={gradeTone(student.average)}>{student.letterGrade}</Badge>
                       ) : (
-                        <Text style={{ color: colors.faint, fontSize: 12 }}>—</Text>
+                        <TText style={{ color: colors.faint, fontSize: 12 }}>—</TText>
                       )}
                       {standingBadge(student)}
                     </View>
@@ -363,23 +364,23 @@ export function PerformanceSection({ ctx }: SectionProps) {
                         ] as const
                       ).map(([label, value]) => (
                         <View key={label} style={styles.markCell}>
-                          <Text style={{ color: colors.faint, fontSize: 10, fontWeight: '700' }}>{label}</Text>
-                          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>{value || 0}</Text>
+                          <TText style={{ color: colors.faint, fontSize: 10, fontWeight: '700' }}>{label}</TText>
+                          <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>{value || 0}</TText>
                         </View>
                       ))}
                       <View style={styles.markCell}>
-                        <Text style={{ color: colors.faint, fontSize: 10, fontWeight: '700' }}>Total</Text>
-                        <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>
+                        <TText style={{ color: colors.faint, fontSize: 10, fontWeight: '700' }}>Total</TText>
+                        <TText style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>
                           {student.total > 0 ? student.total.toFixed(1) : '—'}
-                        </Text>
+                        </TText>
                       </View>
                     </View>
                     <View style={{ gap: 4 }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>Average</Text>
-                        <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>
+                        <TText style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>Average</TText>
+                        <TText style={{ color: colors.text, fontSize: 11, fontWeight: '700' }}>
                           {student.total > 0 ? `${student.average.toFixed(1)}%` : '—'}
-                        </Text>
+                        </TText>
                       </View>
                       <ProgressBar
                         value={student.average}

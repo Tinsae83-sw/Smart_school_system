@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 /**
  * Role Authorization Middleware
@@ -54,7 +55,7 @@ function authorize(allowedRoles) {
 
       next();
     } catch (error) {
-      console.error('Authorization error:', error);
+      logError('Authorization error:', error);
       res.status(500).json({ error: 'Authorization failed' });
     }
   };

@@ -5,6 +5,7 @@ import { Avatar, Button, Card, EmptyState, Field, Icon, SectionHeader } from '@/
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { useParentT } from '../i18n';
 import { childName, displayValue, type ParentChild } from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
@@ -13,6 +14,9 @@ const RELATIONSHIPS = ['Father', 'Mother', 'Guardian'];
 
 export function ProfileSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useParentT();
+  const p = t.profile;
+  const c = t.common;
   const profile = ctx.data || ctx.profile;
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -29,16 +33,16 @@ export function ProfileSection({ ctx }: SectionProps) {
         relationship: formValue('profile_relationship') || 'Guardian',
         address: formValue('profile_address'),
       });
-    }, 'Profile updated successfully.');
+    }, p.profileUpdated);
   };
 
   const changePassword = () => {
     if (newPassword !== confirmPassword) {
-      ctx.notify('New passwords do not match.', 'error');
+      ctx.notify(p.passwordsDontMatch, 'error');
       return;
     }
     if (newPassword.length < 6) {
-      ctx.notify('Password must be at least 6 characters.', 'error');
+      ctx.notify(p.passwordTooShort, 'error');
       return;
     }
     void ctx.saveAction(async () => {
@@ -49,7 +53,7 @@ export function ProfileSection({ ctx }: SectionProps) {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-    }, 'Password changed successfully.');
+    }, p.passwordChanged);
   };
 
   const fullName = String(profile?.full_name || profile?.name || 'Parent');
@@ -58,7 +62,7 @@ export function ProfileSection({ ctx }: SectionProps) {
 
   return (
     <View>
-      <SectionHeader title="Profile Settings" subtitle="Manage your personal information and password." />
+      <SectionHeader title={p.title} subtitle={p.subtitle} />
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 }}>
@@ -81,25 +85,25 @@ export function ProfileSection({ ctx }: SectionProps) {
         </View>
 
         <Field
-          label="Full Name"
+          label={p.fullName}
           value={formValue('profile_name')}
           onChangeText={(value) => ctx.setField('profile_name', value)}
         />
         <Field
-          label="Phone Number"
+          label={p.phoneNumber}
           value={formValue('profile_phone')}
           onChangeText={(value) => ctx.setField('profile_phone', value)}
           keyboardType="phone-pad"
         />
         <View style={{ marginBottom: 14 }}>
           <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>
-            Preferred Language
+            {p.preferredLanguage}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {LANGUAGES.map((language) => (
               <ChoiceChip
                 key={language}
-                label={language}
+                label={p.languageNames[language as keyof typeof p.languageNames]}
                 selected={formValue('profile_language') === language}
                 onPress={() => ctx.setField('profile_language', language)}
               />
@@ -108,13 +112,13 @@ export function ProfileSection({ ctx }: SectionProps) {
         </View>
         <View style={{ marginBottom: 14 }}>
           <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>
-            Relationship
+            {p.relationship}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {RELATIONSHIPS.map((item) => (
               <ChoiceChip
                 key={item}
-                label={item}
+                label={p.relationshipNames[item as keyof typeof p.relationshipNames]}
                 selected={formValue('profile_relationship') === item}
                 onPress={() => ctx.setField('profile_relationship', item)}
               />
@@ -122,15 +126,15 @@ export function ProfileSection({ ctx }: SectionProps) {
           </View>
         </View>
         <Field
-          label="Address"
+          label={p.address}
           value={formValue('profile_address')}
           onChangeText={(value) => ctx.setField('profile_address', value)}
-          placeholder="Enter your address"
+          placeholder={p.addressPlaceholder}
           multiline
         />
         {email ? (
           <View style={{ marginBottom: 14 }}>
-            <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Email</Text>
+            <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>{p.email}</Text>
             <View
               style={{
                 borderRadius: 14,
@@ -142,21 +146,21 @@ export function ProfileSection({ ctx }: SectionProps) {
               }}>
               <Text style={{ color: colors.muted, fontSize: 14 }}>{email}</Text>
               <Text style={{ color: colors.faint, fontSize: 11, marginTop: 4 }}>
-                Email cannot be changed here.
+                {p.emailCannotChange}
               </Text>
             </View>
           </View>
         ) : null}
-        <Button label="Save Changes" onPress={saveProfile} disabled={ctx.saving} loading={ctx.saving} />
+        <Button label={p.saveChanges} onPress={saveProfile} disabled={ctx.saving} loading={ctx.saving} />
       </Card>
 
-      <SectionHeader title="Loved Ones" subtitle="Children linked to your account." />
+      <SectionHeader title={p.lovedOnes} subtitle={p.lovedOnesSubtitle} />
       {ctx.children.length === 0 ? (
         <ListCard>
           <EmptyState
             icon={{ ios: 'person.2', android: 'family_restroom' }}
-            title="No children linked"
-            message="No children are linked to your account yet."
+            title={p.noChildrenLinked}
+            message={p.noChildrenLinkedMsg}
           />
         </ListCard>
       ) : (
@@ -171,10 +175,10 @@ export function ProfileSection({ ctx }: SectionProps) {
                     {name}
                   </Text>
                   <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
-                    {displayValue(child.student_number || `Student ID: ${child.student_id}`)}
+                    {displayValue(child.student_number || `${c.studentId}: ${child.student_id}`)}
                   </Text>
                   <Text numberOfLines={1} style={{ color: colors.primary, fontSize: 11.5, fontWeight: '700', marginTop: 2 }}>
-                    {displayValue(child.class_name || 'Class not assigned')}
+                    {displayValue(child.class_name || c.classNotAssigned)}
                   </Text>
                 </View>
                 <View
@@ -190,7 +194,7 @@ export function ProfileSection({ ctx }: SectionProps) {
                     paddingVertical: 5,
                   }}>
                   <Icon {...commonIcons.check} size={12} color={colors.success} />
-                  <Text style={{ color: colors.success, fontSize: 11, fontWeight: '800' }}>Linked</Text>
+                  <Text style={{ color: colors.success, fontSize: 11, fontWeight: '800' }}>{p.linked}</Text>
                 </View>
               </View>
             </ListCard>
@@ -198,27 +202,27 @@ export function ProfileSection({ ctx }: SectionProps) {
         })
       )}
 
-      <SectionHeader title="Change Password" />
+      <SectionHeader title={p.changePassword} />
       <Card>
         <Field
-          label="Current Password"
+          label={p.currentPassword}
           value={currentPassword}
           onChangeText={setCurrentPassword}
           secureTextEntry
         />
-        <Field label="New Password" value={newPassword} onChangeText={setNewPassword} secureTextEntry />
+        <Field label={p.newPassword} value={newPassword} onChangeText={setNewPassword} secureTextEntry />
         <Field
-          label="Confirm New Password"
+          label={p.confirmNewPassword}
           value={confirmPassword}
           onChangeText={setConfirmPassword}
           secureTextEntry
         />
-        <Button label="Update Password" variant="secondary" onPress={changePassword} disabled={ctx.saving || !currentPassword || !newPassword || !confirmPassword} loading={ctx.saving} />
+        <Button label={p.updatePassword} variant="secondary" onPress={changePassword} disabled={ctx.saving || !currentPassword || !newPassword || !confirmPassword} loading={ctx.saving} />
       </Card>
 
       <View style={{ marginTop: 18, marginBottom: 6 }}>
         <Button
-          label="Sign Out"
+          label={c.signOut}
           variant="danger"
           icon={commonIcons.logout}
           onPress={() => void ctx.signOutParent()}

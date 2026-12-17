@@ -1,4 +1,6 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
+const { notifyAudience } = require('../utils/schoolCommunications');
 
 // Dashboard
 exports.getDashboard = async (req, res) => {
@@ -37,7 +39,7 @@ exports.getDashboard = async (req, res) => {
       pending_maintenance: maintenanceRequests,
     });
   } catch (error) {
-    console.error('Dashboard error:', error);
+    logError('Dashboard error:', error);
     res.status(500).json({ error: 'Failed to fetch dashboard data' });
   }
 };
@@ -50,7 +52,7 @@ exports.getAssets = async (req, res) => {
     });
     res.json(assets);
   } catch (error) {
-    console.error('Get assets error:', error);
+    logError('Get assets error:', error);
     res.status(500).json({ error: 'Failed to fetch assets' });
   }
 };
@@ -72,7 +74,7 @@ exports.createAsset = async (req, res) => {
     });
     res.status(201).json(asset);
   } catch (error) {
-    console.error('Create asset error:', error);
+    logError('Create asset error:', error);
     res.status(500).json({ error: 'Failed to create asset', details: error.message });
   }
 };
@@ -96,7 +98,7 @@ exports.updateAsset = async (req, res) => {
     });
     res.json(asset);
   } catch (error) {
-    console.error('Update asset error:', error);
+    logError('Update asset error:', error);
     res.status(500).json({ error: 'Failed to update asset', details: error.message });
   }
 };
@@ -109,7 +111,7 @@ exports.deleteAsset = async (req, res) => {
     });
     res.status(204).send();
   } catch (error) {
-    console.error('Delete asset error:', error);
+    logError('Delete asset error:', error);
     res.status(500).json({ error: 'Failed to delete asset' });
   }
 };
@@ -122,7 +124,7 @@ exports.getFacilities = async (req, res) => {
     });
     res.json(facilities);
   } catch (error) {
-    console.error('Get facilities error:', error);
+    logError('Get facilities error:', error);
     res.status(500).json({ error: 'Failed to fetch facilities' });
   }
 };
@@ -134,7 +136,7 @@ exports.createFacility = async (req, res) => {
     });
     res.status(201).json(facility);
   } catch (error) {
-    console.error('Create facility error:', error);
+    logError('Create facility error:', error);
     res.status(500).json({ error: 'Failed to create facility' });
   }
 };
@@ -148,7 +150,7 @@ exports.updateFacility = async (req, res) => {
     });
     res.json(facility);
   } catch (error) {
-    console.error('Update facility error:', error);
+    logError('Update facility error:', error);
     res.status(500).json({ error: 'Failed to update facility' });
   }
 };
@@ -161,7 +163,7 @@ exports.deleteFacility = async (req, res) => {
     });
     res.status(204).send();
   } catch (error) {
-    console.error('Delete facility error:', error);
+    logError('Delete facility error:', error);
     res.status(500).json({ error: 'Failed to delete facility' });
   }
 };
@@ -185,7 +187,7 @@ exports.getFacilityBookings = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get bookings error:', error);
+    logError('Get bookings error:', error);
     res.status(500).json({ error: 'Failed to fetch bookings' });
   }
 };
@@ -199,7 +201,7 @@ exports.approveBooking = async (req, res) => {
     });
     res.json(booking);
   } catch (error) {
-    console.error('Approve booking error:', error);
+    logError('Approve booking error:', error);
     res.status(500).json({ error: 'Failed to approve booking' });
   }
 };
@@ -213,7 +215,7 @@ exports.rejectBooking = async (req, res) => {
     });
     res.json(booking);
   } catch (error) {
-    console.error('Reject booking error:', error);
+    logError('Reject booking error:', error);
     res.status(500).json({ error: 'Failed to reject booking' });
   }
 };
@@ -237,7 +239,7 @@ exports.getFacilityMaintenance = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get maintenance error:', error);
+    logError('Get maintenance error:', error);
     res.status(500).json({ error: 'Failed to fetch maintenance requests' });
   }
 };
@@ -250,7 +252,7 @@ exports.getBudgets = async (req, res) => {
     });
     res.json(budgets);
   } catch (error) {
-    console.error('Get budgets error:', error);
+    logError('Get budgets error:', error);
     res.status(500).json({ error: 'Failed to fetch budgets' });
   }
 };
@@ -263,7 +265,7 @@ exports.getExpenditures = async (req, res) => {
     });
     res.json(expenditures);
   } catch (error) {
-    console.error('Get expenditures error:', error);
+    logError('Get expenditures error:', error);
     res.status(500).json({ error: 'Failed to fetch expenditures' });
   }
 };
@@ -275,7 +277,7 @@ exports.createExpenditure = async (req, res) => {
     });
     res.status(201).json(expenditure);
   } catch (error) {
-    console.error('Create expenditure error:', error);
+    logError('Create expenditure error:', error);
     res.status(500).json({ error: 'Failed to create expenditure' });
   }
 };
@@ -288,7 +290,7 @@ exports.getIncome = async (req, res) => {
     });
     res.json(income);
   } catch (error) {
-    console.error('Get income error:', error);
+    logError('Get income error:', error);
     res.status(500).json({ error: 'Failed to fetch income' });
   }
 };
@@ -300,7 +302,7 @@ exports.createIncome = async (req, res) => {
     });
     res.status(201).json(income);
   } catch (error) {
-    console.error('Create income error:', error);
+    logError('Create income error:', error);
     res.status(500).json({ error: 'Failed to create income' });
   }
 };
@@ -324,7 +326,7 @@ exports.getPurchaseRequests = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get purchase requests error:', error);
+    logError('Get purchase requests error:', error);
     res.status(500).json({ error: 'Failed to fetch purchase requests' });
   }
 };
@@ -340,7 +342,7 @@ exports.createPurchaseRequest = async (req, res) => {
     });
     res.status(201).json(request);
   } catch (error) {
-    console.error('Create purchase request error:', error);
+    logError('Create purchase request error:', error);
     res.status(500).json({ error: 'Failed to create purchase request' });
   }
 };
@@ -354,7 +356,7 @@ exports.approvePurchaseRequest = async (req, res) => {
     });
     res.json(request);
   } catch (error) {
-    console.error('Approve purchase request error:', error);
+    logError('Approve purchase request error:', error);
     res.status(500).json({ error: 'Failed to approve purchase request' });
   }
 };
@@ -368,7 +370,7 @@ exports.rejectPurchaseRequest = async (req, res) => {
     });
     res.json(request);
   } catch (error) {
-    console.error('Reject purchase request error:', error);
+    logError('Reject purchase request error:', error);
     res.status(500).json({ error: 'Failed to reject purchase request' });
   }
 };
@@ -401,7 +403,7 @@ exports.getNonAcademicStaff = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get staff error:', error);
+    logError('Get staff error:', error);
     res.status(500).json({ error: 'Failed to fetch staff' });
   }
 };
@@ -431,7 +433,7 @@ exports.createNonAcademicStaff = async (req, res) => {
 
     res.status(201).json(staff);
   } catch (error) {
-    console.error('Create staff error:', error);
+    logError('Create staff error:', error);
     res.status(500).json({ error: 'Failed to create staff' });
   }
 };
@@ -445,7 +447,7 @@ exports.updateNonAcademicStaff = async (req, res) => {
     });
     res.json(staff);
   } catch (error) {
-    console.error('Update staff error:', error);
+    logError('Update staff error:', error);
     res.status(500).json({ error: 'Failed to update staff' });
   }
 };
@@ -460,7 +462,7 @@ exports.toggleStaffStatus = async (req, res) => {
     });
     res.json(staff);
   } catch (error) {
-    console.error('Toggle staff status error:', error);
+    logError('Toggle staff status error:', error);
     res.status(500).json({ error: 'Failed to toggle staff status' });
   }
 };
@@ -493,7 +495,7 @@ exports.getStaffAttendance = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get attendance error:', error);
+    logError('Get attendance error:', error);
     res.status(500).json({ error: 'Failed to fetch attendance' });
   }
 };
@@ -528,7 +530,7 @@ exports.getStaffLeaveRequests = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get leave requests error:', error);
+    logError('Get leave requests error:', error);
     res.status(500).json({ error: 'Failed to fetch leave requests' });
   }
 };
@@ -542,7 +544,7 @@ exports.approveLeaveRequest = async (req, res) => {
     });
     res.json(leave);
   } catch (error) {
-    console.error('Approve leave request error:', error);
+    logError('Approve leave request error:', error);
     res.status(500).json({ error: 'Failed to approve leave request' });
   }
 };
@@ -556,7 +558,7 @@ exports.rejectLeaveRequest = async (req, res) => {
     });
     res.json(leave);
   } catch (error) {
-    console.error('Reject leave request error:', error);
+    logError('Reject leave request error:', error);
     res.status(500).json({ error: 'Failed to reject leave request' });
   }
 };
@@ -569,7 +571,7 @@ exports.getIncidents = async (req, res) => {
     });
     res.json(incidents);
   } catch (error) {
-    console.error('Get incidents error:', error);
+    logError('Get incidents error:', error);
     res.status(500).json({ error: 'Failed to fetch incidents' });
   }
 };
@@ -616,7 +618,7 @@ exports.createIncident = async (req, res) => {
     });
     res.status(201).json(incident);
   } catch (error) {
-    console.error('Create incident error:', error);
+    logError('Create incident error:', error);
     res.status(500).json({ error: 'Failed to create incident' });
   }
 };
@@ -664,7 +666,7 @@ exports.updateIncident = async (req, res) => {
     });
     res.json(incident);
   } catch (error) {
-    console.error('Update incident error:', error);
+    logError('Update incident error:', error);
     res.status(500).json({ error: 'Failed to update incident' });
   }
 };
@@ -677,7 +679,7 @@ exports.deleteIncident = async (req, res) => {
     });
     res.json({ message: 'Incident deleted successfully' });
   } catch (error) {
-    console.error('Delete incident error:', error);
+    logError('Delete incident error:', error);
     res.status(500).json({ error: 'Failed to delete incident' });
   }
 };
@@ -691,7 +693,7 @@ exports.resolveIncident = async (req, res) => {
     });
     res.json(incident);
   } catch (error) {
-    console.error('Resolve incident error:', error);
+    logError('Resolve incident error:', error);
     res.status(500).json({ error: 'Failed to resolve incident' });
   }
 };
@@ -705,7 +707,7 @@ exports.closeIncident = async (req, res) => {
     });
     res.json(incident);
   } catch (error) {
-    console.error('Close incident error:', error);
+    logError('Close incident error:', error);
     res.status(500).json({ error: 'Failed to close incident' });
   }
 };
@@ -743,7 +745,7 @@ exports.getDisciplinaryActions = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get disciplinary actions error:', error);
+    logError('Get disciplinary actions error:', error);
     res.status(500).json({ error: 'Failed to fetch disciplinary actions' });
   }
 };
@@ -768,7 +770,7 @@ exports.createDisciplinaryAction = async (req, res) => {
     });
     res.status(201).json(action);
   } catch (error) {
-    console.error('Create disciplinary action error:', error);
+    logError('Create disciplinary action error:', error);
     res.status(500).json({ error: 'Failed to create disciplinary action' });
   }
 };
@@ -792,7 +794,7 @@ exports.updateDisciplinaryAction = async (req, res) => {
     });
     res.json(action);
   } catch (error) {
-    console.error('Update disciplinary action error:', error);
+    logError('Update disciplinary action error:', error);
     res.status(500).json({ error: 'Failed to update disciplinary action' });
   }
 };
@@ -805,7 +807,7 @@ exports.deleteDisciplinaryAction = async (req, res) => {
     });
     res.json({ message: 'Disciplinary action deleted successfully' });
   } catch (error) {
-    console.error('Delete disciplinary action error:', error);
+    logError('Delete disciplinary action error:', error);
     res.status(500).json({ error: 'Failed to delete disciplinary action' });
   }
 };
@@ -819,7 +821,7 @@ exports.approveDisciplinaryAction = async (req, res) => {
     });
     res.json(action);
   } catch (error) {
-    console.error('Approve disciplinary action error:', error);
+    logError('Approve disciplinary action error:', error);
     res.status(500).json({ error: 'Failed to approve disciplinary action' });
   }
 };
@@ -833,7 +835,7 @@ exports.completeDisciplinaryAction = async (req, res) => {
     });
     res.json(action);
   } catch (error) {
-    console.error('Complete disciplinary action error:', error);
+    logError('Complete disciplinary action error:', error);
     res.status(500).json({ error: 'Failed to complete disciplinary action' });
   }
 };
@@ -846,7 +848,7 @@ exports.getInventory = async (req, res) => {
     });
     res.json(inventory);
   } catch (error) {
-    console.error('Get inventory error:', error);
+    logError('Get inventory error:', error);
     res.status(500).json({ error: 'Failed to fetch inventory' });
   }
 };
@@ -861,7 +863,7 @@ exports.createInventory = async (req, res) => {
     });
     res.status(201).json(item);
   } catch (error) {
-    console.error('Create inventory error:', error);
+    logError('Create inventory error:', error);
     res.status(500).json({ error: 'Failed to create inventory item' });
   }
 };
@@ -875,7 +877,7 @@ exports.updateInventory = async (req, res) => {
     });
     res.json(item);
   } catch (error) {
-    console.error('Update inventory error:', error);
+    logError('Update inventory error:', error);
     res.status(500).json({ error: 'Failed to update inventory' });
   }
 };
@@ -899,7 +901,7 @@ exports.getInventoryTransactions = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get inventory transactions error:', error);
+    logError('Get inventory transactions error:', error);
     res.status(500).json({ error: 'Failed to fetch inventory transactions' });
   }
 };
@@ -955,7 +957,7 @@ exports.createInventoryTransaction = async (req, res) => {
 
     res.status(201).json(transaction);
   } catch (error) {
-    console.error('Create inventory transaction error:', error);
+    logError('Create inventory transaction error:', error);
     res.status(500).json({ error: 'Failed to create inventory transaction' });
   }
 };
@@ -968,7 +970,7 @@ exports.getSuppliers = async (req, res) => {
     });
     res.json(suppliers);
   } catch (error) {
-    console.error('Get suppliers error:', error);
+    logError('Get suppliers error:', error);
     res.status(500).json({ error: 'Failed to fetch suppliers' });
   }
 };
@@ -980,7 +982,7 @@ exports.createSupplier = async (req, res) => {
     });
     res.status(201).json(supplier);
   } catch (error) {
-    console.error('Create supplier error:', error);
+    logError('Create supplier error:', error);
     res.status(500).json({ error: 'Failed to create supplier' });
   }
 };
@@ -994,7 +996,7 @@ exports.updateSupplier = async (req, res) => {
     });
     res.json(supplier);
   } catch (error) {
-    console.error('Update supplier error:', error);
+    logError('Update supplier error:', error);
     res.status(500).json({ error: 'Failed to update supplier' });
   }
 };
@@ -1007,7 +1009,7 @@ exports.deleteSupplier = async (req, res) => {
     });
     res.json({ message: 'Supplier deleted successfully' });
   } catch (error) {
-    console.error('Delete supplier error:', error);
+    logError('Delete supplier error:', error);
     res.status(500).json({ error: 'Failed to delete supplier' });
   }
 };
@@ -1062,7 +1064,7 @@ exports.updateInventoryTransaction = async (req, res) => {
 
     res.json(transaction);
   } catch (error) {
-    console.error('Update inventory transaction error:', error);
+    logError('Update inventory transaction error:', error);
     res.status(500).json({ error: 'Failed to update inventory transaction' });
   }
 };
@@ -1100,7 +1102,7 @@ exports.deleteInventoryTransaction = async (req, res) => {
 
     res.json({ message: 'Transaction deleted successfully' });
   } catch (error) {
-    console.error('Delete inventory transaction error:', error);
+    logError('Delete inventory transaction error:', error);
     res.status(500).json({ error: 'Failed to delete inventory transaction' });
   }
 };
@@ -1108,44 +1110,87 @@ exports.deleteInventoryTransaction = async (req, res) => {
 // Announcements
 exports.getAnnouncements = async (req, res) => {
   try {
-    const announcements = await prisma.schoolAnnouncement.findMany({
-      where: { announcement_type: { in: ['GENERAL', 'ADMINISTRATIVE', 'MAINTENANCE'] } },
-      orderBy: { created_at: 'desc' },
+    const [announcements, alerts] = await Promise.all([
+      prisma.schoolAnnouncement.findMany({
+        orderBy: { created_at: 'desc' },
+      }),
+      prisma.urgentAlert.findMany({
+        orderBy: { sent_at: 'desc' },
+      }),
+    ]);
+
+    const creatorIds = [...new Set([
+      ...announcements.map(a => a.created_by),
+      ...alerts.map(a => a.created_by),
+    ].filter(Boolean))];
+    const creators = await prisma.user.findMany({
+      where: { user_id: { in: creatorIds } },
+      select: { user_id: true, full_name: true },
     });
+    const creatorMap = new Map(creators.map(u => [u.user_id, u.full_name]));
 
-    const formatted = announcements.map(a => ({
-      announcement_id: a.announcement_id,
-      title: a.title,
-      content: a.message,
-      announcement_type: a.announcement_type,
-      target_audience: a.target_audience,
-      created_by: `User ${a.created_by}`,
-      created_at: a.created_at,
-      is_active: a.is_active,
-    }));
+    const items = [
+      ...announcements.map(a => ({
+        announcement_id: a.announcement_id,
+        title: a.title,
+        content: a.content,
+        announcement_type: a.announcement_type,
+        target_audience: a.target_audience,
+        created_by: creatorMap.get(a.created_by) || `User ${a.created_by}`,
+        created_at: a.created_at,
+        is_active: a.status === 'PUBLISHED',
+        kind: 'ANNOUNCEMENT',
+      })),
+      ...alerts.map(a => ({
+        announcement_id: `alert-${a.alert_id}`,
+        title: a.title,
+        content: a.message,
+        announcement_type: 'URGENT',
+        target_audience: a.target_audience,
+        created_by: creatorMap.get(a.created_by) || 'System',
+        created_at: a.sent_at,
+        is_active: a.status === 'SENT',
+        kind: 'URGENT_ALERT',
+        severity: a.severity,
+      })),
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
 
-    res.json(formatted);
+    res.json(items);
   } catch (error) {
-    console.error('Get announcements error:', error);
+    logError('Get announcements error:', error);
     res.status(500).json({ error: 'Failed to fetch announcements' });
   }
 };
 
 exports.createAnnouncement = async (req, res) => {
   try {
+    const cleanContent = typeof req.body.content === 'string' ? req.body.content.trim() : '';
+    if (!req.body.title || req.body.title.trim().length < 3 || !cleanContent || cleanContent.length < 5) {
+      return res.status(400).json({ error: 'Title (>=3 chars) and content (>=5 chars) are required' });
+    }
+
     const announcement = await prisma.schoolAnnouncement.create({
       data: {
-        title: req.body.title,
-        message: req.body.content,
-        announcement_type: req.body.announcement_type,
-        target_audience: req.body.target_audience,
-        created_by: req.user?.id || 1,
+        title: req.body.title.trim(),
+        content: cleanContent,
+        announcement_type: req.body.announcement_type || 'GENERAL',
+        target_audience: req.body.target_audience || 'ALL',
+        created_by: req.user_id || req.user?.user_id || 1,
         status: 'PUBLISHED',
+        publish_date: new Date(),
       },
     });
+
+    await notifyAudience(announcement.target_audience, {
+      kind: 'ANNOUNCEMENT',
+      title: announcement.title,
+      content: cleanContent,
+      refId: announcement.announcement_id,
+    });
+
     res.status(201).json(announcement);
   } catch (error) {
-    console.error('Create announcement error:', error);
+    logError('Create announcement error:', error);
     res.status(500).json({ error: 'Failed to create announcement' });
   }
 };
@@ -1153,14 +1198,27 @@ exports.createAnnouncement = async (req, res) => {
 exports.toggleAnnouncement = async (req, res) => {
   try {
     const { id } = req.params;
-    const { is_active } = req.body;
+    const announcementId = parseInt(id);
+    if (Number.isNaN(announcementId)) {
+      return res.status(400).json({ error: 'Invalid announcement ID' });
+    }
+    const existing = await prisma.schoolAnnouncement.findUnique({
+      where: { announcement_id: announcementId },
+    });
+    if (!existing) {
+      return res.status(404).json({ error: 'Announcement not found' });
+    }
+    const nextStatus = existing.status === 'PUBLISHED' ? 'ARCHIVED' : 'PUBLISHED';
     const announcement = await prisma.schoolAnnouncement.update({
-      where: { announcement_id: parseInt(id) },
-      data: { is_active },
+      where: { announcement_id: announcementId },
+      data: {
+        status: nextStatus,
+        ...(nextStatus === 'PUBLISHED' ? { publish_date: new Date() } : {}),
+      },
     });
     res.json(announcement);
   } catch (error) {
-    console.error('Toggle announcement error:', error);
+    logError('Toggle announcement error:', error);
     res.status(500).json({ error: 'Failed to toggle announcement' });
   }
 };
@@ -1168,12 +1226,16 @@ exports.toggleAnnouncement = async (req, res) => {
 exports.deleteAnnouncement = async (req, res) => {
   try {
     const { id } = req.params;
+    const announcementId = parseInt(id);
+    if (Number.isNaN(announcementId)) {
+      return res.status(400).json({ error: 'Invalid announcement ID' });
+    }
     await prisma.schoolAnnouncement.delete({
-      where: { announcement_id: parseInt(id) },
+      where: { announcement_id: announcementId },
     });
     res.status(204).send();
   } catch (error) {
-    console.error('Delete announcement error:', error);
+    logError('Delete announcement error:', error);
     res.status(500).json({ error: 'Failed to delete announcement' });
   }
 };
@@ -1210,7 +1272,7 @@ exports.getMessages = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get messages error:', error);
+    logError('Get messages error:', error);
     res.status(500).json({ error: 'Failed to fetch messages' });
   }
 };
@@ -1251,7 +1313,7 @@ exports.getAuditLogs = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get audit logs error:', error);
+    logError('Get audit logs error:', error);
     res.status(500).json({ error: 'Failed to fetch audit logs' });
   }
 };
@@ -1270,7 +1332,7 @@ exports.getCategories = async (req, res) => {
     ];
     res.json(categories);
   } catch (error) {
-    console.error('Get categories error:', error);
+    logError('Get categories error:', error);
     res.status(500).json({ error: 'Failed to fetch categories' });
   }
 };
@@ -1285,7 +1347,7 @@ exports.createCategory = async (req, res) => {
     };
     res.status(201).json(category);
   } catch (error) {
-    console.error('Create category error:', error);
+    logError('Create category error:', error);
     res.status(500).json({ error: 'Failed to create category' });
   }
 };
@@ -1295,7 +1357,7 @@ exports.toggleCategory = async (req, res) => {
     // Mock implementation
     res.json({ success: true });
   } catch (error) {
-    console.error('Toggle category error:', error);
+    logError('Toggle category error:', error);
     res.status(500).json({ error: 'Failed to toggle category' });
   }
 };
@@ -1305,7 +1367,7 @@ exports.deleteCategory = async (req, res) => {
     // Mock implementation
     res.status(204).send();
   } catch (error) {
-    console.error('Delete category error:', error);
+    logError('Delete category error:', error);
     res.status(500).json({ error: 'Failed to delete category' });
   }
 };
@@ -1318,7 +1380,7 @@ exports.getSettingsSuppliers = async (req, res) => {
     });
     res.json(suppliers);
   } catch (error) {
-    console.error('Get settings suppliers error:', error);
+    logError('Get settings suppliers error:', error);
     res.status(500).json({ error: 'Failed to fetch suppliers' });
   }
 };
@@ -1330,7 +1392,7 @@ exports.createSettingsSupplier = async (req, res) => {
     });
     res.status(201).json(supplier);
   } catch (error) {
-    console.error('Create settings supplier error:', error);
+    logError('Create settings supplier error:', error);
     res.status(500).json({ error: 'Failed to create supplier' });
   }
 };
@@ -1345,7 +1407,7 @@ exports.toggleSupplier = async (req, res) => {
     });
     res.json(supplier);
   } catch (error) {
-    console.error('Toggle supplier error:', error);
+    logError('Toggle supplier error:', error);
     res.status(500).json({ error: 'Failed to toggle supplier' });
   }
 };
@@ -1362,7 +1424,7 @@ exports.getPreferences = async (req, res) => {
     ];
     res.json(preferences);
   } catch (error) {
-    console.error('Get preferences error:', error);
+    logError('Get preferences error:', error);
     res.status(500).json({ error: 'Failed to fetch preferences' });
   }
 };
@@ -1372,7 +1434,7 @@ exports.updatePreference = async (req, res) => {
     // Mock implementation
     res.json({ success: true });
   } catch (error) {
-    console.error('Update preference error:', error);
+    logError('Update preference error:', error);
     res.status(500).json({ error: 'Failed to update preference' });
   }
 };
@@ -1409,7 +1471,7 @@ exports.getSecurityPersonnel = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get security personnel error:', error);
+    logError('Get security personnel error:', error);
     res.status(500).json({ error: 'Failed to fetch security personnel' });
   }
 };
@@ -1422,7 +1484,7 @@ exports.getVisitorLogs = async (req, res) => {
     });
     res.json(visitors);
   } catch (error) {
-    console.error('Get visitor logs error:', error);
+    logError('Get visitor logs error:', error);
     res.status(500).json({ error: 'Failed to fetch visitor logs' });
   }
 };
@@ -1437,7 +1499,7 @@ exports.createVisitorLog = async (req, res) => {
     });
     res.status(201).json(visitor);
   } catch (error) {
-    console.error('Create visitor log error:', error);
+    logError('Create visitor log error:', error);
     res.status(500).json({ error: 'Failed to create visitor log' });
   }
 };
@@ -1451,7 +1513,7 @@ exports.checkoutVisitor = async (req, res) => {
     });
     res.json(visitor);
   } catch (error) {
-    console.error('Checkout visitor error:', error);
+    logError('Checkout visitor error:', error);
     res.status(500).json({ error: 'Failed to checkout visitor' });
   }
 };
@@ -1464,7 +1526,7 @@ exports.getSafetyEquipment = async (req, res) => {
     });
     res.json(equipment);
   } catch (error) {
-    console.error('Get safety equipment error:', error);
+    logError('Get safety equipment error:', error);
     res.status(500).json({ error: 'Failed to fetch safety equipment' });
   }
 };
@@ -1476,7 +1538,7 @@ exports.createSafetyEquipment = async (req, res) => {
     });
     res.status(201).json(equipment);
   } catch (error) {
-    console.error('Create safety equipment error:', error);
+    logError('Create safety equipment error:', error);
     res.status(500).json({ error: 'Failed to create safety equipment' });
   }
 };
@@ -1489,7 +1551,7 @@ exports.getCCTVCameras = async (req, res) => {
     });
     res.json(cameras);
   } catch (error) {
-    console.error('Get CCTV cameras error:', error);
+    logError('Get CCTV cameras error:', error);
     res.status(500).json({ error: 'Failed to fetch CCTV cameras' });
   }
 };
@@ -1501,7 +1563,7 @@ exports.createCCTVCamera = async (req, res) => {
     });
     res.status(201).json(camera);
   } catch (error) {
-    console.error('Create CCTV camera error:', error);
+    logError('Create CCTV camera error:', error);
     res.status(500).json({ error: 'Failed to create CCTV camera' });
   }
 };
@@ -1519,7 +1581,7 @@ exports.getVehicles = async (req, res) => {
       current_location: null,
     })));
   } catch (error) {
-    console.error('Get vehicles error:', error);
+    logError('Get vehicles error:', error);
     res.status(500).json({ error: 'Failed to fetch vehicles' });
   }
 };
@@ -1531,7 +1593,7 @@ exports.createVehicle = async (req, res) => {
     });
     res.status(201).json(vehicle);
   } catch (error) {
-    console.error('Create vehicle error:', error);
+    logError('Create vehicle error:', error);
     res.status(500).json({ error: 'Failed to create vehicle' });
   }
 };
@@ -1559,7 +1621,7 @@ exports.getVehicleMaintenance = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get vehicle maintenance error:', error);
+    logError('Get vehicle maintenance error:', error);
     res.status(500).json({ error: 'Failed to fetch vehicle maintenance' });
   }
 };
@@ -1571,7 +1633,7 @@ exports.createVehicleMaintenance = async (req, res) => {
     });
     res.status(201).json(maintenance);
   } catch (error) {
-    console.error('Create vehicle maintenance error:', error);
+    logError('Create vehicle maintenance error:', error);
     res.status(500).json({ error: 'Failed to create vehicle maintenance' });
   }
 };
@@ -1604,7 +1666,7 @@ exports.getDriverAssignments = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get driver assignments error:', error);
+    logError('Get driver assignments error:', error);
     res.status(500).json({ error: 'Failed to fetch driver assignments' });
   }
 };
@@ -1619,7 +1681,7 @@ exports.createDriverAssignment = async (req, res) => {
     });
     res.status(201).json(assignment);
   } catch (error) {
-    console.error('Create driver assignment error:', error);
+    logError('Create driver assignment error:', error);
     res.status(500).json({ error: 'Failed to create driver assignment' });
   }
 };
@@ -1650,7 +1712,7 @@ exports.getTransportSchedules = async (req, res) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Get transport schedules error:', error);
+    logError('Get transport schedules error:', error);
     res.status(500).json({ error: 'Failed to fetch transport schedules' });
   }
 };
@@ -1662,7 +1724,7 @@ exports.createTransportSchedule = async (req, res) => {
     });
     res.status(201).json(schedule);
   } catch (error) {
-    console.error('Create transport schedule error:', error);
+    logError('Create transport schedule error:', error);
     res.status(500).json({ error: 'Failed to create transport schedule' });
   }
 };
@@ -1675,7 +1737,7 @@ exports.getMealPlans = async (req, res) => {
     });
     res.json(plans);
   } catch (error) {
-    console.error('Get meal plans error:', error);
+    logError('Get meal plans error:', error);
     res.status(500).json({ error: 'Failed to fetch meal plans' });
   }
 };
@@ -1687,7 +1749,7 @@ exports.createMealPlan = async (req, res) => {
     });
     res.status(201).json(plan);
   } catch (error) {
-    console.error('Create meal plan error:', error);
+    logError('Create meal plan error:', error);
     res.status(500).json({ error: 'Failed to create meal plan' });
   }
 };
@@ -1700,7 +1762,7 @@ exports.getFoodInventory = async (req, res) => {
     });
     res.json(inventory);
   } catch (error) {
-    console.error('Get food inventory error:', error);
+    logError('Get food inventory error:', error);
     res.status(500).json({ error: 'Failed to fetch food inventory' });
   }
 };
@@ -1712,7 +1774,7 @@ exports.createFoodInventory = async (req, res) => {
     });
     res.status(201).json(item);
   } catch (error) {
-    console.error('Create food inventory error:', error);
+    logError('Create food inventory error:', error);
     res.status(500).json({ error: 'Failed to create food inventory item' });
   }
 };
@@ -1725,7 +1787,7 @@ exports.getFoodTransactions = async (req, res) => {
     });
     res.json(transactions);
   } catch (error) {
-    console.error('Get food transactions error:', error);
+    logError('Get food transactions error:', error);
     res.status(500).json({ error: 'Failed to fetch food transactions' });
   }
 };
@@ -1765,7 +1827,7 @@ exports.createFoodTransaction = async (req, res) => {
 
     res.status(201).json(transaction);
   } catch (error) {
-    console.error('Create food transaction error:', error);
+    logError('Create food transaction error:', error);
     res.status(500).json({ error: 'Failed to create food transaction' });
   }
 };
@@ -1793,7 +1855,7 @@ exports.getActivities = async (req, res) => {
 
     res.json(activities);
   } catch (error) {
-    console.error('Get activities error:', error);
+    logError('Get activities error:', error);
     res.status(500).json({ error: 'Failed to fetch activities' });
   }
 };
@@ -1802,7 +1864,28 @@ exports.getActivities = async (req, res) => {
 exports.getNotifications = async (req, res) => {
   try {
     const notifications = [];
-    
+
+    // Real user notifications (e.g. school announcements & urgent alerts fanned out to this user)
+    const userId = req.user_id || req.user?.user_id;
+    if (userId) {
+      const realNotifications = await prisma.notification.findMany({
+        where: { user_id: userId },
+        orderBy: { sent_at: 'desc' },
+        take: 20,
+      });
+      realNotifications.forEach((n) => {
+        notifications.push({
+          id: `notif-${n.notification_id}`,
+          type: n.type || 'SYSTEM',
+          message: n.title ? `${n.title}: ${n.content}` : n.content,
+          title: n.title,
+          priority: 'MEDIUM',
+          timestamp: n.sent_at,
+          read: Boolean(n.is_read),
+        });
+      });
+    }
+
     // Check for pending requests
     const pendingPurchaseRequests = await prisma.purchaseRequest.count({ where: { status: 'PENDING' } });
     if (pendingPurchaseRequests > 0) {
@@ -1841,7 +1924,7 @@ exports.getNotifications = async (req, res) => {
 
     res.json(notifications);
   } catch (error) {
-    console.error('Get notifications error:', error);
+    logError('Get notifications error:', error);
     res.status(500).json({ error: 'Failed to fetch notifications' });
   }
 };

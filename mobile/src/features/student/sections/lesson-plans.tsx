@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useStudentTheme } from '@/components/student/theme';
 import {
@@ -10,6 +10,8 @@ import {
   EmptyState,
   Icon,
   SectionHeader,
+  TText,
+  TTextInput,
 } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
@@ -66,7 +68,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
       <Card style={{ marginBottom: 14 }}>
         <View style={styles.searchWrap}>
           <Icon {...commonIcons.search} size={15} color={colors.faint} style={styles.searchIcon} />
-          <TextInput
+          <TTextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Search topics, objectives, teachers..."
@@ -108,52 +110,52 @@ export function LessonPlansSection({ ctx }: SectionProps) {
             <Card key={plan.lesson_plan_id ?? plan.title} style={{ marginBottom: 12 }}>
               <View style={styles.cardTopRow}>
                 <Badge tone="primary">{displayValue(plan.subject_name)}</Badge>
-                <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>
+                <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>
                   {plan.week_number ? `Week ${plan.week_number} · ` : ''}Term {displayValue(plan.term)}
-                </Text>
+                </TText>
               </View>
 
-              <Text style={[styles.planTitle, { color: colors.text }]} numberOfLines={2}>
+              <TText style={[styles.planTitle, { color: colors.text }]} numberOfLines={2}>
                 {displayValue(plan.title)}
-              </Text>
+              </TText>
 
               <View style={styles.teacherRow}>
                 <View style={[styles.teacherAvatar, { backgroundColor: colors.surfaceAlt }]}>
-                  <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '800' }}>{teacherInitial}</Text>
+                  <TText style={{ color: colors.muted, fontSize: 10, fontWeight: '800' }}>{teacherInitial}</TText>
                 </View>
-                <Text style={{ color: colors.muted, fontSize: 12 }}>{displayValue(plan.teacher_name)}</Text>
+                <TText style={{ color: colors.muted, fontSize: 12 }}>{displayValue(plan.teacher_name)}</TText>
               </View>
 
               {objectives.length > 0 ? (
                 <View style={{ marginBottom: 12 }}>
-                  <Text style={[styles.sectionLabel, { color: colors.faint }]}>KEY OBJECTIVES</Text>
+                  <TText style={[styles.sectionLabel, { color: colors.faint }]}>KEY OBJECTIVES</TText>
                   {objectives.slice(0, 2).map((obj, i) => (
                     <View key={i} style={styles.bulletRow}>
-                      <Text style={{ color: colors.primary, fontSize: 12, marginTop: 1 }}>•</Text>
-                      <Text style={{ color: colors.text, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                      <TText style={{ color: colors.primary, fontSize: 12, marginTop: 1 }}>•</TText>
+                      <TText style={{ color: colors.text, fontSize: 12, flex: 1 }} numberOfLines={1}>
                         {obj}
-                      </Text>
+                      </TText>
                     </View>
                   ))}
                   {objectives.length > 2 ? (
-                    <Text style={{ color: colors.faint, fontSize: 11, fontStyle: 'italic', marginTop: 2 }}>
+                    <TText style={{ color: colors.faint, fontSize: 11, fontStyle: 'italic', marginTop: 2 }}>
                       +{objectives.length - 2} more objectives
-                    </Text>
+                    </TText>
                   ) : null}
                 </View>
               ) : null}
 
               <View style={[styles.cardFooter, { borderTopColor: colors.border }]}>
-                <Text style={{ color: colors.faint, fontSize: 11 }}>Class {displayValue(plan.class_name)}</Text>
+                <TText style={{ color: colors.faint, fontSize: 11 }}>Class {displayValue(plan.class_name)}</TText>
                 <Pressable
                   onPress={() => setViewingPlan(plan)}
                   style={({ pressed }) => [
                     styles.detailButton,
                     { backgroundColor: colors.primarySoft, opacity: pressed ? 0.8 : 1 },
                   ]}>
-                  <Text style={{ color: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, fontSize: 12, fontWeight: '700' }}>
+                  <TText style={{ color: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, fontSize: 12, fontWeight: '700' }}>
                     View Details →
-                  </Text>
+                  </TText>
                 </Pressable>
               </View>
             </Card>
@@ -172,16 +174,16 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>
                         <Badge tone="primary">{displayValue(viewingPlan.subject_name)}</Badge>
-                        <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>
+                        <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>
                           {viewingPlan.week_number ? `Week ${viewingPlan.week_number} · ` : ''}Term {displayValue(viewingPlan.term)}
-                        </Text>
+                        </TText>
                       </View>
-                      <Text style={{ color: colors.text, fontSize: 19, fontWeight: '800' }} numberOfLines={3}>
+                      <TText style={{ color: colors.text, fontSize: 19, fontWeight: '800' }} numberOfLines={3}>
                         {displayValue(viewingPlan.title)}
-                      </Text>
-                      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>
+                      </TText>
+                      <TText style={{ color: colors.muted, fontSize: 12, marginTop: 4 }}>
                         Teacher: {displayValue(viewingPlan.teacher_name)} · Class: {displayValue(viewingPlan.class_name)}
-                      </Text>
+                      </TText>
                     </View>
                     <Pressable onPress={() => setViewingPlan(null)} hitSlop={8} accessibilityLabel="Close">
                       <Icon {...commonIcons.close} size={20} color={colors.muted} />
@@ -189,40 +191,40 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                   </View>
 
                   <View>
-                    <Text style={[styles.sectionLabel, { color: colors.faint }]}>LEARNING OBJECTIVES</Text>
+                    <TText style={[styles.sectionLabel, { color: colors.faint }]}>LEARNING OBJECTIVES</TText>
                     <View style={[styles.bulletBox, { backgroundColor: colors.surfaceAlt }]}>
                       {stringList(viewingPlan.objectives).length > 0 ? (
                         stringList(viewingPlan.objectives).map((obj, i) => (
                           <View key={i} style={styles.bulletRow}>
-                            <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700', marginTop: 1 }}>•</Text>
-                            <Text style={{ color: colors.text, fontSize: 12, flex: 1, lineHeight: 18 }}>{obj}</Text>
+                            <TText style={{ color: colors.primary, fontSize: 12, fontWeight: '700', marginTop: 1 }}>•</TText>
+                            <TText style={{ color: colors.text, fontSize: 12, flex: 1, lineHeight: 18 }}>{obj}</TText>
                           </View>
                         ))
                       ) : (
-                        <Text style={{ color: colors.faint, fontSize: 12, fontStyle: 'italic' }}>No specific objectives listed</Text>
+                        <TText style={{ color: colors.faint, fontSize: 12, fontStyle: 'italic' }}>No specific objectives listed</TText>
                       )}
                     </View>
                   </View>
 
                   <View>
-                    <Text style={[styles.sectionLabel, { color: colors.faint }]}>PLANNED CLASS ACTIVITIES</Text>
+                    <TText style={[styles.sectionLabel, { color: colors.faint }]}>PLANNED CLASS ACTIVITIES</TText>
                     <View style={[styles.bulletBox, { backgroundColor: colors.surfaceAlt }]}>
                       {stringList(viewingPlan.activities).length > 0 ? (
                         stringList(viewingPlan.activities).map((act, i) => (
                           <View key={i} style={styles.bulletRow}>
-                            <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700', marginTop: 1 }}>{i + 1}.</Text>
-                            <Text style={{ color: colors.text, fontSize: 12, flex: 1, lineHeight: 18 }}>{act}</Text>
+                            <TText style={{ color: colors.success, fontSize: 12, fontWeight: '700', marginTop: 1 }}>{i + 1}.</TText>
+                            <TText style={{ color: colors.text, fontSize: 12, flex: 1, lineHeight: 18 }}>{act}</TText>
                           </View>
                         ))
                       ) : (
-                        <Text style={{ color: colors.faint, fontSize: 12, fontStyle: 'italic' }}>No activities listed</Text>
+                        <TText style={{ color: colors.faint, fontSize: 12, fontStyle: 'italic' }}>No activities listed</TText>
                       )}
                     </View>
                   </View>
 
                   {stringList(viewingPlan.materials).length > 0 ? (
                     <View>
-                      <Text style={[styles.sectionLabel, { color: colors.faint }]}>MATERIALS & READINGS</Text>
+                      <TText style={[styles.sectionLabel, { color: colors.faint }]}>MATERIALS & READINGS</TText>
                       <View style={styles.chipWrap}>
                         {stringList(viewingPlan.materials).map((mat, i) => (
                           <View
@@ -235,7 +237,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                               paddingHorizontal: 10,
                               paddingVertical: 5,
                             }}>
-                            <Text style={{ color: colors.text, fontSize: 12 }}>📖 {mat}</Text>
+                            <TText style={{ color: colors.text, fontSize: 12 }}>📖 {mat}</TText>
                           </View>
                         ))}
                       </View>
@@ -244,7 +246,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
 
                   {viewingPlan.assessment ? (
                     <View>
-                      <Text style={[styles.sectionLabel, { color: colors.faint }]}>ASSESSMENT & TASKS</Text>
+                      <TText style={[styles.sectionLabel, { color: colors.faint }]}>ASSESSMENT & TASKS</TText>
                       <View
                         style={{
                           borderRadius: 12,
@@ -253,7 +255,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                           backgroundColor: colors.warningSoft,
                           padding: 14,
                         }}>
-                        <Text style={{ color: colors.text, fontSize: 12, lineHeight: 18 }}>{String(viewingPlan.assessment)}</Text>
+                        <TText style={{ color: colors.text, fontSize: 12, lineHeight: 18 }}>{String(viewingPlan.assessment)}</TText>
                       </View>
                     </View>
                   ) : null}

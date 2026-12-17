@@ -22,19 +22,19 @@ export function FinanceQuickActions({ onAddExpenditure, onAddIncome, onNewReques
     {
       label: t.addIncome,
       icon: ArrowDownLeft,
-      tile: "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300",
+      tile: "bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-300",
       onClick: onAddIncome,
     },
     {
       label: t.newRequest,
       icon: FilePlus2,
-      tile: "bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-300",
+      tile: "bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-300",
       onClick: onNewRequest,
     },
   ];
 
   return (
-    <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+    <article className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
       <div className="mb-5">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.quickActions}</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400">{t.financialOverview}</p>

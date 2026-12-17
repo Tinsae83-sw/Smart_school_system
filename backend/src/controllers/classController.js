@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 function buildClassName({ class_name, grade_level, section }) {
   const cleanedName = class_name?.toString().trim();
@@ -109,7 +110,7 @@ async function getClasses(req, res) {
       }
     });
   } catch (error) {
-    console.error('Error fetching classes:', error);
+    logError('Error fetching classes:', error);
     return res.status(500).json({ error: 'Unable to load classes.' });
   }
 }
@@ -144,7 +145,7 @@ async function getClassRoster(req, res) {
 
     return res.json(roster);
   } catch (error) {
-    console.error('Error fetching class roster:', error);
+    logError('Error fetching class roster:', error);
     return res.status(500).json({ error: 'Unable to load class roster.' });
   }
 }
@@ -182,7 +183,7 @@ async function createClass(req, res) {
 
     return res.status(201).json(created);
   } catch (error) {
-    console.error('Error creating class:', error);
+    logError('Error creating class:', error);
     return res.status(500).json({ error: 'Unable to create class.' });
   }
 }
@@ -231,7 +232,7 @@ async function updateClass(req, res) {
 
     return res.json(updated);
   } catch (error) {
-    console.error('Error updating class:', error);
+    logError('Error updating class:', error);
     return res.status(500).json({ error: 'Unable to update class.' });
   }
 }
@@ -251,7 +252,7 @@ async function deleteClass(req, res) {
     await prisma.schoolClass.delete({ where: { class_id: classId } });
     return res.json({ message: 'Class deleted successfully.' });
   } catch (error) {
-    console.error('Error deleting class:', error);
+    logError('Error deleting class:', error);
     return res.status(500).json({ error: 'Unable to delete class.' });
   }
 }
@@ -341,7 +342,7 @@ async function autoGenerateClasses(req, res) {
 
     return res.status(201).json({ message: 'Classes created and students assigned', classes: createdClasses.length });
   } catch (error) {
-    console.error('Error auto-generating classes:', error);
+    logError('Error auto-generating classes:', error);
     return res.status(500).json({ error: 'Unable to auto-generate classes.' });
   }
 }

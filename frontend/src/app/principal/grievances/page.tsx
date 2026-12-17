@@ -70,6 +70,8 @@ export default function GrievancesPage() {
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [selectedGrievance, setSelectedGrievance] = useState<Grievance | null>(null);
+  const [escalatingGrievance, setEscalatingGrievance] = useState<Grievance | null>(null);
+  const [escalationError, setEscalationError] = useState("");
   const [resolutionForm, setResolutionForm] = useState({ resolution: "" });
   const [resolutionError, setResolutionError] = useState("");
   const [rejectingLeave, setRejectingLeave] = useState<LeaveRequest | null>(null);
@@ -152,24 +154,33 @@ export default function GrievancesPage() {
     }
   }
 
-  async function handleEscalateGrievance(grievanceId: number) {
-    if (!confirm("Escalate this grievance to Woreda?")) return;
+  async function handleEscalateGrievance() {
+    if (!escalatingGrievance || isSubmitting) return;
     setIsSubmitting(true);
+    setEscalationError("");
+
     try {
-      const res = await principalApi.put(`/grievances/${grievanceId}/escalate`);
+      const res = await principalApi.put(`/grievances/${escalatingGrievance.grievance_id}/escalate`);
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setStatusMessage({ type: "success", message: "Grievance escalated to Woreda successfully." });
+        setEscalatingGrievance(null);
         triggerPrincipalNotificationRefresh();
         await fetchData();
       } else {
-        setStatusMessage({ type: "error", message: data.error || "Failed to escalate grievance." });
+        setEscalationError(data.error || "Failed to escalate grievance.");
       }
     } catch {
-      setStatusMessage({ type: "error", message: "Failed to escalate grievance." });
+      setEscalationError("Failed to escalate grievance.");
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  function closeEscalationModal() {
+    if (isSubmitting) return;
+    setEscalatingGrievance(null);
+    setEscalationError("");
   }
 
   async function handleDisciplineDecision(recordId: number, approval: boolean) {
@@ -406,7 +417,10 @@ export default function GrievancesPage() {
                             )}
                             {grievance.status !== "RESOLVED" && grievance.status !== "ESCALATED" && (
                               <button
-                                onClick={() => handleEscalateGrievance(grievance.grievance_id)}
+                                onClick={() => {
+                                  setEscalatingGrievance(grievance);
+                                  setEscalationError("");
+                                }}
                                 disabled={isSubmitting}
                                 className="text-xs font-medium text-rose-600 hover:text-rose-700"
                               >
@@ -665,6 +679,118 @@ export default function GrievancesPage() {
             </div>
           )}
         </>
+      )}
+
+      {/* Escalation Confirmation Modal */}
+      {escalatingGrievance && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          onClick={closeEscalationModal}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="escalate-grievance-title"
+            className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-800"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-4 border-b border-slate-200 px-6 py-5 dark:border-slate-700">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-300">
+                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 id="escalate-grievance-title" className="text-lg font-bold text-slate-900 dark:text-white">
+                  Escalate grievance to Woreda?
+                </h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  This will mark the grievance as escalated and send it for external review.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeEscalationModal}
+                disabled={isSubmitting}
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 disabled:opacity-50 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                aria-label="Close escalation dialog"
+              >
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="space-y-4 p-6">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/60">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{escalatingGrievance.subject}</p>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      {escalatingGrievance.complainant_name} · {escalatingGrievance.complainant_type}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">
+                    {getLabel(escalatingGrievance.priority)}
+                  </span>
+                </div>
+                <p className="mt-3 line-clamp-3 text-sm text-slate-600 dark:text-slate-300">{escalatingGrievance.description}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-900/60">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Category</p>
+                  <p className="mt-1 font-medium text-slate-700 dark:text-slate-200">{escalatingGrievance.category}</p>
+                </div>
+                <div className="rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-slate-900/60">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Submitted</p>
+                  <p className="mt-1 font-medium text-slate-700 dark:text-slate-200">
+                    {new Date(escalatingGrievance.submitted_date).toLocaleDateString()}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                <svg className="mt-0.5 h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <p>This action cannot be undone from the school portal.</p>
+              </div>
+
+              {escalationError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-900/20 dark:text-rose-300">
+                  {escalationError}
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col-reverse gap-3 border-t border-slate-200 px-6 py-4 sm:flex-row sm:justify-end dark:border-slate-700">
+              <button
+                type="button"
+                onClick={closeEscalationModal}
+                disabled={isSubmitting}
+                className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={handleEscalateGrievance}
+                disabled={isSubmitting}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+              >
+                {isSubmitting ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                    Escalating...
+                  </>
+                ) : (
+                  "Yes, Escalate"
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Resolution Modal */}

@@ -178,19 +178,19 @@ export default function StudentLearningPage() {
         );
       case "DOCUMENT":
         return (
-          <svg className="w-8 h-8 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <svg className="w-8 h-8 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>
         );
       case "LINK":
         return (
-          <svg className="w-8 h-8 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <svg className="w-8 h-8 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
           </svg>
         );
       case "AUDIO":
         return (
-          <svg className="w-8 h-8 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <svg className="w-8 h-8 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
           </svg>
         );
@@ -206,7 +206,7 @@ export default function StudentLearningPage() {
   const getSessionStatusBadge = (status: string) => {
     switch (status) {
       case "SCHEDULED":
-        return <span className="text-xs font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 px-2 py-1 rounded-full">Scheduled</span>;
+        return <span className="text-xs font-medium text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 px-2 py-1 rounded-full">Scheduled</span>;
       case "LIVE":
         return <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-2 py-1 rounded-full animate-pulse">Live Now</span>;
       case "ENDED":
@@ -232,7 +232,7 @@ export default function StudentLearningPage() {
           onClick={() => setActiveTab("classes")}
           className={`px-4 py-3 text-sm font-medium border-b-2 transition ${
             activeTab === "classes"
-              ? "border-blue-500 text-blue-600 dark:text-blue-400"
+              ? "border-orange-500 text-orange-600 dark:text-orange-400"
               : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
           }`}
         >
@@ -247,7 +247,7 @@ export default function StudentLearningPage() {
           onClick={() => setActiveTab("materials")}
           className={`px-4 py-3 text-sm font-medium border-b-2 transition ${
             activeTab === "materials"
-              ? "border-blue-500 text-blue-600 dark:text-blue-400"
+              ? "border-orange-500 text-orange-600 dark:text-orange-400"
               : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
           }`}
         >
@@ -262,7 +262,7 @@ export default function StudentLearningPage() {
           onClick={() => setActiveTab("books")}
           className={`px-4 py-3 text-sm font-medium border-b-2 transition ${
             activeTab === "books"
-              ? "border-blue-500 text-blue-600 dark:text-blue-400"
+              ? "border-orange-500 text-orange-600 dark:text-orange-400"
               : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
           }`}
         >
@@ -284,14 +284,14 @@ export default function StudentLearningPage() {
             {virtualClasses.length > 0 ? (
               <div className="grid gap-4 md:grid-cols-2">
                 {virtualClasses.map((vc) => (
-                  <div key={vc.virtual_class_id} className="rounded-xl bg-gradient-to-br from-blue-50 to-navy-50 dark:from-blue-900/20 dark:to-navy-900/20 border border-blue-100 dark:border-blue-800 p-5">
+                  <div key={vc.virtual_class_id} className="rounded-xl bg-white dark:bg-slate-800 border border-orange-100 dark:border-orange-800 p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex-1">
                         <h3 className="font-semibold text-slate-900 dark:text-white">{vc.title}</h3>
                         <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">{vc.description}</p>
                         {vc.is_active && (
-                          <span className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded-full">
-                            <span className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+                          <span className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 px-2 py-1 rounded-full">
+                            <span className="w-2 h-2 bg-orange-500 rounded-full animate-pulse"></span>
                             Active
                           </span>
                         )}
@@ -300,7 +300,7 @@ export default function StudentLearningPage() {
                         href={vc.meeting_link}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition"
+                        className="flex items-center gap-2 px-4 py-2 bg-orange-600 text-white text-sm font-medium rounded-lg hover:bg-orange-700 transition"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
@@ -407,7 +407,7 @@ export default function StudentLearningPage() {
                           </div>
                           <div className="flex flex-col items-end gap-2">
                             {progress.completed ? (
-                              <span className="text-xs font-medium text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-2 py-1 rounded-full">Completed</span>
+                              <span className="text-xs font-medium text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 px-2 py-1 rounded-full">Completed</span>
                             ) : (
                               <span className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-full">{progress.completion_percentage}%</span>
                             )}
@@ -415,7 +415,7 @@ export default function StudentLearningPage() {
                               href={material.file_url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex items-center gap-1 text-xs font-medium text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
+                              className="flex items-center gap-1 text-xs font-medium text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300"
                             >
                               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -428,7 +428,7 @@ export default function StudentLearningPage() {
                           <div className="mt-3">
                             <div className="h-2 bg-slate-200 dark:bg-slate-600 rounded-full overflow-hidden">
                               <div
-                                className="h-full bg-blue-500 rounded-full transition-all duration-300"
+                                className="h-full bg-orange-500 rounded-full transition-all duration-300"
                                 style={{ width: `${progress.completion_percentage}%` }}
                               />
                             </div>
@@ -454,12 +454,12 @@ export default function StudentLearningPage() {
               {aiBooks.map((book) => {
                 const progress = bookProgress[book.book_id] || { current_page: 0, total_pages: 0, completion_percentage: 0 };
                 return (
-                  <div key={book.book_id} className="rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 border border-amber-100 dark:border-amber-800 p-5">
-                    <div className="aspect-[3/4] bg-white dark:bg-slate-800 rounded-lg mb-4 flex items-center justify-center border border-amber-200 dark:border-amber-800">
+                  <div key={book.book_id} className="rounded-xl bg-white dark:bg-slate-800 border border-orange-100 dark:border-orange-800 p-5">
+                    <div className="aspect-[3/4] bg-white dark:bg-slate-800 rounded-lg mb-4 flex items-center justify-center border border-orange-200 dark:border-orange-800">
                       {book.cover_image_url ? (
                         <img src={book.cover_image_url} alt={book.title} className="w-full h-full object-cover rounded-lg" />
                       ) : (
-                        <svg className="w-16 h-16 text-amber-300 dark:text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                        <svg className="w-16 h-16 text-orange-300 dark:text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                         </svg>
                       )}
@@ -471,9 +471,9 @@ export default function StudentLearningPage() {
                         <span>Progress</span>
                         <span>{progress.completion_percentage}%</span>
                       </div>
-                      <div className="h-2 bg-amber-200 dark:bg-amber-900/50 rounded-full overflow-hidden">
+                      <div className="h-2 bg-orange-200 dark:bg-orange-900/50 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-amber-500 rounded-full transition-all duration-300"
+                          className="h-full bg-orange-500 rounded-full transition-all duration-300"
                           style={{ width: `${progress.completion_percentage}%` }}
                         />
                       </div>
@@ -481,7 +481,7 @@ export default function StudentLearningPage() {
                         Page {progress.current_page} of {progress.total_pages}
                       </p>
                     </div>
-                    <button className="mt-4 w-full px-4 py-2 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 transition">
+                    <button className="mt-4 w-full px-4 py-2 bg-orange-600 text-white text-sm font-medium rounded-lg hover:bg-orange-700 transition">
                       Continue Reading
                     </button>
                   </div>

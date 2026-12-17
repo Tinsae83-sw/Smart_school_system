@@ -94,7 +94,7 @@ export function useTeacherSection(section: string): TeacherSectionContext {
     async (error: unknown) => {
       if (error instanceof TeacherApiError && error.status === 401) {
         await signOut();
-        router.replace('/login');
+        router.replace({ pathname: '/login', params: { reason: 'expired' } });
         return;
       }
       const message = error instanceof Error ? error.message : 'Something went wrong.';
@@ -368,7 +368,7 @@ export function useTeacherSection(section: string): TeacherSectionContext {
       console.error('Teacher logout request failed:', error);
     } finally {
       await signOut();
-      router.replace('/login');
+      router.replace({ pathname: '/login', params: { reason: 'logged-out' } });
     }
   }, [token, signOut, router]);
 

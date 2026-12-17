@@ -22,13 +22,13 @@ export function FinanceBudgetOverview({
   const { language, t } = useFinanceTranslations();
 
   const items = [
-    { label: t.totalBudget, value: formatFinanceCurrency(totalBudget, language), icon: Wallet, accent: "bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400" },
+    { label: t.totalBudget, value: formatFinanceCurrency(totalBudget, language), icon: Wallet, accent: "bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400" },
     { label: t.spent, value: formatFinanceCurrency(totalSpent, language), icon: ArrowUpRight, accent: "bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400" },
-    { label: t.remaining, value: formatFinanceCurrency(totalRemaining, language), icon: PiggyBank, accent: "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400" },
+    { label: t.remaining, value: formatFinanceCurrency(totalRemaining, language), icon: PiggyBank, accent: "bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400" },
   ];
 
   return (
-    <article className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+    <article className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
       <div className="mb-6 flex items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.budgetOverview}</h2>
@@ -36,7 +36,7 @@ export function FinanceBudgetOverview({
             {activeBudgets} {t.active.toLowerCase()} {t.budgetHealth.toLowerCase()}
           </p>
         </div>
-        <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 dark:bg-teal-900/30 dark:text-teal-200">
+        <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-800 dark:bg-orange-900/30 dark:text-orange-200">
           {activeBudgets} {t.active.toLowerCase()}
         </span>
       </div>
@@ -69,7 +69,7 @@ export function FinanceBudgetOverview({
           aria-label={t.utilization}
         >
           <div
-            className="h-full rounded-full bg-gradient-to-r from-teal-500 to-orange-500 transition-all duration-700"
+            className="h-full rounded-full bg-gradient-to-r from-orange-500 to-orange-500 transition-all duration-700"
             style={{ width: `${Math.min(100, Math.max(0, budgetUtilization))}%` }}
           />
         </div>

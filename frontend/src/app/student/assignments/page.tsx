@@ -85,7 +85,7 @@ export default function StudentAssignments() {
       </div>
 
       {feedback && (
-        <div className={`rounded-2xl p-4 text-sm ${feedback.includes("successful") ? "bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
+        <div className={`rounded-2xl p-4 text-sm ${feedback.includes("successful") ? "bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
           {feedback}
         </div>
       )}
@@ -98,7 +98,7 @@ export default function StudentAssignments() {
             onClick={() => setFilter(status)}
             className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
               filter === status
-                ? "bg-sky-600 text-white"
+                ? "bg-orange-600 text-white"
                 : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             }`}
           >
@@ -124,7 +124,7 @@ export default function StudentAssignments() {
                     <div className="flex items-center gap-2 mb-1">
                       <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{assignment.subject || `Class ${assignment.class_id}`}</p>
                       {assignment.is_individual && (
-                        <span className="rounded-full bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400 px-2 py-0.5 text-xs font-semibold border border-purple-200 dark:border-purple-800">
+                        <span className="rounded-full bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 px-2 py-0.5 text-xs font-semibold border border-orange-200 dark:border-orange-800">
                           🎯 Individual Task
                         </span>
                       )}
@@ -135,7 +135,7 @@ export default function StudentAssignments() {
                     assignment.status === "OPEN" ? "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-800" :
                     assignment.status === "OVERDUE" ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-800" :
                     assignment.status === "SUBMITTED" ? "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-800" :
-                    assignment.status === "GRADED" ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800" :
+                    assignment.status === "GRADED" ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border border-orange-100 dark:border-orange-800" :
                     "bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-600"
                   }`}>
                     {assignment.status}
@@ -177,7 +177,7 @@ export default function StudentAssignments() {
                       <button
                         onClick={() => handleSubmitAssignment(assignment.assignment_id)}
                         disabled={loading}
-                        className="rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-400 whitespace-nowrap"
+                        className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-slate-400 whitespace-nowrap"
                       >
                         {loading ? "Submitting..." : assignment.submission ? "Update submission" : "Submit"}
                       </button>
@@ -194,11 +194,11 @@ export default function StudentAssignments() {
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Submission</p>
                     <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
                       <p>File: {assignment.submission.file_url?.startsWith("http") ? (
-                        <a href={assignment.submission.file_url} target="_blank" rel="noreferrer" className="font-medium text-sky-600 dark:text-sky-400 hover:underline">
+                        <a href={assignment.submission.file_url} target="_blank" rel="noreferrer" className="font-medium text-orange-600 dark:text-orange-400 hover:underline">
                           {assignment.submission.file_url.split("/").pop()}
                         </a>
                       ) : (
-                        <a href={`${BACKEND_URL}${assignment.submission.file_url}`} target="_blank" rel="noreferrer" className="font-medium text-sky-600 dark:text-sky-400 hover:underline">
+                        <a href={`${BACKEND_URL}${assignment.submission.file_url}`} target="_blank" rel="noreferrer" className="font-medium text-orange-600 dark:text-orange-400 hover:underline">
                           {assignment.submission.file_url?.split("/").pop() || assignment.submission.file_url}
                         </a>
                       )}</p>
@@ -209,7 +209,7 @@ export default function StudentAssignments() {
                     {assignment.submission.score != null && (
                       <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-600 space-y-1 text-sm">
                         <p>Score: <span className="font-bold text-slate-900 dark:text-white">{assignment.submission.score}/{assignment.max_score}</span></p>
-                        <p>Grade: <span className="font-bold text-emerald-700 dark:text-emerald-400">{assignment.submission.grade}</span></p>
+                        <p>Grade: <span className="font-bold text-orange-700 dark:text-orange-400">{assignment.submission.grade}</span></p>
                         {assignment.submission.feedback && (
                           <p>Feedback: <span className="text-slate-600 dark:text-slate-300">{assignment.submission.feedback}</span></p>
                         )}

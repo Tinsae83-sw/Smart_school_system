@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { useStudentTheme } from '@/components/student/theme';
@@ -13,6 +13,7 @@ import {
   SectionHeader,
   StatCard,
   StatusBadge,
+  TText,
 } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
@@ -131,24 +132,24 @@ export function AttendanceSection({ ctx }: SectionProps) {
             <View style={{ flex: 1, minWidth: 0 }}>
               <View style={styles.liveBadge}>
                 <View style={styles.liveDot} />
-                <Text style={styles.liveBadgeText}>LIVE SELF-ATTENDANCE OPEN</Text>
+                <TText style={styles.liveBadgeText}>LIVE SELF-ATTENDANCE OPEN</TText>
               </View>
-              <Text style={styles.sessionTitle}>
+              <TText style={styles.sessionTitle}>
                 {session.class_name ? `${session.class_name} Attendance` : "Today's Attendance"}
-              </Text>
-              <Text style={styles.sessionSubtitle}>
+              </TText>
+              <TText style={styles.sessionSubtitle}>
                 Your teacher has permitted students to fill attendance for today.
-              </Text>
+              </TText>
             </View>
             <View>
               {session.hasMarked ? (
                 <View style={styles.markedBox}>
                   <View style={styles.markedCheck}>
-                    <Text style={{ color: '#059669', fontSize: 15, fontWeight: '800' }}>✓</Text>
+                    <TText style={{ color: '#059669', fontSize: 15, fontWeight: '800' }}>✓</TText>
                   </View>
                   <View>
-                    <Text style={styles.markedTitle}>ATTENDANCE SUBMITTED</Text>
-                    <Text style={styles.markedSubtitle}>Marked Present · Pending teacher approval & final save</Text>
+                    <TText style={styles.markedTitle}>ATTENDANCE SUBMITTED</TText>
+                    <TText style={styles.markedSubtitle}>Marked Present · Pending teacher approval & final save</TText>
                   </View>
                 </View>
               ) : (
@@ -165,12 +166,12 @@ export function AttendanceSection({ ctx }: SectionProps) {
           </View>
           {sessionMessage ? (
             <View style={styles.sessionNote}>
-              <Text style={{ color: '#ECFDF5', fontSize: 12, fontWeight: '600' }}>{sessionMessage}</Text>
+              <TText style={{ color: '#ECFDF5', fontSize: 12, fontWeight: '600' }}>{sessionMessage}</TText>
             </View>
           ) : null}
           {sessionError ? (
             <View style={[styles.sessionNote, { backgroundColor: 'rgba(239,68,68,0.85)' }]}>
-              <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>{sessionError}</Text>
+              <TText style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>{sessionError}</TText>
             </View>
           ) : null}
         </LinearGradient>
@@ -182,9 +183,9 @@ export function AttendanceSection({ ctx }: SectionProps) {
           <View style={[styles.lockIconWrap, { backgroundColor: colors.surfaceAlt }]}>
             <Icon ios="lock.fill" android="lock" size={18} color={colors.muted} />
           </View>
-          <Text style={{ color: colors.muted, fontSize: 12, flex: 1, lineHeight: 17 }}>
+          <TText style={{ color: colors.muted, fontSize: 12, flex: 1, lineHeight: 17 }}>
             Today’s attendance for your class has been finalized and saved by the teacher.
-          </Text>
+          </TText>
         </Card>
       ) : null}
 
@@ -219,20 +220,20 @@ export function AttendanceSection({ ctx }: SectionProps) {
               <Card key={`${entry.attendance_id ?? index}-${entry.date ?? index}`} style={{ marginBottom: 10 }}>
                 <View style={styles.entryRow}>
                   <View style={[styles.statusBox, { backgroundColor: tint.bg }]}>
-                    <Text style={{ color: tint.fg, fontSize: 13, fontWeight: '800' }}>{visual.letter}</Text>
+                    <TText style={{ color: tint.fg, fontSize: 13, fontWeight: '800' }}>{visual.letter}</TText>
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
+                    <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
                       {String(entry.date ?? '—')}
-                    </Text>
-                    <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>Class {entry.class_id ?? '—'}</Text>
+                    </TText>
+                    <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>Class {entry.class_id ?? '—'}</TText>
                   </View>
                   <StatusBadge value={entry.status} />
                 </View>
                 {entry.remark ? (
-                  <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 10, paddingLeft: 52 }}>
-                    <Text style={{ fontWeight: '700' }}>Remark:</Text> {String(entry.remark)}
-                  </Text>
+                  <TText style={{ color: colors.muted, fontSize: 12.5, marginTop: 10, paddingLeft: 52 }}>
+                    <TText style={{ fontWeight: '700' }}>Remark:</TText> {String(entry.remark)}
+                  </TText>
                 ) : null}
               </Card>
             );
@@ -248,22 +249,22 @@ export function AttendanceSection({ ctx }: SectionProps) {
           return (
             <Card key={month.month} style={{ marginBottom: 10 }}>
               <View style={styles.monthHeader}>
-                <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{month.month}</Text>
-                <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{percentage}%</Text>
+                <TText style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{month.month}</TText>
+                <TText style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>{percentage}%</TText>
               </View>
               <ProgressBar value={Math.max(percentage, 5)} color={colors.success} height={10} />
               <View style={styles.monthStats}>
                 <View style={[styles.monthStat, { backgroundColor: colors.successSoft }]}>
-                  <Text style={{ color: colors.success, fontSize: 15, fontWeight: '800' }}>{month.present ?? 0}</Text>
-                  <Text style={{ color: colors.success, fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>Present</Text>
+                  <TText style={{ color: colors.success, fontSize: 15, fontWeight: '800' }}>{month.present ?? 0}</TText>
+                  <TText style={{ color: colors.success, fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>Present</TText>
                 </View>
                 <View style={[styles.monthStat, { backgroundColor: colors.dangerSoft }]}>
-                  <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '800' }}>{month.absent ?? 0}</Text>
-                  <Text style={{ color: colors.danger, fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>Absent</Text>
+                  <TText style={{ color: colors.danger, fontSize: 15, fontWeight: '800' }}>{month.absent ?? 0}</TText>
+                  <TText style={{ color: colors.danger, fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>Absent</TText>
                 </View>
                 <View style={[styles.monthStat, { backgroundColor: colors.warningSoft }]}>
-                  <Text style={{ color: colors.warning, fontSize: 15, fontWeight: '800' }}>{month.late ?? 0}</Text>
-                  <Text style={{ color: colors.warning, fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>Late</Text>
+                  <TText style={{ color: colors.warning, fontSize: 15, fontWeight: '800' }}>{month.late ?? 0}</TText>
+                  <TText style={{ color: colors.warning, fontSize: 10.5, fontWeight: '700', marginTop: 2 }}>Late</TText>
                 </View>
               </View>
             </Card>

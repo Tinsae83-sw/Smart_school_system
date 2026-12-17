@@ -13,6 +13,7 @@ export default function TeacherDashboardPage() {
   const { language } = useLanguage();
   const t = teacherTranslations[language];
   const [dashboard, setDashboard] = useState<any>(null);
+  const [announcements, setAnnouncements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -43,6 +44,18 @@ export default function TeacherDashboardPage() {
       
       const data = await response.json();
       setDashboard(data);
+    } catch (e) { console.error(e); }
+
+    try {
+      const annResponse = await fetch(`${API_BASE}/api/teacher/announcements`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        }
+      });
+      if (annResponse.ok) {
+        setAnnouncements(await annResponse.json());
+      }
     } catch (e) { console.error(e); }
     setLoading(false);
   }
@@ -130,6 +143,38 @@ export default function TeacherDashboardPage() {
           </div>
         ) : (
           <p className="text-slate-500 dark:text-slate-400">No classes scheduled for today</p>
+        )}
+      </div>
+
+      {/* School Announcements & Alerts */}
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 mb-6">
+        <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 mb-4">Announcements & Alerts</h2>
+        {announcements.length > 0 ? (
+          <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+            {announcements.slice(0, 10).map((item: any) => (
+              <div
+                key={item.announcement_id}
+                className={`rounded-xl border p-4 ${
+                  item.kind === "URGENT_ALERT" || item.is_urgent
+                    ? "bg-rose-50 dark:bg-rose-900/20 border-rose-200 dark:border-rose-800"
+                    : "bg-slate-50 dark:bg-slate-700 border-slate-200 dark:border-slate-600"
+                }`}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <p className="font-medium text-slate-900 dark:text-slate-100">{item.title}</p>
+                  {(item.kind === "URGENT_ALERT" || item.is_urgent) && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 bg-rose-100 dark:bg-rose-900/40 px-2 py-0.5 rounded-full">
+                      {item.severity || "Urgent"}
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-slate-600 dark:text-slate-300">{item.content}</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">{new Date(item.created_at).toLocaleString()}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-slate-500 dark:text-slate-400">No announcements or alerts.</p>
         )}
       </div>
 

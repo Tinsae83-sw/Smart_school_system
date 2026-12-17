@@ -3,9 +3,24 @@
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
 import { MOCK_ATTENDANCE, MOCK_ATTENDANCE_SUMMARY } from "../mockData";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { parentTranslations } from "@/translations/parent";
 
 export default function AttendancePage() {
   const { selectedChildId, selectedChild, authFetch } = useParent();
+  const { language } = useLanguage();
+  const t = parentTranslations[language === "am" ? "am" : "en"];
+  const a = t.attendance;
+  const c = t.common;
+
+  function statusLabel(status: string) {
+    switch (status) {
+      case "PRESENT": return c.present;
+      case "ABSENT": return c.absent;
+      case "LATE": return c.late;
+      default: return status;
+    }
+  }
   const [attendance, setAttendance] = useState<any[]>([]);
   const [summary, setSummary] = useState<any[]>([]);
   const [activeView, setActiveView] = useState<"daily" | "summary">("daily");
@@ -83,9 +98,9 @@ export default function AttendancePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Attendance Monitoring</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{a.title}</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          {selectedChild?.full_name || "Student"} &middot; {selectedChild?.class_name || ""}
+          {selectedChild?.full_name || c.student} &middot; {selectedChild?.class_name || ""}
         </p>
       </div>
 
@@ -99,9 +114,9 @@ export default function AttendancePage() {
               </svg>
             </div>
             <div>
-              <p className="font-semibold text-red-800 dark:text-red-300">Absence Alert</p>
+              <p className="font-semibold text-red-800 dark:text-red-300">{a.absenceAlert}</p>
               <p className="text-sm text-red-700 dark:text-red-400 mt-1">
-                {selectedChild?.full_name} has {recentUnexcusedAbsences.length} unexcused absence{recentUnexcusedAbsences.length > 1 ? "s" : ""} on record.
+                {a.unexcusedAbsences.replace("{name}", selectedChild?.full_name || "").replace("{count}", String(recentUnexcusedAbsences.length))}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {recentUnexcusedAbsences.map((a, i) => (
@@ -118,19 +133,19 @@ export default function AttendancePage() {
       {/* Summary Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Overall Rate</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{a.overallRate}</p>
           <p className="text-3xl font-bold text-slate-900 dark:text-white mt-2">{overallRate}%</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Present</p>
+          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{c.present}</p>
           <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-300 mt-2">{presentDays}</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-red-600 dark:text-red-400 uppercase tracking-wider">Absent</p>
+          <p className="text-xs font-medium text-red-600 dark:text-red-400 uppercase tracking-wider">{c.absent}</p>
           <p className="text-3xl font-bold text-red-700 dark:text-red-300 mt-2">{absentDays}</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider">Late</p>
+          <p className="text-xs font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider">{c.late}</p>
           <p className="text-3xl font-bold text-amber-700 dark:text-amber-300 mt-2">{lateDays}</p>
         </div>
       </div>
@@ -143,7 +158,7 @@ export default function AttendancePage() {
             activeView === "daily" ? "bg-emerald-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
-          Daily Record
+          {a.dailyRecord}
         </button>
         <button
           onClick={() => setActiveView("summary")}
@@ -151,7 +166,7 @@ export default function AttendancePage() {
             activeView === "summary" ? "bg-emerald-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
-          Monthly Summary
+          {a.monthlySummary}
         </button>
       </div>
 
@@ -159,7 +174,7 @@ export default function AttendancePage() {
       {activeView === "daily" && (
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Daily Attendance</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{a.dailyAttendance}</h2>
           </div>
           {attendance.length > 0 ? (
             <div className="divide-y divide-slate-100 dark:divide-slate-700">
@@ -174,20 +189,20 @@ export default function AttendancePage() {
                       {/* FR-P21: Attendance Remarks */}
                       {entry.remark && entry.remark.trim() && entry.remark.toLowerCase() !== "none" && (
                         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                          <span className="font-medium">Remark:</span> {entry.remark}
+                          <span className="font-medium">{a.remark}</span> {entry.remark}
                         </p>
                       )}
                     </div>
                   </div>
                   <span className={`rounded-xl px-3 py-1.5 text-xs font-bold border ${getStatusStyle(entry.status)}`}>
-                    {entry.status}
+                    {statusLabel(entry.status)}
                   </span>
                 </div>
               ))}
             </div>
           ) : (
             <div className="p-8 text-center">
-              <p className="text-slate-500 dark:text-slate-400">No attendance records available.</p>
+              <p className="text-slate-500 dark:text-slate-400">{a.noAttendanceRecords}</p>
             </div>
           )}
         </div>
@@ -204,7 +219,7 @@ export default function AttendancePage() {
                   <span className={`rounded-xl px-3 py-1.5 text-sm font-bold ${
                     month.percentage >= 90 ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300" : month.percentage >= 75 ? "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300"
                   }`}>
-                    {month.percentage}% Present
+                    {month.percentage}% {c.present}
                   </span>
                 </div>
 
@@ -220,15 +235,15 @@ export default function AttendancePage() {
 
                 <div className="grid grid-cols-3 gap-4 text-center">
                   <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/30 p-3">
-                    <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Present</p>
+                    <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">{c.present}</p>
                     <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{month.present}</p>
                   </div>
                   <div className="rounded-xl bg-red-50 dark:bg-red-900/30 p-3">
-                    <p className="text-xs text-red-600 dark:text-red-400 font-medium">Absent</p>
+                    <p className="text-xs text-red-600 dark:text-red-400 font-medium">{c.absent}</p>
                     <p className="text-lg font-bold text-red-700 dark:text-red-300">{month.absent}</p>
                   </div>
                   <div className="rounded-xl bg-amber-50 dark:bg-amber-900/30 p-3">
-                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">Late</p>
+                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">{c.late}</p>
                     <p className="text-lg font-bold text-amber-700 dark:text-amber-300">{month.late}</p>
                   </div>
                 </div>
@@ -236,7 +251,7 @@ export default function AttendancePage() {
             ))
           ) : (
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 shadow-sm text-center">
-              <p className="text-slate-500 dark:text-slate-400">No attendance summary available.</p>
+              <p className="text-slate-500 dark:text-slate-400">{a.noAttendanceSummary}</p>
             </div>
           )}
         </div>

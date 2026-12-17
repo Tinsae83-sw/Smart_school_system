@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 async function getParentId(req) {
   return req.user.parent_id;
@@ -92,30 +93,52 @@ exports.getParentDashboard = async (req, res) => {
       };
     }));
 
-    // Get announcements
-    const announcements = await prisma.announcement.findMany({
-      where: {
-        is_active: true,
-        OR: [
-          { target_roles: 'ALL' },
-          { target_roles: { contains: 'PARENT' } }
-        ]
-      },
-      orderBy: { published_at: 'desc' },
-      take: 5
-    });
+    // Get announcements (class/role announcements + principal school announcements)
+    const [announcements, schoolAnnouncements] = await Promise.all([
+      prisma.announcement.findMany({
+        where: {
+          is_active: true,
+          OR: [
+            { target_roles: 'ALL' },
+            { target_roles: { contains: 'PARENT' } }
+          ]
+        },
+        orderBy: { published_at: 'desc' },
+        take: 10
+      }),
+      prisma.schoolAnnouncement.findMany({
+        where: {
+          status: 'PUBLISHED',
+          target_audience: { in: ['ALL', 'PARENTS'] },
+          OR: [{ expire_date: null }, { expire_date: { gte: new Date() } }]
+        },
+        orderBy: { created_at: 'desc' },
+        take: 5
+      })
+    ]);
 
-    res.json({
-      children,
-      announcements: announcements.map(a => ({
+    const combinedAnnouncements = [
+      ...announcements.map(a => ({
         announcement_id: a.announcement_id,
         title: a.title,
         body: a.message,
         created_at: a.published_at
+      })),
+      ...schoolAnnouncements.map(a => ({
+        announcement_id: `sa-${a.announcement_id}`,
+        title: a.title,
+        body: a.content,
+        created_at: a.publish_date || a.created_at,
+        is_urgent: a.is_urgent
       }))
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at)).slice(0, 5);
+
+    res.json({
+      children,
+      announcements: combinedAnnouncements
     });
   } catch (error) {
-    console.error('Error in getParentDashboard:', error);
+    logError('Error in getParentDashboard:', error);
     res.status(500).json({ error: 'Failed to fetch parent dashboard' });
   }
 };
@@ -253,18 +276,45 @@ exports.getChildDashboard = async (req, res) => {
       { month: 'Nov', score: 82 }
     ];
 
-    // Get announcements
-    const announcements = await prisma.announcement.findMany({
-      where: {
-        is_active: true,
-        OR: [
-          { target_roles: 'ALL' },
-          { target_roles: { contains: 'PARENT' } }
-        ]
-      },
-      orderBy: { published_at: 'desc' },
-      take: 3
-    });
+    // Get announcements (class/role announcements + principal school announcements)
+    const [announcements, schoolAnnouncements] = await Promise.all([
+      prisma.announcement.findMany({
+        where: {
+          is_active: true,
+          OR: [
+            { target_roles: 'ALL' },
+            { target_roles: { contains: 'PARENT' } }
+          ]
+        },
+        orderBy: { published_at: 'desc' },
+        take: 5
+      }),
+      prisma.schoolAnnouncement.findMany({
+        where: {
+          status: 'PUBLISHED',
+          target_audience: { in: ['ALL', 'PARENTS'] },
+          OR: [{ expire_date: null }, { expire_date: { gte: new Date() } }]
+        },
+        orderBy: { created_at: 'desc' },
+        take: 3
+      })
+    ]);
+
+    const combinedAnnouncements = [
+      ...announcements.map(a => ({
+        announcement_id: a.announcement_id,
+        title: a.title,
+        body: a.message,
+        created_at: a.published_at
+      })),
+      ...schoolAnnouncements.map(a => ({
+        announcement_id: `sa-${a.announcement_id}`,
+        title: a.title,
+        body: a.content,
+        created_at: a.publish_date || a.created_at,
+        is_urgent: a.is_urgent
+      }))
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at)).slice(0, 3);
 
     res.json({
       child: {
@@ -285,15 +335,10 @@ exports.getChildDashboard = async (req, res) => {
       },
       alerts,
       performance_trend: performanceTrend,
-      announcements: announcements.map(a => ({
-        announcement_id: a.announcement_id,
-        title: a.title,
-        body: a.message,
-        created_at: a.published_at
-      }))
+      announcements: combinedAnnouncements
     });
   } catch (error) {
-    console.error('Error in getChildDashboard:', error);
+    logError('Error in getChildDashboard:', error);
     res.status(500).json({ error: 'Failed to fetch child dashboard' });
   }
 };
@@ -381,7 +426,7 @@ exports.getQuickStats = async (req, res) => {
       upcoming_exams: exams.length
     });
   } catch (error) {
-    console.error('Error in getQuickStats:', error);
+    logError('Error in getQuickStats:', error);
     res.status(500).json({ error: 'Failed to fetch quick stats' });
   }
 };
@@ -420,7 +465,7 @@ exports.getActivityFeed = async (req, res) => {
 
     res.json({ activities: activities.slice(0, parseInt(limit)) });
   } catch (error) {
-    console.error('Error in getActivityFeed:', error);
+    logError('Error in getActivityFeed:', error);
     res.status(500).json({ error: 'Failed to fetch activity feed' });
   }
 };
@@ -542,7 +587,7 @@ exports.getCurrentGrades = async (req, res) => {
       student_marks: studentMarksArray
     });
   } catch (error) {
-    console.error('Error in getCurrentGrades:', error);
+    logError('Error in getCurrentGrades:', error);
     res.status(500).json({ error: 'Failed to fetch grades' });
   }
 };
@@ -613,7 +658,7 @@ exports.getGradeDistribution = async (req, res) => {
       attendance_rate: Math.round(attendanceRate)
     });
   } catch (error) {
-    console.error('Error in getGradeDistribution:', error);
+    logError('Error in getGradeDistribution:', error);
     res.status(500).json({ error: 'Failed to fetch grade distribution' });
   }
 };
@@ -694,7 +739,7 @@ exports.getSubjectPerformance = async (req, res) => {
       ]
     });
   } catch (error) {
-    console.error('Error in getSubjectPerformance:', error);
+    logError('Error in getSubjectPerformance:', error);
     res.status(500).json({ error: 'Failed to fetch subject performance' });
   }
 };
@@ -738,7 +783,7 @@ exports.getTermReports = async (req, res) => {
 
     res.json({ reports });
   } catch (error) {
-    console.error('Error in getTermReports:', error);
+    logError('Error in getTermReports:', error);
     res.status(500).json({ error: 'Failed to fetch term reports' });
   }
 };
@@ -779,7 +824,7 @@ exports.getGradeHistory = async (req, res) => {
 
     res.json({ history });
   } catch (error) {
-    console.error('Error in getGradeHistory:', error);
+    logError('Error in getGradeHistory:', error);
     res.status(500).json({ error: 'Failed to fetch grade history' });
   }
 };
@@ -811,7 +856,7 @@ exports.getClassComparison = async (req, res) => {
 
     res.json({ comparison });
   } catch (error) {
-    console.error('Error in getClassComparison:', error);
+    logError('Error in getClassComparison:', error);
     res.status(500).json({ error: 'Failed to fetch class comparison' });
   }
 };
@@ -843,7 +888,7 @@ exports.getSubjectRanks = async (req, res) => {
 
     res.json({ ranks });
   } catch (error) {
-    console.error('Error in getSubjectRanks:', error);
+    logError('Error in getSubjectRanks:', error);
     res.status(500).json({ error: 'Failed to fetch subject ranks' });
   }
 };
@@ -879,7 +924,7 @@ exports.getProgressChart = async (req, res) => {
 
     res.json({ chart_data });
   } catch (error) {
-    console.error('Error in getProgressChart:', error);
+    logError('Error in getProgressChart:', error);
     res.status(500).json({ error: 'Failed to fetch progress chart' });
   }
 };
@@ -957,7 +1002,7 @@ exports.getAttendanceSummary = async (req, res) => {
 
     res.json(summaryArray);
   } catch (error) {
-    console.error('Error in getAttendanceSummary:', error);
+    logError('Error in getAttendanceSummary:', error);
     res.status(500).json({ error: 'Failed to fetch attendance summary' });
   }
 };
@@ -1036,7 +1081,7 @@ exports.getDailyAttendance = async (req, res) => {
       });
     }
   } catch (error) {
-    console.error('Error in getDailyAttendance:', error);
+    logError('Error in getDailyAttendance:', error);
     res.status(500).json({ error: 'Failed to fetch daily attendance' });
   }
 };
@@ -1108,7 +1153,7 @@ exports.getMonthlyAttendance = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error in getMonthlyAttendance:', error);
+    logError('Error in getMonthlyAttendance:', error);
     res.status(500).json({ error: 'Failed to fetch monthly attendance' });
   }
 };
@@ -1146,7 +1191,7 @@ exports.getAttendanceTrends = async (req, res) => {
 
     res.json({ trends });
   } catch (error) {
-    console.error('Error in getAttendanceTrends:', error);
+    logError('Error in getAttendanceTrends:', error);
     res.status(500).json({ error: 'Failed to fetch attendance trends' });
   }
 };
@@ -1185,7 +1230,7 @@ exports.getAbsenceReasons = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getAbsenceReasons:', error);
+    logError('Error in getAbsenceReasons:', error);
     res.status(500).json({ error: 'Failed to fetch absence reasons' });
   }
 };
@@ -1234,7 +1279,7 @@ exports.getAttendanceAlerts = async (req, res) => {
 
     res.json({ alerts });
   } catch (error) {
-    console.error('Error in getAttendanceAlerts:', error);
+    logError('Error in getAttendanceAlerts:', error);
     res.status(500).json({ error: 'Failed to fetch attendance alerts' });
   }
 };
@@ -1264,7 +1309,7 @@ exports.exportAttendanceReport = async (req, res) => {
     // In a real implementation, generate the actual file
     res.send('Mock attendance report file');
   } catch (error) {
-    console.error('Error in exportAttendanceReport:', error);
+    logError('Error in exportAttendanceReport:', error);
     res.status(500).json({ error: 'Failed to export attendance report' });
   }
 };
@@ -1322,7 +1367,7 @@ exports.getConductSummary = async (req, res) => {
 
     res.json(conductRecords);
   } catch (error) {
-    console.error('Error in getConductSummary:', error);
+    logError('Error in getConductSummary:', error);
     res.status(500).json({ error: 'Failed to fetch conduct summary' });
   }
 };
@@ -1363,7 +1408,7 @@ exports.getConductHistory = async (req, res) => {
 
     res.json({ history });
   } catch (error) {
-    console.error('Error in getConductHistory:', error);
+    logError('Error in getConductHistory:', error);
     res.status(500).json({ error: 'Failed to fetch conduct history' });
   }
 };
@@ -1405,7 +1450,7 @@ exports.getConductComments = async (req, res) => {
 
     res.json({ comments });
   } catch (error) {
-    console.error('Error in getConductComments:', error);
+    logError('Error in getConductComments:', error);
     res.status(500).json({ error: 'Failed to fetch conduct comments' });
   }
 };
@@ -1442,7 +1487,7 @@ exports.getConductIncidents = async (req, res) => {
 
     res.json({ incidents });
   } catch (error) {
-    console.error('Error in getConductIncidents:', error);
+    logError('Error in getConductIncidents:', error);
     res.status(500).json({ error: 'Failed to fetch conduct incidents' });
   }
 };
@@ -1475,7 +1520,7 @@ exports.getConductTrends = async (req, res) => {
 
     res.json({ trends });
   } catch (error) {
-    console.error('Error in getConductTrends:', error);
+    logError('Error in getConductTrends:', error);
     res.status(500).json({ error: 'Failed to fetch conduct trends' });
   }
 };
@@ -1585,7 +1630,7 @@ exports.getOfficialTranscript = async (req, res) => {
 
     res.json({ transcript });
   } catch (error) {
-    console.error('Error in getOfficialTranscript:', error);
+    logError('Error in getOfficialTranscript:', error);
     res.status(500).json({ error: 'Failed to fetch transcript' });
   }
 };
@@ -1640,7 +1685,7 @@ exports.getCumulativeTranscript = async (req, res) => {
 
     res.json({ transcript });
   } catch (error) {
-    console.error('Error in getCumulativeTranscript:', error);
+    logError('Error in getCumulativeTranscript:', error);
     res.status(500).json({ error: 'Failed to fetch cumulative transcript' });
   }
 };
@@ -1668,7 +1713,7 @@ exports.downloadTranscript = async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename=transcript-${type}-child${childId}.pdf`);
     res.send('Mock transcript PDF file');
   } catch (error) {
-    console.error('Error in downloadTranscript:', error);
+    logError('Error in downloadTranscript:', error);
     res.status(500).json({ error: 'Failed to download transcript' });
   }
 };
@@ -1696,7 +1741,7 @@ exports.printTranscript = async (req, res) => {
       expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
     });
   } catch (error) {
-    console.error('Error in printTranscript:', error);
+    logError('Error in printTranscript:', error);
     res.status(500).json({ error: 'Failed to generate print transcript' });
   }
 };
@@ -1730,7 +1775,7 @@ exports.verifyTranscript = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error in verifyTranscript:', error);
+    logError('Error in verifyTranscript:', error);
     res.status(500).json({ error: 'Failed to verify transcript' });
   }
 };
@@ -1848,7 +1893,7 @@ exports.getCurrentAssignments = async (req, res) => {
       };
     }));
   } catch (error) {
-    console.error('Error in getCurrentAssignments:', error);
+    logError('Error in getCurrentAssignments:', error);
     res.status(500).json({ error: 'Failed to fetch assignments' });
   }
 };
@@ -1924,7 +1969,7 @@ exports.getAssignmentDeadlines = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getAssignmentDeadlines:', error);
+    logError('Error in getAssignmentDeadlines:', error);
     res.status(500).json({ error: 'Failed to fetch assignment deadlines' });
   }
 };
@@ -1979,7 +2024,7 @@ exports.getSubmittedAssignments = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getSubmittedAssignments:', error);
+    logError('Error in getSubmittedAssignments:', error);
     res.status(500).json({ error: 'Failed to fetch submitted assignments' });
   }
 };
@@ -2037,7 +2082,7 @@ exports.getAssignmentScores = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getAssignmentScores:', error);
+    logError('Error in getAssignmentScores:', error);
     res.status(500).json({ error: 'Failed to fetch assignment scores' });
   }
 };
@@ -2099,7 +2144,7 @@ exports.getMissingAssignments = async (req, res) => {
 
     res.json({ missing });
   } catch (error) {
-    console.error('Error in getMissingAssignments:', error);
+    logError('Error in getMissingAssignments:', error);
     res.status(500).json({ error: 'Failed to fetch missing assignments' });
   }
 };
@@ -2141,7 +2186,7 @@ exports.downloadAssignmentFiles = async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename=assignment-${assignmentId}-files.pdf`);
     res.send('Mock assignment files');
   } catch (error) {
-    console.error('Error in downloadAssignmentFiles:', error);
+    logError('Error in downloadAssignmentFiles:', error);
     res.status(500).json({ error: 'Failed to download assignment files' });
   }
 };
@@ -2207,7 +2252,7 @@ exports.getExamSchedule = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getExamSchedule:', error);
+    logError('Error in getExamSchedule:', error);
     res.status(500).json({ error: 'Failed to fetch exam schedule' });
   }
 };
@@ -2271,7 +2316,7 @@ exports.getExamResults = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getExamResults:', error);
+    logError('Error in getExamResults:', error);
     res.status(500).json({ error: 'Failed to fetch exam results' });
   }
 };
@@ -2312,7 +2357,7 @@ exports.getNationalExamResults = async (req, res) => {
 
     res.json({ national_exams });
   } catch (error) {
-    console.error('Error in getNationalExamResults:', error);
+    logError('Error in getNationalExamResults:', error);
     res.status(500).json({ error: 'Failed to fetch national exam results' });
   }
 };
@@ -2350,7 +2395,7 @@ exports.getExamPerformanceAnalysis = async (req, res) => {
 
     res.json({ analysis });
   } catch (error) {
-    console.error('Error in getExamPerformanceAnalysis:', error);
+    logError('Error in getExamPerformanceAnalysis:', error);
     res.status(500).json({ error: 'Failed to fetch exam performance analysis' });
   }
 };
@@ -2378,7 +2423,7 @@ exports.downloadExamReport = async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename=exam-report-child${childId}.pdf`);
     res.send('Mock exam report PDF');
   } catch (error) {
-    console.error('Error in downloadExamReport:', error);
+    logError('Error in downloadExamReport:', error);
     res.status(500).json({ error: 'Failed to download exam report' });
   }
 };
@@ -2424,7 +2469,7 @@ exports.sendMessageToTeacher = async (req, res) => {
       timestamp: message.timestamp
     });
   } catch (error) {
-    console.error('Error in sendMessageToTeacher:', error);
+    logError('Error in sendMessageToTeacher:', error);
     res.status(500).json({ error: 'Failed to send message' });
   }
 };
@@ -2471,7 +2516,7 @@ exports.sendMessageToVPAcademic = async (req, res) => {
       timestamp: message.timestamp
     });
   } catch (error) {
-    console.error('Error in sendMessageToVPAcademic:', error);
+    logError('Error in sendMessageToVPAcademic:', error);
     res.status(500).json({ error: 'Failed to send message to VP Academic' });
   }
 };
@@ -2573,7 +2618,7 @@ exports.getParentContacts = async (req, res) => {
       students: students
     });
   } catch (error) {
-    console.error('Error fetching parent contacts:', error);
+    logError('Error fetching parent contacts:', error);
     res.status(500).json({ error: 'Failed to fetch contacts' });
   }
 };
@@ -2624,7 +2669,7 @@ exports.getParentMessages = async (req, res) => {
     console.log(`Found ${messages.length} messages for parent ${parentId}`);
     res.json(messages);
   } catch (error) {
-    console.error('Error fetching messages:', error);
+    logError('Error fetching messages:', error);
     res.status(500).json({ error: 'Failed to fetch messages' });
   }
 };
@@ -2684,7 +2729,7 @@ exports.sendParentMessage = async (req, res) => {
     console.log(`Message saved to database with ID: ${message.message_id}`);
     res.status(201).json(message);
   } catch (error) {
-    console.error('Error sending message:', error);
+    logError('Error sending message:', error);
     res.status(500).json({ error: 'Failed to send message' });
   }
 };
@@ -2719,7 +2764,7 @@ exports.markParentMessageRead = async (req, res) => {
 
     res.json(updated);
   } catch (error) {
-    console.error('Error marking message as read:', error);
+    logError('Error marking message as read:', error);
     res.status(500).json({ error: 'Failed to mark as read' });
   }
 };
@@ -2792,7 +2837,7 @@ exports.getMessageHistory = async (req, res) => {
 
     res.json({ threads: Object.values(threads) });
   } catch (error) {
-    console.error('Error in getMessageHistory:', error);
+    logError('Error in getMessageHistory:', error);
     res.status(500).json({ error: 'Failed to fetch message history' });
   }
 };
@@ -2854,7 +2899,7 @@ exports.getMessageThread = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getMessageThread:', error);
+    logError('Error in getMessageThread:', error);
     res.status(500).json({ error: 'Failed to fetch message thread' });
   }
 };
@@ -2896,7 +2941,7 @@ exports.replyToMessage = async (req, res) => {
       timestamp: message.timestamp
     });
   } catch (error) {
-    console.error('Error in replyToMessage:', error);
+    logError('Error in replyToMessage:', error);
     res.status(500).json({ error: 'Failed to reply to message' });
   }
 };
@@ -2922,7 +2967,7 @@ exports.markMessageAsRead = async (req, res) => {
       read_at: new Date()
     });
   } catch (error) {
-    console.error('Error in markMessageAsRead:', error);
+    logError('Error in markMessageAsRead:', error);
     res.status(500).json({ error: 'Failed to mark message as read' });
   }
 };
@@ -2949,7 +2994,7 @@ exports.markAllMessagesAsRead = async (req, res) => {
       timestamp: new Date()
     });
   } catch (error) {
-    console.error('Error in markAllMessagesAsRead:', error);
+    logError('Error in markAllMessagesAsRead:', error);
     res.status(500).json({ error: 'Failed to mark all messages as read' });
   }
 };
@@ -2988,7 +3033,7 @@ exports.sendMessageToPrincipal = async (req, res) => {
       timestamp: message.timestamp
     });
   } catch (error) {
-    console.error('Error in sendMessageToPrincipal:', error);
+    logError('Error in sendMessageToPrincipal:', error);
     res.status(500).json({ error: 'Failed to send message to Principal' });
   }
 };
@@ -3023,7 +3068,7 @@ exports.sendMessageToVPAdmin = async (req, res) => {
       timestamp: message.timestamp
     });
   } catch (error) {
-    console.error('Error in sendMessageToVPAdmin:', error);
+    logError('Error in sendMessageToVPAdmin:', error);
     res.status(500).json({ error: 'Failed to send message to VP Admin' });
   }
 };
@@ -3054,7 +3099,7 @@ exports.submitGrievance = async (req, res) => {
       submitted_at: grievance.timestamp
     });
   } catch (error) {
-    console.error('Error in submitGrievance:', error);
+    logError('Error in submitGrievance:', error);
     res.status(500).json({ error: 'Failed to submit grievance' });
   }
 };
@@ -3083,7 +3128,7 @@ exports.submitFeedback = async (req, res) => {
       submitted_at: feedback.timestamp
     });
   } catch (error) {
-    console.error('Error in submitFeedback:', error);
+    logError('Error in submitFeedback:', error);
     res.status(500).json({ error: 'Failed to submit feedback' });
   }
 };
@@ -3120,7 +3165,7 @@ exports.trackGrievanceStatus = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in trackGrievanceStatus:', error);
+    logError('Error in trackGrievanceStatus:', error);
     res.status(500).json({ error: 'Failed to track grievance status' });
   }
 };
@@ -3166,7 +3211,7 @@ exports.getGrievanceDetails = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error in getGrievanceDetails:', error);
+    logError('Error in getGrievanceDetails:', error);
     res.status(500).json({ error: 'Failed to fetch grievance details' });
   }
 };
@@ -3201,8 +3246,23 @@ exports.getSchoolAnnouncements = async (req, res) => {
       take: parseInt(limit)
     });
 
-    res.json({
-      announcements: announcements.map(a => ({
+    // Principal/school-wide announcements targeted at ALL or PARENTS
+    const audienceMap = { PARENT: 'PARENTS', PARENTS: 'PARENTS', STUDENT: 'STUDENTS', STUDENTS: 'STUDENTS', TEACHER: 'TEACHERS', TEACHERS: 'TEACHERS', STAFF: 'STAFF' };
+    const targetKey = target ? String(target).toUpperCase() : '';
+    const mappedAudience = audienceMap[targetKey] || targetKey;
+    const schoolAudience = target && target !== 'ALL' ? ['ALL', mappedAudience] : ['ALL', 'PARENTS'];
+    const schoolAnnouncements = await prisma.schoolAnnouncement.findMany({
+      where: {
+        status: 'PUBLISHED',
+        target_audience: { in: schoolAudience },
+        OR: [{ expire_date: null }, { expire_date: { gte: new Date() } }]
+      },
+      orderBy: { created_at: 'desc' },
+      take: parseInt(limit)
+    });
+
+    const combined = [
+      ...announcements.map(a => ({
         announcement_id: a.announcement_id,
         title: a.title,
         message: a.message,
@@ -3210,34 +3270,66 @@ exports.getSchoolAnnouncements = async (req, res) => {
         published_at: a.published_at,
         target_roles: a.target_roles.split(','),
         is_active: a.is_active
+      })),
+      ...schoolAnnouncements.map(a => ({
+        announcement_id: `sa-${a.announcement_id}`,
+        title: a.title,
+        message: a.content,
+        created_by: 'School',
+        published_at: a.publish_date || a.created_at,
+        target_roles: [a.target_audience],
+        is_active: true,
+        is_urgent: a.is_urgent,
+        announcement_type: a.announcement_type
       }))
-    });
+    ].sort((x, y) => new Date(y.published_at) - new Date(x.published_at)).slice(0, parseInt(limit));
+
+    res.json({ announcements: combined });
   } catch (error) {
-    console.error('Error in getSchoolAnnouncements:', error);
+    logError('Error in getSchoolAnnouncements:', error);
     res.status(500).json({ error: 'Failed to fetch announcements' });
   }
 };
 
 exports.getParentSpecificAnnouncements = async (req, res) => {
   try {
-    const announcements = await prisma.announcement.findMany({
-      where: {
-        is_active: true,
-        target_roles: { contains: 'PARENT' }
-      },
-      orderBy: { published_at: 'desc' }
-    });
+    const [announcements, schoolAnnouncements] = await Promise.all([
+      prisma.announcement.findMany({
+        where: {
+          is_active: true,
+          target_roles: { contains: 'PARENT' }
+        },
+        orderBy: { published_at: 'desc' }
+      }),
+      prisma.schoolAnnouncement.findMany({
+        where: {
+          status: 'PUBLISHED',
+          target_audience: { in: ['ALL', 'PARENTS'] },
+          OR: [{ expire_date: null }, { expire_date: { gte: new Date() } }]
+        },
+        orderBy: { created_at: 'desc' }
+      })
+    ]);
 
-    res.json({
-      announcements: announcements.map(a => ({
+    const combined = [
+      ...announcements.map(a => ({
         announcement_id: a.announcement_id,
         title: a.title,
         message: a.message,
         published_at: a.published_at
+      })),
+      ...schoolAnnouncements.map(a => ({
+        announcement_id: `sa-${a.announcement_id}`,
+        title: a.title,
+        message: a.content,
+        published_at: a.publish_date || a.created_at,
+        is_urgent: a.is_urgent
       }))
-    });
+    ].sort((x, y) => new Date(y.published_at) - new Date(x.published_at));
+
+    res.json({ announcements: combined });
   } catch (error) {
-    console.error('Error in getParentSpecificAnnouncements:', error);
+    logError('Error in getParentSpecificAnnouncements:', error);
     res.status(500).json({ error: 'Failed to fetch parent-specific announcements' });
   }
 };
@@ -3261,27 +3353,35 @@ exports.getPTSAAnnouncements = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getPTSAAnnouncements:', error);
+    logError('Error in getPTSAAnnouncements:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA announcements' });
   }
 };
 
 exports.getUrgentNotices = async (req, res) => {
   try {
-    // Mock urgent notices
-    const notices = [
-      {
-        notice_id: 1,
-        title: 'School Closure Due to Weather',
-        message: 'School will be closed tomorrow due to heavy rain...',
-        type: 'URGENT',
-        published_at: new Date().toISOString()
-      }
-    ];
+    const alerts = await prisma.urgentAlert.findMany({
+      where: {
+        status: 'SENT',
+        target_audience: { in: ['ALL', 'PARENTS'] },
+        OR: [{ expires_at: null }, { expires_at: { gte: new Date() } }]
+      },
+      orderBy: { sent_at: 'desc' },
+      take: 10
+    });
 
-    res.json({ notices });
+    res.json({
+      notices: alerts.map(a => ({
+        notice_id: `alert-${a.alert_id}`,
+        title: a.title,
+        message: a.message,
+        type: a.alert_type || 'URGENT',
+        severity: a.severity,
+        published_at: a.sent_at
+      }))
+    });
   } catch (error) {
-    console.error('Error in getUrgentNotices:', error);
+    logError('Error in getUrgentNotices:', error);
     res.status(500).json({ error: 'Failed to fetch urgent notices' });
   }
 };
@@ -3289,22 +3389,39 @@ exports.getUrgentNotices = async (req, res) => {
 exports.getEventCalendar = async (req, res) => {
   try {
     const { month = new Date().getMonth() + 1, year = new Date().getFullYear() } = req.query;
+    const monthNum = parseInt(month, 10);
+    const yearNum = parseInt(year, 10);
 
-    // Mock event data
-    const events = [
-      {
-        event_id: 1,
-        title: 'Sports Day',
-        date: `${year}-${month.toString().padStart(2, '0')}-20`,
-        time: '09:00-16:00',
-        location: 'School Ground',
-        description: 'Annual sports competition...'
-      }
-    ];
+    const startDate = new Date(Date.UTC(yearNum, monthNum - 1, 1));
+    const endDate = new Date(Date.UTC(yearNum, monthNum, 0));
 
-    res.json({ events });
+    const schoolEvents = await prisma.schoolEvent.findMany({
+      where: {
+        event_date: { gte: startDate, lte: endDate },
+        status: { not: 'CANCELLED' }
+      },
+      orderBy: { event_date: 'asc' }
+    });
+
+    const formatTime = (d) => {
+      if (!d) return '';
+      const date = new Date(d);
+      return `${String(date.getUTCHours()).padStart(2, '0')}:${String(date.getUTCMinutes()).padStart(2, '0')}`;
+    };
+
+    res.json({
+      events: schoolEvents.map(e => ({
+        event_id: e.event_id,
+        title: e.event_name,
+        date: e.event_date.toISOString().split('T')[0],
+        time: `${formatTime(e.start_time)}-${formatTime(e.end_time)}`,
+        location: e.location || 'School',
+        description: e.description || '',
+        event_type: e.event_type
+      }))
+    });
   } catch (error) {
-    console.error('Error in getEventCalendar:', error);
+    logError('Error in getEventCalendar:', error);
     res.status(500).json({ error: 'Failed to fetch event calendar' });
   }
 };
@@ -3393,7 +3510,7 @@ exports.getPeerEvaluationSummary = async (req, res) => {
 
     res.json(evaluationsArray);
   } catch (error) {
-    console.error('Error in getPeerEvaluationSummary:', error);
+    logError('Error in getPeerEvaluationSummary:', error);
     res.status(500).json({ error: 'Failed to fetch peer evaluation summary' });
   }
 };
@@ -3433,7 +3550,7 @@ exports.getPeerEvaluationComments = async (req, res) => {
 
     res.json({ comments });
   } catch (error) {
-    console.error('Error in getPeerEvaluationComments:', error);
+    logError('Error in getPeerEvaluationComments:', error);
     res.status(500).json({ error: 'Failed to fetch peer evaluation comments' });
   }
 };
@@ -3470,7 +3587,7 @@ exports.getPeerRating = async (req, res) => {
 
     res.json({ rating });
   } catch (error) {
-    console.error('Error in getPeerRating:', error);
+    logError('Error in getPeerRating:', error);
     res.status(500).json({ error: 'Failed to fetch peer rating' });
   }
 };
@@ -3503,7 +3620,7 @@ exports.getPeerComparison = async (req, res) => {
 
     res.json({ comparison });
   } catch (error) {
-    console.error('Error in getPeerComparison:', error);
+    logError('Error in getPeerComparison:', error);
     res.status(500).json({ error: 'Failed to fetch peer comparison' });
   }
 };
@@ -3572,7 +3689,7 @@ exports.getFeeStructure = async (req, res) => {
       currency: 'ETB'
     });
   } catch (error) {
-    console.error('Error in getFeeStructure:', error);
+    logError('Error in getFeeStructure:', error);
     res.status(500).json({ error: 'Failed to fetch fee structure' });
   }
 };
@@ -3614,7 +3731,7 @@ exports.getPaymentHistory = async (req, res) => {
       created_at: p.created_at
     })));
   } catch (error) {
-    console.error('Error in getPaymentHistory:', error);
+    logError('Error in getPaymentHistory:', error);
     res.status(500).json({ error: 'Failed to fetch payment history' });
   }
 };
@@ -3648,7 +3765,7 @@ exports.getOutstandingBalance = async (req, res) => {
 
     res.json({ balance });
   } catch (error) {
-    console.error('Error in getOutstandingBalance:', error);
+    logError('Error in getOutstandingBalance:', error);
     res.status(500).json({ error: 'Failed to fetch outstanding balance' });
   }
 };
@@ -3706,7 +3823,7 @@ exports.processPayment = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error processing payment:', error);
+    logError('Error processing payment:', error);
     res.status(500).json({ error: 'Failed to process payment' });
   }
 };
@@ -3733,7 +3850,7 @@ exports.generateFeeReceipt = async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename=receipt-payment${paymentId}.pdf`);
     res.send('Mock fee receipt PDF');
   } catch (error) {
-    console.error('Error in generateFeeReceipt:', error);
+    logError('Error in generateFeeReceipt:', error);
     res.status(500).json({ error: 'Failed to generate fee receipt' });
   }
 };
@@ -3768,7 +3885,7 @@ exports.requestFeeClarification = async (req, res) => {
       timestamp: message.timestamp
     });
   } catch (error) {
-    console.error('Error in requestFeeClarification:', error);
+    logError('Error in requestFeeClarification:', error);
     res.status(500).json({ error: 'Failed to request fee clarification' });
   }
 };
@@ -3803,7 +3920,7 @@ exports.getParentProfile = async (req, res) => {
       profile_picture_url: parent.user.profile_picture_url
     });
   } catch (error) {
-    console.error('Error in getParentProfile:', error);
+    logError('Error in getParentProfile:', error);
     res.status(500).json({ error: 'Failed to fetch parent profile' });
   }
 };
@@ -3839,7 +3956,7 @@ exports.updateParentProfile = async (req, res) => {
       updated_at: new Date()
     });
   } catch (error) {
-    console.error('Error in updateParentProfile:', error);
+    logError('Error in updateParentProfile:', error);
     res.status(500).json({ error: 'Failed to update parent profile' });
   }
 };
@@ -3873,7 +3990,7 @@ exports.getNotificationPreferences = async (req, res) => {
 
     res.json({ preferences });
   } catch (error) {
-    console.error('Error in getNotificationPreferences:', error);
+    logError('Error in getNotificationPreferences:', error);
     res.status(500).json({ error: 'Failed to fetch notification preferences' });
   }
 };
@@ -3889,7 +4006,7 @@ exports.updateNotificationPreferences = async (req, res) => {
       updated_at: new Date()
     });
   } catch (error) {
-    console.error('Error in updateNotificationPreferences:', error);
+    logError('Error in updateNotificationPreferences:', error);
     res.status(500).json({ error: 'Failed to update notification preferences' });
   }
 };
@@ -3926,7 +4043,7 @@ exports.changePassword = async (req, res) => {
       message: 'Password changed successfully'
     });
   } catch (error) {
-    console.error('Error in changePassword:', error);
+    logError('Error in changePassword:', error);
     res.status(500).json({ error: 'Failed to change password' });
   }
 };
@@ -3958,7 +4075,7 @@ exports.getAssociatedChildren = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getAssociatedChildren:', error);
+    logError('Error in getAssociatedChildren:', error);
     res.status(500).json({ error: 'Failed to fetch associated children' });
   }
 };
@@ -3996,7 +4113,7 @@ exports.requestChildAssociation = async (req, res) => {
       submitted_at: message.timestamp
     });
   } catch (error) {
-    console.error('Error in requestChildAssociation:', error);
+    logError('Error in requestChildAssociation:', error);
     res.status(500).json({ error: 'Failed to request child association' });
   }
 };
@@ -4025,7 +4142,7 @@ exports.getLoginHistory = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getLoginHistory:', error);
+    logError('Error in getLoginHistory:', error);
     res.status(500).json({ error: 'Failed to fetch login history' });
   }
 };
@@ -4054,7 +4171,7 @@ exports.requestAccountDeactivation = async (req, res) => {
       submitted_at: message.timestamp
     });
   } catch (error) {
-    console.error('Error in requestAccountDeactivation:', error);
+    logError('Error in requestAccountDeactivation:', error);
     res.status(500).json({ error: 'Failed to request account deactivation' });
   }
 };
@@ -4083,7 +4200,7 @@ exports.getConferenceSchedule = async (req, res) => {
 
     res.json({ conferences });
   } catch (error) {
-    console.error('Error in getConferenceSchedule:', error);
+    logError('Error in getConferenceSchedule:', error);
     res.status(500).json({ error: 'Failed to fetch conference schedule' });
   }
 };
@@ -4127,7 +4244,7 @@ exports.bookConferenceSlot = async (req, res) => {
       booked_at: message.timestamp
     });
   } catch (error) {
-    console.error('Error in bookConferenceSlot:', error);
+    logError('Error in bookConferenceSlot:', error);
     res.status(500).json({ error: 'Failed to book conference slot' });
   }
 };
@@ -4149,7 +4266,7 @@ exports.getConferenceHistory = async (req, res) => {
 
     res.json({ history });
   } catch (error) {
-    console.error('Error in getConferenceHistory:', error);
+    logError('Error in getConferenceHistory:', error);
     res.status(500).json({ error: 'Failed to fetch conference history' });
   }
 };
@@ -4164,7 +4281,7 @@ exports.cancelConferenceBooking = async (req, res) => {
       cancelled_at: new Date()
     });
   } catch (error) {
-    console.error('Error in cancelConferenceBooking:', error);
+    logError('Error in cancelConferenceBooking:', error);
     res.status(500).json({ error: 'Failed to cancel conference booking' });
   }
 };
@@ -4182,7 +4299,7 @@ exports.rescheduleConferenceBooking = async (req, res) => {
       rescheduled_at: new Date()
     });
   } catch (error) {
-    console.error('Error in rescheduleConferenceBooking:', error);
+    logError('Error in rescheduleConferenceBooking:', error);
     res.status(500).json({ error: 'Failed to reschedule conference booking' });
   }
 };
@@ -4210,7 +4327,7 @@ exports.getPTSADashboard = async (req, res) => {
 
     res.json({ dashboard });
   } catch (error) {
-    console.error('Error in getPTSADashboard:', error);
+    logError('Error in getPTSADashboard:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA dashboard' });
   }
 };
@@ -4237,7 +4354,7 @@ exports.getPTSAMeetingSchedule = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getPTSAMeetingSchedule:', error);
+    logError('Error in getPTSAMeetingSchedule:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA meeting schedule' });
   }
 };
@@ -4268,7 +4385,7 @@ exports.getPTSAMeetingMinutes = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error in getPTSAMeetingMinutes:', error);
+    logError('Error in getPTSAMeetingMinutes:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA meeting minutes' });
   }
 };
@@ -4297,7 +4414,7 @@ exports.submitPTSAFeedback = async (req, res) => {
       submitted_at: feedback.submitted_at
     });
   } catch (error) {
-    console.error('Error in submitPTSAFeedback:', error);
+    logError('Error in submitPTSAFeedback:', error);
     res.status(500).json({ error: 'Failed to submit PTSA feedback' });
   }
 };
@@ -4321,7 +4438,7 @@ exports.getPTSAAnnouncementsRoute = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Error in getPTSAAnnouncementsRoute:', error);
+    logError('Error in getPTSAAnnouncementsRoute:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA announcements' });
   }
 };
@@ -4347,7 +4464,7 @@ exports.getPTSAElectionInformation = async (req, res) => {
 
     res.json({ election });
   } catch (error) {
-    console.error('Error in getPTSAElectionInformation:', error);
+    logError('Error in getPTSAElectionInformation:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA election information' });
   }
 };
@@ -4363,7 +4480,7 @@ exports.submitPTSAElectionVote = async (req, res) => {
       voted_at: new Date()
     });
   } catch (error) {
-    console.error('Error in submitPTSAElectionVote:', error);
+    logError('Error in submitPTSAElectionVote:', error);
     res.status(500).json({ error: 'Failed to submit PTSA election vote' });
   }
 };
@@ -4388,7 +4505,7 @@ exports.getMobileSettings = async (req, res) => {
 
     res.json({ settings });
   } catch (error) {
-    console.error('Error in getMobileSettings:', error);
+    logError('Error in getMobileSettings:', error);
     res.status(500).json({ error: 'Failed to fetch mobile settings' });
   }
 };
@@ -4403,7 +4520,7 @@ exports.updateMobileSettings = async (req, res) => {
       updated_at: new Date()
     });
   } catch (error) {
-    console.error('Error in updateMobileSettings:', error);
+    logError('Error in updateMobileSettings:', error);
     res.status(500).json({ error: 'Failed to update mobile settings' });
   }
 };
@@ -4420,7 +4537,7 @@ exports.getAccessibilitySettings = async (req, res) => {
 
     res.json({ settings });
   } catch (error) {
-    console.error('Error in getAccessibilitySettings:', error);
+    logError('Error in getAccessibilitySettings:', error);
     res.status(500).json({ error: 'Failed to fetch accessibility settings' });
   }
 };
@@ -4435,7 +4552,7 @@ exports.updateAccessibilitySettings = async (req, res) => {
       updated_at: new Date()
     });
   } catch (error) {
-    console.error('Error in updateAccessibilitySettings:', error);
+    logError('Error in updateAccessibilitySettings:', error);
     res.status(500).json({ error: 'Failed to update accessibility settings' });
   }
 };
@@ -4487,7 +4604,7 @@ exports.generateAcademicReport = async (req, res) => {
       estimated_completion: new Date(Date.now() + 5 * 60 * 1000).toISOString()
     });
   } catch (error) {
-    console.error('Error in generateAcademicReport:', error);
+    logError('Error in generateAcademicReport:', error);
     res.status(500).json({ error: 'Failed to generate academic report' });
   }
 };
@@ -4533,7 +4650,7 @@ exports.generateAttendanceReport = async (req, res) => {
       estimated_completion: new Date(Date.now() + 5 * 60 * 1000).toISOString()
     });
   } catch (error) {
-    console.error('Error in generateAttendanceReport:', error);
+    logError('Error in generateAttendanceReport:', error);
     res.status(500).json({ error: 'Failed to generate attendance report' });
   }
 };
@@ -4579,7 +4696,7 @@ exports.generateConductReport = async (req, res) => {
       estimated_completion: new Date(Date.now() + 5 * 60 * 1000).toISOString()
     });
   } catch (error) {
-    console.error('Error in generateConductReport:', error);
+    logError('Error in generateConductReport:', error);
     res.status(500).json({ error: 'Failed to generate conduct report' });
   }
 };
@@ -4626,7 +4743,7 @@ exports.generateCombinedReport = async (req, res) => {
       estimated_completion: new Date(Date.now() + 10 * 60 * 1000).toISOString()
     });
   } catch (error) {
-    console.error('Error in generateCombinedReport:', error);
+    logError('Error in generateCombinedReport:', error);
     res.status(500).json({ error: 'Failed to generate combined report' });
   }
 };
@@ -4656,7 +4773,7 @@ exports.exportDataToCSV = async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename=${type}-child${childId}.csv`);
     res.send(csvData);
   } catch (error) {
-    console.error('Error in exportDataToCSV:', error);
+    logError('Error in exportDataToCSV:', error);
     res.status(500).json({ error: 'Failed to export data to CSV' });
   }
 };
@@ -4678,7 +4795,7 @@ exports.downloadGeneratedReport = async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename=report-${reportId}.pdf`);
     res.send('Mock report PDF');
   } catch (error) {
-    console.error('Error in downloadGeneratedReport:', error);
+    logError('Error in downloadGeneratedReport:', error);
     res.status(500).json({ error: 'Failed to download generated report' });
   }
 };
@@ -4709,7 +4826,7 @@ exports.getUserGuide = async (req, res) => {
 
     res.json({ guide });
   } catch (error) {
-    console.error('Error in getUserGuide:', error);
+    logError('Error in getUserGuide:', error);
     res.status(500).json({ error: 'Failed to fetch user guide' });
   }
 };
@@ -4738,7 +4855,7 @@ exports.submitHelpRequest = async (req, res) => {
       submitted_at: message.timestamp
     });
   } catch (error) {
-    console.error('Error in submitHelpRequest:', error);
+    logError('Error in submitHelpRequest:', error);
     res.status(500).json({ error: 'Failed to submit help request' });
   }
 };
@@ -4763,7 +4880,7 @@ exports.getTroubleshootingTips = async (req, res) => {
 
     res.json({ tips });
   } catch (error) {
-    console.error('Error in getTroubleshootingTips:', error);
+    logError('Error in getTroubleshootingTips:', error);
     res.status(500).json({ error: 'Failed to fetch troubleshooting tips' });
   }
 };
@@ -4780,7 +4897,7 @@ exports.getSupportContact = async (req, res) => {
 
     res.json({ contact });
   } catch (error) {
-    console.error('Error in getSupportContact:', error);
+    logError('Error in getSupportContact:', error);
     res.status(500).json({ error: 'Failed to fetch support contact' });
   }
 };
@@ -4808,13 +4925,13 @@ exports.getNotifications = async (req, res) => {
     res.json(notifications.map(n => ({
       id: n.notification_id,
       type: n.type,
-      title: n.content.split(':')[0] || 'Notification',
+      title: n.title || n.content.split(':')[0] || 'Notification',
       body: n.content,
       read: n.is_sent,
       created_at: n.sent_at
     })));
   } catch (error) {
-    console.error('Error in getNotifications:', error);
+    logError('Error in getNotifications:', error);
     res.status(500).json({ error: 'Failed to fetch notifications' });
   }
 };
@@ -4853,7 +4970,7 @@ exports.markNotificationRead = async (req, res) => {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Error marking notification as read:', error);
+    logError('Error marking notification as read:', error);
     res.status(500).json({ error: 'Failed to mark notification as read' });
   }
 };

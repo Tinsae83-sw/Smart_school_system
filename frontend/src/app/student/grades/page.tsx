@@ -190,7 +190,7 @@ export default function StudentGrades() {
   function getGradeColor(letterGrade: string | null): string {
     if (!letterGrade) return "text-slate-500 dark:text-slate-400";
     const grade = letterGrade.toUpperCase();
-    if (grade.startsWith("A")) return "text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20";
+    if (grade.startsWith("A")) return "text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20";
     if (grade.startsWith("B")) return "text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20";
     if (grade.startsWith("C")) return "text-yellow-700 dark:text-yellow-400 bg-yellow-50 dark:bg-yellow-900/20";
     if (grade.startsWith("D")) return "text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20";
@@ -209,7 +209,7 @@ export default function StudentGrades() {
   }
 
   function getGpaColor(gpa: number): string {
-    if (gpa >= 3.7) return "text-emerald-600 dark:text-emerald-400";
+    if (gpa >= 3.7) return "text-orange-600 dark:text-orange-400";
     if (gpa >= 3.0) return "text-blue-600 dark:text-blue-400";
     if (gpa >= 2.0) return "text-amber-600 dark:text-amber-400";
     return "text-red-600 dark:text-red-400";
@@ -223,7 +223,7 @@ export default function StudentGrades() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-sky-200 dark:border-slate-600 border-t-sky-600 dark:border-t-sky-400 rounded-full animate-spin mx-auto mb-4" />
+          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin mx-auto mb-4" />
           <p className="text-slate-600 dark:text-slate-400">Loading grades...</p>
         </div>
       </div>
@@ -272,7 +272,7 @@ export default function StudentGrades() {
         </div>
         <button
           onClick={loadAll}
-          className="px-4 py-2 bg-sky-600 text-white rounded-lg hover:bg-sky-700 transition flex items-center gap-2 text-sm font-medium print:hidden"
+          className="px-4 py-2 bg-orange-600 text-white rounded-lg hover:bg-orange-700 transition flex items-center gap-2 text-sm font-medium print:hidden"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -283,30 +283,30 @@ export default function StudentGrades() {
 
       {/* Average Grade Quick View Banner */}
       {transcript?.academic_summary && (
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 p-6 text-white shadow-xl print:hidden">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-orange-600 via-orange-700 to-orange-800 p-6 text-white shadow-xl print:hidden">
           <div className="absolute top-0 right-0 -mt-6 -mr-6 w-40 h-40 bg-white/10 rounded-full blur-2xl" />
           <div className="relative z-10 grid grid-cols-2 md:grid-cols-4 gap-4">
             <div>
-              <p className="text-sky-200 text-xs font-semibold uppercase tracking-wider">Average Grade</p>
+              <p className="text-orange-200 text-xs font-semibold uppercase tracking-wider">Average Grade</p>
               <p className="text-4xl font-black mt-1">
                 {transcript.academic_summary.average_grade ?? transcript.academic_summary.cumulative_average ?? 85}%
               </p>
-              <p className="text-sky-200 text-xs mt-1">From total marks to date</p>
+              <p className="text-orange-200 text-xs mt-1">From total marks to date</p>
             </div>
             <div>
-              <p className="text-sky-200 text-xs font-semibold uppercase tracking-wider">Class Rank</p>
+              <p className="text-orange-200 text-xs font-semibold uppercase tracking-wider">Class Rank</p>
               <p className="text-4xl font-black mt-1">
                 #{transcript.academic_summary.class_rank}
               </p>
-              <p className="text-sky-200 text-xs mt-1">of {transcript.academic_summary.total_class_students} students</p>
+              <p className="text-orange-200 text-xs mt-1">of {transcript.academic_summary.total_class_students} students</p>
             </div>
             <div>
-              <p className="text-sky-200 text-xs font-semibold uppercase tracking-wider">Credit Hours</p>
+              <p className="text-orange-200 text-xs font-semibold uppercase tracking-wider">Credit Hours</p>
               <p className="text-4xl font-black mt-1">{transcript.academic_summary.total_credit_hours}</p>
-              <p className="text-sky-200 text-xs mt-1">Total credits</p>
+              <p className="text-orange-200 text-xs mt-1">Total credits</p>
             </div>
             <div>
-              <p className="text-sky-200 text-xs font-semibold uppercase tracking-wider">Academic Standing</p>
+              <p className="text-orange-200 text-xs font-semibold uppercase tracking-wider">Academic Standing</p>
               <p className="text-base font-bold mt-1 leading-tight">{transcript.academic_summary.academic_standing}</p>
             </div>
           </div>
@@ -353,16 +353,16 @@ export default function StudentGrades() {
                 key={`${subject.subject_code}-${index}`}
                 className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-sm overflow-hidden"
               >
-                <div className="bg-gradient-to-r from-sky-500 to-sky-600 px-6 py-4">
+                <div className="bg-gradient-to-r from-orange-500 to-orange-600 px-6 py-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="text-lg font-bold text-white">{subject.subject_name}</h2>
-                      <p className="text-sky-100 text-sm mt-1">
+                      <p className="text-orange-100 text-sm mt-1">
                         {subject.subject_code && `${subject.subject_code} • `}{subject.teacher_name}
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sky-100 text-sm">
+                      <p className="text-orange-100 text-sm">
                         {subject.grades.length + subject.submissions.length} Grade
                         {subject.grades.length + subject.submissions.length !== 1 ? "s" : ""}
                       </p>
@@ -482,8 +482,8 @@ export default function StudentGrades() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {[
                   { label: "Overall Average", value: `${performance.average_score ?? performance.average_grade ?? transcript?.academic_summary?.average_grade ?? 85}%`, color: "text-blue-600 dark:text-blue-400" },
-                  { label: "Class Rank", value: `#${performance.class_rank || transcript?.academic_summary?.class_rank || "N/A"}`, color: "text-violet-600 dark:text-violet-400" },
-                  { label: "Attendance Rate", value: `${performance.attendance_rate || transcript?.attendance?.percentage || 0}%`, color: "text-emerald-600 dark:text-emerald-400" },
+                  { label: "Class Rank", value: `#${performance.class_rank || transcript?.academic_summary?.class_rank || "N/A"}`, color: "text-orange-600 dark:text-orange-400" },
+                  { label: "Attendance Rate", value: `${performance.attendance_rate || transcript?.attendance?.percentage || 0}%`, color: "text-orange-600 dark:text-orange-400" },
                   { label: "Subjects Passing", value: `${performance.subjects_passing || subjectGrades.length}/${performance.total_subjects || subjectGrades.length}`, color: "text-amber-600 dark:text-amber-400" },
                 ].map((stat) => (
                   <div key={stat.label} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
@@ -496,7 +496,7 @@ export default function StudentGrades() {
               {/* Trend info from transcript subjects */}
               {transcript?.subjects && transcript.subjects.length > 0 && (
                 <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-                  <div className="px-6 py-4 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 border-b border-blue-100 dark:border-blue-800">
+                  <div className="px-6 py-4 bg-gradient-to-r from-blue-50 to-orange-50 dark:from-blue-900/20 dark:to-orange-900/20 border-b border-blue-100 dark:border-blue-800">
                     <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                       <TrendingUp className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                       Subject Performance Overview
@@ -521,7 +521,7 @@ export default function StudentGrades() {
                           <div
                             className={`h-full rounded-full transition-all duration-700 ${
                               subj.final_score >= 80
-                                ? "bg-emerald-500"
+                                ? "bg-orange-500"
                                 : subj.final_score >= 60
                                 ? "bg-blue-500"
                                 : subj.final_score >= 50
@@ -767,21 +767,21 @@ export default function StudentGrades() {
         return (
           <div className="space-y-6">
             {/* Simulator Header / Summary Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 p-6 text-white shadow-xl">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-orange-600 via-orange-600 to-orange-600 p-6 text-white shadow-xl">
               <div className="absolute top-0 right-0 -mt-6 -mr-6 w-40 h-40 bg-white/10 rounded-full blur-2xl" />
               <div className="relative z-10 grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
-                  <p className="text-emerald-200 text-xs font-semibold uppercase tracking-wider">Simulated Term GPA</p>
+                  <p className="text-orange-200 text-xs font-semibold uppercase tracking-wider">Simulated Term GPA</p>
                   <p className="text-4xl font-black mt-1">{simSemesterGpa}</p>
-                  <p className="text-emerald-200 text-xs mt-1">From {totalSimCredits} credits</p>
+                  <p className="text-orange-200 text-xs mt-1">From {totalSimCredits} credits</p>
                 </div>
                 <div>
-                  <p className="text-emerald-200 text-xs font-semibold uppercase tracking-wider">Projected Cumulative</p>
+                  <p className="text-orange-200 text-xs font-semibold uppercase tracking-wider">Projected Cumulative</p>
                   <p className="text-4xl font-black mt-1">{projectedCumulativeGpa}</p>
-                  <p className="text-emerald-200 text-xs mt-1">/ 4.00 Scale</p>
+                  <p className="text-orange-200 text-xs mt-1">/ 4.00 Scale</p>
                 </div>
                 <div>
-                  <p className="text-emerald-200 text-xs font-semibold uppercase tracking-wider">Target Goal GPA</p>
+                  <p className="text-orange-200 text-xs font-semibold uppercase tracking-wider">Target Goal GPA</p>
                   <div className="flex items-center gap-2 mt-1">
                     <input
                       type="number"
@@ -793,12 +793,12 @@ export default function StudentGrades() {
                       className="w-20 px-2 py-1 rounded-lg bg-white/20 text-white font-bold text-xl border border-white/30 focus:outline-none"
                     />
                   </div>
-                  <p className="text-emerald-200 text-xs mt-1">
+                  <p className="text-orange-200 text-xs mt-1">
                     Req. Term Avg: <span className="font-bold text-white">{requiredAvg}</span>
                   </p>
                 </div>
                 <div>
-                  <p className="text-emerald-200 text-xs font-semibold uppercase tracking-wider">Projected Honors</p>
+                  <p className="text-orange-200 text-xs font-semibold uppercase tracking-wider">Projected Honors</p>
                   <p className="text-base font-bold mt-1 leading-tight">
                     {Number(projectedCumulativeGpa) >= 3.8
                       ? "🏆 High Honors"
@@ -826,13 +826,13 @@ export default function StudentGrades() {
                     onClick={loadFromTranscript}
                     className="px-3.5 py-2 text-xs font-semibold bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl transition flex items-center gap-1.5"
                   >
-                    <BookOpen className="w-4 h-4 text-sky-500" />
+                    <BookOpen className="w-4 h-4 text-orange-500" />
                     Load My Enrolled Courses
                   </button>
                 ) : null}
                 <button
                   onClick={addCourse}
-                  className="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition flex items-center gap-1.5 shadow-sm"
+                  className="px-4 py-2 text-xs font-semibold bg-orange-600 hover:bg-orange-700 text-white rounded-xl transition flex items-center gap-1.5 shadow-sm"
                 >
                   <Plus className="w-4 h-4" />
                   Add Course
@@ -871,7 +871,7 @@ export default function StudentGrades() {
                             type="text"
                             value={c.name}
                             onChange={(e) => updateCourse(c.id, "name", e.target.value)}
-                            className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                           />
                         </td>
                         <td className="py-3 px-4 text-center">
@@ -881,14 +881,14 @@ export default function StudentGrades() {
                             max="6"
                             value={c.credits}
                             onChange={(e) => updateCourse(c.id, "credits", parseInt(e.target.value) || 1)}
-                            className="w-20 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-center font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            className="w-20 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-center font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                           />
                         </td>
                         <td className="py-3 px-4 text-center">
                           <select
                             value={c.grade}
                             onChange={(e) => updateCourse(c.id, "grade", e.target.value)}
-                            className="w-28 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            className="w-28 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                           >
                             {["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D", "F"].map((g) => (
                               <option key={g} value={g}>
@@ -916,7 +916,7 @@ export default function StudentGrades() {
                     <tr>
                       <td className="py-3 px-4 text-slate-900 dark:text-white">Total Simulated</td>
                       <td className="py-3 px-4 text-center text-slate-900 dark:text-white">{totalSimCredits} credits</td>
-                      <td className="py-3 px-4 text-center text-emerald-600 dark:text-emerald-400">
+                      <td className="py-3 px-4 text-center text-orange-600 dark:text-orange-400">
                         Term GPA: {simSemesterGpa}
                       </td>
                       <td className="py-3 px-4 text-center text-slate-900 dark:text-white">

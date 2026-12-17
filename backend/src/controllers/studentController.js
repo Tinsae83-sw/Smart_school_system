@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 // ============================================================
 // STUDENT CONTROLLER
@@ -88,7 +89,7 @@ async function getStudentContacts(req, res) {
     console.log(`Found ${teachers.length} teachers and ${parents.length} parents for student ${studentId}`);
     res.json({ teachers, parents });
   } catch (error) {
-    console.error('Error fetching student contacts:', error);
+    logError('Error fetching student contacts:', error);
     res.status(500).json({ error: 'Failed to fetch contacts' });
   }
 }
@@ -139,7 +140,7 @@ async function getStudentMessages(req, res) {
 
     res.json(messages);
   } catch (error) {
-    console.error('Error fetching messages:', error);
+    logError('Error fetching messages:', error);
     res.status(500).json({ error: 'Failed to fetch messages' });
   }
 }
@@ -197,7 +198,7 @@ async function sendStudentMessage(req, res) {
 
     res.status(201).json(message);
   } catch (error) {
-    console.error('Error sending message:', error);
+    logError('Error sending message:', error);
     res.status(500).json({ error: 'Failed to send message' });
   }
 }
@@ -236,7 +237,7 @@ async function markStudentMessageRead(req, res) {
 
     res.json(updated);
   } catch (error) {
-    console.error('Error marking message as read:', error);
+    logError('Error marking message as read:', error);
     res.status(500).json({ error: 'Failed to mark as read' });
   }
 }
@@ -347,7 +348,7 @@ async function getStudentDashboard(req, res) {
       } : null
     });
   } catch (error) {
-    console.error('Error fetching student dashboard:', error);
+    logError('Error fetching student dashboard:', error);
     res.status(500).json({ error: 'Failed to fetch dashboard' });
   }
 }
@@ -367,27 +368,74 @@ async function getStudentAnnouncements(req, res) {
     });
 
     // Get announcements for student's class or general announcements
-    const announcements = await prisma.announcement.findMany({
-      where: {
-        OR: [
-          { target_class_id: student?.current_class_id },
-          { target_class_id: null }
-        ],
-        is_active: true,
-        published_at: { lte: new Date() }
-      },
-      orderBy: { published_at: 'desc' },
-      take: 20
-    });
+    const now = new Date();
+    const [announcements, schoolAnnouncements, alerts] = await Promise.all([
+      prisma.announcement.findMany({
+        where: {
+          OR: [
+            { target_class_id: student?.current_class_id },
+            { target_class_id: null }
+          ],
+          is_active: true,
+          published_at: { lte: now }
+        },
+        orderBy: { published_at: 'desc' },
+        take: 20
+      }),
+      // Principal/school-wide announcements targeted at ALL or STUDENTS
+      prisma.schoolAnnouncement.findMany({
+        where: {
+          status: 'PUBLISHED',
+          target_audience: { in: ['ALL', 'STUDENTS'] },
+          OR: [{ expire_date: null }, { expire_date: { gte: now } }]
+        },
+        orderBy: { created_at: 'desc' },
+        take: 20
+      }),
+      // Urgent alerts targeted at ALL or STUDENTS
+      prisma.urgentAlert.findMany({
+        where: {
+          status: 'SENT',
+          target_audience: { in: ['ALL', 'STUDENTS'] },
+          OR: [{ expires_at: null }, { expires_at: { gte: now } }]
+        },
+        orderBy: { sent_at: 'desc' },
+        take: 10
+      }),
+    ]);
 
-    res.json(announcements.map(a => ({
-      announcement_id: a.announcement_id,
-      title: a.title,
-      body: a.message,
-      created_at: a.published_at
-    })));
+    const items = [
+      ...announcements.map(a => ({
+        announcement_id: a.announcement_id,
+        title: a.title,
+        body: a.message,
+        created_at: a.published_at,
+        kind: 'ANNOUNCEMENT'
+      })),
+      ...schoolAnnouncements.map(a => ({
+        announcement_id: `school-${a.announcement_id}`,
+        title: a.title,
+        body: a.content,
+        created_at: a.publish_date || a.created_at,
+        kind: 'ANNOUNCEMENT',
+        is_urgent: a.is_urgent,
+        announcement_type: a.announcement_type,
+        target_audience: a.target_audience
+      })),
+      ...alerts.map(a => ({
+        announcement_id: `alert-${a.alert_id}`,
+        title: a.title,
+        body: a.message,
+        created_at: a.sent_at,
+        kind: 'URGENT_ALERT',
+        severity: a.severity,
+        alert_type: a.alert_type
+      })),
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at)).slice(0, 30);
+
+    res.json(items);
   } catch (error) {
-    console.error('Error fetching announcements:', error);
+    logError('Error fetching announcements:', error);
     res.status(500).json({ error: 'Failed to fetch announcements' });
   }
 }
@@ -424,7 +472,7 @@ async function getStudentNotifications(req, res) {
       created_at: n.sent_at
     })));
   } catch (error) {
-    console.error('Error fetching notifications:', error);
+    logError('Error fetching notifications:', error);
     res.status(500).json({ error: 'Failed to fetch notifications' });
   }
 }
@@ -473,7 +521,7 @@ async function markNotificationRead(req, res) {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Error marking notification as read:', error);
+    logError('Error marking notification as read:', error);
     res.status(500).json({ error: 'Failed to mark notification as read' });
   }
 }
@@ -486,7 +534,7 @@ async function getStudentProfile(req, res) {
   try {
     const studentId = await getStudentId(req);
     console.log(`[getStudentProfile] Fetching profile for student_id: ${studentId}`);
-    console.log(`[getStudentProfile] Request user:`, req.user);
+    console.log(`[getStudentProfile] Request user_id: ${req.user?.user_id}, role: ${req.user?.role}`);
 
     const student = await prisma.student.findUnique({
       where: { student_id: studentId },
@@ -524,7 +572,7 @@ async function getStudentProfile(req, res) {
       class: student.current_class?.class_name || null
     });
   } catch (error) {
-    console.error('Error fetching student profile:', error);
+    logError('Error fetching student profile:', error);
     res.status(500).json({ error: 'Failed to fetch profile' });
   }
 }
@@ -562,7 +610,7 @@ async function updateStudentProfile(req, res) {
       profile_picture_url: updatedUser.profile_picture_url
     });
   } catch (error) {
-    console.error('Error updating student profile:', error);
+    logError('Error updating student profile:', error);
     res.status(500).json({ error: 'Failed to update profile' });
   }
 }
@@ -596,7 +644,7 @@ async function updateProfilePicture(req, res) {
       profile_picture_url: updatedUser.profile_picture_url
     });
   } catch (error) {
-    console.error('Error updating profile picture:', error);
+    logError('Error updating profile picture:', error);
     res.status(500).json({ error: 'Failed to update profile picture' });
   }
 }
@@ -636,7 +684,7 @@ async function changePassword(req, res) {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Error changing password:', error);
+    logError('Error changing password', error);
     res.status(500).json({ error: 'Failed to change password' });
   }
 }
@@ -731,7 +779,7 @@ async function getStudentAssignments(req, res) {
 
     res.json(formattedAssignments);
   } catch (error) {
-    console.error('Error fetching student assignments:', error);
+    logError('Error fetching student assignments:', error);
     res.status(500).json({ error: 'Failed to fetch assignments' });
   }
 }
@@ -823,7 +871,7 @@ async function submitAssignment(req, res) {
       is_late: submission.is_late
     });
   } catch (error) {
-    console.error('Error submitting assignment:', error);
+    logError('Error submitting assignment:', error);
     res.status(500).json({ error: 'Failed to submit assignment' });
   }
 }
@@ -1024,7 +1072,7 @@ async function getStudentGrades(req, res) {
       academic_standing: standing
     });
   } catch (error) {
-    console.error('Error fetching student grades:', error);
+    logError('Error fetching student grades:', error);
     res.status(500).json({ error: 'Failed to fetch grades' });
   }
 }
@@ -1088,7 +1136,7 @@ async function getStudentPerformance(req, res) {
       recommendation: performancePrediction?.recommendation || null
     });
   } catch (error) {
-    console.error('Error fetching student performance:', error);
+    logError('Error fetching student performance:', error);
     res.status(500).json({ error: 'Failed to fetch performance' });
   }
 }
@@ -1308,7 +1356,7 @@ async function getStudentTranscript(req, res) {
       generated_at: new Date()
     });
   } catch (error) {
-    console.error('Error fetching student transcript:', error);
+    logError('Error fetching student transcript:', error);
     res.status(500).json({ error: 'Failed to fetch transcript' });
   }
 }
@@ -1343,7 +1391,7 @@ async function getStudentAttendance(req, res) {
 
     res.json(attendance);
   } catch (error) {
-    console.error('Error fetching student attendance:', error);
+    logError('Error fetching student attendance:', error);
     res.status(500).json({ error: 'Failed to fetch attendance' });
   }
 }
@@ -1385,7 +1433,7 @@ async function getStudentAttendanceSummary(req, res) {
 
     res.json(summary);
   } catch (error) {
-    console.error('Error fetching student attendance summary:', error);
+    logError('Error fetching student attendance summary:', error);
     res.status(500).json({ error: 'Failed to fetch attendance summary' });
   }
 }
@@ -1420,7 +1468,7 @@ async function getStudentConduct(req, res) {
 
     res.json(conduct);
   } catch (error) {
-    console.error('Error fetching student conduct:', error);
+    logError('Error fetching student conduct:', error);
     res.status(500).json({ error: 'Failed to fetch conduct' });
   }
 }
@@ -1454,7 +1502,7 @@ async function getStudentConductHistory(req, res) {
 
     res.json(history);
   } catch (error) {
-    console.error('Error fetching student conduct history:', error);
+    logError('Error fetching student conduct history:', error);
     res.status(500).json({ error: 'Failed to fetch conduct history' });
   }
 }
@@ -1515,7 +1563,7 @@ async function getStudentMaterials(req, res) {
 
     res.json(formattedMaterials);
   } catch (error) {
-    console.error('Error fetching student materials:', error);
+    logError('Error fetching student materials:', error);
     res.status(500).json({ error: 'Failed to fetch materials' });
   }
 }
@@ -1575,7 +1623,7 @@ async function getStudentPeerEvaluations(req, res) {
 
     res.json(formattedEvaluations);
   } catch (error) {
-    console.error('Error fetching student peer evaluations:', error);
+    logError('Error fetching student peer evaluations:', error);
     res.status(500).json({ error: 'Failed to fetch peer evaluations' });
   }
 }
@@ -1612,7 +1660,7 @@ async function getPeerEvaluationResults(req, res) {
       my_results: myResults
     });
   } catch (error) {
-    console.error('Error fetching peer evaluation results:', error);
+    logError('Error fetching peer evaluation results:', error);
     res.status(500).json({ error: 'Failed to fetch results' });
   }
 }
@@ -1679,7 +1727,7 @@ async function submitPeerEvaluation(req, res) {
       message: 'Evaluation submitted successfully'
     });
   } catch (error) {
-    console.error('Error submitting peer evaluation:', error);
+    logError('Error submitting peer evaluation:', error);
     res.status(500).json({ error: 'Failed to submit evaluation' });
   }
 }
@@ -1711,7 +1759,7 @@ async function getStudentNotes(req, res) {
       updated_at: note.updated_at
     })));
   } catch (error) {
-    console.error('Error fetching student notes:', error);
+    logError('Error fetching student notes:', error);
     res.status(500).json({ error: 'Failed to fetch notes' });
   }
 }
@@ -1745,7 +1793,7 @@ async function createStudentNote(req, res) {
       updated_at: note.updated_at
     });
   } catch (error) {
-    console.error('Error creating student note:', error);
+    logError('Error creating student note:', error);
     res.status(500).json({ error: 'Failed to create note' });
   }
 }
@@ -1791,7 +1839,7 @@ async function updateStudentNote(req, res) {
       updated_at: updatedNote.updated_at
     });
   } catch (error) {
-    console.error('Error updating student note:', error);
+    logError('Error updating student note:', error);
     res.status(500).json({ error: 'Failed to update note' });
   }
 }
@@ -1822,7 +1870,7 @@ async function deleteStudentNote(req, res) {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Error deleting student note:', error);
+    logError('Error deleting student note:', error);
     res.status(500).json({ error: 'Failed to delete note' });
   }
 }
@@ -1872,7 +1920,7 @@ async function getStudentBooks(req, res) {
       preview_url: book.content?.preview_url || null
     })));
   } catch (error) {
-    console.error('Error fetching student books:', error);
+    logError('Error fetching student books:', error);
     res.status(500).json({ error: 'Failed to fetch books' });
   }
 }
@@ -1914,7 +1962,7 @@ async function accessBook(req, res) {
 
     res.json({ success: true });
   } catch (error) {
-    console.error('Error accessing book:', error);
+    logError('Error accessing book:', error);
     res.status(500).json({ error: 'Failed to access book' });
   }
 }
@@ -1955,7 +2003,7 @@ async function getBookAccessLog(req, res) {
       completion_percentage: parseFloat(entry.completion_percentage)
     })));
   } catch (error) {
-    console.error('Error fetching book access log:', error);
+    logError('Error fetching book access log:', error);
     res.status(500).json({ error: 'Failed to fetch access log' });
   }
 }
@@ -1989,7 +2037,7 @@ async function getStudentEvaluationLinks(req, res) {
       created_at: l.created_at
     })));
   } catch (error) {
-    console.error('Error fetching student evaluation links:', error);
+    logError('Error fetching student evaluation links:', error);
     res.status(500).json({ error: 'Failed to fetch evaluations' });
   }
 }
@@ -2055,7 +2103,7 @@ async function getTeacherEvaluationByToken(req, res) {
       }
     });
   } catch (error) {
-    console.error('Error fetching teacher evaluation by token:', error);
+    logError('Error fetching teacher evaluation by token', error);
     res.status(500).json({ error: 'Failed to fetch evaluation' });
   }
 }
@@ -2180,7 +2228,7 @@ async function submitTeacherEvaluation(req, res) {
       evaluation: teacherEvaluation
     });
   } catch (error) {
-    console.error('Error submitting teacher evaluation:', error);
+    logError('Error submitting teacher evaluation:', error);
     res.status(500).json({ error: 'Failed to submit teacher evaluation' });
   }
 }
@@ -2234,7 +2282,7 @@ async function getStudentExamSchedule(req, res) {
       coordinator: exam.coordinator || ''
     })));
   } catch (error) {
-    console.error('Error fetching exam schedule:', error);
+    logError('Error fetching exam schedule:', error);
     res.status(500).json({ error: 'Failed to fetch exam schedule' });
   }
 }
@@ -2331,7 +2379,7 @@ async function getStudentExamResults(req, res) {
     const combined = [...formattedExamResults, ...formattedMarks];
     res.json(combined);
   } catch (error) {
-    console.error('Error fetching exam results:', error);
+    logError('Error fetching exam results:', error);
     res.status(500).json({ error: 'Failed to fetch exam results' });
   }
 }
@@ -2366,7 +2414,7 @@ async function aiQueryBook(req, res) {
 
     res.json({ query, response: aiResponse, book_title: bookTitle, subject, timestamp: new Date() });
   } catch (error) {
-    console.error('Error processing AI book query:', error);
+    logError('Error processing AI book query:', error);
     res.status(500).json({ error: 'Failed to process AI query' });
   }
 }
@@ -2438,7 +2486,7 @@ async function getStudentAttendanceSession(req, res) {
       today: today.toISOString().split('T')[0]
     });
   } catch (error) {
-    console.error('Error fetching student attendance session:', error);
+    logError('Error fetching student attendance session:', error);
     res.status(500).json({ error: 'Failed to check attendance session' });
   }
 }
@@ -2515,7 +2563,7 @@ async function markStudentAttendance(req, res) {
       submission
     });
   } catch (error) {
-    console.error('Error marking student attendance:', error);
+    logError('Error marking student attendance:', error);
     res.status(500).json({ error: 'Failed to mark attendance' });
   }
 }
@@ -2587,7 +2635,7 @@ async function getStudentLessonPlans(req, res) {
 
     res.json(formatted);
   } catch (error) {
-    console.error('Error fetching student lesson plans:', error);
+    logError('Error fetching student lesson plans:', error);
     res.status(500).json({ error: 'Failed to fetch lesson plans' });
   }
 }

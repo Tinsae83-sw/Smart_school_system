@@ -12,6 +12,15 @@ interface ClassSubject {
   subject?: { subject_name: string };
 }
 
+interface WeeklyPlanEntry {
+  week: number;
+  title: string;
+  objectives: string;
+  materials: string;
+  activities: string;
+  assessment: string;
+}
+
 interface LessonPlan {
   lesson_plan_id: number;
   title: string;
@@ -55,6 +64,9 @@ export default function LessonPlansPage() {
 
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const [toast, setToast] = useState<Toast | null>(null);
+
+  // Per-week lesson plan entries for bulk creation
+  const [weeklyEntries, setWeeklyEntries] = useState<WeeklyPlanEntry[]>([]);
 
   const showToast = (text: string, type: Toast["type"]) => {
     setToast({ text, type });
@@ -102,6 +114,7 @@ export default function LessonPlansPage() {
       activities: "",
       assessment: "",
     });
+    setWeeklyEntries([emptyWeeklyEntry(1)]);
     setFormErrors([]);
     setModalOpen(true);
   }
@@ -122,20 +135,75 @@ export default function LessonPlansPage() {
       activities: Array.isArray(plan.activities) ? plan.activities.join("\n") : String(plan.activities || ""),
       assessment: plan.assessment || "",
     });
+    setWeeklyEntries([]);
     setFormErrors([]);
     setModalOpen(true);
+  }
+
+  // Create mode always produces one separate lesson plan per weekly entry
+  const isCreateWeekly = !editingPlan;
+
+  function emptyWeeklyEntry(week: number): WeeklyPlanEntry {
+    return { week, title: "", objectives: "", materials: "", activities: "", assessment: "" };
+  }
+
+  function addWeeklyEntry() {
+    setWeeklyEntries((prev) => {
+      const nextWeek = prev.length > 0 ? Math.max(...prev.map((e) => e.week)) + 1 : 1;
+      return [...prev, emptyWeeklyEntry(Math.min(nextWeek, 52))];
+    });
+  }
+
+  function removeWeeklyEntry(week: number) {
+    setWeeklyEntries((prev) => prev.filter((e) => e.week !== week));
+  }
+
+  function updateWeeklyEntry(week: number, field: keyof WeeklyPlanEntry, value: string | number) {
+    setWeeklyEntries((prev) =>
+      prev.map((e) => (e.week === week ? { ...e, [field]: value } : e))
+    );
   }
 
   async function handleSavePlan(e: React.FormEvent) {
     e.preventDefault();
     const errors: string[] = [];
 
-    if (!form.title.trim()) errors.push("Lesson plan title is required.");
+    if (editingPlan && !form.title.trim()) errors.push("Lesson plan title is required.");
     if (!form.class_subject_id) errors.push("Please select a class/subject.");
-    if (!form.objectives.trim()) errors.push("Learning objectives are required.");
-    if (!form.materials.trim()) errors.push("Teaching materials/resources are required.");
-    if (!form.activities.trim()) errors.push("Teaching activities are required.");
-    if (!form.assessment.trim()) errors.push("Assessment method is required.");
+
+    if (isCreateWeekly) {
+      if (weeklyEntries.length === 0) {
+        errors.push("Add at least one weekly lesson plan.");
+      } else {
+        const seenWeeks = new Set<number>();
+        weeklyEntries.forEach((entry) => {
+          if (!Number.isInteger(entry.week) || entry.week < 1 || entry.week > 52) {
+            errors.push(`Week ${entry.week}: week number must be between 1 and 52.`);
+          }
+          if (seenWeeks.has(entry.week)) {
+            errors.push(`Week ${entry.week}: duplicate week number.`);
+          }
+          seenWeeks.add(entry.week);
+          if (!entry.title.trim() || entry.title.trim().length < 3) {
+            errors.push(`Week ${entry.week}: title must be at least 3 characters.`);
+          }
+          if (!entry.objectives.trim()) errors.push(`Week ${entry.week}: learning objectives are required.`);
+          if (!entry.materials.trim()) errors.push(`Week ${entry.week}: teaching materials are required.`);
+          if (!entry.activities.trim()) errors.push(`Week ${entry.week}: teaching activities are required.`);
+          if (!entry.assessment.trim()) errors.push(`Week ${entry.week}: assessment method is required.`);
+        });
+      }
+    } else {
+      if (!form.objectives.trim()) errors.push("Learning objectives are required.");
+      if (!form.materials.trim()) errors.push("Teaching materials/resources are required.");
+      if (!form.activities.trim()) errors.push("Teaching activities are required.");
+      if (!form.assessment.trim()) errors.push("Assessment method is required.");
+
+      const single = parseInt(form.week_number);
+      if (isNaN(single) || single < 1 || single > 52) {
+        errors.push("Week number must be between 1 and 52.");
+      }
+    }
 
     if (errors.length > 0) {
       setFormErrors(errors);
@@ -146,29 +214,44 @@ export default function LessonPlansPage() {
     setFormSubmitting(true);
 
     try {
-      const payload = {
-        class_subject_id: parseInt(form.class_subject_id),
-        title: form.title.trim(),
-        term: form.term,
-        week_number: parseInt(form.week_number) || 1,
-        objectives: form.objectives.split("\n").map((s) => s.trim()).filter(Boolean),
-        materials: form.materials.split("\n").map((s) => s.trim()).filter(Boolean),
-        activities: form.activities.split("\n").map((s) => s.trim()).filter(Boolean),
-        assessment: form.assessment.trim(),
-      };
-
       if (editingPlan) {
         await authFetch(`/api/teacher/lesson-plans/${editingPlan.lesson_plan_id}`, {
           method: "PUT",
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            class_subject_id: parseInt(form.class_subject_id),
+            title: form.title.trim(),
+            term: form.term,
+            week_number: parseInt(form.week_number) || 1,
+            objectives: form.objectives.split("\n").map((s) => s.trim()).filter(Boolean),
+            materials: form.materials.split("\n").map((s) => s.trim()).filter(Boolean),
+            activities: form.activities.split("\n").map((s) => s.trim()).filter(Boolean),
+            assessment: form.assessment.trim(),
+          }),
         }, token);
         showToast("Lesson plan updated successfully!", "success");
       } else {
-        await authFetch("/api/teacher/lesson-plans", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        }, token);
-        showToast("Lesson plan created successfully!", "success");
+        // Create mode: one separate lesson plan per weekly entry
+        for (const entry of weeklyEntries) {
+          await authFetch("/api/teacher/lesson-plans", {
+            method: "POST",
+            body: JSON.stringify({
+              class_subject_id: parseInt(form.class_subject_id),
+              title: entry.title.trim().slice(0, 200),
+              term: form.term,
+              week_number: entry.week,
+              objectives: entry.objectives.split("\n").map((s) => s.trim()).filter(Boolean),
+              materials: entry.materials.split("\n").map((s) => s.trim()).filter(Boolean),
+              activities: entry.activities.split("\n").map((s) => s.trim()).filter(Boolean),
+              assessment: entry.assessment.trim(),
+            }),
+          }, token);
+        }
+        showToast(
+          weeklyEntries.length > 1
+            ? `Created ${weeklyEntries.length} separate weekly lesson plans!`
+            : "Lesson plan created successfully!",
+          "success"
+        );
       }
 
       setModalOpen(false);
@@ -248,23 +331,56 @@ export default function LessonPlansPage() {
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-            Lesson Plans
-          </h1>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">
-            Curriculum tracking, pedagogical preparation, and departmental reviews
-          </p>
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-600 p-6 sm:p-8 text-white shadow-lg shadow-emerald-600/20">
+        <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+        <div className="absolute right-16 bottom-0 w-24 h-24 rounded-full bg-teal-300/20 blur-xl pointer-events-none" />
+        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-[11px] font-semibold uppercase tracking-wider mb-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-200 animate-pulse" />
+              Teacher Portal
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold">
+              Lesson Plans
+            </h1>
+            <p className="text-emerald-50/90 mt-1 text-sm">
+              Curriculum tracking, pedagogical preparation, and departmental reviews
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-emerald-700 hover:bg-emerald-50 transition shadow-lg shadow-emerald-900/20 active:scale-[0.98]"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Create Lesson Plan
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition shadow-md shadow-emerald-600/20"
-        >
-          + Create Lesson Plan
-        </button>
+        {/* Stats */}
+        <div className="relative grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+          {[
+            { label: "Total Plans", value: lessonPlans.length, icon: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" },
+            { label: "Pending", value: lessonPlans.filter((p) => p.status === "PENDING").length, icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" },
+            { label: "Approved", value: lessonPlans.filter((p) => p.status === "APPROVED").length, icon: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" },
+            { label: "Needs Revision", value: lessonPlans.filter((p) => p.status === "REJECTED").length, icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" },
+          ].map((s) => (
+            <div key={s.label} className="rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 px-4 py-3 flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+                <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d={s.icon} />
+                </svg>
+              </div>
+              <div>
+                <p className="text-xl font-bold leading-none">{s.value}</p>
+                <p className="text-[11px] text-emerald-50/80 mt-1">{s.label}</p>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* List of Lesson Plans */}
@@ -286,11 +402,11 @@ export default function LessonPlansPage() {
           </button>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {lessonPlans.map((plan) => (
             <div
               key={plan.lesson_plan_id}
-              className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm flex flex-col justify-between transition hover:shadow-md"
+              className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6 shadow-sm flex flex-col justify-between transition hover:shadow-lg hover:-translate-y-0.5 hover:border-emerald-200 dark:hover:border-emerald-800/60"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
@@ -303,10 +419,13 @@ export default function LessonPlansPage() {
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-3">
                   {plan.title}
                 </h2>
-                <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  <span>Term: {plan.term || "1"}</span>
-                  <span>•</span>
-                  <span>Week: {plan.week_number || "1"}</span>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-2">
+                  <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 font-semibold text-slate-600 dark:text-slate-300">
+                    Term {plan.term || "1"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-900/30 font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800/50">
+                    Week {plan.week_number || "1"}
+                  </span>
                 </div>
 
                 {/* Review comments if rejected */}
@@ -374,8 +493,8 @@ export default function LessonPlansPage() {
 
       {/* ── CREATE / EDIT MODAL ───────────────────────────────────────────── */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full p-6 md:p-8 shadow-xl border border-slate-200 dark:border-slate-700 space-y-6 my-8">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-stretch sm:items-center justify-center sm:p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-800 w-full sm:max-w-3xl sm:rounded-3xl rounded-none shadow-2xl border-0 sm:border border-slate-200 dark:border-slate-700 p-5 sm:p-8 space-y-6 my-0 sm:my-8">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-4">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 {editingPlan ? "Edit Lesson Plan" : "Create New Lesson Plan"}
@@ -402,21 +521,24 @@ export default function LessonPlansPage() {
             )}
 
             <form onSubmit={handleSavePlan} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Lesson Title *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  placeholder="e.g., Photosynthesis and Cellular Respiration Lab"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
+              {/* Title — only for editing an existing plan; create mode uses per-week titles */}
+              {editingPlan && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                    Lesson Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                    placeholder="e.g., Photosynthesis and Cellular Respiration Lab"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+              )}
 
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className={`grid gap-4 ${editingPlan ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                 <div className="sm:col-span-1">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                     Class & Subject *
@@ -449,21 +571,25 @@ export default function LessonPlansPage() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    Week Number
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="52"
-                    value={form.week_number}
-                    onChange={(e) => setForm({ ...form, week_number: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                </div>
+                {editingPlan && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
+                      Week Number
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="52"
+                      value={form.week_number}
+                      onChange={(e) => setForm({ ...form, week_number: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                  </div>
+                )}
               </div>
 
+              {editingPlan && (
+              <>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
                   Learning Objectives (one per line) *
@@ -515,6 +641,151 @@ export default function LessonPlansPage() {
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
+              </>
+              )}
+
+              {/* ── PER-WEEK SEPARATE LESSON PLAN ENTRIES (create mode) ── */}
+              {isCreateWeekly && (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                        Weekly Lesson Plans ({weeklyEntries.length} separate plan{weeklyEntries.length > 1 ? "s" : ""})
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Each week is created as its own lesson plan — fill in each one separately.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={addWeeklyEntry}
+                      disabled={weeklyEntries.length >= 52}
+                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition shadow-sm disabled:opacity-50"
+                    >
+                      + Add Week
+                    </button>
+                  </div>
+
+                  {weeklyEntries.map((entry, idx) => (
+                    <div
+                      key={entry.week}
+                      className="rounded-2xl border border-emerald-200/70 dark:border-emerald-800/60 bg-gradient-to-br from-emerald-50/60 to-white dark:from-emerald-950/20 dark:to-slate-800/40 p-4 sm:p-5 space-y-3 shadow-sm"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Week</span>
+                            <input
+                              type="number"
+                              min="1"
+                              max="52"
+                              value={entry.week}
+                              onChange={(e) =>
+                                updateWeeklyEntry(entry.week, "week", parseInt(e.target.value) || entry.week)
+                              }
+                              className="w-16 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            />
+                          </span>
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white">
+                            Plan #{idx + 1}
+                          </span>
+                        </div>
+                        {weeklyEntries.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeWeeklyEntry(entry.week)}
+                            className="text-[11px] font-semibold text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 px-2 py-1 rounded-lg transition"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                          Lesson Title *
+                        </label>
+                        <input
+                          type="text"
+                          value={entry.title}
+                          onChange={(e) =>
+                            setWeeklyEntries((prev) =>
+                              prev.map((en) => (en.week === entry.week ? { ...en, title: e.target.value } : en))
+                            )
+                          }
+                          className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                        />
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                            Learning Objectives *
+                          </label>
+                          <textarea
+                            rows={3}
+                            value={entry.objectives}
+                            onChange={(e) =>
+                              setWeeklyEntries((prev) =>
+                                prev.map((en) => (en.week === entry.week ? { ...en, objectives: e.target.value } : en))
+                              )
+                            }
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                            Materials & Resources *
+                          </label>
+                          <textarea
+                            rows={3}
+                            value={entry.materials}
+                            onChange={(e) =>
+                              setWeeklyEntries((prev) =>
+                                prev.map((en) => (en.week === entry.week ? { ...en, materials: e.target.value } : en))
+                              )
+                            }
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                            Teaching Activities *
+                          </label>
+                          <textarea
+                            rows={3}
+                            value={entry.activities}
+                            onChange={(e) =>
+                              setWeeklyEntries((prev) =>
+                                prev.map((en) => (en.week === entry.week ? { ...en, activities: e.target.value } : en))
+                              )
+                            }
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
+                            Assessment Method *
+                          </label>
+                          <input
+                            type="text"
+                            value={entry.assessment}
+                            onChange={(e) =>
+                              setWeeklyEntries((prev) =>
+                                prev.map((en) => (en.week === entry.week ? { ...en, assessment: e.target.value } : en))
+                              )
+                            }
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-700">
                 <button
@@ -539,8 +810,8 @@ export default function LessonPlansPage() {
 
       {/* ── DETAILS MODAL ────────────────────────────────────────────────── */}
       {viewingPlan && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl max-w-xl w-full p-6 shadow-xl border border-slate-200 dark:border-slate-700 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-stretch sm:items-center justify-center sm:p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-800 rounded-none sm:rounded-3xl max-w-lg sm:max-w-xl w-full p-5 sm:p-6 shadow-2xl border-0 sm:border border-slate-200 dark:border-slate-700 space-y-4 my-0 sm:my-8">
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white">{viewingPlan.title}</h3>

@@ -89,7 +89,7 @@ export default function StudentConduct() {
 
   function getGradeColor(grade: string) {
     switch (grade) {
-      case "A": return "bg-emerald-100 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800";
+      case "A": return "bg-orange-100 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800";
       case "B": return "bg-blue-100 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800";
       case "C": return "bg-amber-100 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800";
       case "D": return "bg-orange-100 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800";
@@ -102,7 +102,7 @@ export default function StudentConduct() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 dark:from-slate-900 to-slate-100 dark:to-slate-800">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-emerald-500 dark:border-emerald-400 border-t-transparent rounded-full animate-spin"></div>
+          <div className="w-12 h-12 border-4 border-orange-500 dark:border-orange-400 border-t-transparent rounded-full animate-spin"></div>
           <p className="text-slate-600 dark:text-slate-400 font-medium">Loading conduct data...</p>
         </div>
       </div>
@@ -112,7 +112,7 @@ export default function StudentConduct() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <GraduationCap className="w-8 h-8 text-emerald-600 dark:text-emerald-400" />
+        <GraduationCap className="w-8 h-8 text-orange-600 dark:text-orange-400" />
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Conduct & Peer Evaluation</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">View your conduct grade and participate in peer evaluations.</p>
@@ -120,7 +120,7 @@ export default function StudentConduct() {
       </div>
 
       {feedback && (
-        <div className={`rounded-2xl p-4 text-sm ${feedback.includes("success") ? "bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
+        <div className={`rounded-2xl p-4 text-sm ${feedback.includes("success") ? "bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
           {feedback}
         </div>
       )}
@@ -128,7 +128,7 @@ export default function StudentConduct() {
       {/* Current Conduct Grade */}
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
         <div className="flex items-center gap-3 mb-6">
-          <Award className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+          <Award className="w-6 h-6 text-orange-600 dark:text-orange-400" />
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Current Conduct Grade</h2>
         </div>
         {conduct ? (
@@ -164,8 +164,8 @@ export default function StudentConduct() {
               </div>
             </div>
             {conduct.notes && (
-              <div className="mt-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800 p-4">
-                <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1">Teacher Remarks</p>
+              <div className="mt-4 rounded-xl bg-orange-50 dark:bg-orange-900/20 border border-orange-100 dark:border-orange-800 p-4">
+                <p className="text-xs font-medium text-orange-600 dark:text-orange-400 uppercase tracking-wider mb-1">Teacher Remarks</p>
                 <p className="text-sm text-slate-700 dark:text-slate-300">{conduct.notes}</p>
               </div>
             )}
@@ -182,7 +182,7 @@ export default function StudentConduct() {
       {conductHistory.length > 0 && (
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
-            <TrendingUp className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+            <TrendingUp className="w-6 h-6 text-orange-600 dark:text-orange-400" />
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Conduct History</h2>
           </div>
           <div className="space-y-3">
@@ -227,7 +227,7 @@ export default function StudentConduct() {
                   onClick={() => { setSelectedEvalId(evaluation.evaluation_id); setPeerResults(null); }}
                   className={`w-full text-left rounded-xl border px-4 py-3 transition ${
                     evaluation.evaluation_id === selectedEvalId
-                      ? "border-sky-600 dark:border-sky-500 bg-sky-50 dark:bg-sky-900/20"
+                      ? "border-orange-600 dark:border-orange-500 bg-orange-50 dark:bg-orange-900/20"
                       : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700"
                   }`}
                 >
@@ -296,7 +296,7 @@ export default function StudentConduct() {
                     <button
                       onClick={handleSubmitReview}
                       disabled={!selectedRevieweeId}
-                      className="rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition disabled:bg-slate-400 disabled:cursor-not-allowed"
+                      className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:bg-slate-400 disabled:cursor-not-allowed"
                     >
                       Submit review
                     </button>

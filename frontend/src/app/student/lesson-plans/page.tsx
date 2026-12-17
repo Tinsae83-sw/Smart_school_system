@@ -84,7 +84,7 @@ export default function StudentLessonPlansPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search topics, objectives, teachers..."
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 pl-10 pr-4 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
           />
           <svg
             className="w-4 h-4 text-slate-400 absolute left-3.5 top-3"
@@ -100,7 +100,7 @@ export default function StudentLessonPlansPage() {
           <select
             value={selectedSubject}
             onChange={(e) => setSelectedSubject(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
           >
             <option value="ALL">All Subjects</option>
             {subjects.map((sub) => (
@@ -113,7 +113,7 @@ export default function StudentLessonPlansPage() {
           <select
             value={selectedTerm}
             onChange={(e) => setSelectedTerm(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
           >
             <option value="ALL">All Terms</option>
             {terms.map((t) => (
@@ -140,7 +140,7 @@ export default function StudentLessonPlansPage() {
       {loading ? (
         <div className="flex items-center justify-center py-20">
           <div className="flex flex-col items-center gap-3">
-            <div className="w-8 h-8 border-3 border-sky-200 border-t-sky-600 rounded-full animate-spin" />
+            <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin" />
             <p className="text-sm text-slate-500">Loading your class lesson plans...</p>
           </div>
         </div>
@@ -176,7 +176,7 @@ export default function StudentLessonPlansPage() {
               <div>
                 {/* Subject & Term Badges */}
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                  <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800">
                     {plan.subject_name}
                   </span>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -206,7 +206,7 @@ export default function StudentLessonPlansPage() {
                     <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1">
                       {plan.objectives.slice(0, 2).map((obj, i) => (
                         <li key={i} className="line-clamp-1 flex items-start gap-1.5">
-                          <span className="text-sky-500 mt-0.5">•</span>
+                          <span className="text-orange-500 mt-0.5">•</span>
                           <span>{obj}</span>
                         </li>
                       ))}
@@ -228,7 +228,7 @@ export default function StudentLessonPlansPage() {
                 <button
                   type="button"
                   onClick={() => setViewingPlan(plan)}
-                  className="px-3.5 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-semibold transition"
+                  className="px-3.5 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900/50 text-xs font-semibold transition"
                 >
                   View Details →
                 </button>
@@ -246,7 +246,7 @@ export default function StudentLessonPlansPage() {
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 dark:border-slate-700 pb-4">
               <div>
                 <div className="flex items-center gap-2 mb-2">
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sky-100 dark:bg-sky-900/40 text-sky-800 dark:text-sky-300">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-300">
                     {viewingPlan.subject_name}
                   </span>
                   <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -280,7 +280,7 @@ export default function StudentLessonPlansPage() {
                 {viewingPlan.objectives && viewingPlan.objectives.length > 0 ? (
                   viewingPlan.objectives.map((obj, i) => (
                     <li key={i} className="text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2">
-                      <span className="text-sky-500 font-bold">•</span>
+                      <span className="text-orange-500 font-bold">•</span>
                       <span>{obj}</span>
                     </li>
                   ))
@@ -299,7 +299,7 @@ export default function StudentLessonPlansPage() {
                 {viewingPlan.activities && viewingPlan.activities.length > 0 ? (
                   viewingPlan.activities.map((act, i) => (
                     <li key={i} className="text-xs text-slate-700 dark:text-slate-200 flex items-start gap-2">
-                      <span className="text-emerald-500 font-bold">{i + 1}.</span>
+                      <span className="text-orange-500 font-bold">{i + 1}.</span>
                       <span>{act}</span>
                     </li>
                   ))

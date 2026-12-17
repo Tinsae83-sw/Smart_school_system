@@ -6,13 +6,7 @@ import { useStudentAuth } from '@/contexts/student-auth';
 import { API_BASE, jsonBody, studentApi, StudentApiError } from '@/lib/student-api';
 
 import type { StudentSectionContext } from './context';
-import {
-  asArray,
-  navigation,
-  uploadAsset,
-  type Notice,
-  type Row,
-} from './shared';
+import { asArray, navigation, uploadAsset, type Notice, type Row } from './shared';
 
 export function useStudentSection(section: string): StudentSectionContext {
   const router = useRouter();
@@ -44,7 +38,7 @@ export function useStudentSection(section: string): StudentSectionContext {
     async (error: unknown) => {
       if (error instanceof StudentApiError && error.status === 401) {
         await signOut();
-        router.replace('/login');
+        router.replace({ pathname: '/login', params: { reason: 'expired' } });
         return;
       }
       const message = error instanceof Error ? error.message : 'Something went wrong.';
@@ -249,7 +243,7 @@ export function useStudentSection(section: string): StudentSectionContext {
       console.error('Student logout request failed:', error);
     } finally {
       await signOut();
-      router.replace('/login');
+      router.replace({ pathname: '/login', params: { reason: 'logged-out' } });
     }
   }, [token, signOut, router]);
 

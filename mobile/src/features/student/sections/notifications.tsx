@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { API_BASE } from '@/lib/student-api';
-import { Button, Chips, EmptyState, Icon, SectionHeader } from '@/components/student/ui';
+import { Button, Chips, EmptyState, Icon, SectionHeader, TText } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 
 import type { SectionProps } from '../context';
@@ -153,27 +153,27 @@ export function NotificationsSection({ ctx }: SectionProps) {
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}>
-                  <Text style={{ color: iconColors.fg, fontSize: 11, fontWeight: '800' }}>
+                  <TText style={{ color: iconColors.fg, fontSize: 11, fontWeight: '800' }}>
                     {typeLabels[type] || 'S'}
-                  </Text>
+                  </TText>
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }} numberOfLines={2}>
+                    <TText style={{ color: colors.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }} numberOfLines={2}>
                       {String(notification.title || 'Notification')}
-                    </Text>
+                    </TText>
                     {unread ? (
                       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />
                     ) : null}
                   </View>
                   {notification.content || notification.body ? (
-                    <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+                    <TText style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
                       {String(notification.content || notification.body)}
-                    </Text>
+                    </TText>
                   ) : null}
-                  <Text style={{ color: colors.faint, fontSize: 11, marginTop: 7 }}>
+                  <TText style={{ color: colors.faint, fontSize: 11, marginTop: 7 }}>
                     {formatDisplayDateTime(notification.sent_at || notification.created_at)}
-                  </Text>
+                  </TText>
                   {type === 'EVALUATION' && notification.metadata?.evaluation_url ? (
                     <Pressable
                       onPress={() => openEvaluation(notification.metadata.evaluation_url)}
@@ -185,7 +185,7 @@ export function NotificationsSection({ ctx }: SectionProps) {
                         },
                       ]}>
                       <Icon ios="arrow.up.right.square" android="open_in_new" size={14} color="#FFFFFF" />
-                      <Text style={styles.evalButtonText}>Complete Evaluation</Text>
+                      <TText style={styles.evalButtonText}>Complete Evaluation</TText>
                     </Pressable>
                   ) : null}
                   {unread ? (

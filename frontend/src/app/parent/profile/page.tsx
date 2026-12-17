@@ -3,9 +3,15 @@
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
 import { getUser } from "@/lib/auth";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { parentTranslations } from "@/translations/parent";
 
 export default function ProfilePage() {
   const { profile, authFetch, refreshProfile, children } = useParent();
+  const { language } = useLanguage();
+  const t = parentTranslations[language === "am" ? "am" : "en"];
+  const p = t.profile;
+  const c = t.common;
   const [profileName, setProfileName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileLanguage, setProfileLanguage] = useState("");
@@ -27,11 +33,11 @@ export default function ProfilePage() {
     if (source) {
       setProfileName(source.full_name || source.name || "");
       setProfilePhone(source.phone_number || "");
-      setProfileLanguage(source.preferred_language || "English");
+      setProfileLanguage(source.preferred_language || (language === "am" ? "Amharic" : "English"));
       setProfileRelationship(source.relationship || "Guardian");
       setProfileAddress(source.address || "");
     }
-  }, [profile]);
+  }, [profile, language]);
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
@@ -47,10 +53,10 @@ export default function ProfilePage() {
           address: profileAddress,
         }),
       });
-      setFeedback("Profile updated successfully.");
+      setFeedback(p.profileUpdated);
       refreshProfile();
     } catch {
-      setFeedback("Profile saved locally (demo mode).");
+      setFeedback(p.profileSavedLocal);
     }
   }
 
@@ -58,11 +64,11 @@ export default function ProfilePage() {
     e.preventDefault();
     setPasswordFeedback("");
     if (newPassword !== confirmPassword) {
-      setPasswordFeedback("New passwords do not match.");
+      setPasswordFeedback(p.passwordsDontMatch);
       return;
     }
     if (newPassword.length < 6) {
-      setPasswordFeedback("Password must be at least 6 characters.");
+      setPasswordFeedback(p.passwordTooShort);
       return;
     }
     try {
@@ -70,12 +76,12 @@ export default function ProfilePage() {
         method: "POST",
         body: JSON.stringify({ currentPassword, newPassword }),
       });
-      setPasswordFeedback("Password changed successfully.");
+      setPasswordFeedback(p.passwordChanged);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch {
-      setPasswordFeedback("Password saved locally (demo mode).");
+      setPasswordFeedback(p.passwordSavedLocal);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -85,8 +91,8 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6 max-w-3xl">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Profile Settings</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage your personal information and password.</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{p.title}</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{p.subtitle}</p>
       </div>
 
       {/* FR-P04: View and Edit Profile */}
@@ -96,7 +102,7 @@ export default function ProfilePage() {
             {profile?.full_name?.charAt(0) || "P"}
           </div>
           <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{profile?.full_name || getUser('PARENT')?.full_name || "Parent"}</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{profile?.full_name || getUser('PARENT')?.full_name || p.parent}</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">{profile?.email || getUser('PARENT')?.email || ""}</p>
             <p className="text-xs text-emerald-600 dark:text-emerald-400 uppercase font-medium">{profile?.relationship || getUser('PARENT')?.relationship || ""}</p>
           </div>
@@ -105,7 +111,7 @@ export default function ProfilePage() {
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.fullName}</label>
               <input
                 value={profileName}
                 onChange={(e) => setProfileName(e.target.value)}
@@ -113,7 +119,7 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.phoneNumber}</label>
               <input
                 value={profilePhone}
                 onChange={(e) => setProfilePhone(e.target.value)}
@@ -121,40 +127,40 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Preferred Language</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.preferredLanguage}</label>
               <select
                 value={profileLanguage}
                 onChange={(e) => setProfileLanguage(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
               >
-                <option value="English">English</option>
-                <option value="Amharic">Amharic</option>
-                <option value="Oromo">Oromo</option>
-                <option value="Tigrinya">Tigrinya</option>
-                <option value="Somali">Somali</option>
+                <option value="English">{p.languageNames.English}</option>
+                <option value="Amharic">{p.languageNames.Amharic}</option>
+                <option value="Oromo">{p.languageNames.Oromo}</option>
+                <option value="Tigrinya">{p.languageNames.Tigrinya}</option>
+                <option value="Somali">{p.languageNames.Somali}</option>
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Relationship</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.relationship}</label>
               <select
                 value={profileRelationship}
                 onChange={(e) => setProfileRelationship(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
               >
-                <option value="Father">Father</option>
-                <option value="Mother">Mother</option>
-                <option value="Guardian">Guardian</option>
+                <option value="Father">{p.relationshipNames.Father}</option>
+                <option value="Mother">{p.relationshipNames.Mother}</option>
+                <option value="Guardian">{p.relationshipNames.Guardian}</option>
               </select>
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Address</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.address}</label>
             <textarea
               value={profileAddress}
               onChange={(e) => setProfileAddress(e.target.value)}
               rows={3}
               className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-              placeholder="Enter your address"
+              placeholder={p.addressPlaceholder}
             />
           </div>
 
@@ -168,7 +174,7 @@ export default function ProfilePage() {
               type="submit"
               className="ml-auto rounded-xl bg-emerald-600 px-6 py-3 text-white font-semibold hover:bg-emerald-700 transition"
             >
-              Save Changes
+              {p.saveChanges}
             </button>
           </div>
         </form>
@@ -176,7 +182,7 @@ export default function ProfilePage() {
 
       {/* Loved Ones (Linked Children) */}
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Loved Ones</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{p.lovedOnes}</h2>
         {children.length > 0 ? (
           <div className="space-y-3">
             {children.map((child: any) => (
@@ -186,15 +192,15 @@ export default function ProfilePage() {
                 </div>
                 <div className="flex-1">
                   <h3 className="font-semibold text-slate-900 dark:text-white">{child.full_name}</h3>
-                  <p className="text-sm text-slate-600 dark:text-slate-400">{child.student_number || `Student ID: ${child.student_id}`}</p>
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400">{child.class_name || "Class not assigned"}</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">{child.student_number || `${p.studentIdPrefix} ${child.student_id}`}</p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400">{child.class_name || c.classNotAssigned}</p>
                 </div>
                 <div className="text-right">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-900/30 px-3 py-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                     <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                     </svg>
-                    Linked
+                    {p.linked}
                   </span>
                 </div>
               </div>
@@ -202,17 +208,17 @@ export default function ProfilePage() {
           </div>
         ) : (
           <div className="text-center py-8 text-slate-500 dark:text-slate-400">
-            <p>No children linked to your account yet.</p>
+            <p>{p.noChildren}</p>
           </div>
         )}
       </div>
 
       {/* FR-P05: Change Password */}
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Change Password</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{p.changePassword}</h2>
         <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Current Password</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.currentPassword}</label>
             <input
               type="password"
               value={currentPassword}
@@ -222,7 +228,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">New Password</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.newPassword}</label>
             <input
               type="password"
               value={newPassword}
@@ -232,7 +238,7 @@ export default function ProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Confirm New Password</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.confirmNewPassword}</label>
             <input
               type="password"
               value={confirmPassword}
@@ -252,7 +258,7 @@ export default function ProfilePage() {
               type="submit"
               className="ml-auto rounded-xl bg-slate-900 dark:bg-slate-700 px-6 py-3 text-white font-semibold hover:bg-slate-800 dark:hover:bg-slate-600 transition"
             >
-              Update Password
+              {p.updatePassword}
             </button>
           </div>
         </form>

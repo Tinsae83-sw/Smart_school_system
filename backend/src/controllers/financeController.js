@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 function isValidDate(value) {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
@@ -12,7 +13,7 @@ exports.getBudgets = async (req, res) => {
     });
     res.json(budgets);
   } catch (error) {
-    console.error('Get finance budgets error:', error);
+    logError('Get finance budgets error:', error);
     res.status(500).json({ error: 'Failed to fetch budgets' });
   }
 };
@@ -24,7 +25,7 @@ exports.getExpenditures = async (req, res) => {
     });
     res.json(expenditures);
   } catch (error) {
-    console.error('Get finance expenditures error:', error);
+    logError('Get finance expenditures error:', error);
     res.status(500).json({ error: 'Failed to fetch expenditures' });
   }
 };
@@ -62,7 +63,7 @@ exports.createExpenditure = async (req, res) => {
     });
     res.status(201).json(expenditure);
   } catch (error) {
-    console.error('Create finance expenditure error:', error);
+    logError('Create finance expenditure error:', error);
     res.status(500).json({ error: 'Failed to create expenditure' });
   }
 };
@@ -74,7 +75,7 @@ exports.getIncome = async (req, res) => {
     });
     res.json(income);
   } catch (error) {
-    console.error('Get finance income error:', error);
+    logError('Get finance income error:', error);
     res.status(500).json({ error: 'Failed to fetch income' });
   }
 };
@@ -101,7 +102,7 @@ exports.createIncome = async (req, res) => {
     });
     res.status(201).json(income);
   } catch (error) {
-    console.error('Create finance income error:', error);
+    logError('Create finance income error:', error);
     res.status(500).json({ error: 'Failed to create income record' });
   }
 };
@@ -117,7 +118,7 @@ exports.getPurchaseRequests = async (req, res) => {
     });
     res.json(requests);
   } catch (error) {
-    console.error('Get finance purchase requests error:', error);
+    logError('Get finance purchase requests error:', error);
     res.status(500).json({ error: 'Failed to fetch purchase requests' });
   }
 };
@@ -150,7 +151,7 @@ exports.createPurchaseRequest = async (req, res) => {
     });
     res.status(201).json(request);
   } catch (error) {
-    console.error('Create finance purchase request error:', error);
+    logError('Create finance purchase request error:', error);
     res.status(500).json({ error: 'Failed to create purchase request' });
   }
 };
@@ -175,10 +176,80 @@ async function updatePurchaseRequestStatus(req, res, status) {
     const request = await prisma.purchaseRequest.findUnique({ where: { request_id: requestId } });
     res.json(request);
   } catch (error) {
-    console.error(`Update finance purchase request status error:`, error);
+    logError(`Update finance purchase request status error:`, error);
     res.status(500).json({ error: 'Failed to update purchase request' });
   }
 }
 
 exports.approvePurchaseRequest = (req, res) => updatePurchaseRequestStatus(req, res, 'APPROVED');
 exports.rejectPurchaseRequest = (req, res) => updatePurchaseRequestStatus(req, res, 'REJECTED');
+
+/**
+ * Get School Announcements & Urgent Alerts targeted at staff
+ * GET /api/finance/announcements
+ */
+exports.getAnnouncements = async (req, res) => {
+  try {
+    const now = new Date();
+    const [announcements, alerts] = await Promise.all([
+      prisma.schoolAnnouncement.findMany({
+        where: {
+          status: 'PUBLISHED',
+          target_audience: { in: ['ALL', 'STAFF'] },
+          OR: [{ expire_date: null }, { expire_date: { gte: now } }]
+        },
+        orderBy: { created_at: 'desc' },
+        take: 20
+      }),
+      prisma.urgentAlert.findMany({
+        where: {
+          status: 'SENT',
+          target_audience: { in: ['ALL', 'STAFF'] },
+          OR: [{ expires_at: null }, { expires_at: { gte: now } }]
+        },
+        orderBy: { sent_at: 'desc' },
+        take: 10
+      })
+    ]);
+
+    const creatorIds = [...new Set([
+      ...announcements.map(a => a.created_by),
+      ...alerts.map(a => a.created_by),
+    ].filter(Boolean))];
+    const creators = await prisma.user.findMany({
+      where: { user_id: { in: creatorIds } },
+      select: { user_id: true, full_name: true }
+    });
+    const creatorMap = new Map(creators.map(u => [u.user_id, u.full_name]));
+
+    const items = [
+      ...announcements.map(a => ({
+        announcement_id: `sa-${a.announcement_id}`,
+        title: a.title,
+        content: a.content,
+        kind: 'ANNOUNCEMENT',
+        announcement_type: a.announcement_type,
+        is_urgent: a.is_urgent,
+        target_audience: a.target_audience,
+        created_by: creatorMap.get(a.created_by) || 'School',
+        created_at: a.publish_date || a.created_at
+      })),
+      ...alerts.map(a => ({
+        announcement_id: `alert-${a.alert_id}`,
+        title: a.title,
+        content: a.message,
+        kind: 'URGENT_ALERT',
+        alert_type: a.alert_type,
+        severity: a.severity,
+        target_audience: a.target_audience,
+        created_by: creatorMap.get(a.created_by) || 'School',
+        created_at: a.sent_at
+      }))
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
+
+    res.json(items);
+  } catch (error) {
+    logError('Get finance announcements error:', error);
+    res.status(500).json({ error: 'Failed to fetch announcements' });
+  }
+};

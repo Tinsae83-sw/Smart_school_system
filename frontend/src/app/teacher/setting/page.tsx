@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/auth";
 import { authFetch } from "../shared";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 type TabType = "account" | "notifications" | "security" | "appearance";
 
 export default function SettingPage() {
   const router = useRouter();
   const { theme, setTheme } = useTheme();
+  const { language, setLanguage } = useLanguage();
   const [token, setToken] = useState("");
   const [settings, setSettings] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -43,7 +45,7 @@ export default function SettingPage() {
 
   // Appearance settings form
   const [appearanceForm, setAppearanceForm] = useState({
-    timezone: "UTC",
+    timezone: "Africa/Addis_Ababa",
     language: "en",
     theme: "light"
   });
@@ -88,12 +90,15 @@ export default function SettingPage() {
             grade_notifications: notificationPrefs.grade_notifications ?? true,
             attendance_alerts: notificationPrefs.attendance_alerts ?? false
           });
+          // Only 'en' and 'am' are supported by the app language context
+          const savedLang = settingsData.language === "am" ? "am" : "en";
           setAppearanceForm({
-            timezone: settingsData.timezone || "UTC",
-            language: settingsData.language || "en",
+            timezone: settingsData.timezone || "Africa/Addis_Ababa",
+            language: savedLang,
             theme: settingsData.theme || "light"
           });
-          
+          setLanguage(savedLang);
+
           // Sync with theme context
           if (settingsData.theme) {
             setTheme(settingsData.theme as 'light' | 'dark' | 'system');
@@ -130,10 +135,9 @@ export default function SettingPage() {
       setMessage("Account settings updated successfully!");
       setMessageType("success");
       loadSettings(token);
-    } catch (e) {
-      setMessage("Failed to update account settings");
+    } catch (e: any) {
+      setMessage(e?.message || "Failed to update account settings");
       setMessageType("error");
-      console.error(e);
     } finally {
       setSaving(false);
     }
@@ -154,10 +158,9 @@ export default function SettingPage() {
       setMessage("Notification preferences updated!");
       setMessageType("success");
       loadSettings(token);
-    } catch (e) {
-      setMessage("Failed to update notifications. Settings may not be available yet.");
+    } catch (e: any) {
+      setMessage(e?.message || "Failed to update notification preferences");
       setMessageType("error");
-      console.error(e);
     } finally {
       setSaving(false);
     }
@@ -177,14 +180,15 @@ export default function SettingPage() {
         })
       }, token);
       
-      // Sync with theme context
+      // Sync language & theme with app contexts so changes apply immediately
+      setLanguage(appearanceForm.language === "am" ? "am" : "en");
       setTheme(appearanceForm.theme as 'light' | 'dark' | 'system');
-      
+
       setMessage("Appearance settings saved!");
       setMessageType("success");
       loadSettings(token);
-    } catch (e) {
-      setMessage("Failed to update appearance. Settings may not be available yet.");
+    } catch (e: any) {
+      setMessage(e?.message || "Failed to update appearance settings");
       setMessageType("error");
       console.error(e);
     } finally {
@@ -222,10 +226,9 @@ export default function SettingPage() {
         new_password: "",
         confirm_password: ""
       });
-    } catch (e) {
-      setMessage("Failed to change password");
+    } catch (e: any) {
+      setMessage(e?.message || "Failed to change password");
       setMessageType("error");
-      console.error(e);
     } finally {
       setSaving(false);
     }
@@ -527,8 +530,6 @@ export default function SettingPage() {
                       >
                         <option value="en">English</option>
                         <option value="am">አማርኛ (Amharic)</option>
-                        <option value="or">Afaan Oromoo (Oromo)</option>
-                        <option value="ti">ትግርኛ (Tigrinya)</option>
                       </select>
                     </div>
                     <div>

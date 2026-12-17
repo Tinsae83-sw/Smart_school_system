@@ -1,3 +1,5 @@
+const { logError } = require('../utils/safeLog');
+
 /**
  * Error Handler Middleware
  * Centralized error handling for the application
@@ -18,9 +20,8 @@ function notFoundHandler(req, res, next) {
  * Catches all errors and sends appropriate response
  */
 function errorHandler(err, req, res, next) {
-  // Log error for debugging
-  console.error('Error:', err.message);
-  console.error('Stack:', err.stack);
+  // Log error for debugging (sanitized: secrets and PII are redacted)
+  logError('Request error', err);
 
   // Get status code
   const statusCode = err.status || err.statusCode || 500;

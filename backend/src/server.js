@@ -8,6 +8,7 @@ const http = require('http');
 const { Server } = require('socket.io');
 const { authenticate } = require('./middleware/authMiddleware');
 const { verifyAccessToken } = require('./utils/authSession');
+const { logError } = require('./utils/safeLog');
 const prisma = require('./config/prisma');
 const userRoutes = require('./routes/userRoutes');
 
@@ -232,7 +233,7 @@ app.use((req, res) => {
 
 // Global error handler
 app.use((err, req, res, next) => {
-  console.error('Server error:', err);
+  logError(`Server error ${req.method} ${req.path}`, err);
   
   res.status(err.status || 500).json({
     error: err.message || 'Internal server error',
@@ -313,7 +314,7 @@ io.on('connection', (socket) => {
       io.to(`user_${socket.user.user_id}`).emit('new_message', safeMessage);
       io.to(`user_${receiver.user_id}`).emit('new_message', safeMessage);
     } catch (error) {
-      console.error('Socket send_message error:', error);
+      logError('Socket send_message error', error);
     }
   });
 
@@ -337,7 +338,7 @@ io.on('connection', (socket) => {
       io.to(`user_${message.sender_id}`).emit('message_read', message.message_id);
       io.to(`user_${message.receiver_id}`).emit('message_read', message.message_id);
     } catch (error) {
-      console.error('Socket mark_read error:', error);
+      logError('Socket mark_read error', error);
     }
   });
 
@@ -388,7 +389,7 @@ server.listen(PORT, () => {
 
 // Handle unhandled promise rejections
 process.on('unhandledRejection', (err) => {
-  console.error('❌ Unhandled Promise Rejection:', err);
+  logError('Unhandled Promise Rejection', err);
   // Don't crash the server, but log the error
 });
 

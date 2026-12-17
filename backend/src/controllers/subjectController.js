@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 async function getSubjects(req, res) {
   try {
@@ -24,7 +25,7 @@ async function getSubjects(req, res) {
       }
     });
   } catch (error) {
-    console.error('Error fetching subjects:', error);
+    logError('Error fetching subjects:', error);
     return res.status(500).json({ error: 'Unable to load subjects' });
   }
 }
@@ -65,7 +66,7 @@ async function createSubject(req, res) {
 
     return res.status(201).json(newSubject);
   } catch (error) {
-    console.error('Error creating subject:', error);
+    logError('Error creating subject:', error);
     if (error.code === 'P2002') {
       return res.status(409).json({ error: 'Subject code already exists.' });
     }
@@ -123,7 +124,7 @@ async function updateSubject(req, res) {
 
     return res.json(updatedSubject);
   } catch (error) {
-    console.error('Error updating subject:', error);
+    logError('Error updating subject:', error);
     if (error.code === 'P2002') {
       return res.status(409).json({ error: 'Subject code already exists.' });
     }
@@ -153,7 +154,7 @@ async function deleteSubject(req, res) {
 
     return res.json({ message: 'Subject deleted successfully.' });
   } catch (error) {
-    console.error('Error deleting subject:', error);
+    logError('Error deleting subject:', error);
     return res.status(500).json({ error: 'Unable to delete subject.' });
   }
 }

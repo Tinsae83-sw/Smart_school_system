@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
@@ -10,6 +10,8 @@ import {
   Icon,
   ProgressBar,
   SectionHeader,
+  TText,
+  TTextInput,
 } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
@@ -111,14 +113,14 @@ function StatusButton({
         backgroundColor: selected ? tone.bg : colors.surface,
         opacity: disabled ? 0.55 : pressed ? 0.8 : 1,
       })}>
-      <Text
+      <TText
         style={{
           color: selected ? colors.surface : colors.muted,
           fontSize: 11,
           fontWeight: '800',
         }}>
         {statusLabels[status] || status}
-      </Text>
+      </TText>
     </Pressable>
   );
 }
@@ -440,7 +442,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
     return (
       <View style={{ alignItems: 'center', paddingVertical: 70 }}>
         <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={{ color: colors.muted, marginTop: 12, fontWeight: '600' }}>Loading classes...</Text>
+        <TText style={{ color: colors.muted, marginTop: 12, fontWeight: '600' }}>Loading classes...</TText>
       </View>
     );
   }
@@ -465,7 +467,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
                 backgroundColor: colors.surfaceAlt,
               }}>
               <Icon {...commonIcons.lock} size={12} color={colors.muted} />
-              <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '800' }}>Finalized & Locked</Text>
+              <TText style={{ color: colors.muted, fontSize: 10.5, fontWeight: '800' }}>Finalized & Locked</TText>
             </View>
           ) : undefined
         }
@@ -486,22 +488,22 @@ export function AttendanceSection({ ctx }: SectionProps) {
                   <Icon {...commonIcons.lock} size={17} color={colors.warning} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '800' }}>Attendance Finalized & Immutable</Text>
-                  <Text style={{ color: colors.muted, fontSize: 11.5, lineHeight: 16, marginTop: 2 }}>
+                  <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '800' }}>Attendance Finalized & Immutable</TText>
+                  <TText style={{ color: colors.muted, fontSize: 11.5, lineHeight: 16, marginTop: 2 }}>
                     Once attendance is saved and submitted, it cannot be changed. Records are safely locked.
-                  </Text>
+                  </TText>
                 </View>
               </View>
             </ListCard>
           ) : null}
 
           <ListCard>
-            <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', marginBottom: 12 }}>Class & Date</Text>
+            <TText style={{ color: colors.text, fontSize: 14, fontWeight: '800', marginBottom: 12 }}>Class & Date</TText>
             {classes.length === 0 ? (
-              <Text style={{ color: colors.muted, fontSize: 12.5 }}>No classes assigned to your account.</Text>
+              <TText style={{ color: colors.muted, fontSize: 12.5 }}>No classes assigned to your account.</TText>
             ) : (
               <View style={{ marginBottom: 14 }}>
-                <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginBottom: 7 }}>Select Class *</Text>
+                <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginBottom: 7 }}>Select Class *</TText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {classes.map((item) => (
                     <ChoiceChip
@@ -542,9 +544,9 @@ export function AttendanceSection({ ctx }: SectionProps) {
               />
             </View>
             {isFutureDate ? (
-              <Text style={{ color: colors.danger, fontSize: 11.5, marginTop: -8, marginBottom: 10 }}>
+              <TText style={{ color: colors.danger, fontSize: 11.5, marginTop: -8, marginBottom: 10 }}>
                 Attendance cannot be marked for a future date.
-              </Text>
+              </TText>
             ) : null}
 
             <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 14, gap: 12 }}>
@@ -553,11 +555,11 @@ export function AttendanceSection({ ctx }: SectionProps) {
                   <View style={{ flex: 1 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
                       <Icon ios="person.2" android="groups" size={15} color={colors.primary} />
-                      <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>Allow Students to Fill Attendance</Text>
+                      <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>Allow Students to Fill Attendance</TText>
                     </View>
-                    <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 15, marginTop: 5 }}>
+                    <TText style={{ color: colors.muted, fontSize: 11, lineHeight: 15, marginTop: 5 }}>
                       When enabled, students can mark themselves present today. You can then review, approve, and save.
-                    </Text>
+                    </TText>
                   </View>
                   <Badge tone={allowStudentMark ? 'success' : 'neutral'}>{allowStudentMark ? 'OPEN' : 'CLOSED'}</Badge>
                 </View>
@@ -574,10 +576,10 @@ export function AttendanceSection({ ctx }: SectionProps) {
               <ListCard style={{ marginBottom: 0, backgroundColor: colors.surface }}>
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>Give Attendance a Mark</Text>
-                    <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 15, marginTop: 5 }}>
+                    <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>Give Attendance a Mark</TText>
+                    <TText style={{ color: colors.muted, fontSize: 11, lineHeight: 15, marginTop: 5 }}>
                       System automatically calculates & enters grades for this attendance into student marks.
-                    </Text>
+                    </TText>
                   </View>
                   {giveAttendanceMark ? <Badge tone="info">Auto Scoring Active</Badge> : null}
                 </View>
@@ -598,7 +600,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
                     }}>
                     {giveAttendanceMark ? <Icon {...commonIcons.check} size={13} color={colors.onPrimary} /> : null}
                   </View>
-                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700' }}>Enable attendance marks</Text>
+                  <TText style={{ color: colors.text, fontSize: 12, fontWeight: '700' }}>Enable attendance marks</TText>
                 </Pressable>
                 {giveAttendanceMark ? (
                   <View style={{ marginTop: 12 }}>
@@ -618,9 +620,9 @@ export function AttendanceSection({ ctx }: SectionProps) {
                       placeholder="1-100"
                       keyboardType="numeric"
                     />
-                    <Text style={{ color: colors.muted, fontSize: 11, marginTop: -8 }}>
+                    <TText style={{ color: colors.muted, fontSize: 11, marginTop: -8 }}>
                       Max 1-100 pts · Present: {markValueNumber || 0} pts · Late: {((markValueNumber || 0) * 0.5).toFixed(1)} pts · Absent: 0 pts
-                    </Text>
+                    </TText>
                   </View>
                 ) : null}
               </ListCard>
@@ -631,12 +633,12 @@ export function AttendanceSection({ ctx }: SectionProps) {
             <ListCard style={{ borderColor: colors.dangerBorder, backgroundColor: colors.dangerSoft }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
                 <Icon ios="exclamationmark.triangle" android="warning" size={17} color={colors.danger} />
-                <Text style={{ color: colors.danger, fontSize: 12.5, fontWeight: '800' }}>Please fix the following before saving:</Text>
+                <TText style={{ color: colors.danger, fontSize: 12.5, fontWeight: '800' }}>Please fix the following before saving:</TText>
               </View>
               {validationErrors.map((error, index) => (
-                <Text key={`${error}-${index}`} style={{ color: colors.danger, fontSize: 12, lineHeight: 17, marginLeft: 25 }}>
+                <TText key={`${error}-${index}`} style={{ color: colors.danger, fontSize: 12, lineHeight: 17, marginLeft: 25 }}>
                   • {error}
-                </Text>
+                </TText>
               ))}
             </ListCard>
           ) : null}
@@ -677,7 +679,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
             {loading ? (
               <View style={{ alignItems: 'center', paddingVertical: 30 }}>
                 <ActivityIndicator color={colors.primary} />
-                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>Loading student roster...</Text>
+                <TText style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>Loading student roster...</TText>
               </View>
             ) : records.length === 0 ? (
               <EmptyState icon={commonIcons.users} title="No students found" message="No students found in this class." />
@@ -702,15 +704,15 @@ export function AttendanceSection({ ctx }: SectionProps) {
                       paddingHorizontal: currentStatus === 'ABSENT' || currentStatus === 'LATE' ? 8 : 0,
                     }}>
                     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
-                      <Text style={{ color: colors.faint, fontSize: 12, fontWeight: '700', width: 18, paddingTop: 2 }}>{index + 1}</Text>
+                      <TText style={{ color: colors.faint, fontSize: 12, fontWeight: '700', width: 18, paddingTop: 2 }}>{index + 1}</TText>
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 }}>
-                          <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '800', flexShrink: 1 }}>{rosterStudentName(record)}</Text>
+                          <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '800', flexShrink: 1 }}>{rosterStudentName(record)}</TText>
                           {record.self_marked ? <Badge tone="success">Self-Marked</Badge> : null}
                         </View>
-                        <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>
+                        <TText style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>
                           {record.student_number || `ID: ${studentId}`}
-                        </Text>
+                        </TText>
                       </View>
                     </View>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10, marginLeft: 28 }}>
@@ -724,7 +726,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
                         />
                       ))}
                     </View>
-                    <TextInput
+                    <TTextInput
                       value={String(record.remarks ?? '')}
                       editable={!attendanceLocked && dateDraft === attendanceDate}
                       onChangeText={(value) => updateRecord(studentId, { remarks: value })}
@@ -772,10 +774,10 @@ export function AttendanceSection({ ctx }: SectionProps) {
           <ListCard>
             <SectionHeader title="Search Attendance by Specific Day" subtitle="Choose a class and date to inspect the locked daily roster." />
             {classes.length === 0 ? (
-              <Text style={{ color: colors.muted, fontSize: 12.5 }}>No classes assigned to your account.</Text>
+              <TText style={{ color: colors.muted, fontSize: 12.5 }}>No classes assigned to your account.</TText>
             ) : (
               <View style={{ marginBottom: 14 }}>
-                <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginBottom: 7 }}>Select Class</Text>
+                <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginBottom: 7 }}>Select Class</TText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                   {classes.map((item) => (
                     <ChoiceChip
@@ -819,7 +821,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
             </View>
             {recordedAttendanceDates.length ? (
               <View style={{ marginTop: 14 }}>
-                <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginBottom: 8 }}>Recent Recorded Days:</Text>
+                <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginBottom: 8 }}>Recent Recorded Days:</TText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
                   {recordedAttendanceDates.slice(0, 10).map((date) => (
                     <ChoiceChip
@@ -841,7 +843,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
             <ListCard>
               <View style={{ alignItems: 'center', paddingVertical: 28 }}>
                 <ActivityIndicator color={colors.primary} />
-                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>Loading day attendance...</Text>
+                <TText style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>Loading day attendance...</TText>
               </View>
             </ListCard>
           ) : historyDayData && asArray<Row>(historyDayData.records).length ? (
@@ -885,23 +887,23 @@ export function AttendanceSection({ ctx }: SectionProps) {
                   <Chips options={historyStatusOptions} selected={historyStatusFilter} onSelect={(id) => setHistoryStatusFilter(String(id))} />
                 </View>
                 {filteredHistoryRecords.length === 0 ? (
-                  <Text style={{ color: colors.muted, fontSize: 12.5, textAlign: 'center', paddingVertical: 18 }}>
+                  <TText style={{ color: colors.muted, fontSize: 12.5, textAlign: 'center', paddingVertical: 18 }}>
                     No records match the current filters.
-                  </Text>
+                  </TText>
                 ) : (
                   filteredHistoryRecords.map((record, index) => (
                     <View key={record.record_id || `${record.student_id}-${index}`} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 11 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                        <Text style={{ color: colors.faint, fontSize: 11.5, fontWeight: '700', width: 18 }}>{index + 1}</Text>
+                        <TText style={{ color: colors.faint, fontSize: 11.5, fontWeight: '700', width: 18 }}>{index + 1}</TText>
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>{record.student_name}</Text>
-                          <Text style={{ color: colors.muted, fontSize: 11 }} numberOfLines={1}>{record.student_number}</Text>
+                          <TText style={{ color: colors.text, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>{record.student_name}</TText>
+                          <TText style={{ color: colors.muted, fontSize: 11 }} numberOfLines={1}>{record.student_number}</TText>
                         </View>
                         <Badge tone={historyStatusTone(record.status)}>{String(record.status || '—')}</Badge>
                       </View>
-                      <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 5, marginLeft: 28 }}>
+                      <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 5, marginLeft: 28 }}>
                         {record.remarks ? String(record.remarks) : '—'}
-                      </Text>
+                      </TText>
                     </View>
                   ))
                 )}
@@ -921,7 +923,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
             <ListCard>
               <View style={{ alignItems: 'center', paddingVertical: 24 }}>
                 <ActivityIndicator color={colors.primary} />
-                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>Loading class overall summary...</Text>
+                <TText style={{ color: colors.muted, fontSize: 12, marginTop: 8 }}>Loading class overall summary...</TText>
               </View>
             </ListCard>
           ) : attendanceSummary ? (
@@ -931,7 +933,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
                 subtitle={`Overall semester performance across all recorded dates (${attendanceSummary.attendanceRate ?? 0}% class average)`}
               />
               {studentSummaries.length === 0 ? (
-                <Text style={{ color: colors.muted, fontSize: 12.5 }}>No student summary records available.</Text>
+                <TText style={{ color: colors.muted, fontSize: 12.5 }}>No student summary records available.</TText>
               ) : (
                 studentSummaries.map((student) => {
                   const rate = Number(student.attendance_rate || 0);
@@ -940,13 +942,13 @@ export function AttendanceSection({ ctx }: SectionProps) {
                     <View key={student.student_id} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: 12 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>{student.student_name}</Text>
-                          <Text style={{ color: colors.muted, fontSize: 11 }} numberOfLines={1}>{student.student_number}</Text>
+                          <TText style={{ color: colors.text, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>{student.student_name}</TText>
+                          <TText style={{ color: colors.muted, fontSize: 11 }} numberOfLines={1}>{student.student_number}</TText>
                         </View>
                         <Badge tone={rate >= 85 ? 'success' : rate >= 70 ? 'warning' : 'danger'}>{standing}</Badge>
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 9 }}>
-                        <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800', width: 42, textAlign: 'right' }}>{rate}%</Text>
+                        <TText style={{ color: colors.text, fontSize: 12, fontWeight: '800', width: 42, textAlign: 'right' }}>{rate}%</TText>
                         <View style={{ flex: 1 }}>
                           <ProgressBar
                             value={rate}
@@ -986,8 +988,8 @@ function StatMini({
           : colors.text;
   return (
     <View style={{ backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 13 }}>
-      <Text style={{ color: colors.muted, fontSize: 9.5, fontWeight: '800', textTransform: 'uppercase' }} numberOfLines={1}>{label}</Text>
-      <Text style={{ color, fontSize: 20, fontWeight: '800', marginTop: 5 }}>{value}</Text>
+      <TText style={{ color: colors.muted, fontSize: 9.5, fontWeight: '800', textTransform: 'uppercase' }} numberOfLines={1}>{label}</TText>
+      <TText style={{ color, fontSize: 20, fontWeight: '800', marginTop: 5 }}>{value}</TText>
     </View>
   );
 }

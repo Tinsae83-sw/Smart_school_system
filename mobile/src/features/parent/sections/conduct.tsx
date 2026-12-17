@@ -5,6 +5,7 @@ import { Badge, EmptyState, SectionHeader } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { useParentT } from '../i18n';
 import { asArray, childName, formatDate, type Row } from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
@@ -26,6 +27,8 @@ function peerEvaluationsOf(data: Row | null): Row[] {
 
 export function ConductSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useParentT();
+  const co = t.conduct;
   const [activeTab, setActiveTab] = useState<ConductTab>('conduct');
 
   const conduct = ctx.records;
@@ -35,12 +38,12 @@ export function ConductSection({ ctx }: SectionProps) {
   if (!ctx.selectedChildId || !child) {
     return (
       <View>
-        <SectionHeader title="Conduct & Peer Evaluations" subtitle="Select a linked child to view records" />
+        <SectionHeader title={co.title} subtitle={co.selectChildSubtitle} />
         <ListCard>
           <EmptyState
             icon={commonIcons.users}
-            title="No child selected"
-            message="No linked children found. Ask your school administrator to link your account to a student."
+            title={co.noChildSelected}
+            message={co.noLinkedChildren}
           />
         </ListCard>
       </View>
@@ -50,7 +53,7 @@ export function ConductSection({ ctx }: SectionProps) {
   return (
     <View>
       <SectionHeader
-        title="Conduct & Peer Evaluations"
+        title={co.title}
         subtitle={`${childName(child)} · ${child.class_name || ''}`}
       />
 
@@ -60,13 +63,13 @@ export function ConductSection({ ctx }: SectionProps) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 8, paddingRight: 8, marginBottom: 14 }}>
         <ChoiceChip
-          label="Conduct Grade"
+          label={co.conductGrade}
           selected={activeTab === 'conduct'}
           onPress={() => setActiveTab('conduct')}
           icon={commonIcons.check}
         />
         <ChoiceChip
-          label="Peer Evaluations"
+          label={co.peerEvaluations}
           selected={activeTab === 'peer'}
           onPress={() => setActiveTab('peer')}
           icon={commonIcons.users}
@@ -85,7 +88,7 @@ export function ConductSection({ ctx }: SectionProps) {
                       {record.student_name}
                     </Text>
                     <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
-                      Class ID: {record.class_id}
+                      {co.classId} {record.class_id}
                     </Text>
                   </View>
                   <Badge tone={conductTone(record.conduct)}>{record.conduct ?? '—'}</Badge>
@@ -99,7 +102,7 @@ export function ConductSection({ ctx }: SectionProps) {
                       marginTop: 4,
                     }}>
                     <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.6, marginBottom: 4 }}>
-                      TEACHER NOTES
+                      {co.teacherNotes}
                     </Text>
                     <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{record.notes}</Text>
                   </View>
@@ -110,8 +113,8 @@ export function ConductSection({ ctx }: SectionProps) {
             <ListCard>
               <EmptyState
                 icon={commonIcons.check}
-                title="No conduct records"
-                message="No conduct records available."
+                title={co.noConductRecords}
+                message={co.noConductRecordsMsg}
               />
             </ListCard>
           )}
@@ -138,22 +141,22 @@ export function ConductSection({ ctx }: SectionProps) {
                       </Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 6 }}>
                         {evaluation.due_date ? (
-                          <Text style={{ color: colors.muted, fontSize: 12 }}>Due: {formatDate(evaluation.due_date)}</Text>
+                          <Text style={{ color: colors.muted, fontSize: 12 }}>{co.due} {formatDate(evaluation.due_date)}</Text>
                         ) : null}
                         <Badge tone={evaluation.status === 'OPEN' ? 'info' : 'neutral'}>{evaluation.status ?? '—'}</Badge>
                       </View>
                     </View>
                     {released ? (
-                      <Badge tone="success">Results Released</Badge>
+                      <Badge tone="success">{co.resultsReleased}</Badge>
                     ) : (
-                      <Badge tone="warning">Pending Release</Badge>
+                      <Badge tone="warning">{co.pendingRelease}</Badge>
                     )}
                   </View>
 
                   {questions.length > 0 ? (
                     <View style={{ marginBottom: 10 }}>
                       <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.6, marginBottom: 6 }}>
-                        EVALUATION CRITERIA
+                        {co.evaluationCriteria}
                       </Text>
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                         {questions.map((question, i) => (
@@ -176,7 +179,7 @@ export function ConductSection({ ctx }: SectionProps) {
                   {released && results.length > 0 ? (
                     <View>
                       <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.6, marginBottom: 8 }}>
-                        PEER FEEDBACK
+                        {co.peerFeedback}
                       </Text>
                       <View style={{ gap: 8 }}>
                         {results.map((result, i) => (
@@ -192,7 +195,7 @@ export function ConductSection({ ctx }: SectionProps) {
                             }}>
                             <View style={{ flex: 1, minWidth: 0 }}>
                               <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }} numberOfLines={2}>
-                                Review by <Text style={{ color: colors.success }}>{result.reviewer_name}</Text>
+                                {co.reviewBy} <Text style={{ color: colors.success }}>{result.reviewer_name}</Text>
                               </Text>
                               {result.comments ? (
                                 <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3, lineHeight: 17 }}>
@@ -227,7 +230,7 @@ export function ConductSection({ ctx }: SectionProps) {
                           alignItems: 'center',
                           justifyContent: 'space-between',
                         }}>
-                        <Text style={{ color: colors.success, fontSize: 12.5, fontWeight: '700' }}>Average Peer Score</Text>
+                        <Text style={{ color: colors.success, fontSize: 12.5, fontWeight: '700' }}>{co.averagePeerScore}</Text>
                         <Text style={{ color: colors.success, fontSize: 18, fontWeight: '800' }}>{average}/10</Text>
                       </View>
                     </View>
@@ -242,7 +245,7 @@ export function ConductSection({ ctx }: SectionProps) {
                         padding: 12,
                       }}>
                       <Text style={{ color: colors.warning, fontSize: 12.5, textAlign: 'center' }}>
-                        Peer evaluation results have not been released by the teacher yet.
+                        {co.resultsNotReleased}
                       </Text>
                     </View>
                   ) : null}
@@ -253,8 +256,8 @@ export function ConductSection({ ctx }: SectionProps) {
             <ListCard>
               <EmptyState
                 icon={commonIcons.users}
-                title="No peer evaluations"
-                message="No peer evaluations available."
+                title={co.noPeerEvaluations}
+                message={co.noPeerEvaluationsMsg}
               />
             </ListCard>
           )}

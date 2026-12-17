@@ -39,6 +39,7 @@ export default function DepartmentHeadDashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [teachers, setTeachers] = useState<TeacherItem[]>([]);
   const [lessonPlans, setLessonPlans] = useState<LessonPlanItem[]>([]);
+  const [announcements, setAnnouncements] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -47,10 +48,11 @@ export default function DepartmentHeadDashboardPage() {
     try {
       const token = getToken("DEPARTMENT_HEAD");
       const headers = { Authorization: `Bearer ${token}` };
-      const [dashboardRes, teachersRes, lessonPlansRes] = await Promise.all([
+      const [dashboardRes, teachersRes, lessonPlansRes, announcementsRes] = await Promise.all([
         fetch(`${API_BASE}/dashboard`, { headers }),
         fetch(`${API_BASE}/teachers`, { headers }),
         fetch(`${API_BASE}/lesson-plans`, { headers }),
+        fetch(`${API_BASE}/announcements`, { headers }),
       ]);
 
       if (!dashboardRes.ok || !teachersRes.ok || !lessonPlansRes.ok) {
@@ -66,6 +68,9 @@ export default function DepartmentHeadDashboardPage() {
       setMetrics(dashboardData);
       setTeachers(teachersData.teachers || []);
       setLessonPlans(lessonPlansData);
+      if (announcementsRes.ok) {
+        setAnnouncements(await announcementsRes.json());
+      }
     } catch (error) {
       console.error(error);
       setStatusMessage("Unable to load Department Head dashboard. Check backend connection.");
@@ -187,6 +192,34 @@ export default function DepartmentHeadDashboardPage() {
         </div>
 
         <div className="space-y-6">
+          <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
+            <h2 className="text-lg font-bold text-slate-900">Announcements & Alerts</h2>
+            <div className="mt-4 space-y-3 max-h-96 overflow-y-auto pr-1">
+              {announcements.slice(0, 10).map((item: any) => (
+                <div
+                  key={item.announcement_id}
+                  className={`rounded-xl border p-3 ${
+                    item.kind === "URGENT_ALERT" || item.is_urgent
+                      ? "bg-rose-50 border-rose-200"
+                      : "bg-slate-50 border-slate-200"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-semibold text-slate-900">{item.title}</p>
+                    {(item.kind === "URGENT_ALERT" || item.is_urgent) && (
+                      <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                        {item.severity || "Urgent"}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-600 line-clamp-2">{item.content}</p>
+                  <p className="mt-2 text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString()}</p>
+                </div>
+              ))}
+              {announcements.length === 0 && <p className="text-sm text-slate-400">No announcements or alerts.</p>}
+            </div>
+          </div>
+
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
             <h2 className="text-lg font-bold text-slate-900">Quick Actions</h2>
             <div className="mt-4 space-y-2">

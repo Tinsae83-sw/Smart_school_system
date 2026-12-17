@@ -16,6 +16,7 @@ import {
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { useParentT } from '../i18n';
 import { asArray, childName, type Row } from '../shared';
 import { useStudentTheme } from '../ui';
 
@@ -55,6 +56,9 @@ function monthColor(colors: StudentPalette, percentage: number) {
 
 export function AttendanceSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useParentT();
+  const a = t.attendance;
+  const c = t.common;
   const [view, setView] = useState<ViewMode>('daily');
   const attendance = asArray<Row>(ctx.records);
   const summary = asArray<Row>(ctx.data?.summary);
@@ -75,8 +79,8 @@ export function AttendanceSection({ ctx }: SectionProps) {
     return (
       <EmptyState
         icon={{ ios: 'person.2', android: 'groups' }}
-        title="No child selected"
-        message="Please link a child to your account to view attendance records."
+        title={t.dashboard.noChildSelected}
+        message={a.linkChild}
       />
     );
   }
@@ -84,7 +88,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
   return (
     <View>
       <SectionHeader
-        title="Attendance Monitoring"
+        title={a.title}
         subtitle={`${childName(ctx.selectedChild)}${ctx.selectedChild.class_name ? ` · ${ctx.selectedChild.class_name}` : ''}`}
       />
 
@@ -95,10 +99,11 @@ export function AttendanceSection({ ctx }: SectionProps) {
               <Icon ios="exclamationmark.triangle.fill" android="warning" size={20} color={colors.danger} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={{ color: colors.danger, fontSize: 14, fontWeight: '800' }}>Absence Alert</Text>
+              <Text style={{ color: colors.danger, fontSize: 14, fontWeight: '800' }}>{a.absenceAlert}</Text>
               <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>
-                {childName(ctx.selectedChild)} has {recentUnexcusedAbsences.length} unexcused absence
-                {recentUnexcusedAbsences.length > 1 ? 's' : ''} on record.
+                {a.unexcusedAbsences
+                  .replace('{name}', childName(ctx.selectedChild))
+                  .replace('{count}', String(recentUnexcusedAbsences.length))}
               </Text>
               <View style={styles.alertChips}>
                 {recentUnexcusedAbsences.map((a, i) => (
@@ -124,16 +129,16 @@ export function AttendanceSection({ ctx }: SectionProps) {
       ) : null}
 
       <View style={styles.statsGrid}>
-        <StatCard label="Overall Rate" value={`${overallRate}%`} icon={commonIcons.percent} tint="primary" />
-        <StatCard label="Present" value={presentDays} icon={commonIcons.check} tint="success" />
-        <StatCard label="Absent" value={absentDays} icon={{ ios: 'xmark.circle', android: 'cancel' }} tint="danger" />
-        <StatCard label="Late" value={lateDays} icon={commonIcons.clock} tint="warning" />
+        <StatCard label={a.overallRate} value={`${overallRate}%`} icon={commonIcons.percent} tint="primary" />
+        <StatCard label={c.present} value={presentDays} icon={commonIcons.check} tint="success" />
+        <StatCard label={c.absent} value={absentDays} icon={{ ios: 'xmark.circle', android: 'cancel' }} tint="danger" />
+        <StatCard label={c.late} value={lateDays} icon={commonIcons.clock} tint="warning" />
       </View>
 
       <Chips
         options={[
-          { id: 'daily', label: 'Daily Record' },
-          { id: 'summary', label: 'Monthly Summary' },
+          { id: 'daily', label: a.dailyRecord },
+          { id: 'summary', label: a.monthlySummary },
         ]}
         selected={view}
         onSelect={(id) => setView(id as ViewMode)}
@@ -142,11 +147,11 @@ export function AttendanceSection({ ctx }: SectionProps) {
       {view === 'daily' ? (
         <Card padded={false}>
           <View style={{ paddingHorizontal: 18, paddingTop: 16, paddingBottom: 8 }}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Daily Attendance</Text>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>{a.dailyAttendance}</Text>
           </View>
           {attendance.length === 0 ? (
             <View style={{ padding: 26, alignItems: 'center' }}>
-              <Text style={{ color: colors.muted, fontSize: 13 }}>No attendance records available.</Text>
+              <Text style={{ color: colors.muted, fontSize: 13 }}>{a.noAttendanceRecords}</Text>
             </View>
           ) : (
             attendance.map((entry, index) => {
@@ -180,7 +185,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
                     </Text>
                     {hasRemark ? (
                       <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
-                        <Text style={{ fontWeight: '600' }}>Remark:</Text> {String(entry.remark)}
+                        <Text style={{ fontWeight: '600' }}>{a.remark}</Text> {String(entry.remark)}
                       </Text>
                     ) : null}
                   </View>
@@ -195,7 +200,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
           {summary.length === 0 ? (
             <Card>
               <Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', paddingVertical: 18 }}>
-                No attendance summary available.
+                {a.noAttendanceSummary}
               </Text>
             </Card>
           ) : (
@@ -208,24 +213,24 @@ export function AttendanceSection({ ctx }: SectionProps) {
                     <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>
                       {month.month ?? '—'}
                     </Text>
-                    <Badge tone={tone}>{percentage}% Present</Badge>
+                    <Badge tone={tone}>{percentage}{a.percentPresent}</Badge>
                   </View>
                   <ProgressBar value={percentage} color={monthColor(colors, percentage)} height={10} />
                   <View style={styles.monthStats}>
                     <View style={[styles.monthStat, { backgroundColor: colors.successSoft }]}>
-                      <Text style={{ color: colors.success, fontSize: 11, fontWeight: '700' }}>Present</Text>
+                      <Text style={{ color: colors.success, fontSize: 11, fontWeight: '700' }}>{c.present}</Text>
                       <Text style={{ color: colors.success, fontSize: 18, fontWeight: '800', marginTop: 2 }}>
                         {month.present ?? 0}
                       </Text>
                     </View>
                     <View style={[styles.monthStat, { backgroundColor: colors.dangerSoft }]}>
-                      <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '700' }}>Absent</Text>
+                      <Text style={{ color: colors.danger, fontSize: 11, fontWeight: '700' }}>{c.absent}</Text>
                       <Text style={{ color: colors.danger, fontSize: 18, fontWeight: '800', marginTop: 2 }}>
                         {month.absent ?? 0}
                       </Text>
                     </View>
                     <View style={[styles.monthStat, { backgroundColor: colors.warningSoft }]}>
-                      <Text style={{ color: colors.warning, fontSize: 11, fontWeight: '700' }}>Late</Text>
+                      <Text style={{ color: colors.warning, fontSize: 11, fontWeight: '700' }}>{c.late}</Text>
                       <Text style={{ color: colors.warning, fontSize: 18, fontWeight: '800', marginTop: 2 }}>
                         {month.late ?? 0}
                       </Text>

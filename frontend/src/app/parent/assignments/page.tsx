@@ -3,9 +3,25 @@
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
 import { MOCK_ASSIGNMENTS } from "../mockData";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { parentTranslations } from "@/translations/parent";
 
 export default function AssignmentsPage() {
   const { selectedChildId, selectedChild, authFetch } = useParent();
+  const { language } = useLanguage();
+  const t = parentTranslations[language === "am" ? "am" : "en"];
+  const a = t.assignments;
+  const c = t.common;
+
+  function statusLabel(status: string) {
+    switch (status) {
+      case "OPEN": return c.open;
+      case "SUBMITTED": return c.submitted;
+      case "GRADED": return c.graded;
+      case "CLOSED": return c.closed;
+      default: return status;
+    }
+  }
   const [assignments, setAssignments] = useState<any[]>([]);
   const [filter, setFilter] = useState<"all" | "open" | "submitted" | "graded">("all");
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -55,9 +71,9 @@ export default function AssignmentsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Assignment Monitoring</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{a.title}</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          {selectedChild?.full_name || "Student"} &middot; {selectedChild?.class_name || ""}
+          {selectedChild?.full_name || c.student} &middot; {selectedChild?.class_name || ""}
         </p>
       </div>
 
@@ -71,9 +87,9 @@ export default function AssignmentsPage() {
               </svg>
             </div>
             <div>
-              <p className="font-semibold text-red-800 dark:text-red-300">Missed Assignment Deadlines</p>
+              <p className="font-semibold text-red-800 dark:text-red-300">{a.missedDeadlines}</p>
               <p className="text-sm text-red-700 dark:text-red-400 mt-1">
-                {missedDeadlines.length} assignment{missedDeadlines.length > 1 ? "s" : ""} past due without submission.
+                {a.missedDeadlinesMsg.replace("{count}", String(missedDeadlines.length))}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {missedDeadlines.map((a) => (
@@ -90,15 +106,15 @@ export default function AssignmentsPage() {
       {/* Status Summary */}
       <div className="grid grid-cols-3 gap-4">
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wider">Open</p>
+          <p className="text-xs font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wider">{c.open}</p>
           <p className="text-3xl font-bold text-blue-700 dark:text-blue-300 mt-1">{openCount}</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider">Submitted</p>
+          <p className="text-xs font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider">{c.submitted}</p>
           <p className="text-3xl font-bold text-amber-700 dark:text-amber-300 mt-1">{submittedCount}</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Graded</p>
+          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{c.graded}</p>
           <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{gradedCount}</p>
         </div>
       </div>
@@ -106,10 +122,10 @@ export default function AssignmentsPage() {
       {/* Filter Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
-          { key: "all", label: "All" },
-          { key: "open", label: "Open" },
-          { key: "submitted", label: "Submitted" },
-          { key: "graded", label: "Graded" },
+          { key: "all", label: c.all },
+          { key: "open", label: c.open },
+          { key: "submitted", label: c.submitted },
+          { key: "graded", label: c.graded },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -142,18 +158,18 @@ export default function AssignmentsPage() {
                       {/* FR-P26: Due dates */}
                       <div className="flex flex-wrap items-center gap-3 mt-2">
                         <span className="text-sm text-slate-500 dark:text-slate-400">
-                          Due: <span className="font-medium">{new Date(assignment.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+                          {c.due}: <span className="font-medium">{new Date(assignment.due_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
                         </span>
                         {assignment.max_score && (
                           <span className="text-sm text-slate-500 dark:text-slate-400">
-                            Max: <span className="font-medium">{assignment.max_score}pts</span>
+                            {a.maxScore} <span className="font-medium">{assignment.max_score}{a.pts}</span>
                           </span>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className={`rounded-xl px-3 py-1.5 text-xs font-bold border ${getStatusStyle(assignment.status)}`}>
-                        {assignment.status}
+                        {statusLabel(assignment.status)}
                       </span>
                       <svg className={`w-5 h-5 text-slate-400 dark:text-slate-500 transition-transform ${isExpanded ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
@@ -167,7 +183,7 @@ export default function AssignmentsPage() {
                   <div className="px-6 pb-5 border-t border-slate-100 dark:border-slate-700">
                     {assignment.description && (
                       <div className="mt-4">
-                        <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Description</p>
+                        <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{c.description}</p>
                         <p className="text-sm text-slate-600 dark:text-slate-400">{assignment.description}</p>
                       </div>
                     )}
@@ -176,7 +192,7 @@ export default function AssignmentsPage() {
                     {assignment.submission && (
                       <div className="mt-4 space-y-3">
                         <div className="rounded-xl bg-slate-50 dark:bg-slate-700 p-4">
-                          <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Submission</p>
+                          <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">{a.submission}</p>
                           <div className="flex items-center gap-2">
                             <svg className="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -186,9 +202,9 @@ export default function AssignmentsPage() {
                             </a>
                           </div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                            Submitted: {new Date(assignment.submission.submitted_at).toLocaleString()}
+                            {a.submittedAt} {new Date(assignment.submission.submitted_at).toLocaleString()}
                             {assignment.submission.is_late && (
-                              <span className="ml-2 text-red-600 dark:text-red-400 font-semibold">(Late)</span>
+                              <span className="ml-2 text-red-600 dark:text-red-400 font-semibold">{a.lateTag}</span>
                             )}
                           </p>
                         </div>
@@ -197,7 +213,7 @@ export default function AssignmentsPage() {
                           <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800 p-4">
                             <div className="flex items-center justify-between">
                               <div>
-                                <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">Grade</p>
+                                <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300">{c.grade}</p>
                                 <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">
                                   {assignment.submission.score}/{assignment.max_score}
                                 </p>
@@ -218,7 +234,7 @@ export default function AssignmentsPage() {
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                               </svg>
                               <div>
-                                <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">Teacher Feedback</p>
+                                <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">{a.teacherFeedback}</p>
                                 <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{assignment.submission.feedback}</p>
                               </div>
                             </div>
@@ -237,7 +253,7 @@ export default function AssignmentsPage() {
           <svg className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
           </svg>
-          <p className="text-slate-500 dark:text-slate-400">No assignments available for this filter.</p>
+          <p className="text-slate-500 dark:text-slate-400">{a.noAssignmentsFilter}</p>
         </div>
       )}
     </div>

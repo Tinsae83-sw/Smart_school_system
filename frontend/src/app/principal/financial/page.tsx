@@ -31,12 +31,35 @@ type BudgetAllocation = {
 
 type Expense = {
   expense_id: number;
+  budget_id?: number;
+  budget_name?: string | null;
+  academic_year?: string | null;
   description: string;
   amount: number;
   category: string;
   date: string;
   status: string;
-  approved_by?: string;
+  approved_by?: string | null;
+};
+
+type IncomeTransaction = {
+  income_id: number;
+  budget_id?: number | null;
+  income_source: string;
+  amount: number;
+  description: string;
+  date: string;
+  reference?: string | null;
+};
+
+type FinanceLedgerEntry = {
+  id: string;
+  type: "INCOME" | "EXPENSE";
+  date: string;
+  description: string;
+  category: string;
+  amount: number;
+  status?: string;
 };
 
 type PurchaseRequest = {
@@ -65,6 +88,52 @@ type FacilityBooking = {
   purpose: string;
   booked_by_name: string;
   status: string;
+};
+
+type FinanceReportExpenditure = {
+  expenditure_id: number;
+  category: string;
+  description: string;
+  amount: number;
+  date: string;
+  status: string;
+};
+
+type FinanceReportIncome = {
+  income_id: number;
+  source: string;
+  description: string;
+  amount: number;
+  date: string;
+  reference?: string | null;
+};
+
+type FinanceReportPurchaseRequest = {
+  request_id: number;
+  request_number: string;
+  item_name: string;
+  category: string;
+  total_cost: number;
+  status: string;
+  created_at: string;
+};
+
+type FinanceReportPayload = {
+  error?: string;
+  generated_at: string;
+  fiscal_year?: string | null;
+  budget_name?: string | null;
+  summary?: {
+    total_budget: number;
+    allocated_amount: number;
+    spent_amount: number;
+    remaining_amount: number;
+    total_income: number;
+  };
+  allocations?: BudgetAllocation[];
+  expenditures?: FinanceReportExpenditure[];
+  income?: FinanceReportIncome[];
+  purchase_requests?: FinanceReportPurchaseRequest[];
 };
 
 const BUDGET_CATEGORIES = [
@@ -104,11 +173,12 @@ export default function FinancialOversightPage() {
   const [summary, setSummary] = useState<FinancialSummary | null>(null);
   const [allocations, setAllocations] = useState<BudgetAllocation[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [incomeTransactions, setIncomeTransactions] = useState<IncomeTransaction[]>([]);
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequest[]>([]);
   const [facilityBookings, setFacilityBookings] = useState<FacilityBooking[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingKey, setProcessingKey] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "allocations" | "expenses" | "requests" | "facilities">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "allocations" | "expenses" | "transactions" | "requests" | "facilities">("overview");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   // Set Yearly Budget modal state
@@ -134,10 +204,11 @@ export default function FinancialOversightPage() {
   async function fetchFinancialData() {
     setLoading(true);
     try {
-      const [summaryRes, allocationsRes, expensesRes, requestsRes, facilitiesRes] = await Promise.all([
+      const [summaryRes, allocationsRes, expensesRes, incomeRes, requestsRes, facilitiesRes] = await Promise.all([
         principalApi.get("/financial/summary"),
         principalApi.get("/financial/allocations"),
         principalApi.get("/financial/expenses"),
+        principalApi.get("/financial/income"),
         principalApi.get("/financial/purchase-requests"),
         principalApi.get("/financial/facilities"),
       ]);
@@ -156,6 +227,7 @@ export default function FinancialOversightPage() {
       }
       if (allocationsRes.ok) setAllocations(await allocationsRes.json());
       if (expensesRes.ok) setExpenses(await expensesRes.json());
+      if (incomeRes.ok) setIncomeTransactions(await incomeRes.json());
       if (requestsRes.ok) setPurchaseRequests(await requestsRes.json());
       if (facilitiesRes.ok) setFacilityBookings(await facilitiesRes.json());
     } catch (error) {
@@ -332,7 +404,7 @@ export default function FinancialOversightPage() {
     setDownloadingReport(true);
     try {
       const res = await principalApi.get("/financial/report");
-      const report = await res.json();
+      const report = (await res.json()) as FinanceReportPayload;
       if (!res.ok) {
         setStatusMessage({ type: "error", message: report.error || "Failed to generate finance report." });
         return;
@@ -345,7 +417,7 @@ export default function FinancialOversightPage() {
         ``,
         `SUMMARY METRICS`,
         `Total Budget,Allocated Amount,Spent Amount,Remaining Amount,Total Income`,
-        `${report.summary.total_budget},${report.summary.allocated_amount},${report.summary.spent_amount},${report.summary.remaining_amount},${report.summary.total_income}`,
+        `${report.summary?.total_budget ?? 0},${report.summary?.allocated_amount ?? 0},${report.summary?.spent_amount ?? 0},${report.summary?.remaining_amount ?? 0},${report.summary?.total_income ?? 0}`,
         ``,
         `BUDGET ALLOCATIONS`,
         `Category,Allocated (ETB),Spent (ETB),Remaining (ETB),Status,Note`,
@@ -357,15 +429,23 @@ export default function FinancialOversightPage() {
         ``,
         `EXPENDITURES`,
         `ID,Category,Description,Amount (ETB),Date,Status`,
-        ...(report.expenditures || []).map((ex: any) =>
+        ...(report.expenditures || []).map((ex) =>
           [ex.expenditure_id, ex.category, ex.description, ex.amount, new Date(ex.date).toLocaleDateString(), ex.status]
+            .map(escapeCsvCell)
+            .join(",")
+        ),
+        ``,
+        `INCOME`,
+        `ID,Source,Description,Amount (ETB),Date,Reference`,
+        ...(report.income || []).map((inc) =>
+          [inc.income_id, inc.source, inc.description, inc.amount, new Date(inc.date).toLocaleDateString(), inc.reference || ""]
             .map(escapeCsvCell)
             .join(",")
         ),
         ``,
         `PURCHASE REQUESTS`,
         `Request #,Item,Category,Total Cost (ETB),Status,Date`,
-        ...(report.purchase_requests || []).map((pr: any) =>
+        ...(report.purchase_requests || []).map((pr) =>
           [pr.request_number, pr.item_name, pr.category, pr.total_cost, pr.status, new Date(pr.created_at).toLocaleDateString()]
             .map(escapeCsvCell)
             .join(",")
@@ -402,6 +482,29 @@ export default function FinancialOversightPage() {
   const pendingExpensesCount = expenses.filter((e) => e.status === "PENDING").length;
   const pendingRequestsCount = purchaseRequests.filter((p) => p.status === "PENDING").length;
   const pendingFacilitiesCount = facilityBookings.filter((f) => f.status === "PENDING").length;
+
+  const financeLedgerEntries: FinanceLedgerEntry[] = [
+    ...incomeTransactions.map((income) => ({
+      id: `income-${income.income_id}`,
+      type: "INCOME" as const,
+      date: income.date,
+      description: income.description,
+      category: income.income_source.replace(/_/g, " "),
+      amount: Number(income.amount || 0),
+    })),
+    ...expenses.map((expense) => ({
+      id: `expense-${expense.expense_id}`,
+      type: "EXPENSE" as const,
+      date: expense.date,
+      description: expense.description,
+      category: expense.category,
+      amount: Number(expense.amount || 0),
+      status: expense.status,
+    })),
+  ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  const totalIncomeAmount = incomeTransactions.reduce((sum, income) => sum + Number(income.amount || 0), 0);
+  const totalExpenditureAmount = expenses.reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
 
   return (
     <div className="space-y-5">
@@ -460,6 +563,7 @@ export default function FinancialOversightPage() {
           { key: "overview" as const, label: t.overview, badge: 0 },
           { key: "allocations" as const, label: t.budgetAllocations, badge: pendingAllocationsCount },
           { key: "expenses" as const, label: `${t.expenses} (${expenses.length})`, badge: pendingExpensesCount },
+          { key: "transactions" as const, label: `${t.incomeAndExpenditure} (${financeLedgerEntries.length})`, badge: 0 },
           { key: "requests" as const, label: `Purchase Requests (${purchaseRequests.length})`, badge: pendingRequestsCount },
           { key: "facilities" as const, label: `Facilities (${facilityBookings.length})`, badge: pendingFacilitiesCount },
         ].map((tab) => (
@@ -705,6 +809,81 @@ export default function FinancialOversightPage() {
                   </table>
                 </div>
               )}
+            </div>
+          )}
+
+          {activeTab === "transactions" && (
+            <div className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.totalIncome}</p>
+                  <p className="text-xl font-bold text-emerald-600 mt-1">{formatCurrency(totalIncomeAmount)}</p>
+                  <p className="text-[11px] text-slate-400 mt-1">{incomeTransactions.length} {t.income.toLowerCase()}</p>
+                </div>
+                <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.totalExpenditure}</p>
+                  <p className="text-xl font-bold text-rose-600 mt-1">{formatCurrency(totalExpenditureAmount)}</p>
+                  <p className="text-[11px] text-slate-400 mt-1">{expenses.length} {t.expenses.toLowerCase()}</p>
+                </div>
+                <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.netBalance}</p>
+                  <p className={`text-xl font-bold mt-1 ${totalIncomeAmount - totalExpenditureAmount >= 0 ? "text-teal-700 dark:text-teal-300" : "text-rose-600"}`}>
+                    {formatCurrency(totalIncomeAmount - totalExpenditureAmount)}
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1">{t.allRecordedTransactions}</p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
+                  <h2 className="text-slate-900 dark:text-white">{t.incomeAndExpenditure}</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.allIncomeExpenditureDescription}</p>
+                </div>
+                {financeLedgerEntries.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noTransactions}</div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full">
+                      <thead className="bg-slate-50 dark:bg-slate-700/70">
+                        <tr className="text-left">
+                          <th className="px-5">{t.date}</th>
+                          <th className="px-5">{t.type}</th>
+                          <th className="px-5">{t.description}</th>
+                          <th className="px-5">{t.category}</th>
+                          <th className="px-5">{t.amount}</th>
+                          <th className="px-5">{t.status}</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
+                        {financeLedgerEntries.map((entry) => (
+                          <tr key={entry.id}>
+                            <td className="px-5 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                              {new Date(entry.date).toLocaleDateString()}
+                            </td>
+                            <td className="px-5">
+                              <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                                entry.type === "INCOME"
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800"
+                                  : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-900/30 dark:text-rose-300 dark:border-rose-800"
+                              }`}>
+                                {entry.type === "INCOME" ? t.income : t.expenditure}
+                              </span>
+                            </td>
+                            <td className="px-5 text-sm font-medium text-slate-900 dark:text-white">{entry.description}</td>
+                            <td className="px-5 text-xs font-medium text-slate-500 dark:text-slate-400">{entry.category}</td>
+                            <td className={`px-5 text-sm font-semibold whitespace-nowrap ${entry.type === "INCOME" ? "text-emerald-700 dark:text-emerald-300" : "text-slate-900 dark:text-white"}`}>
+                              {entry.type === "INCOME" ? "+" : "-"}{formatCurrency(entry.amount)}
+                            </td>
+                            <td className="px-5">
+                              {entry.status ? <StatusBadge status={entry.status} /> : <span className="text-xs text-slate-400">—</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

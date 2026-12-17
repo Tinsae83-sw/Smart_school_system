@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SIC_API_BASE as API_BASE } from "@/lib/api";
+import { sicFetch } from "@/lib/api";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { sicMemberTranslations } from "@/translations/sic-member";
 
 type RecommendationItem = {
   recommendation_id: number;
@@ -14,10 +16,14 @@ type RecommendationItem = {
 };
 
 export default function RecommendationsPage() {
+  const { language } = useLanguage();
+  const t = sicMemberTranslations[language === "am" ? "am" : "en"];
+  const r = t.recommendations;
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusIsError, setStatusIsError] = useState(false);
 
   const [newRecommendation, setNewRecommendation] = useState({
     title: "",
@@ -29,14 +35,15 @@ export default function RecommendationsPage() {
   async function fetchRecommendations() {
     setLoading(true);
     try {
-      const res = await fetch(`${API_BASE}/recommendations`);
+      const res = await sicFetch(`/recommendations`);
       if (res.ok) {
         const data = await res.json();
         setRecommendations(data);
       }
     } catch (error) {
       console.error("Error fetching recommendations:", error);
-      setStatusMessage("Unable to load recommendations. Check backend connection.");
+      setStatusMessage(r.loadError);
+      setStatusIsError(true);
     } finally {
       setLoading(false);
     }
@@ -49,7 +56,7 @@ export default function RecommendationsPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE}/recommendations`, {
+      const res = await sicFetch(`/recommendations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newRecommendation)
@@ -63,22 +70,25 @@ export default function RecommendationsPage() {
           category: "ACADEMIC",
           priority: "MEDIUM"
         });
-        setStatusMessage("Recommendation submitted successfully!");
+        setStatusMessage(r.successMessage);
+        setStatusIsError(false);
         fetchRecommendations();
         setTimeout(() => setStatusMessage(null), 3000);
       } else {
-        setStatusMessage("Failed to submit recommendation.");
+        setStatusMessage(r.submitFail);
+        setStatusIsError(true);
       }
     } catch (error) {
       console.error("Error submitting recommendation:", error);
-      setStatusMessage("Error submitting recommendation.");
+      setStatusMessage(r.submitError);
+      setStatusIsError(true);
     }
   }
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-slate-500 dark:text-slate-400">Loading recommendations...</div>
+        <div className="text-slate-500 dark:text-slate-400">{r.loading}</div>
       </div>
     );
   }
@@ -87,20 +97,20 @@ export default function RecommendationsPage() {
     <div>
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Recommendations</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Submit and track your recommendations for school improvement</p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.nav.recommendations}</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">{r.subtitle}</p>
         </div>
         <button
           onClick={() => setShowForm(!showForm)}
           className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
         >
-          {showForm ? "Cancel" : "New Recommendation"}
+          {showForm ? t.common.cancel : r.newRecommendation}
         </button>
       </div>
 
       {statusMessage && (
         <div className={`mb-6 rounded-xl border px-4 py-3 text-sm ${
-          statusMessage.includes("success")
+          !statusIsError
             ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300"
             : "border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300"
         }`}>
@@ -110,10 +120,10 @@ export default function RecommendationsPage() {
 
       {showForm && (
         <form onSubmit={handleSubmit} className="mb-8 rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Submit New Recommendation</h2>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{r.submitNewRecommendation}</h2>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Title</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.title}</label>
               <input
                 type="text"
                 value={newRecommendation.title}
@@ -123,7 +133,7 @@ export default function RecommendationsPage() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.description}</label>
               <textarea
                 value={newRecommendation.description}
                 onChange={(e) => setNewRecommendation(prev => ({ ...prev, description: e.target.value }))}
@@ -134,42 +144,42 @@ export default function RecommendationsPage() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Category</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.category}</label>
                 <select
                   value={newRecommendation.category}
                   onChange={(e) => setNewRecommendation(prev => ({ ...prev, category: e.target.value }))}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                 >
-                  <option value="ACADEMIC">Academic</option>
-                  <option value="INFRASTRUCTURE">Infrastructure</option>
-                  <option value="FINANCIAL">Financial</option>
-                  <option value="POLICY">Policy</option>
-                  <option value="COMMUNITY">Community</option>
+                  <option value="ACADEMIC">{t.common.categoryNames.ACADEMIC}</option>
+                  <option value="INFRASTRUCTURE">{t.common.categoryNames.INFRASTRUCTURE}</option>
+                  <option value="FINANCIAL">{t.common.categoryNames.FINANCIAL}</option>
+                  <option value="POLICY">{t.common.categoryNames.POLICY}</option>
+                  <option value="COMMUNITY">{t.common.categoryNames.COMMUNITY}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Priority</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.priority}</label>
                 <select
                   value={newRecommendation.priority}
                   onChange={(e) => setNewRecommendation(prev => ({ ...prev, priority: e.target.value }))}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                 >
-                  <option value="LOW">Low</option>
-                  <option value="MEDIUM">Medium</option>
-                  <option value="HIGH">High</option>
+                  <option value="LOW">{t.common.priorityNames.LOW}</option>
+                  <option value="MEDIUM">{t.common.priorityNames.MEDIUM}</option>
+                  <option value="HIGH">{t.common.priorityNames.HIGH}</option>
                 </select>
               </div>
             </div>
             <div className="flex gap-2">
               <button type="submit" className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition">
-                Submit Recommendation
+                {r.submitRecommendation}
               </button>
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
                 className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
               >
-                Cancel
+                {t.common.cancel}
               </button>
             </div>
           </div>
@@ -182,8 +192,8 @@ export default function RecommendationsPage() {
             <svg className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">No Recommendations Yet</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400">Start by submitting your first recommendation for school improvement.</p>
+            <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">{r.noRecommendationsTitle}</h3>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{r.noRecommendationsMessage}</p>
           </div>
         ) : (
           recommendations.map((rec) => (
@@ -191,7 +201,7 @@ export default function RecommendationsPage() {
               <div className="flex items-start justify-between gap-4 mb-3">
                 <div className="flex-1">
                   <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{rec.title}</h3>
-                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{rec.category}</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{(t.common.categoryNames as Record<string, string>)[String(rec.category).toUpperCase()] || rec.category}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
@@ -199,7 +209,7 @@ export default function RecommendationsPage() {
                     rec.priority === 'MEDIUM' ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300' :
                     'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                   }`}>
-                    {rec.priority}
+                    {(t.common.priorityNames as Record<string, string>)[String(rec.priority).toUpperCase()] || rec.priority}
                   </span>
                   <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
                     rec.status === 'APPROVED' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
@@ -207,12 +217,12 @@ export default function RecommendationsPage() {
                     rec.status === 'REJECTED' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300' :
                     'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                   }`}>
-                    {rec.status}
+                    {(t.common.statusNames as Record<string, string>)[String(rec.status).toUpperCase()] || rec.status}
                   </span>
                 </div>
               </div>
               <p className="text-sm text-slate-700 dark:text-slate-300 mb-3">{rec.description}</p>
-              <p className="text-xs text-slate-400 dark:text-slate-500">Submitted: {new Date(rec.submitted_at).toLocaleString()}</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500">{r.submittedAt.replace("{date}", new Date(rec.submitted_at).toLocaleString())}</p>
             </div>
           ))
         )}

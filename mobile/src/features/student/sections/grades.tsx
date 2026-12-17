@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
@@ -11,6 +11,8 @@ import {
   ProgressBar,
   SectionHeader,
   StatCard,
+  TText,
+  TTextInput,
 } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 
@@ -194,25 +196,25 @@ export function GradesSection({ ctx }: SectionProps) {
         <Card style={styles.summaryBanner}>
           <View style={styles.summaryGrid}>
             <View style={{ flex: 1, minWidth: '40%' }}>
-              <Text style={styles.bannerLabel}>Average Grade</Text>
-              <Text style={styles.bannerValue}>{averageGrade}%</Text>
-              <Text style={styles.bannerSub}>From total marks to date</Text>
+              <TText style={styles.bannerLabel}>Average Grade</TText>
+              <TText style={styles.bannerValue}>{averageGrade}%</TText>
+              <TText style={styles.bannerSub}>From total marks to date</TText>
             </View>
             <View style={{ flex: 1, minWidth: '40%' }}>
-              <Text style={styles.bannerLabel}>Class Rank</Text>
-              <Text style={styles.bannerValue}>#{summary.class_rank ?? '—'}</Text>
-              <Text style={styles.bannerSub}>of {summary.total_class_students ?? '—'} students</Text>
+              <TText style={styles.bannerLabel}>Class Rank</TText>
+              <TText style={styles.bannerValue}>#{summary.class_rank ?? '—'}</TText>
+              <TText style={styles.bannerSub}>of {summary.total_class_students ?? '—'} students</TText>
             </View>
             <View style={{ flex: 1, minWidth: '40%' }}>
-              <Text style={styles.bannerLabel}>Credit Hours</Text>
-              <Text style={styles.bannerValue}>{summary.total_credit_hours ?? '—'}</Text>
-              <Text style={styles.bannerSub}>Total credits</Text>
+              <TText style={styles.bannerLabel}>Credit Hours</TText>
+              <TText style={styles.bannerValue}>{summary.total_credit_hours ?? '—'}</TText>
+              <TText style={styles.bannerSub}>Total credits</TText>
             </View>
             <View style={{ flex: 1, minWidth: '40%' }}>
-              <Text style={styles.bannerLabel}>Academic Standing</Text>
-              <Text style={[styles.bannerValue, { fontSize: 16 }]} numberOfLines={2}>
+              <TText style={styles.bannerLabel}>Academic Standing</TText>
+              <TText style={[styles.bannerValue, { fontSize: 16 }]} numberOfLines={2}>
                 {summary.academic_standing ?? '—'}
-              </Text>
+              </TText>
             </View>
           </View>
         </Card>
@@ -241,19 +243,19 @@ export function GradesSection({ ctx }: SectionProps) {
               <Card key={`${subject.subject_code}-${index}`} style={{ marginBottom: 12 }}>
                 <View style={[styles.subjectHeader, { backgroundColor: colors.primary }]}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.subjectTitle}>{subject.subject_name}</Text>
-                    <Text style={styles.subjectSub}>
+                    <TText style={styles.subjectTitle}>{subject.subject_name}</TText>
+                    <TText style={styles.subjectSub}>
                       {[subject.subject_code, subject.teacher_name].filter(Boolean).join(' • ') || '—'}
-                    </Text>
+                    </TText>
                   </View>
-                  <Text style={styles.subjectCount}>
+                  <TText style={styles.subjectCount}>
                     {totalCount} Grade{totalCount !== 1 ? 's' : ''}
-                  </Text>
+                  </TText>
                 </View>
                 <View style={{ paddingTop: 12 }}>
                   {subject.grades.length > 0 ? (
                     <View style={{ marginBottom: 12 }}>
-                      <Text style={[styles.groupLabel, { color: colors.muted }]}>ASSESSMENT GRADES</Text>
+                      <TText style={[styles.groupLabel, { color: colors.muted }]}>ASSESSMENT GRADES</TText>
                       {subject.grades.map((grade) => (
                         <View
                           key={grade.mark_id ?? `${grade.type}-${grade.score}`}
@@ -261,19 +263,19 @@ export function GradesSection({ ctx }: SectionProps) {
                           <View style={{ flex: 1, minWidth: 0 }}>
                             <Badge tone="neutral">{getTypeLabel(grade.type)}</Badge>
                           </View>
-                          <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700', width: 60, textAlign: 'right' }}>
+                          <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700', width: 60, textAlign: 'right' }}>
                             {grade.score != null ? Number(grade.score).toFixed(2) : 'N/A'}
-                          </Text>
+                          </TText>
                           <View style={{ width: 56, alignItems: 'flex-end' }}>
                             {grade.letter_grade ? (
                               <Badge tone={letterGradeTone(grade.letter_grade)}>{String(grade.letter_grade)}</Badge>
                             ) : (
-                              <Text style={{ color: colors.faint, fontSize: 12 }}>—</Text>
+                              <TText style={{ color: colors.faint, fontSize: 12 }}>—</TText>
                             )}
                           </View>
-                          <Text style={{ color: colors.muted, fontSize: 11, width: 76, textAlign: 'right' }}>
+                          <TText style={{ color: colors.muted, fontSize: 11, width: 76, textAlign: 'right' }}>
                             {formatDisplayDate(grade.graded_at)}
-                          </Text>
+                          </TText>
                         </View>
                       ))}
                     </View>
@@ -281,35 +283,35 @@ export function GradesSection({ ctx }: SectionProps) {
 
                   {subject.submissions.length > 0 ? (
                     <View>
-                      <Text style={[styles.groupLabel, { color: colors.muted }]}>ASSIGNMENT GRADES</Text>
+                      <TText style={[styles.groupLabel, { color: colors.muted }]}>ASSIGNMENT GRADES</TText>
                       {subject.submissions.map((sub) => (
                         <View
                           key={sub.submission_id ?? sub.assignment_title}
                           style={[styles.submissionRow, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
                           <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
+                            <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
                               {sub.assignment_title ?? '—'}
-                            </Text>
-                            <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
+                            </TText>
+                            <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
                               Score:{' '}
                               {sub.score != null ? Number(sub.score).toFixed(2) : 'N/A'} /{' '}
                               {sub.max_score != null ? Number(sub.max_score).toFixed(2) : 'N/A'}
-                            </Text>
+                            </TText>
                             {sub.feedback ? (
-                              <Text style={{ color: colors.muted, fontSize: 11.5, fontStyle: 'italic', marginTop: 4 }} numberOfLines={2}>
+                              <TText style={{ color: colors.muted, fontSize: 11.5, fontStyle: 'italic', marginTop: 4 }} numberOfLines={2}>
                                 Feedback: “{sub.feedback}”
-                              </Text>
+                              </TText>
                             ) : null}
                           </View>
                           <View style={{ alignItems: 'flex-end', gap: 4 }}>
                             {sub.grade ? (
                               <Badge tone={letterGradeTone(sub.grade)}>{String(sub.grade)}</Badge>
                             ) : (
-                              <Text style={{ color: colors.faint, fontSize: 11.5 }}>Pending</Text>
+                              <TText style={{ color: colors.faint, fontSize: 11.5 }}>Pending</TText>
                             )}
-                            <Text style={{ color: colors.faint, fontSize: 10.5 }}>
+                            <TText style={{ color: colors.faint, fontSize: 10.5 }}>
                               {formatDisplayDate(sub.submitted_at)}
-                            </Text>
+                            </TText>
                           </View>
                         </View>
                       ))}
@@ -317,9 +319,9 @@ export function GradesSection({ ctx }: SectionProps) {
                   ) : null}
 
                   {totalCount === 0 ? (
-                    <Text style={{ color: colors.muted, fontSize: 12.5, textAlign: 'center', paddingVertical: 16 }}>
+                    <TText style={{ color: colors.muted, fontSize: 12.5, textAlign: 'center', paddingVertical: 16 }}>
                       No grades posted yet for this subject.
-                    </Text>
+                    </TText>
                   ) : null}
                 </View>
               </Card>
@@ -361,25 +363,25 @@ export function GradesSection({ ctx }: SectionProps) {
 
             {transcriptSubjects.length > 0 ? (
               <Card>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Subject Performance Overview</Text>
+                <TText style={[styles.cardTitle, { color: colors.text }]}>Subject Performance Overview</TText>
                 {transcriptSubjects.map((subj, index) => {
                   const finalScore = num(subj.final_score);
                   return (
                     <View key={subj.subject_id ?? index} style={[styles.perfRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 12 }]}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
+                          <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
                             {subj.subject_name ?? '—'}
-                          </Text>
-                          <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }} numberOfLines={1}>
+                          </TText>
+                          <TText style={{ color: colors.muted, fontSize: 11, marginTop: 2 }} numberOfLines={1}>
                             {subj.teacher_name ?? ''}
-                          </Text>
+                          </TText>
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                           {subj.letter_grade ? (
                             <Badge tone={letterGradeTone(subj.letter_grade)}>{String(subj.letter_grade)}</Badge>
                           ) : null}
-                          <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>{finalScore}%</Text>
+                          <TText style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>{finalScore}%</TText>
                         </View>
                       </View>
                       <ProgressBar
@@ -410,10 +412,10 @@ export function GradesSection({ ctx }: SectionProps) {
           <Card style={styles.transcriptCard}>
             <View style={[styles.transcriptHeader, { borderBottomColor: colors.border }]}>
               <Icon ios="graduationcap" android="school" size={22} color={colors.gold} />
-              <Text style={[styles.transcriptTitle, { color: colors.text }]}>Official Academic Transcript</Text>
-              <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, marginTop: 3 }}>
+              <TText style={[styles.transcriptTitle, { color: colors.text }]}>Official Academic Transcript</TText>
+              <TText style={{ color: colors.muted, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, marginTop: 3 }}>
                 SMART SCHOOL SYSTEM · OFFICE OF THE REGISTRAR
-              </Text>
+              </TText>
             </View>
 
             <View style={styles.transcriptBody}>
@@ -427,11 +429,11 @@ export function GradesSection({ ctx }: SectionProps) {
               {transcriptSubjects.length > 0 ? (
                 <View style={[styles.tableWrap, { borderColor: colors.border }]}>
                   <View style={[styles.tableHeaderRow, { backgroundColor: colors.surfaceAlt, borderBottomColor: colors.border }]}>
-                    <Text style={[styles.thCell, styles.thSubject, { color: colors.muted }]}>SUBJECT</Text>
-                    <Text style={[styles.thCell, { color: colors.muted }]}>CODE</Text>
-                    <Text style={[styles.thCell, { color: colors.muted }]}>CR</Text>
-                    <Text style={[styles.thCell, { color: colors.muted }]}>AVG</Text>
-                    <Text style={[styles.thCell, { color: colors.muted }]}>GRD</Text>
+                    <TText style={[styles.thCell, styles.thSubject, { color: colors.muted }]}>SUBJECT</TText>
+                    <TText style={[styles.thCell, { color: colors.muted }]}>CODE</TText>
+                    <TText style={[styles.thCell, { color: colors.muted }]}>CR</TText>
+                    <TText style={[styles.thCell, { color: colors.muted }]}>AVG</TText>
+                    <TText style={[styles.thCell, { color: colors.muted }]}>GRD</TText>
                   </View>
                   {transcriptSubjects.map((subj, index) => (
                     <View
@@ -440,83 +442,83 @@ export function GradesSection({ ctx }: SectionProps) {
                         styles.tableRow,
                         { borderBottomColor: colors.border, backgroundColor: index % 2 === 0 ? 'transparent' : colors.surfaceAlt },
                       ]}>
-                      <Text style={[styles.tdCell, styles.tdSubject, { color: colors.text }]} numberOfLines={2}>
+                      <TText style={[styles.tdCell, styles.tdSubject, { color: colors.text }]} numberOfLines={2}>
                         {subj.subject_name ?? '—'}
-                      </Text>
-                      <Text style={[styles.tdCell, { color: colors.muted }]}>{subj.subject_code ?? '—'}</Text>
-                      <Text style={[styles.tdCell, { color: colors.text }]}>{subj.credit_hour ?? '—'}</Text>
-                      <Text style={[styles.tdCell, { color: colors.text, fontWeight: '700' }]}>{subj.final_score}%</Text>
-                      <Text style={[styles.tdCell, { color: colors.text, fontWeight: '800' }]}>{subj.letter_grade ?? '—'}</Text>
-                      <Text style={[styles.tdCell, styles.tdTeacher, { color: colors.muted }]} numberOfLines={1}>
+                      </TText>
+                      <TText style={[styles.tdCell, { color: colors.muted }]}>{subj.subject_code ?? '—'}</TText>
+                      <TText style={[styles.tdCell, { color: colors.text }]}>{subj.credit_hour ?? '—'}</TText>
+                      <TText style={[styles.tdCell, { color: colors.text, fontWeight: '700' }]}>{subj.final_score}%</TText>
+                      <TText style={[styles.tdCell, { color: colors.text, fontWeight: '800' }]}>{subj.letter_grade ?? '—'}</TText>
+                      <TText style={[styles.tdCell, styles.tdTeacher, { color: colors.muted }]} numberOfLines={1}>
                         {subj.teacher_name ?? '—'}
-                      </Text>
+                      </TText>
                     </View>
                   ))}
                   <View style={[styles.tableRow, styles.tableFooter, { backgroundColor: colors.surfaceAlt, borderTopColor: colors.border }]}>
-                    <Text style={[styles.tdCell, styles.tdSubject, { color: colors.text, fontWeight: '800' }]}>Cumulative Summary</Text>
-                    <Text style={[styles.tdCell, { color: colors.muted }]}>—</Text>
-                    <Text style={[styles.tdCell, { color: colors.text, fontWeight: '700' }]}>{summary.total_credit_hours ?? '—'}</Text>
-                    <Text style={[styles.tdCell, { color: colors.text, fontWeight: '700' }]}>{averageGrade}%</Text>
-                    <Text style={[styles.tdCell, { color: colors.text, fontWeight: '800' }]}>
+                    <TText style={[styles.tdCell, styles.tdSubject, { color: colors.text, fontWeight: '800' }]}>Cumulative Summary</TText>
+                    <TText style={[styles.tdCell, { color: colors.muted }]}>—</TText>
+                    <TText style={[styles.tdCell, { color: colors.text, fontWeight: '700' }]}>{summary.total_credit_hours ?? '—'}</TText>
+                    <TText style={[styles.tdCell, { color: colors.text, fontWeight: '700' }]}>{averageGrade}%</TText>
+                    <TText style={[styles.tdCell, { color: colors.text, fontWeight: '800' }]}>
                       {num(averageGrade) >= 90 ? 'A' : num(averageGrade) >= 80 ? 'B' : 'C'}
-                    </Text>
-                    <Text style={[styles.tdCell, styles.tdTeacher, { color: colors.muted }]} numberOfLines={1}>
+                    </TText>
+                    <TText style={[styles.tdCell, styles.tdTeacher, { color: colors.muted }]} numberOfLines={1}>
                       Official Recorded Result
-                    </Text>
+                    </TText>
                   </View>
                 </View>
               ) : null}
 
               <View style={styles.summaryCards}>
                 <View style={[styles.summaryCell, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                  <Text style={[styles.summaryLabel, { color: colors.muted }]}>Overall Average</Text>
-                  <Text style={[styles.summaryValue, { color: colors.text }]}>{averageGrade}%</Text>
+                  <TText style={[styles.summaryLabel, { color: colors.muted }]}>Overall Average</TText>
+                  <TText style={[styles.summaryValue, { color: colors.text }]}>{averageGrade}%</TText>
                 </View>
                 <View style={[styles.summaryCell, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                  <Text style={[styles.summaryLabel, { color: colors.muted }]}>Class Standing</Text>
-                  <Text style={[styles.summaryValue, { color: colors.text }]} numberOfLines={1}>
+                  <TText style={[styles.summaryLabel, { color: colors.muted }]}>Class Standing</TText>
+                  <TText style={[styles.summaryValue, { color: colors.text }]} numberOfLines={1}>
                     #{summary.class_rank ?? '—'} of {summary.total_class_students ?? '—'}
-                  </Text>
+                  </TText>
                 </View>
                 <View style={[styles.summaryCell, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                  <Text style={[styles.summaryLabel, { color: colors.muted }]}>Attendance Rate</Text>
-                  <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  <TText style={[styles.summaryLabel, { color: colors.muted }]}>Attendance Rate</TText>
+                  <TText style={[styles.summaryValue, { color: colors.text }]}>
                     {attendance.percentage ?? '—'}% ({attendance.present ?? '—'}/{attendance.total ?? '—'} days)
-                  </Text>
+                  </TText>
                 </View>
                 <View style={[styles.summaryCell, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                  <Text style={[styles.summaryLabel, { color: colors.muted }]}>Conduct Rating</Text>
-                  <Text style={[styles.summaryValue, { color: colors.text }]} numberOfLines={1}>
+                  <TText style={[styles.summaryLabel, { color: colors.muted }]}>Conduct Rating</TText>
+                  <TText style={[styles.summaryValue, { color: colors.text }]} numberOfLines={1}>
                     {conduct.conduct || 'Excellent'}
-                  </Text>
+                  </TText>
                 </View>
               </View>
 
               <View style={[styles.signatureRow, { borderTopColor: colors.border }]}>
                 <View style={{ flex: 1, alignItems: 'center' }}>
                   <View style={[styles.signatureLine, { borderBottomColor: colors.faint }]} />
-                  <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 6 }}>
+                  <TText style={{ color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 6 }}>
                     Principal / Head of School
-                  </Text>
-                  <Text style={{ color: colors.faint, fontSize: 9.5, marginTop: 2 }}>Signature & Official Stamp</Text>
+                  </TText>
+                  <TText style={{ color: colors.faint, fontSize: 9.5, marginTop: 2 }}>Signature & Official Stamp</TText>
                 </View>
                 <View style={{ flex: 1, alignItems: 'center' }}>
                   <View style={[styles.signatureLine, { borderBottomColor: colors.faint }]} />
-                  <Text style={{ color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 6 }}>
+                  <TText style={{ color: colors.text, fontSize: 11, fontWeight: '700', marginTop: 6 }}>
                     Office of the Registrar
-                  </Text>
-                  <Text style={{ color: colors.faint, fontSize: 9.5, marginTop: 2 }}>Authorized Signature</Text>
+                  </TText>
+                  <TText style={{ color: colors.faint, fontSize: 9.5, marginTop: 2 }}>Authorized Signature</TText>
                 </View>
               </View>
 
               <View style={[styles.verifyRow, { borderTopColor: colors.border }]}>
-                <Text style={{ color: colors.muted, fontSize: 10.5 }}>
+                <TText style={{ color: colors.muted, fontSize: 10.5 }}>
                   Verification Code:{' '}
-                  <Text style={{ color: colors.text, fontWeight: '700' }}>{transcript.verification_code ?? '—'}</Text>
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 10.5 }}>
+                  <TText style={{ color: colors.text, fontWeight: '700' }}>{transcript.verification_code ?? '—'}</TText>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 10.5 }}>
                   Issued: {formatDisplayDate(transcript.generated_at)}
-                </Text>
+                </TText>
               </View>
             </View>
           </Card>
@@ -537,30 +539,30 @@ export function GradesSection({ ctx }: SectionProps) {
           <Card style={styles.summaryBanner}>
             <View style={styles.summaryGrid}>
               <View style={{ flex: 1, minWidth: '40%' }}>
-                <Text style={styles.bannerLabel}>Simulated Term GPA</Text>
-                <Text style={styles.bannerValue}>{simSemesterGpa}</Text>
-                <Text style={styles.bannerSub}>From {totalSimCredits} credits</Text>
+                <TText style={styles.bannerLabel}>Simulated Term GPA</TText>
+                <TText style={styles.bannerValue}>{simSemesterGpa}</TText>
+                <TText style={styles.bannerSub}>From {totalSimCredits} credits</TText>
               </View>
               <View style={{ flex: 1, minWidth: '40%' }}>
-                <Text style={styles.bannerLabel}>Projected Cumulative</Text>
-                <Text style={styles.bannerValue}>{projectedCumulativeGpa}</Text>
-                <Text style={styles.bannerSub}>/ 4.00 Scale</Text>
+                <TText style={styles.bannerLabel}>Projected Cumulative</TText>
+                <TText style={styles.bannerValue}>{projectedCumulativeGpa}</TText>
+                <TText style={styles.bannerSub}>/ 4.00 Scale</TText>
               </View>
               <View style={{ flex: 1, minWidth: '40%' }}>
-                <Text style={styles.bannerLabel}>Target Goal GPA</Text>
-                <TextInput
+                <TText style={styles.bannerLabel}>Target Goal GPA</TText>
+                <TTextInput
                   value={targetGpa}
                   onChangeText={setTargetGpa}
                   keyboardType="decimal-pad"
                   style={[styles.targetInput, { color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.15)' }]}
                 />
-                <Text style={styles.bannerSub}>
-                  Req. Term Avg: <Text style={{ color: '#FFFFFF', fontWeight: '800' }}>{requiredAvg}</Text>
-                </Text>
+                <TText style={styles.bannerSub}>
+                  Req. Term Avg: <TText style={{ color: '#FFFFFF', fontWeight: '800' }}>{requiredAvg}</TText>
+                </TText>
               </View>
               <View style={{ flex: 1, minWidth: '40%' }}>
-                <Text style={styles.bannerLabel}>Projected Honors</Text>
-                <Text style={[styles.bannerValue, { fontSize: 16 }]}>{honorsLabel}</Text>
+                <TText style={styles.bannerLabel}>Projected Honors</TText>
+                <TText style={[styles.bannerValue, { fontSize: 16 }]}>{honorsLabel}</TText>
               </View>
             </View>
           </Card>
@@ -568,10 +570,10 @@ export function GradesSection({ ctx }: SectionProps) {
           <Card style={{ marginBottom: 12 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
               <View style={{ flex: 1, minWidth: 180 }}>
-                <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800' }}>What-If Grade Simulator</Text>
-                <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
+                <TText style={{ color: colors.text, fontSize: 14.5, fontWeight: '800' }}>What-If Grade Simulator</TText>
+                <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
                   Experiment with different grade combinations to plan your semester target.
-                </Text>
+                </TText>
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 {transcriptSubjects.length > 0 ? (
@@ -583,10 +585,10 @@ export function GradesSection({ ctx }: SectionProps) {
           </Card>
 
           <Card>
-            <Text style={[styles.groupLabel, { color: colors.muted }]}>SIMULATED COURSES</Text>
+            <TText style={[styles.groupLabel, { color: colors.muted }]}>SIMULATED COURSES</TText>
             {simCourses.map((course) => (
               <View key={course.id} style={[styles.simCourse, { borderColor: colors.border }]}>
-                <TextInput
+                <TTextInput
                   value={course.name}
                   onChangeText={(value) => updateCourse(course.id, 'name', value)}
                   placeholder="Course name"
@@ -595,8 +597,8 @@ export function GradesSection({ ctx }: SectionProps) {
                 />
                 <View style={styles.simControls}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.faint, fontSize: 10, fontWeight: '700', marginBottom: 4 }}>CREDITS</Text>
-                    <TextInput
+                    <TText style={{ color: colors.faint, fontSize: 10, fontWeight: '700', marginBottom: 4 }}>CREDITS</TText>
+                    <TTextInput
                       value={String(course.credits)}
                       onChangeText={(value) => updateCourse(course.id, 'credits', parseInt(value, 10) || 1)}
                       keyboardType="numeric"
@@ -604,7 +606,7 @@ export function GradesSection({ ctx }: SectionProps) {
                     />
                   </View>
                   <View style={{ flex: 2 }}>
-                    <Text style={{ color: colors.faint, fontSize: 10, fontWeight: '700', marginBottom: 4 }}>GRADE</Text>
+                    <TText style={{ color: colors.faint, fontSize: 10, fontWeight: '700', marginBottom: 4 }}>GRADE</TText>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
                       {gradeOptions.map((g) => {
                         const active = course.grade === g;
@@ -620,19 +622,19 @@ export function GradesSection({ ctx }: SectionProps) {
                               borderColor: active ? colors.primary : colors.border,
                               backgroundColor: active ? colors.primary : colors.surfaceAlt,
                             }}>
-                            <Text style={{ color: active ? colors.onPrimary : colors.text, fontSize: 11, fontWeight: '800' }}>
+                            <TText style={{ color: active ? colors.onPrimary : colors.text, fontSize: 11, fontWeight: '800' }}>
                               {g}
-                            </Text>
+                            </TText>
                           </Pressable>
                         );
                       })}
                     </ScrollView>
                   </View>
                   <View style={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
-                    <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '700' }}>PTS</Text>
-                    <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>
+                    <TText style={{ color: colors.muted, fontSize: 10, fontWeight: '700' }}>PTS</TText>
+                    <TText style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>
                       {((Number(course.credits) || 0) * (gradeScale[course.grade] ?? 0)).toFixed(2)}
-                    </Text>
+                    </TText>
                     <Pressable onPress={() => removeCourse(course.id)} hitSlop={8} accessibilityLabel="Remove course">
                       <Icon {...commonIcons.trash} size={16} color={colors.danger} />
                     </Pressable>
@@ -642,12 +644,12 @@ export function GradesSection({ ctx }: SectionProps) {
             ))}
 
             <View style={[styles.simFooter, { borderTopColor: colors.border }]}>
-              <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>Total Simulated</Text>
-              <Text style={{ color: colors.muted, fontSize: 11.5 }}>{totalSimCredits} credits</Text>
-              <Text style={{ color: colors.success, fontSize: 12.5, fontWeight: '800' }}>
+              <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>Total Simulated</TText>
+              <TText style={{ color: colors.muted, fontSize: 11.5 }}>{totalSimCredits} credits</TText>
+              <TText style={{ color: colors.success, fontSize: 12.5, fontWeight: '800' }}>
                 Term GPA: {simSemesterGpa}
-              </Text>
-              <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>{totalSimPoints.toFixed(2)} pts</Text>
+              </TText>
+              <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>{totalSimPoints.toFixed(2)} pts</TText>
             </View>
           </Card>
         </View>
@@ -660,10 +662,10 @@ function TranscriptField({ label, value }: { label: string; value: unknown }) {
   const { colors } = useStudentTheme();
   return (
     <View style={{ flex: 1, minWidth: '45%' }}>
-      <Text style={{ color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 }}>{label}</Text>
-      <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginTop: 2 }} numberOfLines={1}>
+      <TText style={{ color: colors.muted, fontSize: 9, fontWeight: '800', letterSpacing: 0.5 }}>{label}</TText>
+      <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginTop: 2 }} numberOfLines={1}>
         {value === null || value === undefined || value === '' ? '—' : String(value)}
-      </Text>
+      </TText>
     </View>
   );
 }

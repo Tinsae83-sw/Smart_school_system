@@ -1,6 +1,6 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, EmptyState, Icon, SectionHeader, StatusBadge } from '@/components/student/ui';
+import { Badge, EmptyState, Icon, SectionHeader, StatusBadge, TText } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -39,12 +39,12 @@ export function ExamsSection({ ctx }: SectionProps) {
                   <Icon {...commonIcons.file} size={19} color={colors.primaryDeep} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }} numberOfLines={2}>
+                  <TText style={{ color: colors.text, fontSize: 15, fontWeight: '800' }} numberOfLines={2}>
                     {exam.title ? String(exam.title) : 'Untitled exam'}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 3 }} numberOfLines={1}>
+                  </TText>
+                  <TText style={{ color: colors.muted, fontSize: 12.5, marginTop: 3 }} numberOfLines={1}>
                     {subject}
-                  </Text>
+                  </TText>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 9 }}>
                     <Badge tone="info">{formatDisplayDate(exam.exam_date)}</Badge>
                     <Badge tone="neutral">Max {exam.max_score == null ? '—' : String(exam.max_score)}</Badge>

@@ -14,6 +14,7 @@ import { API_BASE, parentApi } from '@/lib/parent-api';
 import { Avatar, Button, Card, EmptyState, Icon, SectionHeader } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
+import { useParentT } from '../i18n';
 import { useStudentTheme } from '../ui';
 import { commonIcons } from '../icons';
 import { asArray, displayValue, type Row } from '../shared';
@@ -40,12 +41,12 @@ function contactType(contact: Row, fallback?: string) {
   return String(contact.type || fallback || 'CONTACT').toUpperCase();
 }
 
-function contactInfo(contact: Row) {
+function contactInfo(contact: Row, m: ReturnType<typeof useParentT>['messages']) {
   const type = contactType(contact);
   const cls = displayValue(contact.class_name);
-  if (type === 'TEACHER') return `Teacher - ${cls}`;
-  if (type === 'STUDENT') return `Student - ${cls}`;
-  return `${type} - ${cls}`;
+  if (type === 'TEACHER') return `${m.teacherPrefix} ${cls}`;
+  if (type === 'STUDENT') return `${m.studentPrefix} ${cls}`;
+  return `${type === 'CONTACT' ? m.contactFallback : type} - ${cls}`;
 }
 
 function matchesSearch(contact: Row, query: string) {
@@ -60,6 +61,8 @@ function matchesSearch(contact: Row, query: string) {
 
 export function MessagesSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useParentT();
+  const m = t.messages;
   const [searchQuery, setSearchQuery] = useState('');
   const [showCompose, setShowCompose] = useState(false);
   const [composeReceiver, setComposeReceiver] = useState<number | null>(null);
@@ -117,11 +120,11 @@ export function MessagesSection({ ctx }: SectionProps) {
 
   const lastMessagePreview = (contact: Row) => {
     const list = contactMessages(contact);
-    if (!list.length) return 'No messages yet';
+    if (!list.length) return m.noMessagesYet;
     const lastMsg = list[list.length - 1];
-    if (lastMsg.attachment && !String(lastMsg.content || '').trim()) return '📎 Attachment';
+    if (lastMsg.attachment && !String(lastMsg.content || '').trim()) return m.attachment;
     const content = String(lastMsg.content || '');
-    return content.length > 30 ? `${content.substring(0, 30)}...` : content || 'No messages yet';
+    return content.length > 30 ? `${content.substring(0, 30)}...` : content || m.noMessagesYet;
   };
 
   const hasUnread = (contact: Row) =>
@@ -163,22 +166,22 @@ export function MessagesSection({ ctx }: SectionProps) {
 
   const openAttachment = (url: string) => {
     void Linking.openURL(attachmentUrl(url)).catch(() =>
-      ctx.notify('Could not open attachment.', 'error'),
+      ctx.notify(m.couldNotOpenAttachment, 'error'),
     );
   };
 
   const sendMessage = () => {
     if (!selectedContact) {
-      ctx.notify('Please select a recipient from your contact list.', 'error');
+      ctx.notify(m.selectRecipientError, 'error');
       return;
     }
     const trimmed = draft.trim();
     if (!trimmed && !ctx.messageFile) {
-      ctx.notify('Message body or attachment is required.', 'error');
+      ctx.notify(m.bodyOrAttachmentRequired, 'error');
       return;
     }
     if (ctx.messageFile?.size && ctx.messageFile.size > 50 * 1024 * 1024) {
-      ctx.notify('File size must be under 50MB', 'error');
+      ctx.notify(m.fileTooLarge, 'error');
       return;
     }
     void ctx.saveAction(async () => {
@@ -203,16 +206,16 @@ export function MessagesSection({ ctx }: SectionProps) {
       });
       setDraft('');
       ctx.setMessageFile(null);
-    }, 'Message sent.');
+    }, m.messageSent);
   };
 
   const sendCompose = () => {
     if (!composeReceiver) {
-      ctx.notify('Please select a recipient.', 'error');
+      ctx.notify(m.selectRecipient, 'error');
       return;
     }
     if (!composeContent.trim()) {
-      ctx.notify('Message body is required.', 'error');
+      ctx.notify(m.bodyRequired, 'error');
       return;
     }
     void ctx.saveAction(async () => {
@@ -224,7 +227,7 @@ export function MessagesSection({ ctx }: SectionProps) {
       setComposeContent('');
       setComposeReceiver(null);
       setShowCompose(false);
-    }, 'Message sent.');
+    }, m.messageSent);
   };
 
   const composeRecipient = contacts.find((contact) => Number(contact.user_id) === Number(composeReceiver));
@@ -232,13 +235,13 @@ export function MessagesSection({ ctx }: SectionProps) {
   return (
     <View>
       <SectionHeader
-        title="Messages"
-        subtitle="Chat with teachers and school contacts"
+        title={m.title}
+        subtitle={m.subtitle}
         right={
           <Pressable
             onPress={() => setShowCompose((value) => !value)}
             hitSlop={8}
-            accessibilityLabel="New message"
+            accessibilityLabel={m.newMessage}
             style={[styles.composeToggle, { backgroundColor: colors.primarySoft }]}>
             <Icon {...commonIcons.plus} size={16} color={colors.primary} />
           </Pressable>
@@ -248,16 +251,16 @@ export function MessagesSection({ ctx }: SectionProps) {
       {!selectedContact ? (
         showCompose ? (
           <Card>
-            <Text style={[styles.composeTitle, { color: colors.text }]}>New Message</Text>
+            <Text style={[styles.composeTitle, { color: colors.text }]}>{m.newMessage}</Text>
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Search contacts..."
+              placeholder={m.searchContacts}
               placeholderTextColor={colors.faint}
               style={[styles.searchInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
             />
             {filteredContacts.length === 0 ? (
-              <EmptyState icon={{ ios: 'person.2', android: 'groups' }} title="No contacts found" message="No contacts match your query." />
+              <EmptyState icon={{ ios: 'person.2', android: 'groups' }} title={m.noContactsFound} message={m.noContactsMatch} />
             ) : (
               filteredContacts.map((contact, index) => {
                 const selected = Number(contact.user_id) === Number(composeReceiver);
@@ -280,7 +283,7 @@ export function MessagesSection({ ctx }: SectionProps) {
                           {displayValue(contact.full_name)}
                         </Text>
                         <Text numberOfLines={1} style={[styles.contactMeta, { color: colors.muted }]}>
-                          {contactInfo(contact)}
+                          {contactInfo(contact, m)}
                         </Text>
                       </View>
                       {selected ? <Icon {...commonIcons.check} size={16} color={colors.primary} /> : null}
@@ -292,13 +295,13 @@ export function MessagesSection({ ctx }: SectionProps) {
             <TextInput
               value={composeContent}
               onChangeText={setComposeContent}
-              placeholder={composeRecipient ? `Message ${displayValue(composeRecipient.full_name)}...` : 'Select a recipient first...'}
+              placeholder={composeRecipient ? m.messageTo.replace('{name}', displayValue(composeRecipient.full_name)) : m.selectRecipientFirst}
               placeholderTextColor={colors.faint}
               multiline
               style={[styles.composeInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
             />
             <Button
-              label="Send Message"
+              label={m.sendMessage}
               onPress={sendCompose}
               disabled={ctx.saving || !composeReceiver || !composeContent.trim()}
               loading={ctx.saving}
@@ -309,15 +312,15 @@ export function MessagesSection({ ctx }: SectionProps) {
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Search contacts..."
+              placeholder={m.searchContacts}
               placeholderTextColor={colors.faint}
               style={[styles.searchInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
             />
             {filteredContacts.length === 0 ? (
               <EmptyState
                 icon={{ ios: 'person.2', android: 'groups' }}
-                title="No contacts available"
-                message="No teachers or students found. Try refreshing the page."
+                title={m.noContactsAvailable}
+                message={m.noContactsAvailableMsg}
               />
             ) : (
               filteredContacts.map((contact, index) => {
@@ -350,7 +353,7 @@ export function MessagesSection({ ctx }: SectionProps) {
                           ) : null}
                         </View>
                         <Text numberOfLines={1} style={[styles.contactMeta, { color: colors.muted }]}>
-                          {contactInfo(contact)}
+                          {contactInfo(contact, m)}
                         </Text>
                         <Text numberOfLines={1} style={[styles.lastMessage, { color: colors.faint }]}>
                           {lastMessagePreview(contact)}
@@ -368,7 +371,7 @@ export function MessagesSection({ ctx }: SectionProps) {
           <View style={[styles.chatHeader, { borderBottomColor: colors.border }]}>
             <Pressable onPress={() => setSelectedContactId(null)} hitSlop={8} style={styles.chatBack}>
               <Icon {...commonIcons.back} size={17} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>Contacts</Text>
+              <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>{m.contacts}</Text>
             </Pressable>
             <Avatar name={selectedContact.full_name} size={38} />
             <View style={{ flex: 1, minWidth: 0 }}>
@@ -376,7 +379,7 @@ export function MessagesSection({ ctx }: SectionProps) {
                 {displayValue(selectedContact.full_name)}
               </Text>
               <Text numberOfLines={2} style={[styles.contactMeta, { color: colors.muted }]}>
-                {contactInfo(selectedContact)}
+                {contactInfo(selectedContact, m)}
               </Text>
             </View>
           </View>
@@ -385,8 +388,8 @@ export function MessagesSection({ ctx }: SectionProps) {
             {thread.length === 0 ? (
               <EmptyState
                 icon={{ ios: 'bubble.left', android: 'chat_bubble_outline' }}
-                title="No messages yet"
-                message="Start the conversation!"
+                title={m.noMessagesYet}
+                message={m.startConversation}
               />
             ) : (
               thread.map((message) => {
@@ -446,13 +449,13 @@ export function MessagesSection({ ctx }: SectionProps) {
             <Pressable
               onPress={() => void ctx.selectDocument()}
               style={[styles.attachButton, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
-              accessibilityLabel="Attach file">
+              accessibilityLabel={m.attachFile}>
               <Icon {...commonIcons.attach} size={17} color={colors.muted} />
             </Pressable>
             <TextInput
               value={draft}
               onChangeText={setDraft}
-              placeholder={`Type a message to ${displayValue(selectedContact.full_name)}...`}
+              placeholder={m.typeMessageTo.replace('{name}', displayValue(selectedContact.full_name))}
               placeholderTextColor={colors.faint}
               multiline
               style={[styles.messageInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}

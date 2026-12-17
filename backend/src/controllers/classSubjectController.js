@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 async function getAllClassSubjects(req, res) {
   try {
@@ -52,7 +53,7 @@ async function getAllClassSubjects(req, res) {
       }
     });
   } catch (error) {
-    console.error('Error fetching class subjects:', error);
+    logError('Error fetching class subjects:', error);
     return res.status(500).json({ error: 'Unable to fetch class subjects.' });
   }
 }
@@ -118,7 +119,7 @@ async function assignTeacherToClassSubject(req, res) {
 
     return res.status(201).json(createdAssignment);
   } catch (error) {
-    console.error('Error assigning teacher to class subject:', error);
+    logError('Error assigning teacher to class subject:', error);
     return res.status(500).json({ error: 'Unable to assign teacher to subject for the class.' });
   }
 }
@@ -145,7 +146,7 @@ async function deleteClassSubject(req, res) {
 
     return res.status(200).json({ message: 'Class subject assignment deleted.' });
   } catch (error) {
-    console.error('Error deleting class subject:', error);
+    logError('Error deleting class subject:', error);
     return res.status(500).json({ error: 'Unable to delete class subject assignment.' });
   }
 }

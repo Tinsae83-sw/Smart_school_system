@@ -917,22 +917,39 @@ export default function AttendancePage() {
                           </div>
                         </td>
                         <td className="px-5 py-4">
-                          <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                            {statusConfig.map((s) => (
-                              <button
-                                key={s.value}
-                                type="button"
-                                disabled={isLocked}
-                                onClick={() => handleStatusChange(record.student_id, s.value)}
-                                className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                                  record.status === s.value
-                                    ? s.activeColor
-                                    : `${s.color} hover:bg-slate-100 dark:hover:bg-slate-700`
-                                } disabled:cursor-not-allowed disabled:opacity-75`}
-                              >
-                                {s.label}
-                              </button>
-                            ))}
+                          <div className="flex items-center justify-center gap-3 flex-wrap">
+                            {statusConfig.map((s) => {
+                              const isChecked = record.status === s.value;
+                              const checkboxColor =
+                                s.value === "PRESENT"
+                                  ? "accent-emerald-600"
+                                  : s.value === "ABSENT"
+                                  ? "accent-red-600"
+                                  : s.value === "LATE"
+                                  ? "accent-amber-500"
+                                  : "accent-blue-600";
+                              return (
+                                <label
+                                  key={s.value}
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer select-none ${
+                                    isChecked
+                                      ? `${s.activeColor} border-transparent`
+                                      : `${s.color} hover:bg-slate-100 dark:hover:bg-slate-700 ${
+                                          isLocked ? "cursor-not-allowed opacity-75" : ""
+                                        }`
+                                  } ${isLocked ? "cursor-not-allowed" : ""}`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    disabled={isLocked}
+                                    onChange={() => handleStatusChange(record.student_id, s.value)}
+                                    className={`w-3.5 h-3.5 rounded border-slate-300 focus:ring-emerald-500 ${checkboxColor} disabled:cursor-not-allowed`}
+                                  />
+                                  {s.label}
+                                </label>
+                              );
+                            })}
                           </div>
                         </td>
                         <td className="px-5 py-4">

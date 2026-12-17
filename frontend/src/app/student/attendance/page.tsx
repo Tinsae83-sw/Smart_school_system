@@ -137,17 +137,17 @@ export default function StudentAttendance() {
 
       {/* Feature: Student Self-Attendance Section */}
       {session && session.isOpen && (
-        <div className="bg-gradient-to-r from-emerald-500 to-teal-600 rounded-2xl p-6 text-white shadow-lg shadow-emerald-500/20">
+        <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg shadow-orange-500/20">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white backdrop-blur-sm mb-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-300 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-orange-300 animate-pulse" />
                 Live Self-Attendance Open
               </span>
               <h2 className="text-xl font-bold">
                 {session.class_name ? `${session.class_name} Attendance` : "Today's Attendance"}
               </h2>
-              <p className="text-emerald-100 text-sm mt-1">
+              <p className="text-orange-100 text-sm mt-1">
                 Your teacher has permitted students to fill attendance for today.
               </p>
             </div>
@@ -155,11 +155,11 @@ export default function StudentAttendance() {
             <div>
               {session.hasMarked ? (
                 <div className="bg-white/20 backdrop-blur-md rounded-xl px-4 py-3 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-white text-emerald-600 flex items-center justify-center font-bold">
+                  <div className="w-8 h-8 rounded-full bg-white text-orange-600 flex items-center justify-center font-bold">
                     ✓
                   </div>
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-100">
+                    <p className="text-xs font-bold uppercase tracking-wider text-orange-100">
                       Attendance Submitted
                     </p>
                     <p className="text-xs text-white">
@@ -172,16 +172,16 @@ export default function StudentAttendance() {
                   type="button"
                   disabled={marking}
                   onClick={handleMarkAttendance}
-                  className="px-6 py-3 bg-white text-emerald-700 font-bold text-sm rounded-xl hover:bg-emerald-50 transition shadow-md disabled:opacity-50 flex items-center gap-2"
+                  className="px-6 py-3 bg-white text-orange-700 font-bold text-sm rounded-xl hover:bg-orange-50 transition shadow-md disabled:opacity-50 flex items-center gap-2"
                 >
                   {marking ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+                      <div className="w-4 h-4 border-2 border-orange-600 border-t-transparent rounded-full animate-spin" />
                       Submitting...
                     </>
                   ) : (
                     <>
-                      <svg className="w-5 h-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="w-5 h-5 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                       </svg>
                       Mark Myself Present
@@ -193,7 +193,7 @@ export default function StudentAttendance() {
           </div>
 
           {sessionMessage && (
-            <div className="mt-4 p-3 bg-white/20 rounded-xl text-xs font-medium text-emerald-50">
+            <div className="mt-4 p-3 bg-white/20 rounded-xl text-xs font-medium text-orange-50">
               {sessionMessage}
             </div>
           )}
@@ -227,7 +227,7 @@ export default function StudentAttendance() {
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Present</p>
-          <p className="mt-2 text-3xl font-bold text-emerald-600 dark:text-emerald-400">{totalPresent}</p>
+          <p className="mt-2 text-3xl font-bold text-orange-600 dark:text-orange-400">{totalPresent}</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Absent</p>
@@ -245,7 +245,7 @@ export default function StudentAttendance() {
           onClick={() => setViewMode("daily")}
           className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
             viewMode === "daily"
-              ? "bg-sky-600 text-white"
+              ? "bg-orange-600 text-white"
               : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
@@ -255,7 +255,7 @@ export default function StudentAttendance() {
           onClick={() => setViewMode("summary")}
           className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
             viewMode === "summary"
-              ? "bg-sky-600 text-white"
+              ? "bg-orange-600 text-white"
               : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
@@ -276,7 +276,7 @@ export default function StudentAttendance() {
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold ${
                         entry.status === "PRESENT"
-                          ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400"
+                          ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400"
                           : entry.status === "ABSENT"
                           ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400"
                           : "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400"
@@ -292,7 +292,7 @@ export default function StudentAttendance() {
                   <span
                     className={`rounded-full px-3 py-1 text-xs font-semibold ${
                       entry.status === "PRESENT"
-                        ? "bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800"
+                        ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border border-orange-100 dark:border-orange-800"
                         : entry.status === "ABSENT"
                         ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-800"
                         : "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-800"
@@ -328,13 +328,13 @@ export default function StudentAttendance() {
                 </div>
                 <div className="h-3 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden mb-3">
                   <div
-                    className="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full transition-all duration-500"
+                    className="h-full bg-gradient-to-r from-orange-400 to-orange-600 rounded-full transition-all duration-500"
                     style={{ width: `${Math.max(month.percentage, 5)}%` }}
                   />
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="rounded-lg bg-emerald-50 dark:bg-emerald-900/20 py-2">
-                    <span className="font-bold text-emerald-700 dark:text-emerald-400">{month.present}</span> Present
+                  <div className="rounded-lg bg-orange-50 dark:bg-orange-900/20 py-2">
+                    <span className="font-bold text-orange-700 dark:text-orange-400">{month.present}</span> Present
                   </div>
                   <div className="rounded-lg bg-red-50 dark:bg-red-900/20 py-2">
                     <span className="font-bold text-red-600 dark:text-red-400">{month.absent}</span> Absent

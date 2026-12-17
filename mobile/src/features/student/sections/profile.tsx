@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 
 import { API_BASE } from '@/lib/student-api';
-import { Avatar, Button, Card, Field, SectionHeader } from '@/components/student/ui';
+import { Avatar, Button, Card, Field, SectionHeader, TText } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 
 import type { SectionProps } from '../context';
@@ -89,24 +89,24 @@ export function ProfileSection({ ctx }: SectionProps) {
             <Avatar name={fullName} size={64} />
           )}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text numberOfLines={1} style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>
+            <TText numberOfLines={1} style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>
               {fullName}
-            </Text>
+            </TText>
             {studentNumber ? (
-              <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 12.5, marginTop: 2 }}>
+              <TText numberOfLines={1} style={{ color: colors.muted, fontSize: 12.5, marginTop: 2 }}>
                 {studentNumber}
-              </Text>
+              </TText>
             ) : null}
             {className ? (
-              <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700', marginTop: 3 }}>
+              <TText style={{ color: colors.primary, fontSize: 11, fontWeight: '700', marginTop: 3 }}>
                 Class: {className}
-              </Text>
+              </TText>
             ) : null}
           </View>
         </View>
 
         <View style={{ marginBottom: 14 }}>
-          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Student ID</Text>
+          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Student ID</TText>
           <View
             style={{
               borderRadius: 14,
@@ -116,13 +116,13 @@ export function ProfileSection({ ctx }: SectionProps) {
               paddingHorizontal: 14,
               paddingVertical: 13,
             }}>
-            <Text style={{ color: colors.muted, fontSize: 14 }}>{displayValue(profile.student_id)}</Text>
+            <TText style={{ color: colors.muted, fontSize: 14 }}>{displayValue(profile.student_id)}</TText>
           </View>
-          <Text style={{ color: colors.faint, fontSize: 11, marginTop: 4 }}>Student ID cannot be changed.</Text>
+          <TText style={{ color: colors.faint, fontSize: 11, marginTop: 4 }}>Student ID cannot be changed.</TText>
         </View>
 
         <View style={{ marginBottom: 14 }}>
-          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Full Name</Text>
+          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Full Name</TText>
           <View
             style={{
               borderRadius: 14,
@@ -132,15 +132,15 @@ export function ProfileSection({ ctx }: SectionProps) {
               paddingHorizontal: 14,
               paddingVertical: 13,
             }}>
-            <Text style={{ color: colors.muted, fontSize: 14 }}>{fullName}</Text>
+            <TText style={{ color: colors.muted, fontSize: 14 }}>{fullName}</TText>
           </View>
-          <Text style={{ color: colors.faint, fontSize: 11, marginTop: 4 }}>
+          <TText style={{ color: colors.faint, fontSize: 11, marginTop: 4 }}>
             Full name cannot be changed from the student portal.
-          </Text>
+          </TText>
         </View>
 
         <View style={{ marginBottom: 14 }}>
-          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Email</Text>
+          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Email</TText>
           <View
             style={{
               borderRadius: 14,
@@ -150,9 +150,9 @@ export function ProfileSection({ ctx }: SectionProps) {
               paddingHorizontal: 14,
               paddingVertical: 13,
             }}>
-            <Text style={{ color: colors.muted, fontSize: 14 }}>{email || '—'}</Text>
+            <TText style={{ color: colors.muted, fontSize: 14 }}>{email || '—'}</TText>
           </View>
-          <Text style={{ color: colors.faint, fontSize: 11, marginTop: 4 }}>Email cannot be changed.</Text>
+          <TText style={{ color: colors.faint, fontSize: 11, marginTop: 4 }}>Email cannot be changed.</TText>
         </View>
 
         <Field

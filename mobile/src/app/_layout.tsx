@@ -5,6 +5,7 @@ import { useColorScheme } from 'react-native';
 import { ParentAuthProvider } from '@/contexts/parent-auth';
 import { StudentAuthProvider } from '@/contexts/student-auth';
 import { TeacherAuthProvider } from '@/contexts/teacher-auth';
+import { LanguageProvider } from '@/contexts/language';
 import { StudentThemeProvider } from '@/components/student/theme';
 
 void SplashScreen.preventAutoHideAsync();
@@ -22,7 +23,9 @@ export default function TabLayout() {
         <ParentAuthProvider>
           <StudentAuthProvider>
             <StudentThemeProvider>
-              <Stack screenOptions={{ headerShown: false }} />
+              <LanguageProvider>
+                <Stack screenOptions={{ headerShown: false }} />
+              </LanguageProvider>
             </StudentThemeProvider>
           </StudentAuthProvider>
         </ParentAuthProvider>

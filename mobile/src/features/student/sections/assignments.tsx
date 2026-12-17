@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
@@ -11,6 +11,7 @@ import {
   SectionHeader,
   StatCard,
   StatusBadge,
+  TText,
 } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 import { API_BASE, studentApi } from '@/lib/student-api';
@@ -133,13 +134,13 @@ export function AssignmentsSection({ ctx }: SectionProps) {
               <Card key={assignment.assignment_id ?? id}>
                 <View style={styles.assignmentHeader}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>
+                    <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>
                       {assignment.subject || `Class ${assignment.class_id}`}
-                    </Text>
+                    </TText>
                     <View style={styles.titleRow}>
-                      <Text style={{ color: colors.text, fontSize: 15.5, fontWeight: '800', flex: 1 }} numberOfLines={2}>
+                      <TText style={{ color: colors.text, fontSize: 15.5, fontWeight: '800', flex: 1 }} numberOfLines={2}>
                         {assignment.title ?? '—'}
-                      </Text>
+                      </TText>
                       {assignment.is_individual ? (
                         <Badge tone="primary">Individual Task</Badge>
                       ) : null}
@@ -149,40 +150,40 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                 </View>
 
                 {assignment.description ? (
-                  <Text style={{ color: colors.text, fontSize: 13, lineHeight: 18, marginBottom: 10 }}>
+                  <TText style={{ color: colors.text, fontSize: 13, lineHeight: 18, marginBottom: 10 }}>
                     {assignment.description}
-                  </Text>
+                  </TText>
                 ) : null}
 
                 <View style={styles.metaRow}>
-                  <Text style={{ color: colors.muted, fontSize: 12.5 }}>
+                  <TText style={{ color: colors.muted, fontSize: 12.5 }}>
                     Due{' '}
-                    <Text style={{ color: colors.text, fontWeight: '700' }}>
+                    <TText style={{ color: colors.text, fontWeight: '700' }}>
                       {formatDisplayDate(assignment.due_date)}
-                    </Text>
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 12.5 }}>
+                    </TText>
+                  </TText>
+                  <TText style={{ color: colors.muted, fontSize: 12.5 }}>
                     Max{' '}
-                    <Text style={{ color: colors.text, fontWeight: '700' }}>
+                    <TText style={{ color: colors.text, fontWeight: '700' }}>
                       {assignment.max_score ?? '—'} pts
-                    </Text>
-                  </Text>
+                    </TText>
+                  </TText>
                   {isOverdue ? (
-                    <Text style={{ color: colors.danger, fontSize: 12.5, fontWeight: '700' }}>Overdue</Text>
+                    <TText style={{ color: colors.danger, fontSize: 12.5, fontWeight: '700' }}>Overdue</TText>
                   ) : null}
                 </View>
 
                 {asArray<string>(assignment.attachments).length > 0 ? (
                   <View style={{ marginTop: 12 }}>
-                    <Text style={[styles.sectionLabel, { color: colors.muted }]}>RESOURCES</Text>
+                    <TText style={[styles.sectionLabel, { color: colors.muted }]}>RESOURCES</TText>
                     <View style={styles.chipWrap}>
                       {asArray<string>(assignment.attachments).map((attachment) => (
                         <View
                           key={attachment}
                           style={[styles.resourceChip, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                          <Text style={{ color: colors.text, fontSize: 11.5, fontWeight: '600' }} numberOfLines={1}>
+                          <TText style={{ color: colors.text, fontSize: 11.5, fontWeight: '600' }} numberOfLines={1}>
                             {attachment}
-                          </Text>
+                          </TText>
                         </View>
                       ))}
                     </View>
@@ -194,10 +195,10 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                     {file ? (
                       <View style={[styles.selectedFile, { backgroundColor: colors.surfaceAlt }]}>
                         <Icon {...commonIcons.file} size={15} color={colors.muted} />
-                        <Text style={{ color: colors.text, fontSize: 12, flex: 1 }} numberOfLines={1}>
+                        <TText style={{ color: colors.text, fontSize: 12, flex: 1 }} numberOfLines={1}>
                           {file.name}
                           {file.size ? ` (${(file.size / 1024).toFixed(1)} KB)` : ''}
-                        </Text>
+                        </TText>
                         <Pressable onPress={() => { setPickerFor(null); ctx.setMessageFile(null); }} hitSlop={8}>
                           <Icon {...commonIcons.close} size={14} color={colors.danger} />
                         </Pressable>
@@ -224,7 +225,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
 
                 {submission ? (
                   <View style={[styles.submissionBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                    <Text style={[styles.sectionLabel, { color: colors.muted }]}>SUBMISSION</Text>
+                    <TText style={[styles.sectionLabel, { color: colors.muted }]}>SUBMISSION</TText>
                     {submission.file_url ? (
                       <Pressable
                         onPress={() => {
@@ -233,37 +234,37 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                         }}
                         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}>
                         <Icon {...commonIcons.file} size={16} color={colors.primary} />
-                        <Text numberOfLines={1} style={{ flex: 1, color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>
+                        <TText numberOfLines={1} style={{ flex: 1, color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>
                           {String(submission.file_url).split('/').pop() || String(submission.file_url)}
-                        </Text>
+                        </TText>
                       </Pressable>
                     ) : null}
-                    <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 6 }}>
+                    <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 6 }}>
                       Submitted: {formatDisplayDateTime(submission.submitted_at)}
-                    </Text>
-                    <Text style={{ color: colors.text, fontSize: 12.5, marginTop: 2 }}>
+                    </TText>
+                    <TText style={{ color: colors.text, fontSize: 12.5, marginTop: 2 }}>
                       Status:{' '}
-                      <Text style={{ fontWeight: '700', color: submission.is_late ? colors.danger : colors.success }}>
+                      <TText style={{ fontWeight: '700', color: submission.is_late ? colors.danger : colors.success }}>
                         {submission.is_late ? 'Late' : 'On time'}
-                      </Text>
-                    </Text>
+                      </TText>
+                    </TText>
                     {submission.score != null ? (
                       <View style={[styles.gradeRow, { borderTopColor: colors.border }]}>
-                        <Text style={{ color: colors.text, fontSize: 12.5 }}>
+                        <TText style={{ color: colors.text, fontSize: 12.5 }}>
                           Score:{' '}
-                          <Text style={{ fontWeight: '800' }}>
+                          <TText style={{ fontWeight: '800' }}>
                             {submission.score}/{assignment.max_score ?? '—'}
-                          </Text>
-                        </Text>
+                          </TText>
+                        </TText>
                         {submission.grade ? (
                           <Badge tone="success">{String(submission.grade)}</Badge>
                         ) : null}
                       </View>
                     ) : null}
                     {submission.feedback ? (
-                      <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 6 }}>
+                      <TText style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 6 }}>
                         Feedback: {submission.feedback}
-                      </Text>
+                      </TText>
                     ) : null}
                   </View>
                 ) : null}

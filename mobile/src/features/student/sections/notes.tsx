@@ -1,20 +1,20 @@
 import { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Linking,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { API_BASE } from '@/lib/student-api';
-import { Button, Card, Chips, EmptyState, Field, Icon, SectionHeader } from '@/components/student/ui';
+import {
+  Button,
+  Card,
+  Chips,
+  EmptyState,
+  Field,
+  Icon,
+  SectionHeader,
+  TText,
+  TTextInput,
+} from '@/components/student/ui';
 import type { IconName } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 
@@ -230,31 +230,31 @@ export function NotesSection({ ctx }: SectionProps) {
                     <Icon {...type.icon} size={18} color={type.color} />
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800' }} numberOfLines={2}>
+                    <TText style={{ color: colors.text, fontSize: 14.5, fontWeight: '800' }} numberOfLines={2}>
                       {String(material.title || 'Material')}
-                    </Text>
+                    </TText>
                     <View style={[styles.rowWrap, { marginTop: 6 }]}>
                       {material.subject_name ? (
                         <View style={[styles.subjectChip, { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder }]}>
-                          <Text style={{ color: colors.info, fontSize: 10.5, fontWeight: '700' }}>
+                          <TText style={{ color: colors.info, fontSize: 10.5, fontWeight: '700' }}>
                             {String(material.subject_name)}
-                          </Text>
+                          </TText>
                         </View>
                       ) : null}
                       {material.class_name ? (
-                        <Text style={{ color: colors.muted, fontSize: 11.5 }}>{String(material.class_name)}</Text>
+                        <TText style={{ color: colors.muted, fontSize: 11.5 }}>{String(material.class_name)}</TText>
                       ) : null}
                     </View>
                     {material.description ? (
-                      <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>
+                      <TText style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>
                         {String(material.description)}
-                      </Text>
+                      </TText>
                     ) : null}
                     <View style={[styles.rowWrap, { marginTop: 8 }]}>
                       <Icon {...commonIcons.calendar} size={12} color={colors.faint} />
-                      <Text style={{ color: colors.faint, fontSize: 11 }}>
+                      <TText style={{ color: colors.faint, fontSize: 11 }}>
                         {formatDisplayDate(material.uploaded_at)}
-                      </Text>
+                      </TText>
                     </View>
                   </View>
                 </View>
@@ -276,9 +276,9 @@ export function NotesSection({ ctx }: SectionProps) {
       {activeTab === 'notes' ? (
         <View style={{ gap: 12 }}>
           <Card>
-            <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', marginBottom: 12 }}>
+            <TText style={{ color: colors.text, fontSize: 15, fontWeight: '800', marginBottom: 12 }}>
               {editingNoteId ? 'Edit Digital Note' : 'Create Digital Note'}
-            </Text>
+            </TText>
             <Field
               label="Title"
               value={noteTitle}
@@ -287,12 +287,12 @@ export function NotesSection({ ctx }: SectionProps) {
             />
             <View style={{ marginBottom: 14 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
-                <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>Content</Text>
-                <Text style={{ color: colors.faint, fontSize: 11 }}>
+                <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>Content</TText>
+                <TText style={{ color: colors.faint, fontSize: 11 }}>
                   {noteContent.length} chars • {wordCount(noteContent)} words
-                </Text>
+                </TText>
               </View>
-              <TextInput
+              <TTextInput
                 value={noteContent}
                 onChangeText={setNoteContent}
                 placeholder="Write your study notes, formulas, and observations..."
@@ -326,7 +326,7 @@ export function NotesSection({ ctx }: SectionProps) {
             </View>
           </Card>
 
-          <TextInput
+          <TTextInput
             value={noteSearch}
             onChangeText={setNoteSearch}
             placeholder="Search your notes by keyword or subject..."
@@ -345,25 +345,25 @@ export function NotesSection({ ctx }: SectionProps) {
           ) : (
             filteredNotes.map((note) => (
               <Card key={note.note_id}>
-                <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800' }}>
+                <TText style={{ color: colors.text, fontSize: 14.5, fontWeight: '800' }}>
                   {String(note.title || 'Untitled')}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 6 }}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 6 }}>
                   {String(note.content || '')}
-                </Text>
-                <Text style={{ color: colors.faint, fontSize: 11, marginTop: 8 }}>
+                </TText>
+                <TText style={{ color: colors.faint, fontSize: 11, marginTop: 8 }}>
                   {formatDisplayDateTime(note.updated_at || note.created_at)}
-                </Text>
+                </TText>
                 <View style={[styles.rowWrap, { marginTop: 10, justifyContent: 'flex-end' }]}>
                   <Pressable
                     onPress={() => editNote(note)}
                     style={[styles.noteAction, { backgroundColor: colors.surfaceAlt }]}>
-                    <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>Edit</Text>
+                    <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>Edit</TText>
                   </Pressable>
                   <Pressable
                     onPress={() => deleteNote(Number(note.note_id))}
                     style={[styles.noteAction, { backgroundColor: colors.dangerSoft }]}>
-                    <Text style={{ color: colors.danger, fontSize: 11.5, fontWeight: '700' }}>Delete</Text>
+                    <TText style={{ color: colors.danger, fontSize: 11.5, fontWeight: '700' }}>Delete</TText>
                   </Pressable>
                 </View>
               </Card>
@@ -381,11 +381,11 @@ export function NotesSection({ ctx }: SectionProps) {
             style={styles.aiBanner}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}>
               <Icon {...commonIcons.sparkles} size={18} color="#DDD6FE" />
-              <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '800' }}>AI-Supported Interactive Books</Text>
+              <TText style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '800' }}>AI-Supported Interactive Books</TText>
             </View>
-            <Text style={{ color: '#EDE9FE', fontSize: 11.5, lineHeight: 16 }}>
+            <TText style={{ color: '#EDE9FE', fontSize: 11.5, lineHeight: 16 }}>
               Explore course textbooks with interactive chapter assistance, instant summaries, and study quizzes powered by AI.
-            </Text>
+            </TText>
           </LinearGradient>
 
           {books.length === 0 ? (
@@ -409,21 +409,21 @@ export function NotesSection({ ctx }: SectionProps) {
                 ) : null}
                 <View style={[styles.rowWrap, { marginBottom: 6 }]}>
                   <View style={[styles.subjectChip, { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder }]}>
-                    <Text style={{ color: colors.info, fontSize: 10.5, fontWeight: '700' }}>
+                    <TText style={{ color: colors.info, fontSize: 10.5, fontWeight: '700' }}>
                       {String(book.subject_name || 'Textbook')}
-                    </Text>
+                    </TText>
                   </View>
                 </View>
-                <Text style={{ color: colors.text, fontSize: 15.5, fontWeight: '800' }}>
+                <TText style={{ color: colors.text, fontSize: 15.5, fontWeight: '800' }}>
                   {String(book.title || 'Untitled')}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
                   by {String(book.author || 'Curriculum Team')}
-                </Text>
+                </TText>
                 {book.description ? (
-                  <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 6 }} numberOfLines={4}>
+                  <TText style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 6 }} numberOfLines={4}>
                     {String(book.description)}
-                  </Text>
+                  </TText>
                 ) : null}
                 <View style={{ gap: 8, marginTop: 12 }}>
                   <Button
@@ -472,16 +472,16 @@ export function NotesSection({ ctx }: SectionProps) {
             <Card key={entry.access_id} padded={false}>
               <View style={{ padding: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '800' }} numberOfLines={1}>
+                  <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '800' }} numberOfLines={1}>
                     {String(entry.book?.title || 'Unknown Book')}
-                  </Text>
+                  </TText>
                   {entry.book?.subject_name ? (
-                    <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+                    <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
                       {String(entry.book.subject_name)}
-                    </Text>
+                    </TText>
                   ) : null}
                 </View>
-                <Text style={{ color: colors.faint, fontSize: 11 }}>{formatDisplayDateTime(entry.accessed_at)}</Text>
+                <TText style={{ color: colors.faint, fontSize: 11 }}>{formatDisplayDateTime(entry.accessed_at)}</TText>
               </View>
             </Card>
           ))
@@ -500,12 +500,12 @@ export function NotesSection({ ctx }: SectionProps) {
                 <Icon {...commonIcons.sparkles} size={18} color={colors.primary} />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }} numberOfLines={1}>
+                <TText style={{ color: colors.text, fontSize: 15, fontWeight: '800' }} numberOfLines={1}>
                   {String(selectedBookForAI?.title || '')}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 11, marginTop: 2 }}>
                   {String(selectedBookForAI?.subject_name || 'General')} • AI Study Companion
-                </Text>
+                </TText>
               </View>
               <Pressable onPress={() => setSelectedBookForAI(null)} hitSlop={8}>
                 <Icon {...commonIcons.close} size={18} color={colors.muted} />
@@ -514,7 +514,7 @@ export function NotesSection({ ctx }: SectionProps) {
 
             <ScrollView style={{ maxHeight: 340 }} contentContainerStyle={{ paddingVertical: 12, gap: 12 }}>
               <View>
-                <Text style={[styles.promptLabel, { color: colors.faint }]}>SUGGESTED INQUIRIES</Text>
+                <TText style={[styles.promptLabel, { color: colors.faint }]}>SUGGESTED INQUIRIES</TText>
                 <View style={styles.promptWrap}>
                   {aiPrompts.map((promptText) => (
                     <Pressable
@@ -522,9 +522,9 @@ export function NotesSection({ ctx }: SectionProps) {
                       onPress={() => void askAI(promptText)}
                       disabled={aiLoading}
                       style={[styles.promptChip, { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder, opacity: aiLoading ? 0.5 : 1 }]}>
-                      <Text style={{ color: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, fontSize: 11.5, fontWeight: '600', lineHeight: 16 }}>
+                      <TText style={{ color: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, fontSize: 11.5, fontWeight: '600', lineHeight: 16 }}>
                         💡 {promptText}
-                      </Text>
+                      </TText>
                     </Pressable>
                   ))}
                 </View>
@@ -533,9 +533,9 @@ export function NotesSection({ ctx }: SectionProps) {
               {aiLoading ? (
                 <View style={[styles.aiLoadingBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                   <ActivityIndicator size="small" color="#7C3AED" />
-                  <Text style={{ color: colors.muted, fontSize: 12.5, fontWeight: '600', flex: 1 }}>
+                  <TText style={{ color: colors.muted, fontSize: 12.5, fontWeight: '600', flex: 1 }}>
                     AI is reviewing “{String(selectedBookForAI?.title || '')}” and drafting your answer...
-                  </Text>
+                  </TText>
                 </View>
               ) : null}
 
@@ -544,25 +544,25 @@ export function NotesSection({ ctx }: SectionProps) {
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                       <Icon {...commonIcons.sparkles} size={14} color={colors.primary} />
-                      <Text style={{ color: colors.primary, fontSize: 11.5, fontWeight: '800' }}>AI STUDY EXPLANATION</Text>
+                      <TText style={{ color: colors.primary, fontSize: 11.5, fontWeight: '800' }}>AI STUDY EXPLANATION</TText>
                     </View>
                     <Pressable
                       onPress={saveAIToNotes}
                       disabled={ctx.saving}
                       style={[styles.saveNoteButton, { opacity: ctx.saving ? 0.5 : 1 }]}>
                       <Icon ios="bookmark.fill" android="bookmark" size={12} color="#FFFFFF" />
-                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Save to My Notes</Text>
+                      <TText style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>Save to My Notes</TText>
                     </Pressable>
                   </View>
-                  <Text style={{ color: colors.text, fontSize: 13, lineHeight: 20, marginTop: 8 }}>
+                  <TText style={{ color: colors.text, fontSize: 13, lineHeight: 20, marginTop: 8 }}>
                     {aiResponse}
-                  </Text>
+                  </TText>
                 </View>
               ) : null}
             </ScrollView>
 
             <View style={[styles.modalFooter, { borderTopColor: colors.border }]}>
-              <TextInput
+              <TTextInput
                 value={aiQuery}
                 onChangeText={setAiQuery}
                 onSubmitEditing={() => void askAI()}

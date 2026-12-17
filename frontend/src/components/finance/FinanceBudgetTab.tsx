@@ -20,12 +20,12 @@ export function FinanceBudgetTab({ budgets }: Props) {
         const utilizationPercent = amount > 0 ? (spent / amount) * 100 : 0;
         const progressWidth = Math.min(100, Math.max(0, utilizationPercent));
         const healthColor =
-          utilizationPercent < 70 ? "bg-teal-600" : utilizationPercent < 90 ? "bg-amber-500" : "bg-rose-500";
+          utilizationPercent < 70 ? "bg-orange-600" : utilizationPercent < 90 ? "bg-amber-500" : "bg-rose-500";
 
         return (
           <article
             key={budget.budget_id}
-            className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-teal-200 hover:shadow-sm sm:p-6"
+            className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-orange-200 hover:shadow-sm sm:p-6"
           >
             <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
@@ -57,7 +57,7 @@ export function FinanceBudgetTab({ budgets }: Props) {
               </div>
               <div>
                 <p className="text-xs font-medium text-slate-500">{t.remaining}</p>
-                <p className="mt-1 text-lg font-semibold text-teal-800">
+                <p className="mt-1 text-lg font-semibold text-orange-800">
                   {formatFinanceCurrency(Number(budget.remaining_amount || 0), language)}
                 </p>
               </div>
@@ -85,7 +85,7 @@ export function FinanceBudgetTab({ budgets }: Props) {
       })}
       {budgets.length === 0 && (
         <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-14 text-center">
-          <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-teal-700 shadow-sm">
+          <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-orange-700 shadow-sm">
             <CircleDollarSign className="h-6 w-6" aria-hidden="true" />
           </span>
           <p className="text-sm font-medium text-slate-700">{t.noBudgets}</p>

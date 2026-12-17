@@ -51,13 +51,13 @@ export function getFinanceStatusColor(status: string) {
     case "ACTIVE":
     case "APPROVED":
     case "RECEIVED":
-      return "bg-emerald-50 text-emerald-700";
+      return "bg-orange-50 text-orange-700";
     case "PENDING":
       return "bg-amber-50 text-amber-700";
     case "REJECTED":
       return "bg-rose-50 text-rose-700";
     case "ORDERED":
-      return "bg-sky-50 text-sky-700";
+      return "bg-orange-50 text-orange-700";
     case "CLOSED":
       return "bg-gray-50 text-gray-700";
     default:
@@ -68,7 +68,7 @@ export function getFinanceStatusColor(status: string) {
 export function getFinancePriorityColor(priority: string) {
   switch (priority) {
     case "LOW":
-      return "bg-blue-50 text-blue-700";
+      return "bg-slate-100 text-slate-700";
     case "MEDIUM":
       return "bg-amber-50 text-amber-700";
     case "HIGH":

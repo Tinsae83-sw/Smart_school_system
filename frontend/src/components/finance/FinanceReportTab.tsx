@@ -43,7 +43,7 @@ export function FinanceReportTab({
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { label: t.totalIncome, value: totalIncome, color: "text-emerald-700 dark:text-emerald-300" },
+          { label: t.totalIncome, value: totalIncome, color: "text-orange-700 dark:text-orange-300" },
           { label: t.totalExpenditures, value: totalExpenditures, color: "text-orange-700 dark:text-orange-300" },
           { label: t.netBalance, value: netBalance, color: "text-slate-900 dark:text-white" },
         ].map((item) => (
@@ -76,7 +76,7 @@ export function FinanceReportTab({
 
         <article className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700">
           <h4 className="border-b border-slate-200 px-4 py-3 text-sm font-semibold text-slate-900 dark:border-slate-700 dark:text-white">
-            {t.recentActivity}
+            {t.allTransactions}
           </h4>
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-100 dark:divide-slate-700">

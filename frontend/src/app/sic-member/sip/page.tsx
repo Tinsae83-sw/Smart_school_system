@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { SIC_API_BASE as API_BASE } from "@/lib/api";
+import { sicFetch } from "@/lib/api";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { sicMemberTranslations } from "@/translations/sic-member";
 
 type SIPItem = {
   sip_id: number;
@@ -34,6 +36,9 @@ type FeedbackItem = {
 };
 
 export default function SIPManagementPage() {
+  const { language } = useLanguage();
+  const t = sicMemberTranslations[language === "am" ? "am" : "en"];
+  const s = t.sip;
   const [sip, setSip] = useState<SIPItem | null>(null);
   const [progressItems, setProgressItems] = useState<ProgressItem[]>([]);
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
@@ -57,9 +62,9 @@ export default function SIPManagementPage() {
     setLoading(true);
     try {
       const [sipRes, progressRes, feedbackRes] = await Promise.all([
-        fetch(`${API_BASE}/sip/current`),
-        fetch(`${API_BASE}/sip/progress`),
-        fetch(`${API_BASE}/sip/feedback`)
+        sicFetch(`/sip/current`),
+        sicFetch(`/sip/progress`),
+        sicFetch(`/sip/feedback`)
       ]);
 
       if (sipRes.ok) {
@@ -94,7 +99,7 @@ export default function SIPManagementPage() {
   async function submitFeedback(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE}/sip/feedback`, {
+      const res = await sicFetch(`/sip/feedback`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newFeedback)
@@ -112,7 +117,7 @@ export default function SIPManagementPage() {
   async function proposeAmendment(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE}/sip/amendments`, {
+      const res = await sicFetch(`/sip/amendments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newAmendment)
@@ -125,7 +130,7 @@ export default function SIPManagementPage() {
           amendment_description: "",
           priority: "MEDIUM"
         });
-        alert("Amendment proposed successfully!");
+        alert(s.amendmentSuccess);
       }
     } catch (error) {
       console.error("Error proposing amendment:", error);
@@ -135,7 +140,7 @@ export default function SIPManagementPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-slate-500 dark:text-slate-400">Loading SIP data...</div>
+        <div className="text-slate-500 dark:text-slate-400">{s.loading}</div>
       </div>
     );
   }
@@ -143,8 +148,8 @@ export default function SIPManagementPage() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">School Improvement Plan Management</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Monitor and manage the school improvement plan</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{s.title}</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">{s.subtitle}</p>
       </div>
 
       {!sip ? (
@@ -152,8 +157,8 @@ export default function SIPManagementPage() {
           <svg className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
           </svg>
-          <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">No Active SIP</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">There is currently no active School Improvement Plan for this academic year.</p>
+          <h3 className="text-lg font-medium text-slate-900 dark:text-white mb-2">{s.noActiveSipTitle}</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{s.noActiveSipMessage}</p>
         </div>
       ) : (
         <div className="space-y-6">
@@ -162,22 +167,22 @@ export default function SIPManagementPage() {
             <div className="flex items-start justify-between gap-4 mb-6">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">{sip.plan_name}</h2>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Academic Year: {sip.academic_year}</p>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Last updated: {new Date(sip.updated_at).toLocaleDateString()}</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.common.academicYear}: {sip.academic_year}</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t.common.lastUpdated}: {new Date(sip.updated_at).toLocaleDateString()}</p>
               </div>
               <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${
                 sip.status === 'APPROVED' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
                 sip.status === 'IN_PROGRESS' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
                 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
               }`}>
-                {sip.status}
+                {(t.common.statusNames as Record<string, string>)[String(sip.status).toUpperCase()] || sip.status}
               </span>
             </div>
 
             {/* Goals Summary */}
             {sip.goals && Array.isArray(sip.goals) && sip.goals.length > 0 && (
               <div className="mb-6">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Goals</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{s.goals}</h3>
                 <div className="space-y-2">
                   {sip.goals.map((goal: any, index: number) => {
                     const goalText = typeof goal === 'object'
@@ -197,21 +202,21 @@ export default function SIPManagementPage() {
           {/* Progress Tracking */}
           <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between gap-4 mb-5">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Progress Tracking</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{s.progressTracking}</h2>
               <button
                 onClick={() => setShowAmendmentForm(!showAmendmentForm)}
                 className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
               >
-                Propose Amendment
+                {s.proposeAmendment}
               </button>
             </div>
 
             {showAmendmentForm && (
               <form onSubmit={proposeAmendment} className="mb-6 rounded-xl bg-rose-50 dark:bg-rose-900/30 p-4">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Propose SIP Amendment</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{s.proposeSipAmendment}</h3>
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Title</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.title}</label>
                     <input
                       type="text"
                       value={newAmendment.amendment_title}
@@ -221,7 +226,7 @@ export default function SIPManagementPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.description}</label>
                     <textarea
                       value={newAmendment.amendment_description}
                       onChange={(e) => setNewAmendment(prev => ({ ...prev, amendment_description: e.target.value }))}
@@ -231,27 +236,27 @@ export default function SIPManagementPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Priority</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.priority}</label>
                     <select
                       value={newAmendment.priority}
                       onChange={(e) => setNewAmendment(prev => ({ ...prev, priority: e.target.value }))}
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                     >
-                      <option value="LOW">Low</option>
-                      <option value="MEDIUM">Medium</option>
-                      <option value="HIGH">High</option>
+                      <option value="LOW">{t.common.priorityNames.LOW}</option>
+                      <option value="MEDIUM">{t.common.priorityNames.MEDIUM}</option>
+                      <option value="HIGH">{t.common.priorityNames.HIGH}</option>
                     </select>
                   </div>
                   <div className="flex gap-2">
                     <button type="submit" className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition">
-                      Submit Proposal
+                      {s.submitProposal}
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowAmendmentForm(false)}
                       className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                     >
-                      Cancel
+                      {t.common.cancel}
                     </button>
                   </div>
                 </div>
@@ -259,7 +264,7 @@ export default function SIPManagementPage() {
             )}
 
             {progressItems.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-slate-500">No progress items available.</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500">{s.noProgressItems}</p>
             ) : (
               <div className="space-y-3">
                 {progressItems.map((item) => {
@@ -267,7 +272,7 @@ export default function SIPManagementPage() {
                   const actionItem = sip?.action_items && Array.isArray(sip.action_items)
                     ? sip.action_items.find((ai: any) => ai.id === parseInt(item.action_item_id) || ai.id === item.action_item_id)
                     : null;
-                  const itemDescription = actionItem?.item || actionItem?.description || `Action Item ${item.action_item_id}`;
+                  const itemDescription = actionItem?.item || actionItem?.description || s.actionItemFallback.replace("{id}", String(item.action_item_id));
                   const itemDeadline = actionItem?.deadline || null;
 
                   return (
@@ -280,7 +285,7 @@ export default function SIPManagementPage() {
                           item.status === 'DELAYED' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300' :
                           'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                         }`}>
-                          {item.status}
+                          {(t.common.statusNames as Record<string, string>)[String(item.status).toUpperCase()] || item.status}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 mb-2">
@@ -290,10 +295,10 @@ export default function SIPManagementPage() {
                         <span className="text-xs text-slate-600 dark:text-slate-400">{item.progress_percentage}%</span>
                       </div>
                       {itemDeadline && (
-                        <p className="text-xs text-slate-400 dark:text-slate-500">Target: {new Date(itemDeadline).toLocaleDateString()}</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500">{t.common.target}: {new Date(itemDeadline).toLocaleDateString()}</p>
                       )}
                       {item.notes && (
-                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Notes: {item.notes}</p>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t.common.notes}: {item.notes}</p>
                       )}
                     </div>
                   );
@@ -305,40 +310,40 @@ export default function SIPManagementPage() {
           {/* Feedback Section */}
           <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between gap-4 mb-5">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">SIC Feedback</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{s.sicFeedback}</h2>
               <button
                 onClick={() => setShowFeedbackForm(!showFeedbackForm)}
                 className="rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
               >
-                Submit Feedback
+                {s.submitFeedback}
               </button>
             </div>
 
             {showFeedbackForm && (
               <form onSubmit={submitFeedback} className="mb-6 rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Submit SIP Feedback</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{s.submitSipFeedback}</h3>
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Your Feedback</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{s.yourFeedback}</label>
                     <textarea
                       value={newFeedback.feedback}
                       onChange={(e) => setNewFeedback(prev => ({ ...prev, feedback: e.target.value }))}
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                       rows={4}
-                      placeholder="Share your observations, concerns, or suggestions about the SIP implementation..."
+                      placeholder={s.feedbackPlaceholder}
                       required
                     />
                   </div>
                   <div className="flex gap-2">
                     <button type="submit" className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition">
-                      Submit
+                      {t.common.submit}
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowFeedbackForm(false)}
                       className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                     >
-                      Cancel
+                      {t.common.cancel}
                     </button>
                   </div>
                 </div>
@@ -346,13 +351,13 @@ export default function SIPManagementPage() {
             )}
 
             {feedback.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-slate-500">No feedback submitted yet.</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500">{s.noFeedback}</p>
             ) : (
               <div className="space-y-3">
                 {feedback.map((item) => (
                   <div key={item.feedback_id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
                     <p className="text-sm text-slate-700 dark:text-slate-300">{item.feedback}</p>
-                    <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">Submitted: {new Date(item.submitted_at).toLocaleString()}</p>
+                    <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{s.submittedAt.replace("{date}", new Date(item.submitted_at).toLocaleString())}</p>
                   </div>
                 ))}
               </div>

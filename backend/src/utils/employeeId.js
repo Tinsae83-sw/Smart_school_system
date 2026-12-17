@@ -10,6 +10,7 @@ const ROLE_ID_CODES = {
   SUPER_ADMIN: 'SADM',
   FINANCIAL_OFFICER: 'FIN',
   NON_ACADEMIC_STAFF: 'NAS',
+  REGISTRAR: 'REG',
   SECURITY_STAFF: 'SEC',
 };
 
@@ -22,6 +23,8 @@ const ROLE_TABLE_DELEGATES = {
   ADMIN: 'administrator',
   SUPER_ADMIN: 'administrator',
   NON_ACADEMIC_STAFF: 'nonAcademicStaff',
+  FINANCIAL_OFFICER: 'nonAcademicStaff',
+  REGISTRAR: 'nonAcademicStaff',
   SECURITY_STAFF: 'securityStaff',
 };
 

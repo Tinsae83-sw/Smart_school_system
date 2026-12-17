@@ -1,17 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { API_BASE, studentApi } from '@/lib/student-api';
-import { Avatar, Card, EmptyState, Icon, SectionHeader } from '@/components/student/ui';
+import { Avatar, Card, EmptyState, Icon, SectionHeader, TText, TTextInput } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 
 import type { SectionProps } from '../context';
@@ -221,7 +212,7 @@ export function MessagesSection({ ctx }: SectionProps) {
 
       {!selectedContact ? (
         <Card>
-          <TextInput
+          <TTextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Search contacts..."
@@ -254,19 +245,19 @@ export function MessagesSection({ ctx }: SectionProps) {
                     <Avatar name={contact.full_name} size={44} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <View style={styles.rowBetween}>
-                        <Text numberOfLines={1} style={[styles.contactName, { color: colors.text }]}>
+                        <TText numberOfLines={1} style={[styles.contactName, { color: colors.text }]}>
                           {displayValue(contact.full_name)}
-                        </Text>
+                        </TText>
                         {unread ? (
                           <View style={[styles.unreadDot, { backgroundColor: colors.primary }]} />
                         ) : null}
                       </View>
-                      <Text numberOfLines={1} style={[styles.contactMeta, { color: colors.muted }]}>
+                      <TText numberOfLines={1} style={[styles.contactMeta, { color: colors.muted }]}>
                         {contactInfo(contact)}
-                      </Text>
-                      <Text numberOfLines={1} style={[styles.lastMessage, { color: colors.faint }]}>
+                      </TText>
+                      <TText numberOfLines={1} style={[styles.lastMessage, { color: colors.faint }]}>
                         {lastMessagePreview(contact, messages)}
-                      </Text>
+                      </TText>
                     </View>
                   </View>
                 </Pressable>
@@ -279,16 +270,16 @@ export function MessagesSection({ ctx }: SectionProps) {
           <View style={[styles.chatHeader, { borderBottomColor: colors.border }]}>
             <Pressable onPress={() => setSelectedContactId(null)} hitSlop={8} style={styles.chatBack}>
               <Icon {...commonIcons.back} size={17} color={colors.primary} />
-              <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>Contacts</Text>
+              <TText style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>Contacts</TText>
             </Pressable>
             <Avatar name={selectedContact.full_name} size={38} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={1} style={[styles.contactName, { color: colors.text }]}>
+              <TText numberOfLines={1} style={[styles.contactName, { color: colors.text }]}>
                 {displayValue(selectedContact.full_name)}
-              </Text>
-              <Text numberOfLines={2} style={[styles.contactMeta, { color: colors.muted }]}>
+              </TText>
+              <TText numberOfLines={2} style={[styles.contactMeta, { color: colors.muted }]}>
                 {contactInfo(selectedContact)}
-              </Text>
+              </TText>
             </View>
           </View>
 
@@ -313,24 +304,24 @@ export function MessagesSection({ ctx }: SectionProps) {
                           : { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: 6 },
                       ]}>
                       {hasText ? (
-                        <Text style={mine ? styles.bubbleTextMine : { color: colors.text, fontSize: 13.5, lineHeight: 20 }}>
+                        <TText style={mine ? styles.bubbleTextMine : { color: colors.text, fontSize: 13.5, lineHeight: 20 }}>
                           {displayValue(message.content)}
-                        </Text>
+                        </TText>
                       ) : null}
                       {message.attachment ? (
                         <Pressable onPress={() => openAttachment(String(message.attachment))} style={[styles.attachmentRow, { marginTop: hasText ? 6 : 0 }]}>
                           <Icon {...commonIcons.file} size={14} color={mine ? colors.onPrimary : colors.primary} />
-                          <Text
+                          <TText
                             numberOfLines={1}
                             style={[styles.attachmentText, { color: mine ? colors.onPrimary : colors.primary }]}>
                             {attachmentName(String(message.attachment))}
-                          </Text>
+                          </TText>
                         </Pressable>
                       ) : null}
-                      <Text style={[styles.bubbleTime, { color: mine ? 'rgba(255,255,255,0.75)' : colors.faint }]}>
+                      <TText style={[styles.bubbleTime, { color: mine ? 'rgba(255,255,255,0.75)' : colors.faint }]}>
                         {formatDisplayDateTime(message.timestamp)}
                         {mine ? (message.is_read ? '  ✓✓' : '  ✓') : ''}
-                      </Text>
+                      </TText>
                     </View>
                   </View>
                 );
@@ -342,10 +333,10 @@ export function MessagesSection({ ctx }: SectionProps) {
             <View style={[styles.attachmentPreview, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
               <Icon {...commonIcons.attach} size={15} color={colors.muted} />
               <View style={{ flex: 1, minWidth: 0, marginLeft: 8 }}>
-                <Text numberOfLines={1} style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>
+                <TText numberOfLines={1} style={{ color: colors.text, fontSize: 12.5, fontWeight: '700' }}>
                   {ctx.messageFile.name}
-                </Text>
-                <Text style={{ color: colors.faint, fontSize: 10.5 }}>{formatFileSize(ctx.messageFile.size || 0)}</Text>
+                </TText>
+                <TText style={{ color: colors.faint, fontSize: 10.5 }}>{formatFileSize(ctx.messageFile.size || 0)}</TText>
               </View>
               <Pressable onPress={() => ctx.setMessageFile(null)} hitSlop={8}>
                 <Icon {...commonIcons.close} size={15} color={colors.muted} />
@@ -360,7 +351,7 @@ export function MessagesSection({ ctx }: SectionProps) {
               accessibilityLabel="Attach file">
               <Icon {...commonIcons.attach} size={17} color={colors.muted} />
             </Pressable>
-            <TextInput
+            <TTextInput
               value={draft}
               onChangeText={setDraft}
               placeholder={`Type a message to ${displayValue(selectedContact.full_name)}...`}

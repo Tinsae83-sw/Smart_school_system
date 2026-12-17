@@ -31,11 +31,11 @@ interface Student {
 }
 
 const ASSESSMENT_TYPES = [
-  { id: "TEST", label: "Continuous Assessment (CA Test)", defaultMax: 20 },
+  { id: "QUIZ", label: "Quiz / Class Test", defaultMax: 10 },
   { id: "MID", label: "Midterm Examination", defaultMax: 30 },
+  { id: "ASSIGNMENT", label: "Assignment", defaultMax: 20 },
   { id: "FINAL", label: "Final Examination", defaultMax: 50 },
-  { id: "ASSIGNMENT", label: "Assignment Assessment", defaultMax: 20 },
-  { id: "OTHER", label: "Practical / Participation / Other", defaultMax: 10 },
+  { id: "ATTENDANCE", label: "Attendance Mark", defaultMax: 100 },
 ];
 
 export default function GradePage() {
@@ -45,12 +45,19 @@ export default function GradePage() {
   const [token, setToken] = useState("");
   const [classes, setClasses] = useState<ClassSubject[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
-  const [selectedAssessmentType, setSelectedAssessmentType] = useState<string>("TEST");
-  const [maxScore, setMaxScore] = useState<number>(20);
 
-  const [students, setStudents] = useState<Student[]>([]);
-  const [scores, setScores] = useState<Record<number, { score: string; remarks: string }>>({});
+  // scores[student_id][assessmentType] = score string
+  const [scores, setScores] = useState<Record<number, Record<string, string>>>({});
+  // Editable max score per assessment type
+  const [typeMaxScores, setTypeMaxScores] = useState<Record<string, number>>(
+    Object.fromEntries(ASSESSMENT_TYPES.map((t) => [t.id, t.defaultMax]))
+  );
   const [existingMarks, setExistingMarks] = useState<any[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
+  // Per-student attendance rate fetched from attendance records: rate = % present
+  const [attendanceRates, setAttendanceRates] = useState<
+    Record<number, { rate: number; total: number; attended: number }>
+  >({});
 
   const [loading, setLoading] = useState(true);
   const [studentsLoading, setStudentsLoading] = useState(false);
@@ -98,14 +105,6 @@ export default function GradePage() {
     }
   }, [selectedClassId, token]);
 
-  // Update default maxScore when assessment type changes
-  useEffect(() => {
-    const found = ASSESSMENT_TYPES.find((t) => t.id === selectedAssessmentType);
-    if (found) {
-      setMaxScore(found.defaultMax);
-    }
-  }, [selectedAssessmentType]);
-
   async function loadClassData(classId: number) {
     setStudentsLoading(true);
     setValidationErrors([]);
@@ -120,15 +119,39 @@ export default function GradePage() {
       const marksList = gradesData?.student_marks || [];
       setExistingMarks(marksList);
 
-      // Initialize scores for current assessment type
-      const initialScores: Record<number, { score: string; remarks: string }> = {};
+      // 3. Fetch per-student attendance rates
+      let ratesMap: Record<number, { rate: number; total: number; attended: number }> = {};
+      try {
+        const ratesData = await authFetch(`/api/teacher/attendance/student-rates/${classId}`, {}, token);
+        (ratesData?.rates || []).forEach((r: any) => {
+          ratesMap[r.student_id] = {
+            rate: r.rate,
+            total: r.total_days,
+            attended: r.attended_days,
+          };
+        });
+      } catch {
+        // Attendance rates are optional — ignore failures
+      }
+      setAttendanceRates(ratesMap);
+
+      // Initialize scores for every assessment type
+      const initialScores: Record<number, Record<string, string>> = {};
       studentList.forEach((st) => {
         const studentMarkRecord = marksList.find((m: any) => m.student_id === st.student_id);
-        const existingScore = studentMarkRecord?.marks?.[selectedAssessmentType];
-        initialScores[st.student_id] = {
-          score: existingScore !== undefined && existingScore !== null ? String(existingScore) : "",
-          remarks: "",
-        };
+        const perType: Record<string, string> = {};
+        ASSESSMENT_TYPES.forEach((type) => {
+          const existingScore = studentMarkRecord?.marks?.[type.id];
+          if (type.id === "ATTENDANCE" && ratesMap[st.student_id]?.total > 0) {
+            // Auto-fill attendance mark: (attended days / total days) scaled to the column max
+            const attMax = typeMaxScores[type.id] || type.defaultMax;
+            const mark = Math.round(((ratesMap[st.student_id].rate / 100) * attMax) * 10) / 10;
+            perType[type.id] = String(mark);
+          } else {
+            perType[type.id] = existingScore !== undefined && existingScore !== null ? String(existingScore) : "";
+          }
+        });
+        initialScores[st.student_id] = perType;
       });
       setScores(initialScores);
     } catch (e: any) {
@@ -138,30 +161,36 @@ export default function GradePage() {
     }
   }
 
-  // Synchronize scores input whenever assessment type changes
-  useEffect(() => {
-    if (students.length > 0) {
-      const newScores: Record<number, { score: string; remarks: string }> = {};
-      students.forEach((st) => {
-        const studentMarkRecord = existingMarks.find((m: any) => m.student_id === st.student_id);
-        const existingScore = studentMarkRecord?.marks?.[selectedAssessmentType];
-        newScores[st.student_id] = {
-          score: existingScore !== undefined && existingScore !== null ? String(existingScore) : "",
-          remarks: "",
-        };
-      });
-      setScores(newScores);
-    }
-  }, [selectedAssessmentType, existingMarks]);
-
-  function handleScoreChange(studentId: number, value: string) {
+  function handleScoreChange(studentId: number, type: string, value: string) {
     setScores((prev) => ({
       ...prev,
       [studentId]: {
-        ...prev[studentId],
-        score: value,
+        ...(prev[studentId] || {}),
+        [type]: value,
       },
     }));
+  }
+
+  function handleMaxScoreChange(type: string, value: string) {
+    const num = parseFloat(value);
+    if (!isNaN(num) && num >= 1 && num <= 100) {
+      const oldMax = typeMaxScores[type] || ASSESSMENT_TYPES.find((t) => t.id === type)?.defaultMax || num;
+      setTypeMaxScores((prev) => ({ ...prev, [type]: num }));
+      // Attendance marks are auto-derived percentages — rescale them to the new max
+      if (type === "ATTENDANCE" && num !== oldMax) {
+        setScores((prev) => {
+          const next = { ...prev };
+          Object.keys(next).forEach((sid) => {
+            const raw = next[Number(sid)]?.[type];
+            if (raw !== "" && raw !== undefined && !isNaN(parseFloat(raw))) {
+              const rescaled = Math.round(parseFloat(raw) * (num / oldMax) * 10) / 10;
+              next[Number(sid)] = { ...next[Number(sid)], [type]: String(rescaled) };
+            }
+          });
+          return next;
+        });
+      }
+    }
   }
 
   function validateGrades(): boolean {
@@ -169,26 +198,27 @@ export default function GradePage() {
     if (!selectedClassId) errors.push("Please select a class.");
     if (students.length === 0) errors.push("No students enrolled in this class.");
 
-    let hasEmpty = false;
+    let filledCount = 0;
     let hasOutOfRange = false;
 
     students.forEach((st) => {
-      const val = scores[st.student_id]?.score;
-      if (val === "" || val === undefined) {
-        hasEmpty = true;
-      } else {
+      ASSESSMENT_TYPES.forEach((type) => {
+        const val = scores[st.student_id]?.[type.id];
+        if (val === "" || val === undefined) return;
+        filledCount++;
         const num = parseFloat(val);
-        if (isNaN(num) || num < 0 || num > maxScore) {
+        const max = typeMaxScores[type.id] || type.defaultMax;
+        if (isNaN(num) || num < 0 || num > max) {
           hasOutOfRange = true;
         }
-      }
+      });
     });
 
-    if (hasEmpty) {
-      errors.push("All student scores must be entered before saving.");
+    if (filledCount === 0) {
+      errors.push("Enter at least one score before saving.");
     }
     if (hasOutOfRange) {
-      errors.push(`Scores must be between 0 and the maximum score of ${maxScore}.`);
+      errors.push("Some scores are invalid — each must be a number within its type's maximum.");
     }
 
     setValidationErrors(errors);
@@ -205,40 +235,43 @@ export default function GradePage() {
     }
 
     try {
-      const gradeEntries = students.map((st) => ({
-        student_id: st.student_id,
-        type: selectedAssessmentType,
-        score: parseFloat(scores[st.student_id]?.score || "0"),
-        class_id: selectedClassId,
-      }));
+      const resolvedSubjectId = selectedClass?.subject?.subject_id || 1;
+      let savedTypes = 0;
 
-      const resolvedSubjectId = selectedClass?.subject_id || selectedClass?.subject?.subject_id || 1;
-      const marksArray = gradeEntries.map((g) => ({
-        student_id: g.student_id,
-        score: g.score,
-      }));
-
-      await authFetch(
-        "/api/teacher/grades/bulk",
-        {
-          method: "POST",
-          body: JSON.stringify({
+      // Save each assessment type separately
+      for (const type of ASSESSMENT_TYPES) {
+        const gradeEntries = students
+          .map((st) => ({
+            student_id: st.student_id,
+            type: type.id,
+            score: parseFloat(scores[st.student_id]?.[type.id] || ""),
             class_id: selectedClassId,
-            subject_id: resolvedSubjectId,
-            type: selectedAssessmentType,
-            submit_for_approval: submitForApproval,
-            grades: gradeEntries,
-            marks: marksArray,
-          }),
-        },
-        token
-      );
+          }))
+          .filter((g) => !isNaN(g.score));
+
+        if (gradeEntries.length === 0) continue;
+
+        await authFetch(
+          "/api/teacher/grades/bulk",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              class_id: selectedClassId,
+              subject_id: resolvedSubjectId,
+              submit_for_approval: submitForApproval,
+              grades: gradeEntries,
+            }),
+          },
+          token
+        );
+        savedTypes++;
+      }
 
       if (submitForApproval) {
         setGradeStatus("SUBMITTED");
-        showToast("Grades officially submitted to Department Head for approval!", "success");
+        showToast(`Grades for ${savedTypes} assessment type(s) submitted to Department Head for approval!`, "success");
       } else {
-        showToast("Grades saved as draft successfully!", "success");
+        showToast(`Grades saved as draft for ${savedTypes} assessment type(s)!`, "success");
       }
 
       // Reload updated marks
@@ -299,7 +332,7 @@ export default function GradePage() {
                 Submit Grades for Approval?
               </h3>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                You are about to submit the {selectedAssessmentType} grades for{" "}
+                You are about to submit the entered assessment grades (Quiz, Midterm, Assignment, Final, Attendance) for{" "}
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
                   {selectedClass?.school_class?.class_name || "selected class"}
                 </span>{" "}
@@ -355,13 +388,13 @@ export default function GradePage() {
         </div>
       </div>
 
-      {/* Step 1 & Step 2: Class & Assessment Config Card */}
+      {/* Step 1: Class Selection Card */}
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-        <div className="grid gap-6 md:grid-cols-3">
+        <div>
           {/* Step 1: Select Class */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-              Step 1: Select Class *
+              Select Class *
             </label>
             <select
               value={selectedClassId || ""}
@@ -377,42 +410,6 @@ export default function GradePage() {
                 );
               })}
             </select>
-          </div>
-
-          {/* Step 2: Select Grade Type */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-              Step 2: Assessment Type *
-            </label>
-            <select
-              value={selectedAssessmentType}
-              onChange={(e) => setSelectedAssessmentType(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
-            >
-              {ASSESSMENT_TYPES.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Max Score Setting */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-              Maximum Score *
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="1"
-                max="100"
-                value={maxScore}
-                onChange={(e) => setMaxScore(Math.max(1, parseFloat(e.target.value) || 1))}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
-              />
-              <span className="text-xs font-semibold text-slate-400">PTS</span>
-            </div>
           </div>
         </div>
       </div>
@@ -436,10 +433,10 @@ export default function GradePage() {
         <div className="flex flex-wrap items-center justify-between gap-4 p-5 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
           <div>
             <h2 className="font-bold text-slate-900 dark:text-white text-lg">
-              Step 3: Enter Student Scores
+              Enter Student Scores
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Grading {selectedAssessmentType} (Max: {maxScore} pts) · {students.length} students
+              Enter scores for each assessment type — every type is saved separately · {students.length} students
             </p>
           </div>
 
@@ -487,51 +484,52 @@ export default function GradePage() {
                   <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">#</th>
                   <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Student Name</th>
                   <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Student ID</th>
-                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">
-                    Score (out of {maxScore})
-                  </th>
-                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Percentage</th>
-                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Letter Grade</th>
+                  {ASSESSMENT_TYPES.map((type) => (
+                    <th key={type.id} className="px-3 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center min-w-[110px]">
+                      <div className="flex flex-col items-center gap-1">
+                        <span>{type.label}</span>
+                        <span className="inline-flex items-center gap-1 text-[10px] normal-case font-medium text-slate-400">
+                          max
+                          <input
+                            type="number"
+                            min="1"
+                            max="100"
+                            value={typeMaxScores[type.id] || type.defaultMax}
+                            onChange={(e) => handleMaxScoreChange(type.id, e.target.value)}
+                            className="w-12 text-center rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-1 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                          />
+                        </span>
+                      </div>
+                    </th>
+                  ))}
                   <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Grade to Date (from 100)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                 {students.map((st, idx) => {
-                  const scoreVal = scores[st.student_id]?.score;
-                  const numScore = parseFloat(scoreVal || "0");
-                  const hasValue = scoreVal !== "" && scoreVal !== undefined && !isNaN(numScore);
-                  const pct = hasValue ? Math.round((numScore / maxScore) * 100) : null;
-                  const letter = hasValue ? computeLetterGrade(numScore, maxScore) : "-";
-                  const isInvalid = hasValue && (numScore < 0 || numScore > maxScore);
-
-                  // Calculate cumulative student grade to date from 100
                   const studentMarkRecord = existingMarks.find((m: any) => m.student_id === st.student_id);
-                  const otherMarks = studentMarkRecord?.marks || {};
-                  let gradeToDateFrom100 = 0;
-                  let hasAnyMarks = false;
+                  const savedMarks = studentMarkRecord?.marks || {};
 
-                  if (studentMarkRecord?.total !== undefined && Number(studentMarkRecord.total) > 0) {
-                    gradeToDateFrom100 = Math.min(100, Math.round(Number(studentMarkRecord.total)));
-                    hasAnyMarks = true;
-                  } else {
-                    let totalAccumulated = 0;
-                    Object.keys(otherMarks).forEach((k) => {
-                      if (k !== selectedAssessmentType && typeof otherMarks[k] === "number") {
-                        totalAccumulated += otherMarks[k];
-                        hasAnyMarks = true;
-                      }
-                    });
-                    if (hasValue) {
-                      totalAccumulated += numScore;
-                      hasAnyMarks = true;
+                  // Grade to date = average percentage across all assessment types
+                  // (uses entered scores where present, otherwise saved marks)
+                  let sumPct = 0;
+                  let countPct = 0;
+                  ASSESSMENT_TYPES.forEach((type) => {
+                    const max = typeMaxScores[type.id] || type.defaultMax;
+                    const rawInput = scores[st.student_id]?.[type.id];
+                    let val: number | null = null;
+                    if (rawInput !== "" && rawInput !== undefined && !isNaN(parseFloat(rawInput))) {
+                      val = parseFloat(rawInput);
+                    } else if (typeof savedMarks[type.id] === "number" && savedMarks[type.id] > 0) {
+                      val = savedMarks[type.id];
                     }
-                    gradeToDateFrom100 = Math.min(100, Math.max(0, Math.round(totalAccumulated)));
-                  }
-
-                  if (gradeToDateFrom100 === 0 && hasValue && pct !== null) {
-                    gradeToDateFrom100 = pct;
-                    hasAnyMarks = true;
-                  }
+                    if (val !== null) {
+                      sumPct += (val / max) * 100;
+                      countPct++;
+                    }
+                  });
+                  const gradeToDateFrom100 = countPct > 0 ? Math.min(100, Math.max(0, Math.round(sumPct / countPct))) : 0;
+                  const hasAnyMarks = countPct > 0;
 
                   return (
                     <tr key={st.student_id} className="hover:bg-slate-50/80 dark:hover:bg-slate-700/40 transition">
@@ -545,49 +543,64 @@ export default function GradePage() {
                       <td className="px-5 py-4 text-sm text-slate-500 dark:text-slate-400 font-mono">
                         {st.student_number || `STU-${st.student_id}`}
                       </td>
-                      <td className="px-5 py-4 text-center">
-                        <div className="inline-flex items-center gap-1.5">
-                          <input
-                            type="number"
-                            min="0"
-                            max={maxScore}
-                            step="0.5"
-                            value={scoreVal ?? ""}
-                            onChange={(e) => handleScoreChange(st.student_id, e.target.value)}
-                            placeholder="0.0"
-                            className={`w-24 text-center rounded-xl border px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 transition ${
-                              isInvalid
-                                ? "border-red-400 bg-red-50 text-red-700 focus:ring-red-500"
-                                : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-emerald-500"
-                            }`}
-                          />
-                          <span className="text-xs text-slate-400 font-medium">/{maxScore}</span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                          {pct !== null ? `${pct}%` : "-"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-center">
-                        <span
-                          className={`inline-flex items-center justify-center w-8 h-8 rounded-full text-xs font-bold ${
-                            letter === "A"
-                              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
-                              : letter === "B"
-                              ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-                              : letter === "C"
-                              ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                              : letter === "D"
-                              ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400"
-                              : letter === "F"
-                              ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                              : "text-slate-400"
-                          }`}
-                        >
-                          {letter}
-                        </span>
-                      </td>
+                      {ASSESSMENT_TYPES.map((type) => {
+                        const max = typeMaxScores[type.id] || type.defaultMax;
+                        const scoreVal = scores[st.student_id]?.[type.id] ?? "";
+                        const numScore = parseFloat(scoreVal);
+                        const hasValue = scoreVal !== "" && !isNaN(numScore);
+                        const isInvalid = hasValue && (numScore < 0 || numScore > max);
+                        const letter = hasValue ? computeLetterGrade(numScore, max) : "-";
+                        const letterColor =
+                          letter === "A"
+                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                            : letter === "B"
+                            ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+                            : letter === "C"
+                            ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
+                            : letter === "D"
+                            ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400"
+                            : letter === "F"
+                            ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                            : "text-slate-400";
+
+                        const attInfo = attendanceRates[st.student_id];
+
+                        return (
+                          <td key={type.id} className="px-3 py-4 text-center">
+                            <div className="inline-flex flex-col items-center gap-1">
+                              <input
+                                type="number"
+                                min="0"
+                                max={max}
+                                step="0.5"
+                                value={scoreVal}
+                                onChange={(e) => handleScoreChange(st.student_id, type.id, e.target.value)}
+                                placeholder="—"
+                                title={
+                                  type.id === "ATTENDANCE" && attInfo && attInfo.total > 0
+                                    ? `Auto-filled: ${attInfo.attended}/${attInfo.total} attendance days = ${attInfo.rate}%`
+                                    : undefined
+                                }
+                                className={`w-20 text-center rounded-xl border px-2 py-1.5 text-sm font-semibold focus:outline-none focus:ring-2 transition ${
+                                  isInvalid
+                                    ? "border-red-400 bg-red-50 text-red-700 focus:ring-red-500"
+                                    : type.id === "ATTENDANCE" && attInfo && attInfo.total > 0
+                                    ? "border-sky-200 dark:border-sky-700 bg-sky-50 dark:bg-sky-900/20 text-sky-900 dark:text-sky-100 focus:ring-sky-500"
+                                    : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-emerald-500"
+                                }`}
+                              />
+                              <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ${letterColor}`}>
+                                {letter}
+                              </span>
+                              {type.id === "ATTENDANCE" && attInfo && attInfo.total > 0 && (
+                                <span className="text-[9px] font-medium text-sky-500 dark:text-sky-400" title={`${attInfo.attended}/${attInfo.total} days recorded`}>
+                                  auto · {attInfo.attended}/{attInfo.total}d
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        );
+                      })}
                       <td className="px-5 py-4 text-center">
                         {hasAnyMarks ? (
                           <div className="inline-flex flex-col items-center gap-1">

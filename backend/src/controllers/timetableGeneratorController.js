@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 // Configuration
 const PERIODS_PER_DAY = 7;
@@ -87,7 +88,7 @@ async function generateTimetable(req, res) {
     });
 
   } catch (error) {
-    console.error('Error generating timetable:', error);
+    logError('Error generating timetable:', error);
     return res.status(500).json({ error: 'Unable to generate timetable' });
   }
 }

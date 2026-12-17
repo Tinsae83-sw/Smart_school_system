@@ -19,7 +19,7 @@ export function FinanceStats({ totalBudget, totalSpent, totalRemaining, totalInc
       label: t.totalBudget,
       value: formatFinanceCurrency(totalBudget, language),
       icon: Wallet,
-      accent: "bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400",
+      accent: "bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400",
       detail: t.budgetOverview,
     },
     {
@@ -33,7 +33,7 @@ export function FinanceStats({ totalBudget, totalSpent, totalRemaining, totalInc
       label: t.remaining,
       value: formatFinanceCurrency(totalRemaining, language),
       icon: PiggyBank,
-      accent: "bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400",
+      accent: "bg-orange-50 text-orange-600 dark:bg-orange-900/30 dark:text-orange-400",
       detail: t.utilization,
     },
     {
@@ -50,7 +50,7 @@ export function FinanceStats({ totalBudget, totalSpent, totalRemaining, totalInc
       {stats.map((stat) => (
         <article
           key={stat.label}
-          className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-xl dark:border-slate-700 dark:bg-slate-800"
+          className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 transition hover:-translate-y-1 hover:shadow-md dark:border-slate-700 dark:bg-slate-800"
         >
           <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-slate-100/70 blur-2xl transition group-hover:bg-slate-200/70 dark:bg-slate-700/40 dark:group-hover:bg-slate-700/60" />
           <div className="relative mb-4 flex items-center justify-between gap-3">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
@@ -10,6 +10,7 @@ import {
   ProgressBar,
   SectionHeader,
   StatCard,
+  TText,
 } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 
@@ -107,16 +108,16 @@ export function ExamsSection({ ctx }: SectionProps) {
             <Icon ios="book.closed" android="menu_book" size={20} color="#FFFFFF" />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.heroTitle}>Exams</Text>
-            <Text style={styles.heroSub}>View your exam schedule and personal results.</Text>
+            <TText style={styles.heroTitle}>Exams</TText>
+            <TText style={styles.heroSub}>View your exam schedule and personal results.</TText>
           </View>
         </View>
         {upcomingExams.length > 0 ? (
           <View style={styles.heroBadge}>
             <Icon ios="exclamationmark.triangle" android="warning" size={14} color="#FFFFFF" />
-            <Text style={styles.heroBadgeText}>
+            <TText style={styles.heroBadgeText}>
               {upcomingExams.length} upcoming exam{upcomingExams.length !== 1 ? 's' : ''}
-            </Text>
+            </TText>
           </View>
         ) : null}
       </Card>
@@ -146,21 +147,21 @@ export function ExamsSection({ ctx }: SectionProps) {
                             <Badge tone="danger">{daysLeft === 0 ? 'Today!' : `${daysLeft}d left`}</Badge>
                           ) : null}
                         </View>
-                        <Text style={{ color: colors.text, fontSize: 15.5, fontWeight: '800', marginTop: 6 }}>
+                        <TText style={{ color: colors.text, fontSize: 15.5, fontWeight: '800', marginTop: 6 }}>
                           {exam.title ?? '—'}
-                        </Text>
-                        <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700', marginTop: 2 }}>
+                        </TText>
+                        <TText style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700', marginTop: 2 }}>
                           {exam.subject_name ?? '—'}
                           {exam.subject_code ? ` • ${exam.subject_code}` : ''}
-                        </Text>
+                        </TText>
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>
+                        <TText style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>
                           {shortDate(exam.exam_date)}
-                        </Text>
-                        <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
+                        </TText>
+                        <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
                           {exam.start_time ? `${exam.start_time}${exam.end_time ? ` – ${exam.end_time}` : ''}` : '—'}
-                        </Text>
+                        </TText>
                       </View>
                     </View>
 
@@ -186,18 +187,18 @@ export function ExamsSection({ ctx }: SectionProps) {
                           size={14}
                           color={colors.primary}
                         />
-                        <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>
+                        <TText style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>
                           {isExpanded ? 'Hide' : 'Show'} instructions
-                        </Text>
+                        </TText>
                       </Pressable>
                     ) : null}
 
                     {isExpanded && exam.instructions ? (
                       <View style={[styles.instructionsBox, { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder }]}>
-                        <Text style={{ color: colors.info, fontSize: 10, fontWeight: '800', letterSpacing: 0.6, marginBottom: 5 }}>
+                        <TText style={{ color: colors.info, fontSize: 10, fontWeight: '800', letterSpacing: 0.6, marginBottom: 5 }}>
                           INSTRUCTIONS
-                        </Text>
-                        <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{exam.instructions}</Text>
+                        </TText>
+                        <TText style={{ color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{exam.instructions}</TText>
                       </View>
                     ) : null}
                   </Card>
@@ -225,14 +226,14 @@ export function ExamsSection({ ctx }: SectionProps) {
                         <View style={{ marginBottom: 5 }}>
                           <Badge tone={typeTone(exam.type)}>{getTypeLabel(exam.type)}</Badge>
                         </View>
-                        <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
+                        <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }} numberOfLines={1}>
                           {exam.title ?? '—'}
-                        </Text>
-                        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
+                        </TText>
+                        <TText style={{ color: colors.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
                           {exam.subject_name ?? '—'}
-                        </Text>
+                        </TText>
                       </View>
-                      <Text style={{ color: colors.faint, fontSize: 12 }}>{formatDisplayDate(exam.exam_date)}</Text>
+                      <TText style={{ color: colors.faint, fontSize: 12 }}>{formatDisplayDate(exam.exam_date)}</TText>
                     </View>
                   </Card>
                 ))}
@@ -284,32 +285,32 @@ export function ExamsSection({ ctx }: SectionProps) {
                         <View style={styles.badgeRow}>
                           <Badge tone={typeTone(result.type)}>{getTypeLabel(result.type)}</Badge>
                           {result.academic_year ? (
-                            <Text style={{ color: colors.faint, fontSize: 10.5 }}>
+                            <TText style={{ color: colors.faint, fontSize: 10.5 }}>
                               {result.academic_year}
                               {result.term ? ` • Term ${result.term}` : ''}
-                            </Text>
+                            </TText>
                           ) : null}
                         </View>
-                        <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', marginTop: 6 }}>
+                        <TText style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', marginTop: 6 }}>
                           {result.subject_name ?? '—'}
                           {result.subject_code ? (
-                            <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '500' }}>
+                            <TText style={{ color: colors.muted, fontSize: 12, fontWeight: '500' }}>
                               {' '}
                               ({result.subject_code})
-                            </Text>
+                            </TText>
                           ) : null}
-                        </Text>
-                        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+                        </TText>
+                        <TText style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
                           {result.teacher_name ?? ''}
-                        </Text>
+                        </TText>
                         {result.remarks ? (
-                          <Text style={{ color: colors.muted, fontSize: 12, fontStyle: 'italic', marginTop: 6 }} numberOfLines={2}>
+                          <TText style={{ color: colors.muted, fontSize: 12, fontStyle: 'italic', marginTop: 6 }} numberOfLines={2}>
                             “{result.remarks}”
-                          </Text>
+                          </TText>
                         ) : null}
-                        <Text style={{ color: colors.faint, fontSize: 10.5, marginTop: 6 }}>
+                        <TText style={{ color: colors.faint, fontSize: 10.5, marginTop: 6 }}>
                           {result.graded_at ? longDate(result.graded_at) : ''}
-                        </Text>
+                        </TText>
                       </View>
 
                       <View style={{ alignItems: 'flex-end' }}>
@@ -330,17 +331,17 @@ export function ExamsSection({ ctx }: SectionProps) {
                                           : colors.surfaceAlt,
                               },
                             ]}>
-                            <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{letterGrade}</Text>
+                            <TText style={{ color: colors.text, fontSize: 18, fontWeight: '800' }}>{letterGrade}</TText>
                           </View>
                         ) : null}
-                        <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '800', marginTop: 6 }}>
+                        <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '800', marginTop: 6 }}>
                           {result.score ?? '—'}/{result.max_score ?? '—'}
-                        </Text>
+                        </TText>
                         <View style={{ width: 110, marginTop: 6, alignItems: 'flex-end' }}>
                           <ProgressBar value={Math.min(percentage, 100)} color={scoreBarColor(percentage, colors)} height={6} />
-                          <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginTop: 3 }}>
+                          <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginTop: 3 }}>
                             {percentage}%
-                          </Text>
+                          </TText>
                         </View>
                       </View>
                     </View>
@@ -379,9 +380,9 @@ function MetaItem({
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
       <Icon ios={icon.ios} android={icon.android} size={13} color={colors.muted} />
-      <Text style={{ color: colors.muted, fontSize: 11.5 }} numberOfLines={1}>
+      <TText style={{ color: colors.muted, fontSize: 11.5 }} numberOfLines={1}>
         {label}
-      </Text>
+      </TText>
     </View>
   );
 }

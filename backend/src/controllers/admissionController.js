@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
 const { sendCredentialsEmail, isEmailConfigured } = require('../config/mailer');
+const { logError } = require('../utils/safeLog');
 
 const ADMISSION_ROLES = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'REGISTRAR'];
 const APPROVER_ROLES = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'];
@@ -344,12 +345,12 @@ exports.createApplication = async (req, res) => {
     for (const pr of result.parentResults) {
       if (pr.created && pr.credentials?.email && isEmailConfigured()) {
         sendCredentialsEmail(pr.credentials.email, pr.name, pr.credentials.temporaryPassword, 'PARENT')
-          .catch(err => console.error('Parent credentials email failed:', err));
+          .catch(err => logError('Parent credentials email failed', err));
       }
     }
     if (student.student_email && isEmailConfigured()) {
       sendCredentialsEmail(student.student_email, result.user.full_name, studentPassword, 'STUDENT')
-        .catch(err => console.error('Student credentials email failed:', err));
+        .catch(err => logError('Student credentials email failed', err));
     }
 
     res.status(201).json({
@@ -374,7 +375,7 @@ exports.createApplication = async (req, res) => {
       }
       return res.status(409).json({ error: 'A record with those unique details already exists.' });
     }
-    console.error('Create admission application error:', error);
+    logError('Create admission application error:', error);
     res.status(500).json({ error: 'Unable to create the admission application.' });
   }
 };
@@ -450,7 +451,7 @@ exports.listApplications = async (req, res) => {
       pagination: { page: pageNum, limit: pageSize, total, totalPages: Math.ceil(total / pageSize) }
     });
   } catch (error) {
-    console.error('List applications error:', error);
+    logError('List applications error:', error);
     res.status(500).json({ error: 'Unable to fetch applications.' });
   }
 };
@@ -501,7 +502,7 @@ exports.getApplication = async (req, res) => {
 
     res.json({ success: true, data: application });
   } catch (error) {
-    console.error('Get application error:', error);
+    logError('Get application error:', error);
     res.status(500).json({ error: 'Unable to fetch the application.' });
   }
 };
@@ -568,7 +569,7 @@ exports.uploadDocument = async (req, res) => {
 
     res.status(201).json({ success: true, data: document });
   } catch (error) {
-    console.error('Upload document error:', error);
+    logError('Upload document error:', error);
     res.status(500).json({ error: 'Unable to upload the document.' });
   }
 };
@@ -587,7 +588,7 @@ exports.listApplicationDocuments = async (req, res) => {
     });
     res.json({ success: true, data: documents });
   } catch (error) {
-    console.error('List documents error:', error);
+    logError('List documents error:', error);
     res.status(500).json({ error: 'Unable to fetch documents.' });
   }
 };
@@ -634,7 +635,7 @@ exports.downloadDocument = async (req, res) => {
     res.setHeader('Content-Disposition', `attachment; filename="${document.file_name.replace(/"/g, '')}"`);
     fs.createReadStream(filePath).pipe(res);
   } catch (error) {
-    console.error('Download document error:', error);
+    logError('Download document error:', error);
     res.status(500).json({ error: 'Unable to download the document.' });
   }
 };
@@ -667,7 +668,7 @@ async function setDocumentVerification(req, res, status) {
     if (error.code === 'P2025') {
       return res.status(404).json({ error: 'Document not found.' });
     }
-    console.error('Document verification error:', error);
+    logError('Document verification error:', error);
     res.status(500).json({ error: 'Unable to update document verification.' });
   }
 }
@@ -776,7 +777,7 @@ async function transitionApplication(req, res, action) {
     });
     return res.json({ success: true, message: 'Additional information requested.' });
   } catch (error) {
-    console.error(`Application ${action} error:`, error);
+    logError(`Application ${action} error:`, error);
     res.status(500).json({ error: 'Unable to update the application.' });
   }
 }
@@ -835,7 +836,7 @@ exports.getApplicationByStudent = async (req, res) => {
 
     res.json({ success: true, data: application });
   } catch (error) {
-    console.error('Get application by student error:', error);
+    logError('Get application by student error:', error);
     res.status(500).json({ error: 'Unable to fetch the application.' });
   }
 };
@@ -887,7 +888,7 @@ exports.searchParents = async (req, res) => {
       }))
     });
   } catch (error) {
-    console.error('Search parents error:', error);
+    logError('Search parents error:', error);
     res.status(500).json({ error: 'Unable to search parents.' });
   }
 };
@@ -943,7 +944,7 @@ exports.getStudentsByClass = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Get students by class error:', error);
+    logError('Get students by class error:', error);
     res.status(500).json({ error: 'Unable to fetch students by class.' });
   }
 };
@@ -1004,7 +1005,7 @@ exports.getClassStudents = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Get class students error:', error);
+    logError('Get class students error:', error);
     res.status(500).json({ error: 'Unable to fetch class students.' });
   }
 };
@@ -1089,7 +1090,7 @@ exports.updateStudent = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Update student error:', error);
+    logError('Update student error:', error);
     res.status(500).json({ error: 'Unable to update student.' });
   }
 };
@@ -1125,7 +1126,7 @@ exports.deleteStudent = async (req, res) => {
 
     res.json({ success: true, message: 'Student deleted successfully.' });
   } catch (error) {
-    console.error('Delete student error:', error);
+    logError('Delete student error:', error);
     res.status(500).json({ error: 'Unable to delete student.' });
   }
 };

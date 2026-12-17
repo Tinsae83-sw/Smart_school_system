@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 // ============================================================
 // TEACHER CONTROLLER
@@ -10,7 +11,7 @@ async function getTeacherId(req) {
     throw new Error('Teacher not authenticated');
   }
   
-  console.log(`Using authenticated teacher_id: ${req.teacherId}, user: ${req.user?.email}`);
+  console.log(`Using authenticated teacher_id: ${req.teacherId}`);
   return req.teacherId;
 }
 
@@ -56,7 +57,7 @@ async function getTeacherProfile(req, res) {
 
     res.json(profileData);
   } catch (error) {
-    console.error('Error fetching teacher profile:', error);
+    logError('Error fetching teacher profile:', error);
     res.status(500).json({ error: 'Failed to fetch profile' });
   }
 }
@@ -80,15 +81,23 @@ async function updateTeacherProfile(req, res) {
     }
 
     // Update user profile
-    const updatedUser = await prisma.user.update({
-      where: { user_id: teacher.user_id },
-      data: {
-        ...(full_name && { full_name }),
-        ...(phone_number !== undefined && { phone_number }),
-        ...(email !== undefined && { email }),
-        ...(profile_picture_url !== undefined && { profile_picture_url })
+    let updatedUser;
+    try {
+      updatedUser = await prisma.user.update({
+        where: { user_id: teacher.user_id },
+        data: {
+          ...(full_name && { full_name }),
+          ...(phone_number !== undefined && { phone_number }),
+          ...(email !== undefined && { email }),
+          ...(profile_picture_url !== undefined && { profile_picture_url })
+        }
+      });
+    } catch (err) {
+      if (err?.code === 'P2002') {
+        return res.status(409).json({ error: 'That email or phone number is already in use by another account' });
       }
-    });
+      throw err;
+    }
 
     // Update teacher qualification if provided
     if (qualification !== undefined) {
@@ -118,7 +127,7 @@ async function updateTeacherProfile(req, res) {
 
     res.json(updatedProfile);
   } catch (error) {
-    console.error('Error updating teacher profile:', error);
+    logError('Error updating teacher profile:', error);
     res.status(500).json({ error: 'Failed to update profile' });
   }
 }
@@ -154,7 +163,7 @@ async function uploadProfilePicture(req, res) {
 
     res.json({ url: fileUrl });
   } catch (error) {
-    console.error('Error uploading profile picture:', error);
+    logError('Error uploading profile picture:', error);
     res.status(500).json({ error: 'Failed to upload profile picture' });
   }
 }
@@ -314,7 +323,7 @@ async function getTeacherDashboard(req, res) {
       upcomingDeadlines: upcomingAssignments
     });
   } catch (error) {
-    console.error('Error fetching teacher dashboard:', error);
+    logError('Error fetching teacher dashboard:', error);
     // Return empty dashboard data instead of error
     res.json({
       stats: {
@@ -356,7 +365,7 @@ async function getTeacherClasses(req, res) {
 
     res.json(classSubjects);
   } catch (error) {
-    console.error('Error fetching teacher classes:', error);
+    logError('Error fetching teacher classes:', error);
     res.status(500).json({ error: 'Failed to fetch classes' });
   }
 }
@@ -413,7 +422,7 @@ async function getClassRoster(req, res) {
 
     res.json(students);
   } catch (error) {
-    console.error('Error fetching class roster:', error);
+    logError('Error fetching class roster:', error);
     res.status(500).json({ error: 'Failed to fetch roster' });
   }
 }
@@ -470,7 +479,7 @@ async function getStudentProfile(req, res) {
 
     res.json(student);
   } catch (error) {
-    console.error('Error fetching student profile:', error);
+    logError('Error fetching student profile:', error);
     res.status(500).json({ error: 'Failed to fetch student profile' });
   }
 }
@@ -509,7 +518,7 @@ async function getClassTimetable(req, res) {
 
     res.json(timetable);
   } catch (error) {
-    console.error('Error fetching class timetable:', error);
+    logError('Error fetching class timetable:', error);
     res.status(500).json({ error: 'Failed to fetch timetable' });
   }
 }
@@ -533,7 +542,7 @@ async function getTeacherTimetable(req, res) {
 
     res.json(timetable);
   } catch (error) {
-    console.error('Error fetching teacher timetable:', error);
+    logError('Error fetching teacher timetable:', error);
     res.status(500).json({ error: 'Failed to fetch timetable' });
   }
 }
@@ -658,7 +667,7 @@ async function getAttendance(req, res) {
       entries
     });
   } catch (error) {
-    console.error('Error fetching attendance:', error);
+    logError('Error fetching attendance:', error);
     res.status(500).json({ error: 'Failed to fetch attendance' });
   }
 }
@@ -829,7 +838,7 @@ async function toggleAttendanceSession(req, res) {
       summary
     });
   } catch (error) {
-    console.error('Error toggling attendance session:', error);
+    logError('Error toggling attendance session:', error);
     res.status(500).json({ error: 'Failed to update attendance session' });
   }
 }
@@ -1010,7 +1019,7 @@ async function saveAttendance(req, res) {
             }
           });
         } catch (markErr) {
-          console.error(`Failed to automatically award mark for student ${entry.student_id}:`, markErr);
+          logError(`Failed to automatically award mark for student ${entry.student_id}:`, markErr);
         }
       }
 
@@ -1054,7 +1063,7 @@ async function saveAttendance(req, res) {
           });
         }
       } catch (deptErr) {
-        console.error('Failed to notify department head of attendance marks:', deptErr);
+        logError('Failed to notify department head of attendance marks:', deptErr);
       }
     }
 
@@ -1111,7 +1120,7 @@ async function saveAttendance(req, res) {
           }
         }
       } catch (notifErr) {
-        console.error('Error sending absence notification to parent:', notifErr);
+        logError('Error sending absence notification to parent:', notifErr);
       }
     }
 
@@ -1122,7 +1131,7 @@ async function saveAttendance(req, res) {
       marks_awarded: Boolean(give_mark)
     });
   } catch (error) {
-    console.error('Error saving attendance:', error);
+    logError('Error saving attendance:', error);
     res.status(500).json({ error: 'Failed to save attendance' });
   }
 }
@@ -1229,7 +1238,7 @@ async function getAttendanceByDay(req, res) {
       }))
     });
   } catch (error) {
-    console.error('Error fetching attendance for day:', error);
+    logError('Error fetching attendance for day:', error);
     res.status(500).json({ error: 'Failed to fetch attendance for day' });
   }
 }
@@ -1265,7 +1274,7 @@ async function getRecordedAttendanceDates(req, res) {
     const dates = records.map(r => r.date.toISOString().split('T')[0]);
     res.json({ dates });
   } catch (error) {
-    console.error('Error fetching recorded attendance dates:', error);
+    logError('Error fetching recorded attendance dates:', error);
     res.status(500).json({ error: 'Failed to fetch recorded dates' });
   }
 }
@@ -1306,8 +1315,60 @@ async function getAttendanceSummary(req, res) {
       attendanceRate: total > 0 ? ((present / total) * 100).toFixed(1) : 0
     });
   } catch (error) {
-    console.error('Error fetching attendance summary:', error);
+    logError('Error fetching attendance summary:', error);
     res.status(500).json({ error: 'Failed to fetch summary' });
+  }
+}
+
+/**
+ * Get per-student attendance rates (percentage) for a class
+ * GET /api/teacher/attendance/student-rates/:classId
+ */
+async function getStudentAttendanceRates(req, res) {
+  try {
+    const teacherId = await getTeacherId(req);
+    const { classId } = req.params;
+    const parsedId = parseInt(classId);
+
+    // Resolve class subject by class_id or class_subject_id
+    let classSubject = await prisma.classSubject.findFirst({
+      where: { teacher_id: teacherId, class_id: parsedId }
+    });
+    if (!classSubject) {
+      classSubject = await prisma.classSubject.findFirst({
+        where: { teacher_id: teacherId, class_subject_id: parsedId }
+      });
+    }
+
+    if (!classSubject) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+
+    const records = await prisma.attendanceRecord.findMany({
+      where: { class_id: classSubject.class_id },
+      select: { student_id: true, status: true }
+    });
+
+    const byStudent = {};
+    records.forEach((r) => {
+      if (!byStudent[r.student_id]) byStudent[r.student_id] = { total: 0, attended: 0 };
+      byStudent[r.student_id].total += 1;
+      // Present and Excused count as full attendance; Late counts as half
+      if (r.status === 'PRESENT' || r.status === 'EXCUSED') byStudent[r.student_id].attended += 1;
+      else if (r.status === 'LATE') byStudent[r.student_id].attended += 0.5;
+    });
+
+    const rates = Object.entries(byStudent).map(([sid, e]) => ({
+      student_id: parseInt(sid),
+      total_days: e.total,
+      attended_days: e.attended,
+      rate: e.total > 0 ? Math.round((e.attended / e.total) * 1000) / 10 : 0
+    }));
+
+    res.json({ class_id: classSubject.class_id, rates });
+  } catch (error) {
+    logError('Error fetching student attendance rates:', error);
+    res.status(500).json({ error: 'Failed to fetch student attendance rates' });
   }
 }
 
@@ -1366,7 +1427,7 @@ async function getAssignments(req, res) {
 
     res.json(assignments);
   } catch (error) {
-    console.error('Error fetching assignments:', error);
+    logError('Error fetching assignments:', error);
     res.status(500).json({ error: 'Failed to fetch assignments' });
   }
 }
@@ -1609,7 +1670,7 @@ async function createAssignment(req, res) {
       assignment: createdList[0]
     });
   } catch (error) {
-    console.error('Error creating assignment:', error);
+    logError('Error creating assignment:', error);
     res.status(500).json({ error: 'Failed to create assignment' });
   }
 }
@@ -1695,7 +1756,7 @@ async function updateAssignment(req, res) {
 
     res.json(updated);
   } catch (error) {
-    console.error('Error updating assignment:', error);
+    logError('Error updating assignment:', error);
     res.status(500).json({ error: 'Failed to update assignment' });
   }
 }
@@ -1725,7 +1786,7 @@ async function deleteAssignment(req, res) {
 
     res.json({ message: 'Assignment deleted successfully' });
   } catch (error) {
-    console.error('Error deleting assignment:', error);
+    logError('Error deleting assignment:', error);
     res.status(500).json({ error: 'Failed to delete assignment' });
   }
 }
@@ -1809,7 +1870,7 @@ async function gradeSubmission(req, res) {
 
     res.json(grade);
   } catch (error) {
-    console.error('Error grading submission:', error);
+    logError('Error grading submission:', error);
     res.status(500).json({ error: 'Failed to grade submission' });
   }
 }
@@ -1879,7 +1940,7 @@ async function bulkGradeAssignments(req, res) {
 
     res.json(results);
   } catch (error) {
-    console.error('Error bulk grading:', error);
+    logError('Error bulk grading:', error);
     res.status(500).json({ error: 'Failed to bulk grade' });
   }
 }
@@ -1965,7 +2026,7 @@ async function getClassGrades(req, res) {
         marksByStudent[mark.student_id] = {
           student_id: mark.student_id,
           student: mark.student,
-          marks: { TEST: 0, MID: 0, FINAL: 0, ASSIGNMENT: 0, OTHER: 0 },
+          marks: { TEST: 0, QUIZ: 0, MID: 0, FINAL: 0, ASSIGNMENT: 0, ATTENDANCE: 0, OTHER: 0 },
           total: 0,
           letter_grade: null
         };
@@ -2039,7 +2100,7 @@ async function getClassGrades(req, res) {
 
     res.json(performanceData);
   } catch (error) {
-    console.error('Error fetching grades:', error);
+    logError('Error fetching grades:', error);
     res.status(500).json({ error: 'Failed to fetch grades' });
   }
 }
@@ -2112,7 +2173,7 @@ async function enterExamGrades(req, res) {
 
     res.json(results);
   } catch (error) {
-    console.error('Error entering exam grades:', error);
+    logError('Error entering exam grades:', error);
     res.status(500).json({ error: 'Failed to enter exam grades' });
   }
 }
@@ -2135,7 +2196,7 @@ async function bulkEnterGrades(req, res) {
       return res.status(400).json({ error: 'A valid class_id must be provided for all grade entries' });
     }
 
-    const validMarkTypes = ['TEST', 'MID', 'FINAL', 'ASSIGNMENT', 'OTHER'];
+    const validMarkTypes = ['TEST', 'QUIZ', 'MID', 'FINAL', 'ASSIGNMENT', 'ATTENDANCE', 'OTHER'];
     for (const g of grades) {
       if (!g.student_id || isNaN(parseInt(g.student_id))) {
         return res.status(400).json({ error: 'Each grade entry must have a valid student_id' });
@@ -2252,7 +2313,7 @@ async function bulkEnterGrades(req, res) {
 
     res.json({ success: true, count: results.length });
   } catch (error) {
-    console.error('Error bulk entering grades:', error);
+    logError('Error bulk entering grades:', error);
     res.status(500).json({ error: 'Failed to bulk enter grades' });
   }
 }
@@ -2310,7 +2371,7 @@ async function getClassConduct(req, res) {
 
     res.json(conductGrades);
   } catch (error) {
-    console.error('Error fetching conduct grades:', error);
+    logError('Error fetching conduct grades:', error);
     res.status(500).json({ error: 'Failed to fetch conduct grades' });
   }
 }
@@ -2406,7 +2467,7 @@ async function gradeConduct(req, res) {
 
     res.json(conductGrade);
   } catch (error) {
-    console.error('Error grading conduct:', error);
+    logError('Error grading conduct:', error);
     res.status(500).json({ error: 'Failed to grade conduct' });
   }
 }
@@ -2457,7 +2518,7 @@ async function addConductComment(req, res) {
 
     res.json(newComment);
   } catch (error) {
-    console.error('Error adding conduct comment:', error);
+    logError('Error adding conduct comment:', error);
     res.status(500).json({ error: 'Failed to add comment' });
   }
 }
@@ -2573,7 +2634,7 @@ async function bulkGradeConduct(req, res) {
       results 
     });
   } catch (error) {
-    console.error('Error bulk grading conduct:', error);
+    logError('Error bulk grading conduct:', error);
     res.status(500).json({ error: 'Failed to bulk grade conduct' });
   }
 }
@@ -2621,7 +2682,7 @@ async function getLessonPlans(req, res) {
 
     res.json(lessonPlans);
   } catch (error) {
-    console.error('Error fetching lesson plans:', error);
+    logError('Error fetching lesson plans:', error);
     res.status(500).json({ error: 'Failed to fetch lesson plans' });
   }
 }
@@ -2705,7 +2766,7 @@ async function createLessonPlan(req, res) {
 
     res.status(201).json(lessonPlan);
   } catch (error) {
-    console.error('Error creating lesson plan:', error);
+    logError('Error creating lesson plan:', error);
     res.status(500).json({ error: 'Failed to create lesson plan' });
   }
 }
@@ -2785,7 +2846,7 @@ async function updateLessonPlan(req, res) {
 
     res.json(updated);
   } catch (error) {
-    console.error('Error updating lesson plan:', error);
+    logError('Error updating lesson plan:', error);
     res.status(500).json({ error: 'Failed to update lesson plan' });
   }
 }
@@ -2818,7 +2879,7 @@ async function submitLessonPlan(req, res) {
 
     res.json(updated);
   } catch (error) {
-    console.error('Error submitting lesson plan:', error);
+    logError('Error submitting lesson plan:', error);
     res.status(500).json({ error: 'Failed to submit lesson plan' });
   }
 }
@@ -2867,7 +2928,7 @@ async function getMaterials(req, res) {
       subject_name: m.class_subject.subject.subject_name
     })));
   } catch (error) {
-    console.error('Error fetching materials:', error);
+    logError('Error fetching materials:', error);
     res.status(500).json({ error: 'Failed to fetch materials' });
   }
 }
@@ -2912,7 +2973,7 @@ async function createMaterial(req, res) {
 
     res.status(201).json(material);
   } catch (error) {
-    console.error('Error creating material:', error);
+    logError('Error creating material:', error);
     res.status(500).json({ error: 'Failed to create material' });
   }
 }
@@ -2943,7 +3004,7 @@ async function deleteMaterial(req, res) {
 
     res.json({ message: 'Material deleted successfully' });
   } catch (error) {
-    console.error('Error deleting material:', error);
+    logError('Error deleting material:', error);
     res.status(500).json({ error: 'Failed to delete material' });
   }
 }
@@ -3004,7 +3065,7 @@ async function getOnlineClasses(req, res) {
     const filtered = status ? onlineClasses.filter(c => c.status === status) : onlineClasses;
     res.json(filtered);
   } catch (error) {
-    console.error('Error fetching online classes:', error);
+    logError('Error fetching online classes:', error);
     res.status(500).json({ error: 'Failed to fetch online classes' });
   }
 }
@@ -3087,7 +3148,7 @@ async function createOnlineClass(req, res) {
 
     res.status(201).json(created);
   } catch (error) {
-    console.error('Error creating online class:', error);
+    logError('Error creating online class:', error);
     res.status(500).json({ error: 'Failed to create online class' });
   }
 }
@@ -3139,7 +3200,7 @@ async function startOnlineClass(req, res) {
       meeting_link: updated.meeting_link
     });
   } catch (error) {
-    console.error('Error starting online class:', error);
+    logError('Error starting online class:', error);
     res.status(500).json({ error: 'Failed to start online class' });
   }
 }
@@ -3187,7 +3248,7 @@ async function endOnlineClass(req, res) {
       status: 'COMPLETED'
     });
   } catch (error) {
-    console.error('Error ending online class:', error);
+    logError('Error ending online class:', error);
     res.status(500).json({ error: 'Failed to end online class' });
   }
 }
@@ -3233,7 +3294,7 @@ async function getExams(req, res) {
 
     res.json(exams);
   } catch (error) {
-    console.error('Error fetching exams:', error);
+    logError('Error fetching exams:', error);
     res.status(500).json({ error: 'Failed to fetch exams' });
   }
 }
@@ -3292,7 +3353,7 @@ async function createExam(req, res) {
 
     res.status(201).json(exam);
   } catch (error) {
-    console.error('Error creating exam:', error);
+    logError('Error creating exam:', error);
     res.status(500).json({ error: 'Failed to create exam' });
   }
 }
@@ -3321,7 +3382,7 @@ async function submitExam(req, res) {
 
     res.json(updated);
   } catch (error) {
-    console.error('Error submitting exam:', error);
+    logError('Error submitting exam:', error);
     res.status(500).json({ error: 'Failed to submit exam' });
   }
 }
@@ -3373,7 +3434,7 @@ async function getExamResults(req, res) {
       }
     });
   } catch (error) {
-    console.error('Error fetching exam results:', error);
+    logError('Error fetching exam results:', error);
     res.status(500).json({ error: 'Failed to fetch exam results' });
   }
 }
@@ -3404,7 +3465,7 @@ async function getPeerEvaluationForms(req, res) {
 
     res.json(forms);
   } catch (error) {
-    console.error('Error fetching peer evaluation forms:', error);
+    logError('Error fetching peer evaluation forms:', error);
     res.status(500).json({ error: 'Failed to fetch forms' });
   }
 }
@@ -3429,7 +3490,7 @@ async function createPeerEvaluationForm(req, res) {
 
     res.status(201).json(form);
   } catch (error) {
-    console.error('Error creating peer evaluation form:', error);
+    logError('Error creating peer evaluation form:', error);
     res.status(500).json({ error: 'Failed to create form' });
   }
 }
@@ -3482,7 +3543,7 @@ async function assignPeerEvaluation(req, res) {
 
     res.json({ message: 'Peer evaluations assigned', count: evaluations.length });
   } catch (error) {
-    console.error('Error assigning peer evaluation:', error);
+    logError('Error assigning peer evaluation:', error);
     res.status(500).json({ error: 'Failed to assign peer evaluation' });
   }
 }
@@ -3551,7 +3612,7 @@ async function getPeerEvaluationResults(req, res) {
 
     res.json(Object.values(aggregated));
   } catch (error) {
-    console.error('Error fetching peer evaluation results:', error);
+    logError('Error fetching peer evaluation results:', error);
     res.status(500).json({ error: 'Failed to fetch results' });
   }
 }
@@ -3610,7 +3671,7 @@ async function getMessages(req, res) {
     console.log(`Found ${messages.length} messages for teacher ${teacherId}`);
     res.json(messages);
   } catch (error) {
-    console.error('Error fetching messages:', error);
+    logError('Error fetching messages:', error);
     res.status(500).json({ error: 'Failed to fetch messages' });
   }
 }
@@ -3669,7 +3730,7 @@ async function sendMessage(req, res) {
     console.log(`Message saved to database with ID: ${message.message_id}`);
     res.status(201).json(message);
   } catch (error) {
-    console.error('Error sending message:', error);
+    logError('Error sending message:', error);
     res.status(500).json({ error: 'Failed to send message' });
   }
 }
@@ -3708,7 +3769,7 @@ async function markMessageRead(req, res) {
 
     res.json(updated);
   } catch (error) {
-    console.error('Error marking message as read:', error);
+    logError('Error marking message as read:', error);
     res.status(500).json({ error: 'Failed to mark as read' });
   }
 }
@@ -3874,7 +3935,7 @@ async function getRelatedContacts(req, res) {
     console.log(`Returning ${result.students.length} students and ${result.parents.length} parents`);
     res.json(result);
   } catch (error) {
-    console.error('Error fetching related contacts:', error);
+    logError('Error fetching related contacts:', error);
     res.status(500).json({ error: 'Failed to fetch contacts' });
   }
 }
@@ -3891,16 +3952,88 @@ async function getNotifications(req, res) {
   try {
     const teacherId = await getTeacherId(req);
 
+    const teacher = await prisma.teacher.findUnique({
+      where: { teacher_id: teacherId },
+      select: { user_id: true }
+    });
+    if (!teacher) {
+      return res.status(404).json({ error: 'Teacher not found' });
+    }
+
     const notifications = await prisma.notification.findMany({
-      where: { user_id: teacherId },
+      where: { user_id: teacher.user_id },
       orderBy: { sent_at: 'desc' },
       take: 50
     });
 
-    res.json(notifications);
+    res.json(notifications.map(n => ({
+      ...n,
+      read: Boolean(n.is_read || n.is_sent),
+      message: n.content,
+      created_at: n.sent_at
+    })));
   } catch (error) {
-    console.error('Error fetching notifications:', error);
+    logError('Error fetching notifications:', error);
     res.status(500).json({ error: 'Failed to fetch notifications' });
+  }
+}
+
+/**
+ * Get School Announcements & Urgent Alerts
+ * GET /api/teacher/announcements
+ */
+async function getAnnouncements(req, res) {
+  try {
+    const now = new Date();
+    const [announcements, alerts] = await Promise.all([
+      prisma.schoolAnnouncement.findMany({
+        where: {
+          status: 'PUBLISHED',
+          target_audience: { in: ['ALL', 'TEACHERS', 'STAFF'] },
+          OR: [{ expire_date: null }, { expire_date: { gte: now } }]
+        },
+        orderBy: { created_at: 'desc' },
+        take: 20
+      }),
+      prisma.urgentAlert.findMany({
+        where: {
+          status: 'SENT',
+          target_audience: { in: ['ALL', 'TEACHERS', 'STAFF'] },
+          OR: [{ expires_at: null }, { expires_at: { gte: now } }]
+        },
+        orderBy: { sent_at: 'desc' },
+        take: 10
+      })
+    ]);
+
+    const items = [
+      ...announcements.map(a => ({
+        announcement_id: `school-${a.announcement_id}`,
+        title: a.title,
+        content: a.content,
+        announcement_type: a.announcement_type,
+        target_audience: a.target_audience,
+        is_urgent: a.is_urgent,
+        created_at: a.publish_date || a.created_at,
+        kind: 'ANNOUNCEMENT'
+      })),
+      ...alerts.map(a => ({
+        announcement_id: `alert-${a.alert_id}`,
+        title: a.title,
+        content: a.message,
+        announcement_type: 'URGENT_ALERT',
+        alert_type: a.alert_type,
+        severity: a.severity,
+        target_audience: a.target_audience,
+        created_at: a.sent_at,
+        kind: 'URGENT_ALERT'
+      }))
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
+
+    res.json(items);
+  } catch (error) {
+    logError('Error fetching announcements:', error);
+    res.status(500).json({ error: 'Failed to fetch announcements' });
   }
 }
 
@@ -3913,22 +4046,30 @@ async function markNotificationRead(req, res) {
     const teacherId = await getTeacherId(req);
     const { notificationId } = req.params;
 
+    const teacher = await prisma.teacher.findUnique({
+      where: { teacher_id: teacherId },
+      select: { user_id: true }
+    });
+    if (!teacher) {
+      return res.status(404).json({ error: 'Teacher not found' });
+    }
+
     const notification = await prisma.notification.findUnique({
       where: { notification_id: parseInt(notificationId) }
     });
 
-    if (!notification || notification.user_id !== teacherId) {
+    if (!notification || notification.user_id !== teacher.user_id) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
     const updated = await prisma.notification.update({
       where: { notification_id: parseInt(notificationId) },
-      data: { is_sent: true }
+      data: { is_sent: true, is_read: true }
     });
 
     res.json(updated);
   } catch (error) {
-    console.error('Error marking notification as read:', error);
+    logError('Error marking notification as read:', error);
     res.status(500).json({ error: 'Failed to mark as read' });
   }
 }
@@ -3941,13 +4082,38 @@ async function markNotificationRead(req, res) {
  * Generate Class Academic Report
  * GET /api/teacher/reports/class/:classId
  */
+// Standard max scores per assessment type, mirroring the teacher grade page defaults.
+// Used to normalize student_marks into percentages for reports.
+const ASSESSMENT_MAX_SCORES = {
+  QUIZ: 10,
+  TEST: 10,
+  MID: 30,
+  ASSIGNMENT: 20,
+  FINAL: 50,
+  ATTENDANCE: 100,
+  OTHER: 100
+};
+
+function markToPercentage(mark) {
+  const max = ASSESSMENT_MAX_SCORES[mark.type] || 100;
+  const score = parseFloat(mark.score);
+  if (isNaN(score)) return null;
+  return Math.min(100, Math.max(0, (score / max) * 100));
+}
+
+function averageOf(values) {
+  const nums = values.filter(v => v !== null && !isNaN(v));
+  if (nums.length === 0) return null;
+  return nums.reduce((a, b) => a + b, 0) / nums.length;
+}
+
 async function generateClassReport(req, res) {
   try {
     const teacherId = await getTeacherId(req);
     const { classId } = req.params;
 
-    // Verify teacher has access
-    const classSubject = await prisma.classSubject.findFirst({
+    // All class-subjects this teacher handles in the class
+    const classSubjects = await prisma.classSubject.findMany({
       where: {
         teacher_id: teacherId,
         class_id: parseInt(classId)
@@ -3958,101 +4124,83 @@ async function generateClassReport(req, res) {
       }
     });
 
-    if (!classSubject) {
+    if (classSubjects.length === 0) {
       return res.status(403).json({ error: 'Access denied' });
     }
+
+    const csIds = classSubjects.map(cs => cs.class_subject_id);
+    const subjectNameByCs = {};
+    classSubjects.forEach(cs => {
+      subjectNameByCs[cs.class_subject_id] = cs.subject?.subject_name || 'Unknown';
+    });
 
     const students = await prisma.student.findMany({
       where: { current_class_id: parseInt(classId) },
       include: {
         user: true,
-        attendance_records: {
-          where: { school_class: { class_id: parseInt(classId) } }
-        },
-        submissions: {
-          include: {
-            assignment: {
-              include: {
-                class_subject: {
-                  include: { subject: true }
-                }
-              }
-            },
-            grade: true
-          }
+        student_marks: {
+          where: { class_subject_id: { in: csIds } }
         }
       }
     });
 
-    // Calculate student averages
+    // Per-student average percentage across all their marks
     const studentAverages = students.map(student => {
-      const grades = student.submissions
-        .filter(s => s.grade)
-        .map(s => parseFloat(s.grade.score));
-      const average = grades.length > 0 
-        ? grades.reduce((sum, g) => sum + g, 0) / grades.length 
-        : 0;
+      const pcts = student.student_marks.map(markToPercentage).filter(v => v !== null);
       return {
-        name: student.user?.full_name,
-        average: average.toFixed(1)
+        name: student.user?.full_name || `Student #${student.student_id}`,
+        average: averageOf(pcts)
       };
     });
 
-    // Calculate class metrics
-    const allAverages = studentAverages.map(s => parseFloat(s.average)).filter(a => a > 0);
-    const classAverage = allAverages.length > 0 
-      ? (allAverages.reduce((sum, a) => sum + a, 0) / allAverages.length).toFixed(1) 
-      : "N/A";
-    
-    const passRate = allAverages.length > 0 
-      ? ((studentAverages.filter(s => parseFloat(s.average) >= 50).length / studentAverages.length) * 100).toFixed(0)
-      : "N/A";
+    const scored = studentAverages.filter(s => s.average !== null);
+    const classAverage = averageOf(scored.map(s => s.average));
+    const passRate = scored.length > 0
+      ? (scored.filter(s => s.average >= 50).length / scored.length) * 100
+      : null;
 
-    // Get top performers
-    const topPerformers = [...studentAverages]
-      .sort((a, b) => parseFloat(b.average) - parseFloat(a.average))
-      .slice(0, 5);
+    const topPerformers = [...scored]
+      .sort((a, b) => b.average - a.average)
+      .slice(0, 5)
+      .map(s => ({ name: s.name, average: s.average.toFixed(1) }));
 
-    // Calculate subject performance
-    const subjectPerformance = {};
+    // Subject performance: group marks by subject, average percentages
+    const subjectPerformanceMap = {};
     students.forEach(student => {
-      student.submissions.forEach(submission => {
-        if (submission.grade && submission.assignment.class_subject) {
-          const subjectName = submission.assignment.class_subject.subject?.subject_name || 'Unknown';
-          if (!subjectPerformance[subjectName]) {
-            subjectPerformance[subjectName] = { scores: [], subject: subjectName };
-          }
-          subjectPerformance[subjectName].scores.push(parseFloat(submission.grade.score));
+      student.student_marks.forEach(mark => {
+        const pct = markToPercentage(mark);
+        if (pct === null) return;
+        const subjectName = subjectNameByCs[mark.class_subject_id] || 'Unknown';
+        if (!subjectPerformanceMap[subjectName]) {
+          subjectPerformanceMap[subjectName] = [];
         }
+        subjectPerformanceMap[subjectName].push(pct);
       });
     });
 
-    const subjectPerformanceArray = Object.values(subjectPerformance).map((sp) => {
-      const scores = sp.scores;
-      const average = scores.length > 0 
-        ? (scores.reduce((sum, s) => sum + s, 0) / scores.length).toFixed(1) 
-        : "N/A";
-      return {
-        subject: sp.subject,
-        average: average,
-        highest: scores.length > 0 ? Math.max(...scores).toFixed(1) : "N/A",
-        lowest: scores.length > 0 ? Math.min(...scores).toFixed(1) : "N/A"
-      };
-    });
+    const subjectPerformanceArray = Object.entries(subjectPerformanceMap).map(([subject, pcts]) => ({
+      subject,
+      average: averageOf(pcts)?.toFixed(1) ?? "N/A",
+      highest: Math.max(...pcts).toFixed(1),
+      lowest: Math.min(...pcts).toFixed(1)
+    }));
+
+    const subjectNames = [...new Set(classSubjects.map(cs => cs.subject?.subject_name).filter(Boolean))];
 
     res.json({
       class_id: parseInt(classId),
-      class_name: classSubject.school_class?.class_name,
-      subject_name: classSubject.subject?.subject_name,
-      class_average: classAverage,
+      class_name: classSubjects[0]?.school_class?.class_name,
+      subject_name: subjectNames.join(', ') || classSubjects[0]?.subject?.subject_name,
+      class_average: classAverage !== null ? classAverage.toFixed(1) : "N/A",
       total_students: students.length,
-      pass_rate: passRate,
+      graded_students: scored.length,
+      pass_rate: passRate !== null ? passRate.toFixed(0) : "N/A",
       subject_performance: subjectPerformanceArray,
       top_performers: topPerformers,
       generated_at: new Date()
     });
   } catch (error) {
-    console.error('Error generating class report:', error);
+    logError('Error generating class report:', error);
     res.status(500).json({ error: 'Failed to generate report' });
   }
 }
@@ -4081,25 +4229,6 @@ async function generateStudentReport(req, res) {
         current_class: true,
         attendance_records: {
           where: { school_class: { class_id: { in: classIds } } }
-        },
-        submissions: {
-          where: {
-            assignment: {
-              class_subject: {
-                teacher_id: teacherId
-              }
-            }
-          },
-          include: {
-            assignment: {
-              include: {
-                class_subject: {
-                  include: { subject: true }
-                }
-              }
-            },
-            grade: true
-          }
         }
       }
     });
@@ -4108,78 +4237,119 @@ async function generateStudentReport(req, res) {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    // Calculate overall average
-    const grades = student.submissions
-      .filter(s => s.grade)
-      .map(s => parseFloat(s.grade.score));
-    const overallAverage = grades.length > 0 
-      ? (grades.reduce((sum, g) => sum + g, 0) / grades.length).toFixed(1) 
-      : "N/A";
+    // This teacher's subjects within the student's class
+    const teacherClassSubjects = await prisma.classSubject.findMany({
+      where: {
+        teacher_id: teacherId,
+        class_id: student.current_class_id
+      },
+      include: { subject: true }
+    });
+    const csIds = teacherClassSubjects.map(cs => cs.class_subject_id);
+    const subjectNameByCs = {};
+    teacherClassSubjects.forEach(cs => {
+      subjectNameByCs[cs.class_subject_id] = cs.subject?.subject_name || 'Unknown';
+    });
 
-    // Calculate attendance rate
+    const studentMarks = await prisma.studentMark.findMany({
+      where: {
+        student_id: student.student_id,
+        class_subject_id: { in: csIds }
+      }
+    });
+
+    // Overall average = mean percentage across all marks
+    const markPcts = studentMarks.map(markToPercentage).filter(v => v !== null);
+    const overallAvgNum = averageOf(markPcts);
+    const overallAverage = overallAvgNum !== null ? overallAvgNum.toFixed(1) : "N/A";
+
+    // Calculate attendance breakdown
     const attendanceRecords = student.attendance_records;
+    const totalDays = attendanceRecords.length;
     const presentDays = attendanceRecords.filter(r => r.status === 'PRESENT').length;
-    const attendanceRate = attendanceRecords.length > 0 
-      ? ((presentDays / attendanceRecords.length) * 100).toFixed(0) 
-      : "N/A";
+    const absentDays = attendanceRecords.filter(r => r.status === 'ABSENT').length;
+    const lateDays = attendanceRecords.filter(r => r.status === 'LATE').length;
+    const excusedDays = attendanceRecords.filter(r => r.status === 'EXCUSED').length;
+    // Present & Excused count full, Late counts half
+    const attendedDays = presentDays + excusedDays + lateDays * 0.5;
+    const attendanceRate = totalDays > 0
+      ? {
+          percentage: Math.round((attendedDays / totalDays) * 1000) / 10,
+          present_days: presentDays,
+          absent_days: absentDays,
+          late_days: lateDays,
+          excused_days: excusedDays,
+          attended_days: attendedDays,
+          total_days: totalDays
+        }
+      : null;
 
-    // Calculate class rank
+    // Calculate class rank across the student's class (same teacher subjects)
     const classStudents = await prisma.student.findMany({
       where: { current_class_id: student.current_class_id },
       include: {
-        submissions: {
-          include: { grade: true }
+        student_marks: {
+          where: { class_subject_id: { in: csIds } }
         }
       }
     });
 
     const classAverages = classStudents.map(s => {
-      const sGrades = s.submissions
-        .filter(sub => sub.grade)
-        .map(sub => parseFloat(sub.grade.score));
+      const pcts = s.student_marks.map(markToPercentage).filter(v => v !== null);
       return {
         student_id: s.student_id,
-        average: sGrades.length > 0 
-          ? sGrades.reduce((sum, g) => sum + g, 0) / sGrades.length 
-          : 0
+        average: averageOf(pcts) ?? -1
       };
     }).sort((a, b) => b.average - a.average);
 
-    const classRank = classAverages.findIndex(s => s.student_id === student.student_id) + 1;
+    const rankedIndex = classAverages.findIndex(s => s.student_id === student.student_id);
+    const classRank = rankedIndex >= 0 && classAverages[rankedIndex].average >= 0 ? rankedIndex + 1 : 0;
 
-    // Calculate subject grades
-    const subjectGrades = {};
-    student.submissions.forEach(submission => {
-      if (submission.grade && submission.assignment.class_subject) {
-        const subjectName = submission.assignment.class_subject.subject?.subject_name || 'Unknown';
-        if (!subjectGrades[subjectName]) {
-          subjectGrades[subjectName] = [];
-        }
-        subjectGrades[subjectName].push({
-          score: parseFloat(submission.grade.score),
-          letter_grade: submission.grade.letter_grade
-        });
-      }
+    // Per-subject averages (percentage)
+    const subjectPcts = {};
+    studentMarks.forEach(mark => {
+      const pct = markToPercentage(mark);
+      if (pct === null) return;
+      const subjectName = subjectNameByCs[mark.class_subject_id] || 'Unknown';
+      if (!subjectPcts[subjectName]) subjectPcts[subjectName] = [];
+      subjectPcts[subjectName].push(pct);
     });
 
-    const subjectGradesArray = Object.entries(subjectGrades).map(([subject, grades]) => {
-      const avgScore = grades.reduce((sum, g) => sum + g.score, 0) / grades.length;
-      const letterGrade = avgScore >= 90 ? 'A' : avgScore >= 80 ? 'B' : avgScore >= 70 ? 'C' : avgScore >= 60 ? 'D' : 'F';
+    const subjectGradesArray = Object.entries(subjectPcts).map(([subject, pcts]) => {
+      const avgPct = averageOf(pcts) ?? 0;
+      const letterGrade = avgPct >= 90 ? 'A' : avgPct >= 80 ? 'B' : avgPct >= 70 ? 'C' : avgPct >= 60 ? 'D' : 'F';
       return {
         subject: subject,
         grade: letterGrade,
-        score: avgScore.toFixed(1),
-        status: avgScore >= 50 ? 'PASS' : 'FAIL'
+        letter_grade: letterGrade,
+        score: avgPct.toFixed(1),
+        status: avgPct >= 50 ? 'PASS' : 'FAIL'
       };
     });
 
+    // Latest conduct record with its comments
+    const conductRecord = await prisma.conductGrade.findFirst({
+      where: { student_id: student.student_id },
+      orderBy: { graded_at: 'desc' },
+      include: { conduct_comments: { orderBy: { commented_at: 'desc' } } }
+    });
+    const conduct = conductRecord ? {
+      grade: conductRecord.grade,
+      rating: parseFloat(conductRecord.rating),
+      comments: conductRecord.comments || conductRecord.conduct_comments?.[0]?.comment || null,
+      term: conductRecord.term,
+      academic_year: conductRecord.academic_year
+    } : null;
+
     // Generate remarks
     let remarks = "";
-    if (parseFloat(overallAverage) >= 80) {
+    if (overallAvgNum === null) {
+      remarks = "No graded assessments recorded yet for this student.";
+    } else if (overallAvgNum >= 80) {
       remarks = "Excellent performance. Keep up the good work!";
-    } else if (parseFloat(overallAverage) >= 70) {
+    } else if (overallAvgNum >= 70) {
       remarks = "Good performance with room for improvement.";
-    } else if (parseFloat(overallAverage) >= 50) {
+    } else if (overallAvgNum >= 50) {
       remarks = "Satisfactory performance. Additional effort recommended.";
     } else {
       remarks = "Needs significant improvement. Consider seeking additional support.";
@@ -4187,17 +4357,20 @@ async function generateStudentReport(req, res) {
 
     res.json({
       student_id: student.student_id,
+      student_number: student.student_number,
       student_name: student.user?.full_name,
       class_name: student.current_class?.class_name,
       overall_average: overallAverage,
       class_rank: classRank,
+      total_in_class: classAverages.length,
       attendance_rate: attendanceRate,
       subject_grades: subjectGradesArray,
+      conduct: conduct,
       remarks: remarks,
       generated_at: new Date()
     });
   } catch (error) {
-    console.error('Error generating student report:', error);
+    logError('Error generating student report:', error);
     res.status(500).json({ error: 'Failed to generate report' });
   }
 }
@@ -4229,7 +4402,7 @@ async function getTeacherSettings(req, res) {
 
     res.json(settings);
   } catch (error) {
-    console.error('Error fetching teacher settings:', error);
+    logError('Error fetching teacher settings:', error);
     res.status(500).json({ error: 'Failed to fetch settings' });
   }
 }
@@ -4276,7 +4449,7 @@ async function updateTeacherSettings(req, res) {
 
     res.json(settings);
   } catch (error) {
-    console.error('Error updating teacher settings:', error);
+    logError('Error updating teacher settings:', error);
     res.status(500).json({ error: 'Failed to update settings' });
   }
 }
@@ -4290,10 +4463,24 @@ async function changePassword(req, res) {
     const teacherId = await getTeacherId(req);
     const { current_password, new_password } = req.body;
 
+    if (!current_password || typeof current_password !== 'string') {
+      return res.status(400).json({ error: 'Current password is required' });
+    }
+    if (!new_password || typeof new_password !== 'string' || new_password.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters' });
+    }
+    if (current_password === new_password) {
+      return res.status(400).json({ error: 'New password must be different from the current password' });
+    }
+
     const teacher = await prisma.teacher.findUnique({
       where: { teacher_id: teacherId },
       include: { user: true }
     });
+
+    if (!teacher?.user) {
+      return res.status(404).json({ error: 'Teacher not found' });
+    }
 
     const bcrypt = require('bcrypt');
     const isValid = await bcrypt.compare(current_password, teacher.user.password_hash);
@@ -4311,7 +4498,7 @@ async function changePassword(req, res) {
 
     res.json({ message: 'Password changed successfully' });
   } catch (error) {
-    console.error('Error changing password:', error);
+    logError('Error changing password', error);
     res.status(500).json({ error: 'Failed to change password' });
   }
 }
@@ -4458,7 +4645,7 @@ async function getActivityLog(req, res) {
 
     res.json(activities.slice(0, 100));
   } catch (error) {
-    console.error('Error fetching activity log:', error);
+    logError('Error fetching activity log:', error);
     res.status(500).json({ error: 'Failed to fetch activity log' });
   }
 }
@@ -4490,6 +4677,7 @@ module.exports = {
   saveAttendance,
   updateAttendance,
   getAttendanceSummary,
+  getStudentAttendanceRates,
   toggleAttendanceSession,
   getAttendanceByDay,
   getRecordedAttendanceDates,
@@ -4551,6 +4739,7 @@ module.exports = {
   // Notifications
   getNotifications,
   markNotificationRead,
+  getAnnouncements,
   
   // Reports
   generateClassReport,

@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const PDFDocument = require('pdfkit');
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 const reportsDir = path.join(__dirname, '../../reports');
 if (!fs.existsSync(reportsDir)) {
@@ -157,7 +158,7 @@ async function getPtsaDashboard(req, res) {
       parent_participation: parentParticipation
     });
   } catch (error) {
-    console.error('Error fetching PTSA dashboard:', error);
+    logError('Error fetching PTSA dashboard:', error);
     res.status(500).json({ error: 'Failed to fetch dashboard' });
   }
 }
@@ -184,7 +185,7 @@ async function getPtsaMeetings(req, res) {
       status: m.status === 'SCHEDULED' ? 'Upcoming' : 'Completed'
     })));
   } catch (error) {
-    console.error('Error fetching PTSA meetings:', error);
+    logError('Error fetching PTSA meetings:', error);
     res.status(500).json({ error: 'Failed to fetch meetings' });
   }
 }
@@ -209,7 +210,7 @@ async function getPtsaFeedback(req, res) {
       submitted_date: f.submitted_at
     })));
   } catch (error) {
-    console.error('Error fetching PTSA feedback:', error);
+    logError('Error fetching PTSA feedback:', error);
     res.status(500).json({ error: 'Failed to fetch feedback' });
   }
 }
@@ -250,7 +251,7 @@ async function getPtsaProfile(req, res) {
       position: rep.position || 'Representative'
     });
   } catch (error) {
-    console.error('Error fetching PTSA profile:', error);
+    logError('Error fetching PTSA profile:', error);
     res.status(500).json({ error: 'Failed to fetch profile' });
   }
 }
@@ -275,7 +276,7 @@ async function getPtsaSettingsProfile(req, res) {
 
     res.json(user);
   } catch (error) {
-    console.error('Error fetching PTSA settings profile:', error);
+    logError('Error fetching PTSA settings profile:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA settings profile' });
   }
 }
@@ -315,7 +316,7 @@ async function updatePtsaSettingsProfile(req, res) {
     if (error.code === 'P2002') {
       return res.status(409).json({ error: 'Email is already in use' });
     }
-    console.error('Error updating PTSA settings profile:', error);
+    logError('Error updating PTSA settings profile:', error);
     res.status(500).json({ error: 'Failed to update PTSA settings profile' });
   }
 }
@@ -343,7 +344,7 @@ async function getPtsaSettingsPTSAProfile(req, res) {
       notification_preferences: normalizeNotificationPreferences(rep.notification_preferences)
     });
   } catch (error) {
-    console.error('Error fetching PTSA group profile:', error);
+    logError('Error fetching PTSA group profile:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA group profile' });
   }
 }
@@ -408,7 +409,7 @@ async function updatePtsaSettingsPTSAProfile(req, res) {
     if (error.code === 'P2025') {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
-    console.error('Error updating PTSA group profile:', error);
+    logError('Error updating PTSA group profile:', error);
     res.status(500).json({ error: 'Failed to update PTSA group profile' });
   }
 }
@@ -434,7 +435,7 @@ async function getAcademicClasses(req, res) {
 
     res.json(classes);
   } catch (error) {
-    console.error('Error fetching academic classes:', error);
+    logError('Error fetching academic classes:', error);
     res.status(500).json({ error: 'Failed to fetch academic classes' });
   }
 }
@@ -512,7 +513,7 @@ async function getAcademicGradeSummaries(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching grade summaries:', error);
+    logError('Error fetching grade summaries:', error);
     res.status(500).json({ error: 'Failed to fetch grade summaries' });
   }
 }
@@ -566,7 +567,7 @@ async function getGradeDistributions(req, res) {
 
     res.json(Array.from(distributions.values()));
   } catch (error) {
-    console.error('Error fetching grade distributions:', error);
+    logError('Error fetching grade distributions:', error);
     res.status(500).json({ error: 'Failed to fetch grade distributions' });
   }
 }
@@ -620,7 +621,7 @@ async function getAttendanceSummaries(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching attendance summaries:', error);
+    logError('Error fetching attendance summaries:', error);
     res.status(500).json({ error: 'Failed to fetch attendance summaries' });
   }
 }
@@ -668,7 +669,7 @@ async function getConductSummaries(req, res) {
 
     res.json(Array.from(summaries.values()));
   } catch (error) {
-    console.error('Error fetching conduct summaries:', error);
+    logError('Error fetching conduct summaries:', error);
     res.status(500).json({ error: 'Failed to fetch conduct summaries' });
   }
 }
@@ -717,7 +718,7 @@ async function getNationalExamResults(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching national exam results:', error);
+    logError('Error fetching national exam results:', error);
     res.status(500).json({ error: 'Failed to fetch national exam results' });
   }
 }
@@ -788,7 +789,7 @@ async function getPerformanceTrends(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching performance trends:', error);
+    logError('Error fetching performance trends:', error);
     res.status(500).json({ error: 'Failed to fetch performance trends' });
   }
 }
@@ -827,7 +828,7 @@ async function getBudgetSummary(req, res) {
       balance: parseFloat(budget.remaining_amount)
     });
   } catch (error) {
-    console.error('Error fetching budget summary:', error);
+    logError('Error fetching budget summary:', error);
     res.status(500).json({ error: 'Failed to fetch budget summary' });
   }
 }
@@ -872,7 +873,7 @@ async function getExpenditureBreakdown(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching expenditure breakdown:', error);
+    logError('Error fetching expenditure breakdown:', error);
     res.status(500).json({ error: 'Failed to fetch expenditure breakdown' });
   }
 }
@@ -915,7 +916,7 @@ async function getPTSAFunds(req, res) {
       }
     ]);
   } catch (error) {
-    console.error('Error fetching PTSA funds:', error);
+    logError('Error fetching PTSA funds:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA funds' });
   }
 }
@@ -947,7 +948,7 @@ async function getProcurementReports(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching procurement reports:', error);
+    logError('Error fetching procurement reports:', error);
     res.status(500).json({ error: 'Failed to fetch procurement reports' });
   }
 }
@@ -993,7 +994,7 @@ async function submitBudgetAdvisory(req, res) {
 
     res.json({ success: true, message: 'Budget advisory submitted successfully' });
   } catch (error) {
-    console.error('Error submitting budget advisory:', error);
+    logError('Error submitting budget advisory:', error);
     res.status(500).json({ error: 'Failed to submit budget advisory' });
   }
 }
@@ -1028,7 +1029,7 @@ async function getSchoolImprovementPlan(req, res) {
       status: sip.status === 'APPROVED' ? 'Active' : 'Draft'
     });
   } catch (error) {
-    console.error('Error fetching school improvement plan:', error);
+    logError('Error fetching school improvement plan:', error);
     res.status(500).json({ error: 'Failed to fetch school improvement plan' });
   }
 }
@@ -1069,7 +1070,7 @@ async function getSIPProgress(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching SIP progress:', error);
+    logError('Error fetching SIP progress:', error);
     res.status(500).json({ error: 'Failed to fetch SIP progress' });
   }
 }
@@ -1106,7 +1107,7 @@ async function getSICMeetingMinutes(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching SIC meeting minutes:', error);
+    logError('Error fetching SIC meeting minutes:', error);
     res.status(500).json({ error: 'Failed to fetch SIC meeting minutes' });
   }
 }
@@ -1139,7 +1140,7 @@ async function getAnnualReports(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching annual reports:', error);
+    logError('Error fetching annual reports:', error);
     res.status(500).json({ error: 'Failed to fetch annual reports' });
   }
 }
@@ -1181,7 +1182,7 @@ async function submitSIPFeedback(req, res) {
 
     res.json({ success: true, message: 'Feedback submitted successfully' });
   } catch (error) {
-    console.error('Error submitting SIP feedback:', error);
+    logError('Error submitting SIP feedback:', error);
     res.status(500).json({ error: 'Failed to submit feedback' });
   }
 }
@@ -1209,7 +1210,7 @@ async function getPtsaMeetingsFull(req, res) {
       created_at: m.created_at
     })));
   } catch (error) {
-    console.error('Error fetching PTSA meetings:', error);
+    logError('Error fetching PTSA meetings:', error);
     res.status(500).json({ error: 'Failed to fetch meetings' });
   }
 }
@@ -1239,7 +1240,7 @@ async function getMeetingMinutes(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching meeting minutes:', error);
+    logError('Error fetching meeting minutes:', error);
     res.status(500).json({ error: 'Failed to fetch meeting minutes' });
   }
 }
@@ -1267,7 +1268,7 @@ async function getMeetingAttendance(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching meeting attendance:', error);
+    logError('Error fetching meeting attendance:', error);
     res.status(500).json({ error: 'Failed to fetch meeting attendance' });
   }
 }
@@ -1306,7 +1307,7 @@ async function createMeeting(req, res) {
 
     res.json({ success: true, meeting_id: meeting.meeting_id });
   } catch (error) {
-    console.error('Error creating meeting:', error);
+    logError('Error creating meeting:', error);
     res.status(500).json({ error: 'Failed to create meeting' });
   }
 }
@@ -1342,7 +1343,7 @@ async function uploadMeetingMinutes(req, res) {
 
     res.json({ success: true, message: 'Meeting minutes uploaded successfully' });
   } catch (error) {
-    console.error('Error uploading meeting minutes:', error);
+    logError('Error uploading meeting minutes:', error);
     res.status(500).json({ error: 'Failed to upload meeting minutes' });
   }
 }
@@ -1367,7 +1368,7 @@ async function sendMeetingInvitations(req, res) {
     // For now, we'll just return success
     res.json({ success: true, message: 'Invitations sent successfully' });
   } catch (error) {
-    console.error('Error sending invitations:', error);
+    logError('Error sending invitations:', error);
     res.status(500).json({ error: 'Failed to send invitations' });
   }
 }
@@ -1396,7 +1397,7 @@ async function deleteMeeting(req, res) {
 
     res.json({ success: true, message: 'Meeting deleted successfully' });
   } catch (error) {
-    console.error('Error deleting meeting:', error);
+    logError('Error deleting meeting:', error);
     res.status(500).json({ error: 'Failed to delete meeting' });
   }
 }
@@ -1422,7 +1423,7 @@ async function deleteMeetingMinutes(req, res) {
 
     res.json({ success: true, message: 'Meeting minutes deleted successfully' });
   } catch (error) {
-    console.error('Error deleting meeting minutes:', error);
+    logError('Error deleting meeting minutes:', error);
     res.status(500).json({ error: 'Failed to delete meeting minutes' });
   }
 }
@@ -1450,7 +1451,7 @@ async function getReports(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching reports:', error);
+    logError('Error fetching reports:', error);
     res.status(500).json({ error: 'Failed to fetch reports' });
   }
 }
@@ -1498,7 +1499,7 @@ async function getPTSAActivities(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching PTSA activities:', error);
+    logError('Error fetching PTSA activities:', error);
     res.status(500).json({ error: 'Failed to fetch PTSA activities' });
   }
 }
@@ -1603,7 +1604,7 @@ async function generateSchoolPerformanceReport(req, res) {
 
     res.json({ success: true, message: 'School performance report generated successfully' });
   } catch (error) {
-    console.error('Error generating school performance report:', error);
+    logError('Error generating school performance report:', error);
     res.status(500).json({ error: 'Failed to generate report' });
   }
 }
@@ -1705,7 +1706,7 @@ async function generatePTSAActivityReport(req, res) {
 
     res.json({ success: true, message: 'PTSA activity report generated successfully' });
   } catch (error) {
-    console.error('Error generating PTSA activity report:', error);
+    logError('Error generating PTSA activity report:', error);
     res.status(500).json({ error: 'Failed to generate report' });
   }
 }
@@ -1740,7 +1741,7 @@ async function downloadReport(req, res) {
     res.setHeader('Content-Disposition', `attachment; filename="${report.title.replace(/[^\w\- ]+/g, '')}.pdf"`);
     fs.createReadStream(filePath).pipe(res);
   } catch (error) {
-    console.error('Error downloading report:', error);
+    logError('Error downloading report:', error);
     res.status(500).json({ error: 'Failed to download report' });
   }
 }
@@ -1779,7 +1780,7 @@ async function getFeedbackItems(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching feedback items:', error);
+    logError('Error fetching feedback items:', error);
     res.status(500).json({ error: 'Failed to fetch feedback items' });
   }
 }
@@ -1816,7 +1817,7 @@ async function submitFeedbackItem(req, res) {
 
     res.json({ success: true, message: 'Feedback submitted successfully' });
   } catch (error) {
-    console.error('Error submitting feedback:', error);
+    logError('Error submitting feedback:', error);
     res.status(500).json({ error: 'Failed to submit feedback' });
   }
 }
@@ -1864,7 +1865,7 @@ async function updateFeedbackItem(req, res) {
       submitted_date: updated.submitted_at
     });
   } catch (error) {
-    console.error('Error updating feedback:', error);
+    logError('Error updating feedback:', error);
     res.status(500).json({ error: 'Failed to update feedback' });
   }
 }
@@ -1893,7 +1894,7 @@ async function deleteFeedbackItem(req, res) {
 
     res.json({ success: true, message: 'Feedback deleted successfully' });
   } catch (error) {
-    console.error('Error deleting feedback:', error);
+    logError('Error deleting feedback:', error);
     res.status(500).json({ error: 'Failed to delete feedback' });
   }
 }
@@ -1904,29 +1905,85 @@ async function deleteFeedbackItem(req, res) {
  */
 async function getAnnouncements(req, res) {
   try {
-    const announcements = await prisma.pTSAAnnouncement.findMany({
-      include: {
-        created_by_user: true
-      },
-      orderBy: { published_at: 'desc' },
-      take: 20
-    });
+    const [announcements, schoolAnnouncements, alerts] = await Promise.all([
+      prisma.pTSAAnnouncement.findMany({
+        include: {
+          created_by_user: true
+        },
+        orderBy: { published_at: 'desc' },
+        take: 20
+      }),
+      // Principal/school announcements targeted at ALL or PARENTS
+      prisma.schoolAnnouncement.findMany({
+        where: {
+          status: 'PUBLISHED',
+          target_audience: { in: ['ALL', 'PARENTS'] },
+          OR: [{ expire_date: null }, { expire_date: { gte: new Date() } }]
+        },
+        orderBy: { created_at: 'desc' },
+        take: 20
+      }),
+      // Urgent alerts targeted at ALL or PARENTS
+      prisma.urgentAlert.findMany({
+        where: {
+          status: 'SENT',
+          target_audience: { in: ['ALL', 'PARENTS'] },
+          OR: [{ expires_at: null }, { expires_at: { gte: new Date() } }]
+        },
+        orderBy: { sent_at: 'desc' },
+        take: 10
+      })
+    ]);
 
-    const result = announcements.map(a => ({
-      announcement_id: a.announcement_id,
-      title: a.title,
-      message: a.content,
-      created_by: a.created_by_user?.full_name || 'PTSA',
-      created_by_role: 'PTSA',
-      created_at: a.published_at,
-      target_audience: 'ALL',
-      priority: 'General',
-      is_active: a.is_active
-    }));
+    const creatorIds = [...new Set([
+      ...schoolAnnouncements.map(a => a.created_by),
+      ...alerts.map(a => a.created_by),
+    ].filter(Boolean))];
+    const creators = await prisma.user.findMany({
+      where: { user_id: { in: creatorIds } },
+      select: { user_id: true, full_name: true }
+    });
+    const creatorMap = new Map(creators.map(u => [u.user_id, u.full_name]));
+
+    const result = [
+      ...announcements.map(a => ({
+        announcement_id: a.announcement_id,
+        title: a.title,
+        message: a.content,
+        created_by: a.created_by_user?.full_name || 'PTSA',
+        created_by_role: 'PTSA',
+        created_at: a.published_at,
+        target_audience: 'ALL',
+        priority: 'General',
+        is_active: a.is_active
+      })),
+      ...schoolAnnouncements.map(a => ({
+        announcement_id: `sa-${a.announcement_id}`,
+        title: a.title,
+        message: a.content,
+        created_by: creatorMap.get(a.created_by) || 'School',
+        created_by_role: 'School',
+        created_at: a.publish_date || a.created_at,
+        target_audience: a.target_audience,
+        priority: a.is_urgent ? 'Urgent' : 'General',
+        is_active: true
+      })),
+      ...alerts.map(a => ({
+        announcement_id: `alert-${a.alert_id}`,
+        title: a.title,
+        message: a.message,
+        created_by: creatorMap.get(a.created_by) || 'School',
+        created_by_role: 'School',
+        created_at: a.sent_at,
+        target_audience: a.target_audience,
+        priority: a.severity === 'CRITICAL' || a.severity === 'HIGH' ? 'Urgent' : 'Important',
+        is_active: true
+      }))
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at)).slice(0, 30);
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching announcements:', error);
+    logError('Error fetching announcements:', error);
     res.status(500).json({ error: 'Failed to fetch announcements' });
   }
 }
@@ -1961,7 +2018,7 @@ async function postAnnouncement(req, res) {
 
     res.json({ success: true, message: 'Announcement posted successfully' });
   } catch (error) {
-    console.error('Error posting announcement:', error);
+    logError('Error posting announcement:', error);
     res.status(500).json({ error: 'Failed to post announcement' });
   }
 }
@@ -1998,7 +2055,7 @@ async function updateAnnouncement(req, res) {
 
     res.json({ success: true, announcement_id: updated.announcement_id });
   } catch (error) {
-    console.error('Error updating announcement:', error);
+    logError('Error updating announcement:', error);
     res.status(500).json({ error: 'Failed to update announcement' });
   }
 }
@@ -2027,7 +2084,7 @@ async function deleteAnnouncement(req, res) {
 
     res.json({ success: true, message: 'Announcement deleted successfully' });
   } catch (error) {
-    console.error('Error deleting announcement:', error);
+    logError('Error deleting announcement:', error);
     res.status(500).json({ error: 'Failed to delete announcement' });
   }
 }
@@ -2058,7 +2115,7 @@ async function getGrievances(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching grievances:', error);
+    logError('Error fetching grievances:', error);
     res.status(500).json({ error: 'Failed to fetch grievances' });
   }
 }
@@ -2095,7 +2152,7 @@ async function escalateGrievance(req, res) {
 
     res.json({ success: true, message: 'Grievance escalated successfully' });
   } catch (error) {
-    console.error('Error escalating grievance:', error);
+    logError('Error escalating grievance:', error);
     res.status(500).json({ error: 'Failed to escalate grievance' });
   }
 }
@@ -2163,7 +2220,7 @@ async function getCalendarEvents(req, res) {
 
     res.json(events);
   } catch (error) {
-    console.error('Error fetching calendar events:', error);
+    logError('Error fetching calendar events:', error);
     res.status(500).json({ error: 'Failed to fetch calendar events' });
   }
 }
@@ -2197,7 +2254,7 @@ async function getSurveys(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching surveys:', error);
+    logError('Error fetching surveys:', error);
     res.status(500).json({ error: 'Failed to fetch surveys' });
   }
 }
@@ -2228,7 +2285,7 @@ async function getSurveyResults(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching survey results:', error);
+    logError('Error fetching survey results:', error);
     res.status(500).json({ error: 'Failed to fetch survey results' });
   }
 }
@@ -2274,7 +2331,7 @@ async function createSurvey(req, res) {
 
     res.json({ success: true, message: 'Survey created successfully' });
   } catch (error) {
-    console.error('Error creating survey:', error);
+    logError('Error creating survey:', error);
     res.status(500).json({ error: 'Failed to create survey' });
   }
 }
@@ -2302,7 +2359,7 @@ async function sendSurvey(req, res) {
 
     res.json({ success: true, message: 'Survey sent successfully' });
   } catch (error) {
-    console.error('Error sending survey:', error);
+    logError('Error sending survey:', error);
     res.status(500).json({ error: 'Failed to send survey' });
   }
 }
@@ -2330,7 +2387,7 @@ async function getWoredaReports(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching Woreda reports:', error);
+    logError('Error fetching Woreda reports:', error);
     res.status(500).json({ error: 'Failed to fetch Woreda reports' });
   }
 }
@@ -2391,7 +2448,7 @@ async function getPublicMetrics(req, res) {
 
     res.json(metrics);
   } catch (error) {
-    console.error('Error fetching public metrics:', error);
+    logError('Error fetching public metrics:', error);
     res.status(500).json({ error: 'Failed to fetch public metrics' });
   }
 }
@@ -2429,7 +2486,7 @@ async function getPolicyProposals(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching policy proposals:', error);
+    logError('Error fetching policy proposals:', error);
     res.status(500).json({ error: 'Failed to fetch policy proposals' });
   }
 }
@@ -2469,7 +2526,7 @@ async function submitPolicyProposal(req, res) {
 
     res.json({ success: true, message: 'Policy proposal submitted successfully' });
   } catch (error) {
-    console.error('Error submitting policy proposal:', error);
+    logError('Error submitting policy proposal:', error);
     res.status(500).json({ error: 'Failed to submit policy proposal' });
   }
 }
@@ -2504,7 +2561,7 @@ async function getDiscussions(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching discussions:', error);
+    logError('Error fetching discussions:', error);
     res.status(500).json({ error: 'Failed to fetch discussions' });
   }
 }
@@ -2542,7 +2599,7 @@ async function getDiscussionMessages(req, res) {
 
     res.json(result);
   } catch (error) {
-    console.error('Error fetching discussion messages:', error);
+    logError('Error fetching discussion messages:', error);
     res.status(500).json({ error: 'Failed to fetch discussion messages' });
   }
 }
@@ -2582,7 +2639,7 @@ async function createDiscussion(req, res) {
 
     res.json({ success: true, message: 'Discussion created successfully' });
   } catch (error) {
-    console.error('Error creating discussion:', error);
+    logError('Error creating discussion:', error);
     res.status(500).json({ error: 'Failed to create discussion' });
   }
 }
@@ -2628,7 +2685,7 @@ async function sendDiscussionMessage(req, res) {
 
     res.json({ success: true, message: 'Message sent successfully' });
   } catch (error) {
-    console.error('Error sending discussion message:', error);
+    logError('Error sending discussion message:', error);
     res.status(500).json({ error: 'Failed to send message' });
   }
 }

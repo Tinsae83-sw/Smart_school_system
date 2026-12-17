@@ -65,6 +65,26 @@ async function apiFetch(
 }
 
 /**
+ * SIC Member API helper - authenticated fetch against /api/sic
+ */
+export function sicFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
+  const token = getToken('SIC_MEMBER');
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  if (token) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
+  return fetch(`${SIC_API_BASE}${endpoint}`, {
+    ...options,
+    headers: {
+      ...headers,
+      ...(options.headers as Record<string, string> | undefined),
+    },
+  });
+}
+
+/**
  * VP Administration API helper
  */
 export const vpAdminApi = {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import {
   Avatar,
@@ -10,6 +10,7 @@ import {
   Icon,
   ListRow,
   SectionHeader,
+  TText,
 } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
@@ -151,15 +152,15 @@ export function SettingsSection({ ctx }: SectionProps) {
           <View style={styles.profileRow}>
             <Avatar name={teacherName} size={56} />
             <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }} numberOfLines={1}>
+              <TText style={{ color: colors.text, fontSize: 15, fontWeight: '800' }} numberOfLines={1}>
                 {teacherName}
-              </Text>
-              <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
+              </TText>
+              <TText style={{ color: colors.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
                 {String(ctx.profile?.email || ctx.profile?.user?.email || '')}
-              </Text>
-              <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
+              </TText>
+              <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
                 {String(ctx.profile?.department || ctx.profile?.role || 'TEACHER')}
-              </Text>
+              </TText>
             </View>
           </View>
           <Field
@@ -261,13 +262,13 @@ export function SettingsSection({ ctx }: SectionProps) {
             icon={commonIcons.lock}
           />
           <View style={[styles.tips, { borderTopColor: colors.border }]}>
-            <Text style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: 10 }}>
+            <TText style={{ color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: 10 }}>
               Security Tips
-            </Text>
+            </TText>
             {SECURITY_TIPS.map((tip) => (
               <View key={tip} style={styles.tipRow}>
                 <Icon {...commonIcons.check} size={14} color={colors.success} />
-                <Text style={{ color: colors.muted, fontSize: 12.5, flex: 1, lineHeight: 18 }}>{tip}</Text>
+                <TText style={{ color: colors.muted, fontSize: 12.5, flex: 1, lineHeight: 18 }}>{tip}</TText>
               </View>
             ))}
           </View>
@@ -277,7 +278,7 @@ export function SettingsSection({ ctx }: SectionProps) {
       {tab === 'appearance' ? (
         <Card>
           <SectionHeader title="Appearance Settings" subtitle="Customize your interface" />
-          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>Timezone</Text>
+          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>Timezone</TText>
           <View style={styles.chipWrap}>
             {TIMEZONES.map((item) => (
               <ChipOption
@@ -288,7 +289,7 @@ export function SettingsSection({ ctx }: SectionProps) {
               />
             ))}
           </View>
-          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>Language</Text>
+          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>Language</TText>
           <View style={styles.chipWrap}>
             {LANGUAGES.map((item) => (
               <ChipOption
@@ -299,7 +300,7 @@ export function SettingsSection({ ctx }: SectionProps) {
               />
             ))}
           </View>
-          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>Theme</Text>
+          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>Theme</TText>
           <View style={styles.chipWrap}>
             {THEMES.map((item) => (
               <ChipOption

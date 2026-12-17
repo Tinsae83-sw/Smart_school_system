@@ -11,12 +11,19 @@ import {
   TextInput,
   View,
   type StyleProp,
+  type TextInputProps,
+  type TextProps,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
-import { useEffect, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { Children, useEffect, useState, type PropsWithChildren, type ReactNode } from 'react';
 
+import { useMobileT } from '@/lib/use-mobile-translate';
 import { useStudentTheme, type StudentPalette } from './theme';
+
+function translateChildren(children: ReactNode, t: (value: string) => string): ReactNode {
+  return Children.map(children, (child) => (typeof child === 'string' ? t(child) : child));
+}
 
 export type IconName = { ios: string; android: string };
 
@@ -136,11 +143,12 @@ export function SectionHeader({
   right?: ReactNode;
 }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 14 }}>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>{title}</Text>
-        {subtitle ? <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 3, lineHeight: 17 }}>{subtitle}</Text> : null}
+        <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800', letterSpacing: -0.2 }}>{t(title)}</Text>
+        {subtitle ? <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 3, lineHeight: 17 }}>{t(subtitle)}</Text> : null}
       </View>
       {right}
     </View>
@@ -163,19 +171,20 @@ function toneColors(colors: StudentPalette, tone: Tone) {
 
 export function Badge({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
   const { colors } = useStudentTheme();
-  const t = toneColors(colors, tone);
+  const t = useMobileT();
+  const palette = toneColors(colors, tone);
   return (
     <View
       style={{
         borderRadius: 999,
         borderWidth: 1,
-        borderColor: t.border,
-        backgroundColor: t.bg,
+        borderColor: palette.border,
+        backgroundColor: palette.bg,
         paddingHorizontal: 10,
         paddingVertical: 4,
         alignSelf: 'flex-start',
       }}>
-      <Text style={{ color: t.fg, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.2 }}>{children}</Text>
+      <Text style={{ color: palette.fg, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.2 }}>{translateChildren(children, t)}</Text>
     </View>
   );
 }
@@ -185,6 +194,7 @@ const DANGER_STATUSES = ['ABSENT', 'CLOSED', 'FAILED', 'F', 'C-', 'C', 'OVERDUE'
 const WARNING_STATUSES = ['LATE', 'PENDING', 'DRAFT', 'SCHEDULED', 'MEDIUM', 'HIGH'];
 
 export function StatusBadge({ value }: { value: unknown }) {
+  const t = useMobileT();
   const text = String(value ?? '—').toUpperCase();
   const tone: Tone = SUCCESS_STATUSES.includes(text)
     ? 'success'
@@ -193,7 +203,7 @@ export function StatusBadge({ value }: { value: unknown }) {
       : WARNING_STATUSES.includes(text)
         ? 'warning'
         : 'neutral';
-  return <Badge tone={tone}>{String(value ?? '—')}</Badge>;
+  return <Badge tone={tone}>{t(String(value ?? '—'))}</Badge>;
 }
 
 export function Button({
@@ -216,6 +226,7 @@ export function Button({
   labelStyle?: StyleProp<TextStyle>;
 }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   const palette = {
     primary: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
     secondary: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, border: colors.primaryBorder },
@@ -246,7 +257,7 @@ export function Button({
       ]}>
       {loading ? <ActivityIndicator size="small" color={palette.fg} /> : null}
       {!loading && icon ? <Icon {...icon} size={16} color={palette.fg} /> : null}
-      <Text style={{ color: palette.fg, fontSize: 13.5, fontWeight: '700', ...(labelStyle as object) }}>{label}</Text>
+      <Text style={{ color: palette.fg, fontSize: 13.5, fontWeight: '700', ...(labelStyle as object) }}>{t(label)}</Text>
     </Pressable>
   );
 }
@@ -261,6 +272,7 @@ export function Chips({
   onSelect: (id: string | number) => void;
 }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   return (
     <ScrollView
       horizontal
@@ -289,7 +301,7 @@ export function Chips({
               <Icon {...option.icon} size={14} color={active ? colors.onPrimary : colors.muted} />
             ) : null}
             <Text style={{ color: active ? colors.onPrimary : colors.muted, fontSize: 12.5, fontWeight: active ? '700' : '600' }}>
-              {option.label}
+              {t(option.label)}
             </Text>
           </Pressable>
         );
@@ -308,6 +320,7 @@ export function EmptyState({
   message: string;
 }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 34, paddingHorizontal: 20 }}>
       <View
@@ -322,8 +335,8 @@ export function EmptyState({
         }}>
         <Icon {...icon} size={28} color={colors.primary} />
       </View>
-      <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 4 }}>{title}</Text>
-      <Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>{message}</Text>
+      <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700', marginBottom: 4 }}>{t(title)}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', lineHeight: 19 }}>{t(message)}</Text>
     </View>
   );
 }
@@ -340,6 +353,7 @@ export function StatCard({
   tint?: 'primary' | 'gold' | 'navy' | 'danger' | 'success' | 'warning';
 }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   const tints = {
     primary: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primaryDeep },
     gold: { bg: colors.goldSoft, fg: colors.mode === 'dark' ? colors.gold : '#B07E10' },
@@ -374,7 +388,7 @@ export function StatCard({
       <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }} numberOfLines={1}>
         {value ?? '—'}
       </Text>
-      <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>{label}</Text>
+      <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>{t(label)}</Text>
     </View>
   );
 }
@@ -466,13 +480,14 @@ export function Field({
   secureTextEntry?: boolean;
 }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   return (
     <View style={{ marginBottom: 14 }}>
-      <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>{label}</Text>
+      <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>{t(label)}</Text>
       <TextInput
         value={value}
         onChangeText={onChangeText}
-        placeholder={placeholder || label}
+        placeholder={t(placeholder || label)}
         placeholderTextColor={colors.faint}
         multiline={multiline}
         keyboardType={keyboardType}
@@ -517,6 +532,7 @@ export function ListRow({
   showChevron?: boolean;
 }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   const tintMap = {
     primary: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primaryDeep },
     gold: { bg: colors.goldSoft, fg: colors.mode === 'dark' ? colors.gold : '#B07E10' },
@@ -549,9 +565,9 @@ export function ListRow({
         </View>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>{title}</Text>
+        <Text numberOfLines={1} style={{ color: colors.text, fontSize: 14, fontWeight: '700' }}>{t(title)}</Text>
         {subtitle ? (
-          <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 16 }}>{subtitle}</Text>
+          <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 16 }}>{t(subtitle)}</Text>
         ) : null}
       </View>
       {right}
@@ -566,4 +582,20 @@ export function ListRow({
     );
   }
   return content;
+}
+
+export function TText({ children, ...props }: TextProps) {
+  const t = useMobileT();
+  return <Text {...props}>{translateChildren(children, t)}</Text>;
+}
+
+export function TTextInput({ placeholder, accessibilityLabel, ...props }: TextInputProps) {
+  const t = useMobileT();
+  return (
+    <TextInput
+      {...props}
+      placeholder={typeof placeholder === 'string' ? t(placeholder) : placeholder}
+      accessibilityLabel={typeof accessibilityLabel === 'string' ? t(accessibilityLabel) : accessibilityLabel}
+    />
+  );
 }

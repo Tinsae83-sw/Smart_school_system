@@ -6,7 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
 
 type Announcement = {
-  announcement_id: number;
+  announcement_id: number | string;
   title: string;
   content: string;
   announcement_type: string;
@@ -14,6 +14,7 @@ type Announcement = {
   created_by: string;
   created_at: string;
   is_active: boolean;
+  kind?: string;
 };
 
 type Message = {
@@ -84,7 +85,7 @@ export default function CommunicationsPage() {
     }
   }
 
-  async function toggleAnnouncement(announcementId: number, currentStatus: boolean) {
+  async function toggleAnnouncement(announcementId: number | string, currentStatus: boolean) {
     try {
       const res = await vpAdminApi.post(`/announcements/${announcementId}/toggle`, { is_active: !currentStatus });
       if (res.ok) {
@@ -95,7 +96,7 @@ export default function CommunicationsPage() {
     }
   }
 
-  async function deleteAnnouncement(announcementId: number) {
+  async function deleteAnnouncement(announcementId: number | string) {
     if (!confirm(t.confirmDelete)) return;
     try {
       const res = await vpAdminApi.delete(`/announcements/${announcementId}`);
@@ -221,18 +222,22 @@ export default function CommunicationsPage() {
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            <button
-                              onClick={() => toggleAnnouncement(announcement.announcement_id, announcement.is_active)}
-                              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${announcement.is_active ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : "bg-orange-50 text-orange-700 hover:bg-orange-100"}`}
-                            >
-                              {announcement.is_active ? t.deactivate : t.activate}
-                            </button>
-                            <button
-                              onClick={() => deleteAnnouncement(announcement.announcement_id)}
-                              className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
-                            >
-                              {t.delete}
-                            </button>
+                            {announcement.kind !== "URGENT_ALERT" && (
+                              <>
+                                <button
+                                  onClick={() => toggleAnnouncement(announcement.announcement_id, announcement.is_active)}
+                                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${announcement.is_active ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : "bg-orange-50 text-orange-700 hover:bg-orange-100"}`}
+                                >
+                                  {announcement.is_active ? t.deactivate : t.activate}
+                                </button>
+                                <button
+                                  onClick={() => deleteAnnouncement(announcement.announcement_id)}
+                                  className="rounded-lg bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+                                >
+                                  {t.delete}
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>

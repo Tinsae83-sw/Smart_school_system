@@ -169,6 +169,10 @@ router.get('/financial/allocations', principalController.getBudgetAllocations);
 // GET /api/principal/financial/expenses
 router.get('/financial/expenses', principalController.getExpenses);
 
+// Get Income Transactions
+// GET /api/principal/financial/income
+router.get('/financial/income', principalController.getIncomeTransactions);
+
 // Get Budget Summary
 // GET /api/principal/financial/budget
 router.get('/financial/budget', principalController.getBudgetSummary);

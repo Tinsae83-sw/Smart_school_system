@@ -12,6 +12,7 @@ import {
 
 import type { SectionProps } from '../context';
 import { commonIcons, sectionIcons } from '../icons';
+import { useParentT } from '../i18n';
 import { asArray, childName, formatDisplayDate, type Row } from '../shared';
 import { useStudentTheme } from '../ui';
 
@@ -21,20 +22,21 @@ function alertTone(type: unknown): 'danger' | 'warning' | 'info' {
   return 'info';
 }
 
-function alertLabel(type: unknown) {
-  if (type === 'ABSENCE') return 'Absence';
-  if (type === 'LOW_GRADE') return 'Low Grade';
-  return 'Deadline';
+function alertLabel(type: unknown, t: ReturnType<typeof useParentT>) {
+  if (type === 'ABSENCE') return t.dashboard.absence;
+  if (type === 'LOW_GRADE') return t.dashboard.lowGrade;
+  return t.dashboard.deadline;
 }
-
-const quickActions = [
-  { id: 'grades', title: 'View Grades', icon: sectionIcons.grades },
-  { id: 'attendance', title: 'Attendance', icon: sectionIcons.attendance },
-  { id: 'messages', title: 'Message Teacher', icon: sectionIcons.messages },
-];
 
 export function DashboardSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useParentT();
+  const d = t.dashboard;
+  const quickActions = [
+    { id: 'grades', title: d.viewGrades, icon: sectionIcons.grades },
+    { id: 'attendance', title: d.attendance, icon: sectionIcons.attendance },
+    { id: 'messages', title: d.messageTeacher, icon: sectionIcons.messages },
+  ];
   const data: Row = ctx.data ?? {};
   const summary = (data.summary ?? {}) as Row;
   const alerts = asArray<Row>(data.alerts);
@@ -47,8 +49,8 @@ export function DashboardSection({ ctx }: SectionProps) {
     return (
       <EmptyState
         icon={{ ios: 'person.2', android: 'groups' }}
-        title="No child selected"
-        message="Please link a child to your account to view the dashboard."
+        title={d.noChildSelected}
+        message={d.linkChildDashboard}
       />
     );
   }
@@ -56,38 +58,38 @@ export function DashboardSection({ ctx }: SectionProps) {
   return (
     <View>
       <SectionHeader
-        title="Dashboard"
-        subtitle={`Overview for ${childName(ctx.selectedChild)}${ctx.selectedChild.class_name ? ` · ${ctx.selectedChild.class_name}` : ''}`}
+        title={d.title}
+        subtitle={d.overviewFor.replace('{name}', childName(ctx.selectedChild)) + (ctx.selectedChild.class_name ? ` · ${ctx.selectedChild.class_name}` : '')}
       />
 
       <View style={styles.statsGrid}>
         <StatCard
-          label="Avg Grade"
+          label={d.avgGrade}
           value={summary.average_grade ?? '—'}
           icon={commonIcons.chart}
           tint="success"
         />
         <StatCard
-          label="Attendance"
+          label={d.attendance}
           value={summary.attendance_rate != null ? `${summary.attendance_rate}%` : '—'}
           icon={commonIcons.calendar}
           tint="navy"
         />
         <StatCard
-          label="Submitted"
+          label={d.submitted}
           value={`${summary.assignments_submitted ?? 0}/${summary.total_assignments ?? 0}`}
           icon={commonIcons.file}
           tint="warning"
         />
-        <StatCard label="Alerts" value={unreadCount} icon={commonIcons.bell} tint="primary" />
+        <StatCard label={d.alerts} value={unreadCount} icon={commonIcons.bell} tint="primary" />
       </View>
 
       {alerts.length > 0 ? (
         <Card style={{ marginBottom: 14 }}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Recent Alerts</Text>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{d.recentAlerts}</Text>
           {alerts.map((alert, index) => {
             const tone = alertTone(alert.type);
-            const t =
+            const palette =
               tone === 'danger'
                 ? { bg: colors.dangerSoft, border: colors.dangerBorder, fg: colors.danger }
                 : tone === 'warning'
@@ -98,9 +100,9 @@ export function DashboardSection({ ctx }: SectionProps) {
                 key={index}
                 style={[
                   styles.alertCard,
-                  { backgroundColor: t.bg, borderColor: t.border },
+                  { backgroundColor: palette.bg, borderColor: palette.border },
                 ]}>
-                <Badge tone={tone}>{alertLabel(alert.type)}</Badge>
+                <Badge tone={tone}>{alertLabel(alert.type, t)}</Badge>
                 <Text style={{ color: colors.text, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
                   {alert.message ?? '—'}
                 </Text>
@@ -111,9 +113,9 @@ export function DashboardSection({ ctx }: SectionProps) {
       ) : null}
 
       <Card style={{ marginBottom: 14 }}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Performance Trend</Text>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{d.performanceTrend}</Text>
         {trend.length === 0 ? (
-          <Text style={{ color: colors.muted, fontSize: 13 }}>No performance data available.</Text>
+          <Text style={{ color: colors.muted, fontSize: 13 }}>{d.noPerformanceData}</Text>
         ) : (
           trend.map((point) => (
             <View key={point.month} style={styles.trendRow}>
@@ -130,9 +132,9 @@ export function DashboardSection({ ctx }: SectionProps) {
       </Card>
 
       <Card style={{ marginBottom: 14 }}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Recent Announcements</Text>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{d.recentAnnouncements}</Text>
         {announcements.length === 0 ? (
-          <Text style={{ color: colors.muted, fontSize: 13 }}>No announcements available.</Text>
+          <Text style={{ color: colors.muted, fontSize: 13 }}>{d.noAnnouncements}</Text>
         ) : (
           announcements.map((announcement) => (
             <View
@@ -155,7 +157,7 @@ export function DashboardSection({ ctx }: SectionProps) {
       </Card>
 
       <Card>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Quick Actions</Text>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{d.quickActions}</Text>
         {quickActions.map((action) => (
           <Pressable
             key={action.id}

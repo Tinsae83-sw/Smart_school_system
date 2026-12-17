@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { logError } = require('../utils/safeLog');
 
 /**
  * DEPARTMENT HEAD CONTROLLER
@@ -38,7 +39,7 @@ async function getSubjectsByGrade(req, res) {
 
     res.json(subjects);
   } catch (error) {
-    console.error('Error fetching subjects:', error);
+    logError('Error fetching subjects:', error);
     res.status(500).json({ error: 'Failed to fetch subjects' });
   }
 }
@@ -150,7 +151,7 @@ async function getDashboardMetrics(req, res) {
       resource_requests: resourceRequests
     });
   } catch (error) {
-    console.error('Error getting dashboard metrics:', error);
+    logError('Error getting dashboard metrics:', error);
     res.status(500).json({ error: 'Failed to get dashboard metrics' });
   }
 }
@@ -193,7 +194,7 @@ async function getActivityFeed(req, res) {
 
     res.json(activities);
   } catch (error) {
-    console.error('Error getting activity feed:', error);
+    logError('Error getting activity feed:', error);
     res.status(500).json({ error: 'Failed to get activity feed' });
   }
 }
@@ -291,7 +292,7 @@ async function getDepartmentTeachers(req, res) {
       teachers: teachersWithWorkload
     });
   } catch (error) {
-    console.error('Error getting department teachers:', error);
+    logError('Error getting department teachers:', error);
     res.status(500).json({ error: 'Failed to get department teachers' });
   }
 }
@@ -357,7 +358,7 @@ async function addTeachingAssistant(req, res) {
       }
     });
   } catch (error) {
-    console.error('Error adding teaching assistant:', error);
+    logError('Error adding teaching assistant:', error);
     res.status(500).json({ error: 'Failed to add teaching assistant' });
   }
 }
@@ -369,7 +370,15 @@ async function addTeachingAssistant(req, res) {
 async function assignTeacherToCourse(req, res) {
   try {
     const user_id = await getDepartmentHeadId(req);
-    const { teacher_id, class_id, subject_id } = req.body;
+    const { teacher_id, class_id, subject_id, credit_hour } = req.body;
+
+    const classId = parseInt(class_id);
+    const subjectId = parseInt(subject_id);
+    const teacherId = parseInt(teacher_id);
+
+    if ([classId, subjectId, teacherId].some(isNaN)) {
+      return res.status(400).json({ error: 'Valid teacher_id, class_id and subject_id are required' });
+    }
 
     const deptHead = await prisma.departmentHead.findUnique({
       where: { user_id }
@@ -381,38 +390,32 @@ async function assignTeacherToCourse(req, res) {
 
     // Check if teacher is in department
     const teacher = await prisma.teacher.findUnique({
-      where: { teacher_id }
+      where: { teacher_id: teacherId }
     });
 
     if (!teacher || teacher.department !== deptHead.department) {
       return res.status(400).json({ error: 'Teacher not found in your department' });
     }
 
-    // Check if assignment already exists
-    const existing = await prisma.classSubject.findUnique({
+    const parsedCreditHour = parseInt(credit_hour);
+
+    // Upsert assignment atomically to avoid unique-constraint races on (class_id, subject_id)
+    const assignment = await prisma.classSubject.upsert({
       where: {
         class_id_subject_id: {
-          class_id,
-          subject_id
+          class_id: classId,
+          subject_id: subjectId
         }
-      }
-    });
-
-    if (existing) {
-      // Update existing assignment
-      const updated = await prisma.classSubject.update({
-        where: { class_subject_id: existing.class_subject_id },
-        data: { teacher_id }
-      });
-      return res.json({ message: 'Teacher assigned to course', assignment: updated });
-    }
-
-    // Create new assignment
-    const assignment = await prisma.classSubject.create({
-      data: {
-        class_id,
-        subject_id,
-        teacher_id
+      },
+      update: {
+        teacher_id: teacherId,
+        ...(parsedCreditHour > 0 ? { credit_hour: parsedCreditHour } : {})
+      },
+      create: {
+        class_id: classId,
+        subject_id: subjectId,
+        teacher_id: teacherId,
+        credit_hour: parsedCreditHour > 0 ? parsedCreditHour : 3
       },
       include: {
         teacher: { include: { user: true } },
@@ -421,9 +424,12 @@ async function assignTeacherToCourse(req, res) {
       }
     });
 
-    res.status(201).json({ message: 'Teacher assigned to course', assignment });
+    res.json({ message: 'Teacher assigned to course', assignment });
   } catch (error) {
-    console.error('Error assigning teacher to course:', error);
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'This class is already assigned to a course offering' });
+    }
+    logError('Error assigning teacher to course:', error);
     res.status(500).json({ error: 'Failed to assign teacher to course' });
   }
 }
@@ -492,7 +498,7 @@ async function getTeacherPerformance(req, res) {
       performance_score: Math.round((avgScore / 100) * 100)
     });
   } catch (error) {
-    console.error('Error getting teacher performance:', error);
+    logError('Error getting teacher performance:', error);
     res.status(500).json({ error: 'Failed to get teacher performance' });
   }
 }
@@ -556,7 +562,7 @@ async function getLessonPlans(req, res) {
       term: lp.term
     })));
   } catch (error) {
-    console.error('Error getting lesson plans:', error);
+    logError('Error getting lesson plans:', error);
     res.status(500).json({ error: 'Failed to get lesson plans' });
   }
 }
@@ -611,7 +617,7 @@ async function reviewLessonPlan(req, res) {
       lesson_plan: updated
     });
   } catch (error) {
-    console.error('Error reviewing lesson plan:', error);
+    logError('Error reviewing lesson plan:', error);
     res.status(500).json({ error: 'Failed to review lesson plan' });
   }
 }
@@ -685,7 +691,7 @@ async function getDepartmentGrades(req, res) {
       graded_at: g.graded_at
     })));
   } catch (error) {
-    console.error('Error getting department grades:', error);
+    logError('Error getting department grades:', error);
     res.status(500).json({ error: 'Failed to get department grades' });
   }
 }
@@ -747,7 +753,7 @@ async function getGradeDistribution(req, res) {
       total
     });
   } catch (error) {
-    console.error('Error getting grade distribution:', error);
+    logError('Error getting grade distribution:', error);
     res.status(500).json({ error: 'Failed to get grade distribution' });
   }
 }
@@ -842,7 +848,7 @@ async function getSubjectPerformance(req, res) {
 
     res.json(performance);
   } catch (error) {
-    console.error('Error getting subject performance:', error);
+    logError('Error getting subject performance:', error);
     res.status(500).json({ error: 'Failed to get subject performance' });
   }
 }
@@ -920,7 +926,7 @@ async function getAttendanceTrends(req, res) {
 
     res.json(trends);
   } catch (error) {
-    console.error('Error getting attendance trends:', error);
+    logError('Error getting attendance trends:', error);
     res.status(500).json({ error: 'Failed to get attendance trends' });
   }
 }
@@ -970,7 +976,7 @@ async function getResources(req, res) {
       }))
     })));
   } catch (error) {
-    console.error('Error getting resources:', error);
+    logError('Error getting resources:', error);
     res.status(500).json({ error: 'Failed to get resources' });
   }
 }
@@ -1010,7 +1016,7 @@ async function addResource(req, res) {
 
     res.status(201).json({ message: 'Resource added successfully', resource });
   } catch (error) {
-    console.error('Error adding resource:', error);
+    logError('Error adding resource:', error);
     res.status(500).json({ error: 'Failed to add resource' });
   }
 }
@@ -1061,7 +1067,7 @@ async function deleteResource(req, res) {
 
     res.json({ message: 'Resource deleted successfully' });
   } catch (error) {
-    console.error('Error deleting resource:', error);
+    logError('Error deleting resource:', error);
     res.status(500).json({ error: 'Failed to delete resource' });
   }
 }
@@ -1116,7 +1122,7 @@ async function allocateResource(req, res) {
 
     res.status(201).json({ message: 'Resource allocated successfully', allocation });
   } catch (error) {
-    console.error('Error allocating resource:', error);
+    logError('Error allocating resource:', error);
     res.status(500).json({ error: 'Failed to allocate resource' });
   }
 }
@@ -1143,7 +1149,7 @@ async function requestResource(req, res) {
 
     res.status(201).json({ message: 'Resource request submitted', request });
   } catch (error) {
-    console.error('Error requesting resource:', error);
+    logError('Error requesting resource:', error);
     res.status(500).json({ error: 'Failed to request resource' });
   }
 }
@@ -1200,7 +1206,7 @@ async function getExams(req, res) {
       invigilators: e.exam_invigilators.map(i => i.teacher.user.full_name)
     })));
   } catch (error) {
-    console.error('Error getting exams:', error);
+    logError('Error getting exams:', error);
     res.status(500).json({ error: 'Failed to get exams' });
   }
 }
@@ -1275,7 +1281,7 @@ async function createExam(req, res) {
 
     res.status(201).json({ message: `${exams.length} exam(s) created successfully`, exams });
   } catch (error) {
-    console.error('Error creating exam:', error);
+    logError('Error creating exam:', error);
     res.status(500).json({ error: 'Failed to create exam' });
   }
 }
@@ -1317,7 +1323,7 @@ async function approveExam(req, res) {
 
     res.json({ message: 'Exam approved successfully', exam: updated });
   } catch (error) {
-    console.error('Error approving exam:', error);
+    logError('Error approving exam:', error);
     res.status(500).json({ error: 'Failed to approve exam' });
   }
 }
@@ -1361,7 +1367,7 @@ async function assignInvigilator(req, res) {
 
     res.status(201).json({ message: 'Invigilator assigned successfully', invigilator });
   } catch (error) {
-    console.error('Error assigning invigilator:', error);
+    logError('Error assigning invigilator:', error);
     res.status(500).json({ error: 'Failed to assign invigilator' });
   }
 }
@@ -1419,7 +1425,7 @@ async function getExamResults(req, res) {
       }))
     });
   } catch (error) {
-    console.error('Error fetching exam results:', error);
+    logError('Error fetching exam results:', error);
     res.status(500).json({ error: 'Failed to fetch exam results' });
   }
 }
@@ -1462,7 +1468,7 @@ async function deleteExam(req, res) {
 
     res.json({ message: 'Exam deleted successfully' });
   } catch (error) {
-    console.error('Error deleting exam:', error);
+    logError('Error deleting exam:', error);
     res.status(500).json({ error: 'Failed to delete exam' });
   }
 }
@@ -1512,7 +1518,7 @@ async function updateExam(req, res) {
 
     res.json({ message: 'Exam updated successfully', exam: updatedExam });
   } catch (error) {
-    console.error('Error updating exam:', error);
+    logError('Error updating exam:', error);
     res.status(500).json({ error: 'Failed to update exam' });
   }
 }
@@ -1537,7 +1543,7 @@ async function getEvaluationForms(req, res) {
 
     res.json(forms);
   } catch (error) {
-    console.error('Error getting evaluation forms:', error);
+    logError('Error getting evaluation forms:', error);
     res.status(500).json({ error: 'Failed to get evaluation forms' });
   }
 }
@@ -1562,7 +1568,7 @@ async function createEvaluationForm(req, res) {
 
     res.status(201).json({ message: 'Evaluation form created', form });
   } catch (error) {
-    console.error('Error creating evaluation form:', error);
+    logError('Error creating evaluation form:', error);
     res.status(500).json({ error: 'Failed to create evaluation form' });
   }
 }
@@ -1598,7 +1604,7 @@ async function deleteEvaluationForm(req, res) {
 
     res.json({ message: 'Evaluation form deleted' });
   } catch (error) {
-    console.error('Error deleting evaluation form:', error);
+    logError('Error deleting evaluation form:', error);
     res.status(500).json({ error: 'Failed to delete evaluation form' });
   }
 }
@@ -1636,7 +1642,7 @@ async function getPeerEvaluations(req, res) {
 
     res.json(evaluations);
   } catch (error) {
-    console.error('Error getting peer evaluations:', error);
+    logError('Error getting peer evaluations:', error);
     res.status(500).json({ error: 'Failed to get peer evaluations' });
   }
 }
@@ -1674,7 +1680,7 @@ async function getDepartmentHeadEvaluations(req, res) {
 
     res.json(evaluations);
   } catch (error) {
-    console.error('Error getting department head evaluations:', error);
+    logError('Error getting department head evaluations:', error);
     res.status(500).json({ error: 'Failed to get department head evaluations' });
   }
 }
@@ -1759,7 +1765,7 @@ async function submitDirectEvaluation(req, res) {
       }
     });
   } catch (error) {
-    console.error('Error submitting direct evaluation:', error);
+    logError('Error submitting direct evaluation:', error);
     res.status(500).json({ error: 'Failed to submit evaluation' });
   }
 }
@@ -1823,7 +1829,7 @@ async function submitEvaluationForm(req, res) {
 
     res.json({ message: 'Evaluation submitted successfully', evaluation: updated });
   } catch (error) {
-    console.error('Error submitting evaluation:', error);
+    logError('Error submitting evaluation:', error);
     res.status(500).json({ error: 'Failed to submit evaluation' });
   }
 }
@@ -1962,7 +1968,7 @@ async function sendEvaluationToStudent(req, res) {
       }
     });
   } catch (error) {
-    console.error('Error sending evaluation to student:', error);
+    logError('Error sending evaluation to student:', error);
     res.status(500).json({ error: 'Failed to send evaluation to student' });
   }
 }
@@ -1999,7 +2005,7 @@ async function getMeetings(req, res) {
 
     res.json(meetings);
   } catch (error) {
-    console.error('Error getting meetings:', error);
+    logError('Error getting meetings:', error);
     res.status(500).json({ error: 'Failed to get meetings' });
   }
 }
@@ -2045,7 +2051,7 @@ async function createMeeting(req, res) {
 
     res.status(201).json({ message: 'Meeting created successfully', meeting });
   } catch (error) {
-    console.error('Error creating meeting:', error);
+    logError('Error creating meeting:', error);
     res.status(500).json({ error: 'Failed to create meeting' });
   }
 }
@@ -2079,8 +2085,78 @@ async function sendAnnouncement(req, res) {
 
     res.status(201).json({ message: 'Announcement sent successfully', announcement });
   } catch (error) {
-    console.error('Error sending announcement:', error);
+    logError('Error sending announcement:', error);
     res.status(500).json({ error: 'Failed to send announcement' });
+  }
+}
+
+/**
+ * Get School Announcements & Urgent Alerts
+ * GET /api/department-head/announcements
+ */
+async function getAnnouncements(req, res) {
+  try {
+    const now = new Date();
+    const [announcements, alerts] = await Promise.all([
+      prisma.schoolAnnouncement.findMany({
+        where: {
+          status: 'PUBLISHED',
+          target_audience: { in: ['ALL', 'STAFF'] },
+          OR: [{ expire_date: null }, { expire_date: { gte: now } }]
+        },
+        orderBy: { created_at: 'desc' },
+        take: 20
+      }),
+      prisma.urgentAlert.findMany({
+        where: {
+          status: 'SENT',
+          target_audience: { in: ['ALL', 'STAFF'] },
+          OR: [{ expires_at: null }, { expires_at: { gte: now } }]
+        },
+        orderBy: { sent_at: 'desc' },
+        take: 10
+      })
+    ]);
+
+    const creatorIds = [...new Set([
+      ...announcements.map(a => a.created_by),
+      ...alerts.map(a => a.created_by),
+    ].filter(Boolean))];
+    const creators = await prisma.user.findMany({
+      where: { user_id: { in: creatorIds } },
+      select: { user_id: true, full_name: true }
+    });
+    const creatorMap = new Map(creators.map(u => [u.user_id, u.full_name]));
+
+    const items = [
+      ...announcements.map(a => ({
+        announcement_id: `sa-${a.announcement_id}`,
+        title: a.title,
+        content: a.content,
+        kind: 'ANNOUNCEMENT',
+        announcement_type: a.announcement_type,
+        is_urgent: a.is_urgent,
+        target_audience: a.target_audience,
+        created_by: creatorMap.get(a.created_by) || 'School',
+        created_at: a.publish_date || a.created_at
+      })),
+      ...alerts.map(a => ({
+        announcement_id: `alert-${a.alert_id}`,
+        title: a.title,
+        content: a.message,
+        kind: 'URGENT_ALERT',
+        alert_type: a.alert_type,
+        severity: a.severity,
+        target_audience: a.target_audience,
+        created_by: creatorMap.get(a.created_by) || 'School',
+        created_at: a.sent_at
+      }))
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
+
+    res.json(items);
+  } catch (error) {
+    logError('Error fetching announcements:', error);
+    res.status(500).json({ error: 'Failed to fetch announcements' });
   }
 }
 
@@ -2142,7 +2218,7 @@ async function getStudentsByClass(req, res) {
 
     res.json(studentsByClass);
   } catch (error) {
-    console.error('Error getting students by class:', error);
+    logError('Error getting students by class:', error);
     res.status(500).json({ error: 'Failed to get students by class' });
   }
 }
@@ -2252,7 +2328,7 @@ async function getAtRiskStudents(req, res) {
 
     res.json(Array.from(uniqueStudents.values()));
   } catch (error) {
-    console.error('Error getting at-risk students:', error);
+    logError('Error getting at-risk students:', error);
     res.status(500).json({ error: 'Failed to get at-risk students' });
   }
 }
@@ -2284,7 +2360,7 @@ async function createIntervention(req, res) {
 
     res.status(201).json({ message: 'Intervention plan created', intervention });
   } catch (error) {
-    console.error('Error creating intervention:', error);
+    logError('Error creating intervention:', error);
     res.status(500).json({ error: 'Failed to create intervention' });
   }
 }
@@ -2326,7 +2402,7 @@ async function getInterventions(req, res) {
 
     res.json(interventions);
   } catch (error) {
-    console.error('Error getting interventions:', error);
+    logError('Error getting interventions:', error);
     res.status(500).json({ error: 'Failed to get interventions' });
   }
 }
@@ -2428,7 +2504,7 @@ async function getReportsOverview(req, res) {
       }
     });
   } catch (error) {
-    console.error('Error getting reports overview:', error);
+    logError('Error getting reports overview:', error);
     res.status(500).json({ error: 'Failed to get reports overview' });
   }
 }
@@ -2684,7 +2760,7 @@ async function generateDepartmentReport(req, res) {
 
     res.json(reportData);
   } catch (error) {
-    console.error('Error generating report:', error);
+    logError('Error generating report:', error);
     res.status(500).json({ error: 'Failed to generate report' });
   }
 }
@@ -2730,7 +2806,7 @@ async function getDepartmentSettings(req, res) {
 
     res.json(settings);
   } catch (error) {
-    console.error('Error getting department settings:', error);
+    logError('Error getting department settings:', error);
     res.status(500).json({ error: 'Failed to get department settings' });
   }
 }
@@ -2771,7 +2847,7 @@ async function updateDepartmentSettings(req, res) {
 
     res.json({ message: 'Settings updated successfully', settings });
   } catch (error) {
-    console.error('Error updating department settings:', error);
+    logError('Error updating department settings:', error);
     res.status(500).json({ error: 'Failed to update department settings' });
   }
 }
@@ -2811,7 +2887,7 @@ async function getCurriculumMaps(req, res) {
 
     res.json(curriculumMaps);
   } catch (error) {
-    console.error('Error getting curriculum maps:', error);
+    logError('Error getting curriculum maps:', error);
     res.status(500).json({ error: 'Failed to get curriculum maps' });
   }
 }
@@ -2842,7 +2918,7 @@ async function createCurriculumMap(req, res) {
 
     res.status(201).json({ message: 'Curriculum map created', curriculumMap });
   } catch (error) {
-    console.error('Error creating curriculum map:', error);
+    logError('Error creating curriculum map:', error);
     res.status(500).json({ error: 'Failed to create curriculum map' });
   }
 }
@@ -2888,7 +2964,7 @@ async function getAuditLog(req, res) {
 
     res.json(auditLogs);
   } catch (error) {
-    console.error('Error getting audit log:', error);
+    logError('Error getting audit log:', error);
     res.status(500).json({ error: 'Failed to get audit log' });
   }
 }
@@ -2958,7 +3034,7 @@ async function getGradeApprovalSubmissions(req, res) {
 
     res.json(filtered);
   } catch (error) {
-    console.error('Error getting grade approval submissions:', error);
+    logError('Error getting grade approval submissions:', error);
     res.status(500).json({ error: 'Failed to get grade approval submissions' });
   }
 }
@@ -3077,7 +3153,7 @@ async function getGradeApprovalRoster(req, res) {
       roster
     });
   } catch (error) {
-    console.error('Error getting grade approval roster:', error);
+    logError('Error getting grade approval roster:', error);
     res.status(500).json({ error: 'Failed to get grade approval roster' });
   }
 }
@@ -3165,7 +3241,7 @@ async function reviewGradeApprovalSubmission(req, res) {
       reviewed_at: updatedMeta.reviewed_at
     });
   } catch (error) {
-    console.error('Error reviewing grade submission:', error);
+    logError('Error reviewing grade submission:', error);
     res.status(500).json({ error: 'Failed to review grade submission' });
   }
 }
@@ -3228,6 +3304,7 @@ module.exports = {
   getMeetings,
   createMeeting,
   sendAnnouncement,
+  getAnnouncements,
   
   // Student Support
   getStudentsByClass,

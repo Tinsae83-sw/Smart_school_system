@@ -4,9 +4,15 @@ import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
 import { expireSession } from "@/lib/session";
 import { MOCK_GRADES, MOCK_PERFORMANCE, MOCK_TRANSCRIPT } from "../mockData";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { parentTranslations } from "@/translations/parent";
 
 export default function GradesPage() {
   const { selectedChildId, selectedChild, authFetch } = useParent();
+  const { language } = useLanguage();
+  const t = parentTranslations[language === "am" ? "am" : "en"];
+  const g = t.grades;
+  const c = t.common;
   const [grades, setGrades] = useState<any[]>([]);
   const [studentMarks, setStudentMarks] = useState<any[]>([]);
   const [performance, setPerformance] = useState<any>(null);
@@ -133,10 +139,10 @@ export default function GradesPage() {
               <div>
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">{selectedChild.full_name}</h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                  Student ID: {selectedChild.student_number || selectedChild.student_id || "N/A"}
+                  {c.studentId}: {selectedChild.student_number || selectedChild.student_id || "N/A"}
                 </p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {selectedChild.class_name || "Class not assigned"}
+                  {selectedChild.class_name || c.classNotAssigned}
                 </p>
                 {selectedChild.school_name && (
                   <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -150,7 +156,7 @@ export default function GradesPage() {
                 <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                 </svg>
-                Registered
+                {g.registered}
               </span>
             </div>
           </div>
@@ -158,20 +164,20 @@ export default function GradesPage() {
       )}
 
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Grades & Academic Performance</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{g.title}</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          {selectedChild?.full_name || "Student"} &middot; {selectedChild?.class_name || ""}
+          {selectedChild?.full_name || c.student} &middot; {selectedChild?.class_name || ""}
         </p>
       </div>
 
       {/* Section Tabs */}
       <div className="flex flex-wrap gap-2">
         {[
-          { key: "grades", label: "Grades by Subject" },
-          { key: "marks", label: "Student Marks" },
-          { key: "analysis", label: "Academic Analysis" },
-          { key: "predictions", label: "AI Predictions" },
-          { key: "transcript", label: "Transcript" },
+          { key: "grades", label: g.tabs.gradesBySubject },
+          { key: "marks", label: g.tabs.studentMarks },
+          { key: "analysis", label: g.tabs.academicAnalysis },
+          { key: "predictions", label: g.tabs.aiPredictions },
+          { key: "transcript", label: g.tabs.transcript },
         ].map((tab) => (
           <button
             key={tab.key}
@@ -198,8 +204,8 @@ export default function GradesPage() {
                 </svg>
               </div>
               <div>
-                <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Student Marks</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Test, Midterm, Final, Assignment, and Other marks by subject</p>
+                <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{g.tabs.studentMarks}</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{g.studentMarksDesc}</p>
               </div>
             </div>
 
@@ -208,14 +214,14 @@ export default function GradesPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="bg-slate-50 dark:bg-slate-700 border-b-2 border-slate-200 dark:border-slate-600">
-                      <th className="text-left py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 sticky left-0 bg-slate-50 dark:bg-slate-700 z-10">Subject</th>
-                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Test</th>
-                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Mid</th>
-                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Final</th>
-                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Assignment</th>
-                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Other</th>
-                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Total</th>
-                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-20">Grade</th>
+                      <th className="text-left py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 sticky left-0 bg-slate-50 dark:bg-slate-700 z-10">{c.subject}</th>
+                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{g.colTest}</th>
+                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{g.colMid}</th>
+                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{g.colFinal}</th>
+                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{g.colAssignment}</th>
+                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{g.colOther}</th>
+                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{g.colTotal}</th>
+                      <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-20">{g.colGrade}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -279,7 +285,7 @@ export default function GradesPage() {
               </div>
             ) : (
               <div className="bg-slate-50 dark:bg-slate-700 rounded-xl p-8 text-center">
-                <p className="text-slate-500 dark:text-slate-400">No student marks recorded yet.</p>
+                <p className="text-slate-500 dark:text-slate-400">{g.noStudentMarks}</p>
               </div>
             )}
           </div>
@@ -292,7 +298,7 @@ export default function GradesPage() {
           {/* Grade Summary */}
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Overall Average</h2>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{g.overallAverage}</h2>
               <div className={`rounded-xl px-4 py-2 text-lg font-bold ${getGradeColor(averageScore)}`}>
                 {averageScore}% ({getLetterGrade(averageScore)})
               </div>
@@ -310,7 +316,7 @@ export default function GradesPage() {
                       <div className="flex flex-wrap items-center gap-3 mt-2">
                         {grade.score != null && (
                           <span className="text-sm text-slate-600 dark:text-slate-400">
-                            Score: <span className="font-semibold">{grade.score}</span>
+                            {c.score}: <span className="font-semibold">{grade.score}</span>
                           </span>
                         )}
                         {grade.grade && (
@@ -319,7 +325,7 @@ export default function GradesPage() {
                           </span>
                         )}
                         {grade.is_late && (
-                          <span className="rounded-lg px-2 py-0.5 text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">Late</span>
+                          <span className="rounded-lg px-2 py-0.5 text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">{c.late}</span>
                         )}
                         {grade.status && (
                           <span className="text-xs text-slate-500 dark:text-slate-400">{grade.status}</span>
@@ -340,7 +346,7 @@ export default function GradesPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                         </svg>
                         <div>
-                          <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">Teacher Feedback</p>
+                          <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">{g.teacherFeedback}</p>
                           <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{grade.feedback}</p>
                         </div>
                       </div>
@@ -351,7 +357,7 @@ export default function GradesPage() {
             </div>
           ) : (
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 shadow-sm text-center">
-              <p className="text-slate-500 dark:text-slate-400">No grade records found.</p>
+              <p className="text-slate-500 dark:text-slate-400">{g.noGradeRecords}</p>
             </div>
           )}
         </div>
@@ -361,11 +367,11 @@ export default function GradesPage() {
       {activeSection === "analysis" && (
         <div className="space-y-4">
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Performance Trends</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{g.performanceTrends}</h2>
             <div className="grid gap-4 md:grid-cols-2">
               {/* Strengths */}
               <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800 p-5">
-                <h3 className="font-semibold text-emerald-800 dark:text-emerald-300 mb-3">Strengths</h3>
+                <h3 className="font-semibold text-emerald-800 dark:text-emerald-300 mb-3">{g.strengths}</h3>
                 {gradedAssignments.filter((g) => Number(g.score) >= 80).length > 0 ? (
                   <div className="space-y-2">
                     {gradedAssignments
@@ -378,13 +384,13 @@ export default function GradesPage() {
                       ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">No high-scoring assignments yet.</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{g.noHighScores}</p>
                 )}
               </div>
 
               {/* Weaknesses */}
               <div className="rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-100 dark:border-amber-800 p-5">
-                <h3 className="font-semibold text-amber-800 dark:text-amber-300 mb-3">Areas for Improvement</h3>
+                <h3 className="font-semibold text-amber-800 dark:text-amber-300 mb-3">{g.areasForImprovement}</h3>
                 {gradedAssignments.filter((g) => Number(g.score) < 70).length > 0 ? (
                   <div className="space-y-2">
                     {gradedAssignments
@@ -397,14 +403,14 @@ export default function GradesPage() {
                       ))}
                   </div>
                 ) : (
-                  <p className="text-sm text-slate-500 dark:text-slate-400">No low-scoring assignments. Great job!</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{g.noLowScores}</p>
                 )}
               </div>
             </div>
 
             {/* Grade Distribution */}
             <div className="mt-6">
-              <h3 className="font-semibold text-slate-900 dark:text-white mb-3">Grade Distribution</h3>
+              <h3 className="font-semibold text-slate-900 dark:text-white mb-3">{g.gradeDistribution}</h3>
               <div className="space-y-2">
                 {["A", "B", "C", "D", "F"].map((letter) => {
                   const count = gradedAssignments.filter((g) => getLetterGrade(g.score).startsWith(letter)).length;
@@ -437,17 +443,17 @@ export default function GradesPage() {
             <>
               <div className="grid gap-4 md:grid-cols-3">
                 <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm text-center">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Predicted Final Grade</p>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{g.predictedFinalGrade}</p>
                   <p className="text-4xl font-bold text-slate-900 dark:text-white">{performance.predicted_grade}</p>
                 </div>
                 <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm text-center">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Risk Level</p>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{g.riskLevel}</p>
                   <span className={`inline-block rounded-xl px-4 py-2 text-lg font-bold border ${getRiskColor(performance.risk_level)}`}>
                     {performance.risk_level}
                   </span>
                 </div>
                 <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm text-center">
-                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Average Score</p>
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{g.averageScore}</p>
                   <p className="text-4xl font-bold text-slate-900 dark:text-white">{performance.average_score}%</p>
                 </div>
               </div>
@@ -460,14 +466,14 @@ export default function GradesPage() {
                     </svg>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-white">AI Recommendation</h3>
+                    <h3 className="font-semibold text-slate-900 dark:text-white">{g.aiRecommendation}</h3>
                     <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{performance.recommendation}</p>
                   </div>
                 </div>
               </div>
 
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-                <h3 className="font-semibold text-slate-900 dark:text-white mb-3">Attendance Impact</h3>
+                <h3 className="font-semibold text-slate-900 dark:text-white mb-3">{g.attendanceImpact}</h3>
                 <div className="flex items-center gap-4">
                   <div className="flex-1">
                     <div className="h-4 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
@@ -479,7 +485,7 @@ export default function GradesPage() {
                   </div>
                   <span className="text-sm font-bold text-slate-700 dark:text-slate-300">{performance.attendance_rate}%</span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">Attendance rate has a direct impact on predicted performance.</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-2">{g.attendanceImpactDesc}</p>
               </div>
             </>
           ) : (
@@ -487,7 +493,7 @@ export default function GradesPage() {
               <svg className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
               </svg>
-              <p className="text-slate-500 dark:text-slate-400">No performance prediction available yet.</p>
+              <p className="text-slate-500 dark:text-slate-400">{g.noPrediction}</p>
             </div>
           )}
         </div>
@@ -498,8 +504,8 @@ export default function GradesPage() {
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Official Transcript</h2>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Download the official academic transcript for {selectedChild?.full_name || "student"}.</p>
+              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{g.officialTranscript}</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{g.transcriptDesc} {selectedChild?.full_name || "student"}.</p>
             </div>
             {transcript?.pdf_url && (
               <a
@@ -510,7 +516,7 @@ export default function GradesPage() {
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
-                Download PDF
+                {g.downloadPdf}
               </a>
             )}
           </div>
@@ -520,14 +526,14 @@ export default function GradesPage() {
             <svg className="w-16 h-16 text-slate-300 dark:text-slate-600 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
-            <p className="text-slate-500 dark:text-slate-400 font-medium">Transcript Document</p>
+            <p className="text-slate-500 dark:text-slate-400 font-medium">{g.transcriptDocument}</p>
             <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">
               {selectedChild?.full_name} &middot; {selectedChild?.class_name}
             </p>
             {transcript?.pdf_url ? (
-              <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-3">Click &quot;Download PDF&quot; to save the transcript.</p>
+              <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-3">{g.clickDownload}</p>
             ) : (
-              <p className="text-sm text-slate-400 dark:text-slate-500 mt-3">Transcript not yet generated.</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500 mt-3">{g.transcriptNotGenerated}</p>
             )}
           </div>
         </div>

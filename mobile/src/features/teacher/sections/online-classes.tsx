@@ -1,14 +1,7 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
-import {
-  Badge,
-  Button,
-  EmptyState,
-  Field,
-  SectionHeader,
-  StatusBadge,
-} from '@/components/student/ui';
+import { Badge, Button, EmptyState, Field, SectionHeader, StatusBadge, TText } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -155,9 +148,9 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
-        <Text style={{ color: colors.muted, fontSize: 12.5, flex: 1, lineHeight: 17 }}>
+        <TText style={{ color: colors.muted, fontSize: 12.5, flex: 1, lineHeight: 17 }}>
           Schedule virtual lectures, launch live video rooms, and monitor student attendance
-        </Text>
+        </TText>
         <Button
           label="Schedule"
           icon={{ ios: 'plus', android: 'add' }}
@@ -183,9 +176,9 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
                 marginBottom: 12,
               }}>
               {errors.map((error, index) => (
-                <Text key={index} style={{ color: colors.danger, fontSize: 12.5, fontWeight: '600', marginBottom: 2 }}>
+                <TText key={index} style={{ color: colors.danger, fontSize: 12.5, fontWeight: '600', marginBottom: 2 }}>
                   • {error}
-                </Text>
+                </TText>
               ))}
             </View>
           ) : null}
@@ -197,7 +190,7 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
             placeholder="e.g., Live Q&A: Thermodynamics and Heat Transfer"
           />
 
-          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Class & Subject *</Text>
+          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Class & Subject *</TText>
           <View style={styles.chipWrap}>
             {ctx.classes.map((item) => {
               const id = String(item.class_subject_id);
@@ -212,7 +205,7 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
             })}
           </View>
 
-          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Video Platform</Text>
+          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Video Platform</TText>
           <View style={styles.chipWrap}>
             {PLATFORMS.map((platform) => (
               <ChoiceChip
@@ -304,11 +297,11 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
                 <StatusBadge value={isLive ? 'LIVE NOW' : isEnded ? 'Ended' : 'Scheduled'} />
               </View>
 
-              <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>{cls.title}</Text>
+              <TText style={{ color: colors.text, fontSize: 16, fontWeight: '800' }}>{cls.title}</TText>
               {description ? (
-                <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 4, lineHeight: 17 }} numberOfLines={2}>
+                <TText style={{ color: colors.muted, fontSize: 12.5, marginTop: 4, lineHeight: 17 }} numberOfLines={2}>
                   {description}
-                </Text>
+                </TText>
               ) : null}
 
               <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
@@ -316,13 +309,13 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
                 <InfoRow label="Duration" value={`${cls.duration_minutes ?? '—'} minutes`} />
                 {link ? (
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 5 }}>
-                    <Text style={{ color: colors.muted, fontSize: 12.5, fontWeight: '600' }}>Room Link</Text>
-                    <Text
+                    <TText style={{ color: colors.muted, fontSize: 12.5, fontWeight: '600' }}>Room Link</TText>
+                    <TText
                       onPress={() => openLink(link)}
                       numberOfLines={1}
                       style={{ color: colors.primary, fontSize: 12.5, fontWeight: '600', flex: 1 }}>
                       {link}
-                    </Text>
+                    </TText>
                   </View>
                 ) : null}
               </View>
@@ -361,9 +354,9 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
                   </>
                 ) : null}
                 {isEnded ? (
-                  <Text style={{ color: colors.faint, fontSize: 12, fontStyle: 'italic', alignSelf: 'center' }}>
+                  <TText style={{ color: colors.faint, fontSize: 12, fontStyle: 'italic', alignSelf: 'center' }}>
                     Session concluded
-                  </Text>
+                  </TText>
                 ) : null}
               </View>
             </ListCard>

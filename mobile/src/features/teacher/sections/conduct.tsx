@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, Card, EmptyState, Field, SectionHeader } from '@/components/student/ui';
+import { Button, Card, EmptyState, Field, SectionHeader, TText, TTextInput } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
@@ -165,11 +165,11 @@ export function ConductSection({ ctx }: SectionProps) {
       />
 
       <Card style={{ marginBottom: 14 }}>
-        <Text style={[styles.label, { color: colors.muted }]}>Selected Class</Text>
-        <Text style={[styles.className, { color: colors.text }]}>
+        <TText style={[styles.label, { color: colors.muted }]}>Selected Class</TText>
+        <TText style={[styles.className, { color: colors.text }]}>
           {ctx.activeClass ? classTitle(ctx.activeClass) : 'No class selected'}
-        </Text>
-        <Text style={[styles.label, { color: colors.muted, marginTop: 14 }]}>Academic Term</Text>
+        </TText>
+        <TText style={[styles.label, { color: colors.muted, marginTop: 14 }]}>Academic Term</TText>
         <View style={styles.chipRow}>
           {TERM_OPTIONS.map((term) => (
             <ChoiceChip
@@ -206,25 +206,25 @@ export function ConductSection({ ctx }: SectionProps) {
             <ListCard key={student.student_id}>
               <View style={styles.studentHeader}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={[styles.studentName, { color: colors.text }]}>{studentName(student)}</Text>
-                  <Text style={[styles.studentMeta, { color: colors.muted }]}>
+                  <TText style={[styles.studentName, { color: colors.text }]}>{studentName(student)}</TText>
+                  <TText style={[styles.studentMeta, { color: colors.muted }]}>
                     {displayValue(student.student_number || `STU-${student.student_id}`)}
-                  </Text>
-                  <Text style={[styles.studentMeta, { color: colors.faint }]} numberOfLines={1}>
+                  </TText>
+                  <TText style={[styles.studentMeta, { color: colors.faint }]} numberOfLines={1}>
                     {displayValue(student.user?.email)}
-                  </Text>
+                  </TText>
                 </View>
                 <View style={styles.starsRow}>
-                  <Text style={[styles.ratingLabel, { color: colors.muted }]}>Rating:</Text>
+                  <TText style={[styles.ratingLabel, { color: colors.muted }]}>Rating:</TText>
                   {[1, 2, 3, 4, 5].map((star) => (
                     <Pressable key={star} onPress={() => setRating(student.student_id, star)} hitSlop={4}>
-                      <Text style={{ fontSize: 20, color: ratingColor(colors, star <= entry.rating) }}>★</Text>
+                      <TText style={{ fontSize: 20, color: ratingColor(colors, star <= entry.rating) }}>★</TText>
                     </Pressable>
                   ))}
                 </View>
               </View>
 
-              <Text style={[styles.sectionLabel, { color: colors.muted }]}>Conduct Grade (A to F)</Text>
+              <TText style={[styles.sectionLabel, { color: colors.muted }]}>Conduct Grade (A to F)</TText>
               <View style={styles.chipRow}>
                 {conductGrades.map((grade) => {
                   const selected = entry.grade === grade;
@@ -239,21 +239,21 @@ export function ConductSection({ ctx }: SectionProps) {
                           backgroundColor: selected ? GRADE_COLORS[grade] : colors.surfaceAlt,
                         },
                       ]}>
-                      <Text style={{ color: selected ? '#FFFFFF' : colors.text, fontSize: 13, fontWeight: '800' }}>
+                      <TText style={{ color: selected ? '#FFFFFF' : colors.text, fontSize: 13, fontWeight: '800' }}>
                         {grade}
-                      </Text>
+                      </TText>
                     </Pressable>
                   );
                 })}
               </View>
 
               <View style={styles.rowBetween}>
-                <Text style={[styles.sectionLabel, { color: colors.muted }]}>Behavioral Remarks & Notes</Text>
-                <Text style={{ fontSize: 11, color: charCount > 500 ? colors.danger : colors.faint }}>
+                <TText style={[styles.sectionLabel, { color: colors.muted }]}>Behavioral Remarks & Notes</TText>
+                <TText style={{ fontSize: 11, color: charCount > 500 ? colors.danger : colors.faint }}>
                   {charCount} / 500
-                </Text>
+                </TText>
               </View>
-              <TextInput
+              <TTextInput
                 value={entry.comments}
                 onChangeText={(value) => setComments(student.student_id, value)}
                 placeholder="Write behavioral observations, attitude notes, disciplinary remarks..."
@@ -265,22 +265,22 @@ export function ConductSection({ ctx }: SectionProps) {
 
               {entry.existingComments.length > 0 ? (
                 <View style={{ marginTop: 10 }}>
-                  <Text style={[styles.sectionLabel, { color: colors.muted, marginBottom: 6 }]}>Observation History:</Text>
+                  <TText style={[styles.sectionLabel, { color: colors.muted, marginBottom: 6 }]}>Observation History:</TText>
                   {entry.existingComments.map((comment) => (
                     <View
                       key={comment.comment_id}
                       style={[styles.commentCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                       <View style={styles.rowBetween}>
-                        <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>
+                        <TText style={{ color: colors.muted, fontSize: 11, fontWeight: '700' }}>
                           {displayValue(comment.teacher?.user?.full_name || 'Teacher')}
-                        </Text>
-                        <Text style={{ color: colors.faint, fontSize: 10.5 }}>
+                        </TText>
+                        <TText style={{ color: colors.faint, fontSize: 10.5 }}>
                           {formatDisplayDate(comment.created_at)}
-                        </Text>
+                        </TText>
                       </View>
-                      <Text style={{ color: colors.text, fontSize: 12, lineHeight: 17, marginTop: 3 }}>
+                      <TText style={{ color: colors.text, fontSize: 12, lineHeight: 17, marginTop: 3 }}>
                         {displayValue(comment.comment)}
-                      </Text>
+                      </TText>
                     </View>
                   ))}
                 </View>
@@ -310,10 +310,10 @@ export function ConductSection({ ctx }: SectionProps) {
               {addingCommentFor === student.student_id && entry.conductId ? (
                 <View style={[styles.observationForm, { borderTopColor: colors.border }]}>
                   <View style={styles.rowBetween}>
-                    <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>Append Observation Log</Text>
-                    <Text style={{ color: colors.faint, fontSize: 11 }}>{newCommentText.length} / 500</Text>
+                    <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>Append Observation Log</TText>
+                    <TText style={{ color: colors.faint, fontSize: 11 }}>{newCommentText.length} / 500</TText>
                   </View>
-                  <TextInput
+                  <TTextInput
                     value={newCommentText}
                     onChangeText={setNewCommentText}
                     placeholder="Note down specific incident, commendation, or improvement..."

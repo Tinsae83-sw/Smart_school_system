@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { teacherApi } from '@/lib/teacher-api';
+import { useMobileT } from '@/lib/use-mobile-translate';
 import {
   Badge,
   Button,
@@ -10,16 +11,12 @@ import {
   Icon,
   SectionHeader,
   type IconName,
+  TText,
 } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
-import {
-  asArray,
-  formatDisplayDate,
-  type Row,
-  type TeacherClass,
-} from '../shared';
+import { asArray, formatDisplayDate, type Row, type TeacherClass } from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
 const CATEGORIES = [
@@ -109,6 +106,7 @@ function FileTypeBadge({ fileType }: { fileType?: string }) {
 
 export function MaterialsSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   const [selectedClasses, setSelectedClasses] = useState<number[] | null>(null);
   const [materials, setMaterials] = useState<Row[]>([]);
   const [materialsLoading, setMaterialsLoading] = useState(false);
@@ -251,10 +249,10 @@ export function MaterialsSection({ ctx }: SectionProps) {
   }
 
   function removeMaterial(materialId: unknown) {
-    Alert.alert('Delete material', 'Are you sure you want to delete this material?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('Delete material'), t('Are you sure you want to delete this material?'), [
+      { text: t('Cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('Delete'),
         style: 'destructive',
         onPress: () => {
           void ctx.saveAction(async () => {
@@ -303,14 +301,14 @@ export function MaterialsSection({ ctx }: SectionProps) {
                 {selected ? <Icon ios="checkmark" android="check" size={13} color={colors.onPrimary} /> : null}
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
+                <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
                   {name}
                   {subject ? ` — ${subject}` : ''}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
                   Grade {grade}
                   {subject ? ` · ${subject}` : ''}
-                </Text>
+                </TText>
               </View>
             </Pressable>
           );
@@ -345,12 +343,12 @@ export function MaterialsSection({ ctx }: SectionProps) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <FileTypeBadge fileType={form.file_type} />
                 <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
+                  <TText numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
                     {ctx.fileAsset.name}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
+                  </TText>
+                  <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>
                     {formatFileSize(ctx.fileAsset.size)}
-                  </Text>
+                  </TText>
                 </View>
                 <Pressable
                   onPress={() => ctx.setFileAsset(null)}
@@ -362,12 +360,12 @@ export function MaterialsSection({ ctx }: SectionProps) {
             ) : (
               <View style={{ alignItems: 'center', paddingVertical: 14 }}>
                 <Icon ios="arrow.up.doc" android="upload" size={26} color={colors.faint} />
-                <Text style={{ color: colors.muted, fontSize: 12.5, fontWeight: '600', marginTop: 8, textAlign: 'center' }}>
+                <TText style={{ color: colors.muted, fontSize: 12.5, fontWeight: '600', marginTop: 8, textAlign: 'center' }}>
                   Tap to choose a file
-                </Text>
-                <Text style={{ color: colors.faint, fontSize: 11, marginTop: 3, textAlign: 'center' }}>
+                </TText>
+                <TText style={{ color: colors.faint, fontSize: 11, marginTop: 3, textAlign: 'center' }}>
                   Supports PDF, DOCX, PPTX, Images, and Videos
-                </Text>
+                </TText>
               </View>
             )}
           </Pressable>
@@ -379,7 +377,7 @@ export function MaterialsSection({ ctx }: SectionProps) {
             placeholder="Enter material title"
           />
 
-          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Category</Text>
+          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Category</TText>
           <View style={styles.chipWrap}>
             {CATEGORIES.map((category) => (
               <ChoiceChip
@@ -411,9 +409,9 @@ export function MaterialsSection({ ctx }: SectionProps) {
 
       {/* Materials list */}
       {materialsLoading ? (
-        <Text style={{ color: colors.muted, fontSize: 13, textAlign: 'center', paddingVertical: 20 }}>
+        <TText style={{ color: colors.muted, fontSize: 13, textAlign: 'center', paddingVertical: 20 }}>
           Loading materials...
-        </Text>
+        </TText>
       ) : materials.length === 0 ? (
         <ListCard padded={false}>
           <EmptyState
@@ -428,20 +426,20 @@ export function MaterialsSection({ ctx }: SectionProps) {
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <FileTypeBadge fileType={material.file_type} />
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: colors.text, fontSize: 15, fontWeight: '700' }} numberOfLines={2}>
+                <TText style={{ color: colors.text, fontSize: 15, fontWeight: '700' }} numberOfLines={2}>
                   {material.title}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 12.5, marginTop: 3, lineHeight: 17 }} numberOfLines={2}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 12.5, marginTop: 3, lineHeight: 17 }} numberOfLines={2}>
                   {material.description || 'No description'}
-                </Text>
+                </TText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                   {material.category ? <Badge tone="success">{material.category}</Badge> : null}
                   {material.file_type ? <Badge>{material.file_type}</Badge> : null}
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                     <Icon {...commonIcons.calendar} size={11} color={colors.faint} />
-                    <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>
+                    <TText style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}>
                       {formatDisplayDate(material.uploaded_at)}
-                    </Text>
+                    </TText>
                   </View>
                 </View>
               </View>

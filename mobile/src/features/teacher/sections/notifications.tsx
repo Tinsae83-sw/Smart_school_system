@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Badge, Button, Chips, EmptyState, Icon, SectionHeader } from '@/components/student/ui';
+import { Badge, Button, Chips, EmptyState, Icon, SectionHeader, TText } from '@/components/student/ui';
 import type { IconName } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
@@ -126,17 +126,17 @@ export function NotificationsSection({ ctx }: SectionProps) {
                   <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                        <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>
+                        <TText style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', flexShrink: 1 }} numberOfLines={1}>
                           {content.split(':')[0] || 'Notification'}
-                        </Text>
+                        </TText>
                         {unread ? <Badge tone="primary">Unread</Badge> : null}
                       </View>
-                      <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+                      <TText style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
                         {content || 'No content provided.'}
-                      </Text>
-                      <Text style={{ color: colors.faint, fontSize: 11, marginTop: 7 }}>
+                      </TText>
+                      <TText style={{ color: colors.faint, fontSize: 11, marginTop: 7 }}>
                         {formatDisplayDateTime(notification.sent_at || notification.created_at)}
-                      </Text>
+                      </TText>
                     </View>
                   </View>
                   {unread ? (

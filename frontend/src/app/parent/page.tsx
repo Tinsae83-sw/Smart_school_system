@@ -3,16 +3,25 @@
 import { useEffect, useState } from "react";
 import { useParent } from "./ParentContext";
 import { MOCK_DASHBOARD, MOCK_DASHBOARD_2, MOCK_NOTIFICATIONS } from "./mockData";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { parentTranslations } from "@/translations/parent";
 
 export default function ParentDashboard() {
   const { selectedChildId, selectedChild, authFetch } = useParent();
+  const { language } = useLanguage();
+  const t = parentTranslations[language === "am" ? "am" : "en"];
+  const d = t.dashboard;
   const [dashboard, setDashboard] = useState<any>(null);
   const [notifications, setNotifications] = useState<any[]>(MOCK_NOTIFICATIONS);
+  const [urgentNotices, setUrgentNotices] = useState<any[]>([]);
+  const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
 
   useEffect(() => {
     if (!selectedChildId) return;
     loadDashboard();
     loadNotifications();
+    loadUrgentNotices();
+    loadUpcomingEvents();
   }, [selectedChildId]);
 
   async function loadDashboard() {
@@ -33,6 +42,26 @@ export default function ParentDashboard() {
     }
   }
 
+  async function loadUrgentNotices() {
+    try {
+      const data = await authFetch("/api/parent/announcements/urgent");
+      setUrgentNotices(data?.notices || []);
+    } catch {
+      setUrgentNotices([]);
+    }
+  }
+
+  async function loadUpcomingEvents() {
+    try {
+      const now = new Date();
+      const data = await authFetch(`/api/parent/events/calendar?month=${now.getMonth() + 1}&year=${now.getFullYear()}`);
+      const events = (data?.events || []).filter((e: any) => new Date(e.date) >= new Date(now.toISOString().split("T")[0]));
+      setUpcomingEvents(events.slice(0, 5));
+    } catch {
+      setUpcomingEvents([]);
+    }
+  }
+
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   if (!selectedChild) {
@@ -44,8 +73,8 @@ export default function ParentDashboard() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
             </svg>
           </div>
-          <p className="text-slate-500 dark:text-slate-400 font-medium">No child selected</p>
-          <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Please link a child to your account to view the dashboard.</p>
+          <p className="text-slate-500 dark:text-slate-400 font-medium">{d.noChildSelected}</p>
+          <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">{d.linkChild}</p>
         </div>
       </div>
     );
@@ -55,9 +84,9 @@ export default function ParentDashboard() {
     <div className="space-y-6">
       {/* Page Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Dashboard</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{d.title}</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Overview for {selectedChild.full_name} &middot; {selectedChild.class_name}
+          {d.overviewFor} {selectedChild.full_name} &middot; {selectedChild.class_name}
         </p>
       </div>
 
@@ -71,7 +100,7 @@ export default function ParentDashboard() {
               </svg>
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Avg Grade</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{d.avgGrade}</p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white">{dashboard?.summary?.average_grade ?? "—"}</p>
             </div>
           </div>
@@ -85,7 +114,7 @@ export default function ParentDashboard() {
               </svg>
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Attendance</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{d.attendance}</p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white">{dashboard?.summary?.attendance_rate ?? "—"}%</p>
             </div>
           </div>
@@ -99,7 +128,7 @@ export default function ParentDashboard() {
               </svg>
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Submitted</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{d.submitted}</p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white">{dashboard?.summary?.assignments_submitted ?? 0}/{dashboard?.summary?.total_assignments ?? 0}</p>
             </div>
           </div>
@@ -113,7 +142,7 @@ export default function ParentDashboard() {
               </svg>
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Alerts</p>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{d.alerts}</p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white">{unreadCount}</p>
             </div>
           </div>
@@ -121,9 +150,31 @@ export default function ParentDashboard() {
       </div>
 
       {/* FR-P11: Recent Alerts */}
+      {urgentNotices.length > 0 && (
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-rose-200 dark:border-rose-800 p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-rose-700 dark:text-rose-400 mb-4">{d.urgentNotices}</h2>
+          <div className="grid gap-3 md:grid-cols-2">
+            {urgentNotices.map((notice: any) => (
+              <div key={notice.notice_id} className="rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-100 dark:border-rose-800 p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                    {notice.severity || notice.type || d.urgent}
+                  </span>
+                </div>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">{notice.title}</p>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{notice.message}</p>
+                {notice.published_at && (
+                  <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{new Date(notice.published_at).toLocaleString()}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {dashboard?.alerts?.length > 0 && (
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Recent Alerts</h2>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.recentAlerts}</h2>
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {dashboard.alerts.map((alert: any, index: number) => (
               <div
@@ -144,7 +195,7 @@ export default function ParentDashboard() {
                       ? "text-amber-600 dark:text-amber-400"
                       : "text-blue-600 dark:text-blue-400"
                   }`}>
-                    {alert.type === "ABSENCE" ? "Absence" : alert.type === "LOW_GRADE" ? "Low Grade" : "Deadline"}
+                    {alert.type === "ABSENCE" ? d.absence : alert.type === "LOW_GRADE" ? d.lowGrade : d.deadline}
                   </span>
                 </div>
                 <p className="text-sm text-slate-700 dark:text-slate-300">{alert.message}</p>
@@ -157,7 +208,7 @@ export default function ParentDashboard() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* FR-P12: Performance Trend Chart */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Performance Trend</h2>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.performanceTrend}</h2>
           {dashboard?.performance_trend?.length > 0 ? (
             <div className="space-y-3">
               {dashboard.performance_trend.map((point: any) => (
@@ -175,13 +226,13 @@ export default function ParentDashboard() {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">No performance data available.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{d.noPerformanceData}</p>
           )}
         </div>
 
         {/* FR-P13: Recent Announcements */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Recent Announcements</h2>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.recentAnnouncements}</h2>
           {dashboard?.announcements?.length > 0 ? (
             <div className="space-y-3">
               {dashboard.announcements.map((announcement: any) => (
@@ -195,32 +246,55 @@ export default function ParentDashboard() {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">No announcements available.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{d.noAnnouncements}</p>
           )}
         </div>
       </div>
 
+      {/* Upcoming School Events */}
+      {upcomingEvents.length > 0 && (
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.upcomingSchoolEvents}</h2>
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {upcomingEvents.map((event: any) => (
+              <div key={event.event_id} className="rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 p-4">
+                <p className="font-semibold text-slate-900 dark:text-white text-sm">{event.title}</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {event.date}{event.time ? ` · ${event.time}` : ""}
+                </p>
+                {event.location && (
+                  <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{event.location}</p>
+                )}
+                {event.description && (
+                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-300 line-clamp-2">{event.description}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Quick Links */}
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Quick Actions</h2>
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.quickActions}</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <a href="/parent/grades" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition">
             <svg className="w-6 h-6 text-emerald-600 dark:text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
-            <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">View Grades</span>
+            <span className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{d.viewGrades}</span>
           </a>
           <a href="/parent/attendance" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition">
             <svg className="w-6 h-6 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
-            <span className="text-sm font-medium text-blue-700 dark:text-blue-300">Attendance</span>
+            <span className="text-sm font-medium text-blue-700 dark:text-blue-300">{d.attendance}</span>
           </a>
           <a href="/parent/messages" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-purple-50 dark:bg-purple-900/30 border border-purple-100 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition">
             <svg className="w-6 h-6 text-purple-600 dark:text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
-            <span className="text-sm font-medium text-purple-700 dark:text-purple-300">Message Teacher</span>
+            <span className="text-sm font-medium text-purple-700 dark:text-purple-300">{d.messageTeacher}</span>
           </a>
         </div>
       </div>

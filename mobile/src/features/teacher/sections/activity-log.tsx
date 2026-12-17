@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Chips, EmptyState, Icon, SectionHeader } from '@/components/student/ui';
+import { Chips, EmptyState, Icon, SectionHeader, TText } from '@/components/student/ui';
 import type { IconName } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
@@ -88,17 +88,17 @@ export function ActivityLogSection({ ctx }: SectionProps) {
                   <Icon {...(activityIcons[type] || { ios: 'pin', android: 'push_pin' })} size={19} color={iconColors.fg} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', textTransform: 'capitalize' }}>
+                  <TText style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', textTransform: 'capitalize' }}>
                     {activity.type ? String(activity.type) : 'Activity'}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+                  </TText>
+                  <TText style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
                     {typeof activity.description === 'string' && activity.description
                       ? activity.description
                       : 'No description provided.'}
-                  </Text>
-                  <Text style={{ color: colors.faint, fontSize: 11, marginTop: 7 }}>
+                  </TText>
+                  <TText style={{ color: colors.faint, fontSize: 11, marginTop: 7 }}>
                     {formatDisplayDateTime(activity.timestamp || activity.created_at)}
-                  </Text>
+                  </TText>
                 </View>
               </View>
             </ListCard>

@@ -26,7 +26,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-7 dark:border-slate-700 dark:bg-slate-900">
+      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-lg sm:p-7 dark:border-slate-700 dark:bg-slate-900">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-bold text-slate-900">
             {modalType === "expenditure" && t.expenditureModal}
@@ -53,7 +53,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   value={formData.budget_id}
                   onChange={onInputChange}
                   required
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                 >
                   <option value="">{t.selectBudget}</option>
                   {budgets.map((bud) => (
@@ -70,7 +70,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   value={formData.category}
                   onChange={onInputChange}
                   required
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                 >
                   <option value="">{t.selectCategory}</option>
                   {FINANCE_CATEGORIES.map((cat) => (
@@ -88,7 +88,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   onChange={onInputChange}
                   required
                   rows={2}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                 />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -101,7 +101,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     onChange={onInputChange}
                     required
                     step="0.01"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                   />
                 </div>
                 <div>
@@ -112,7 +112,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     value={formData.expenditure_date}
                     onChange={onInputChange}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                   />
                 </div>
               </div>
@@ -187,7 +187,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   value={formData.item_name}
                   onChange={onInputChange}
                   required
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                 />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -200,7 +200,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     onChange={onInputChange}
                     required
                     min="1"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                   />
                 </div>
                 <div>
@@ -212,7 +212,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     onChange={onInputChange}
                     required
                     step="0.01"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                   />
                 </div>
               </div>
@@ -224,7 +224,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     value={formData.category}
                     onChange={onInputChange}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                   >
                     <option value="">{t.selectCategory}</option>
                     {FINANCE_REQUEST_CATEGORIES.map((cat) => (
@@ -241,7 +241,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     value={formData.priority}
                     onChange={onInputChange}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                   >
                     {FINANCE_PRIORITIES.map((pri) => (
                       <option key={pri} value={pri}>
@@ -259,7 +259,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   onChange={onInputChange}
                   required
                   rows={3}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
                 />
               </div>
             </>

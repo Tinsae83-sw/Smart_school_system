@@ -15,11 +15,9 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useStudentTheme } from '@/components/student/theme';
-import {
-  Avatar,
-  Chips,
-  Icon,
-} from '@/components/student/ui';
+import { Avatar, Chips, Icon } from '@/components/student/ui';
+import { useLanguage } from '@/contexts/language';
+import { useMobileT } from '@/lib/use-mobile-translate';
 
 import { classTitle, navigation } from './shared';
 import { useTeacherSection } from './useTeacherSection';
@@ -42,6 +40,7 @@ const classPickerSections = new Set([
 
 function NoticeBanner({ notice, onDismiss }: { notice: { text: string; tone: 'success' | 'error' | 'info' }; onDismiss: () => void }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   const palette =
     notice.tone === 'error'
       ? { bg: colors.dangerSoft, border: colors.dangerBorder, fg: colors.danger }
@@ -67,8 +66,8 @@ function NoticeBanner({ notice, onDismiss }: { notice: { text: string; tone: 'su
         size={18}
         color={palette.fg}
       />
-      <Text style={{ flex: 1, color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{notice.text}</Text>
-      <Pressable onPress={onDismiss} hitSlop={8} accessibilityLabel="Dismiss notification">
+      <Text style={{ flex: 1, color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{t(notice.text)}</Text>
+      <Pressable onPress={onDismiss} hitSlop={8} accessibilityLabel={t('Dismiss notification')}>
         <Icon {...commonIcons.close} size={15} color={colors.muted} />
       </Pressable>
     </View>
@@ -104,6 +103,8 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
   const section = sectionAliases[requested] || requested;
   const ctx = useTeacherSection(section);
   const { colors, mode, toggleTheme } = useStudentTheme();
+  const t = useMobileT();
+  const { language, toggleLanguage } = useLanguage();
 
   const teacherName =
     ctx.profile?.full_name || ctx.profile?.user?.full_name || 'Teacher';
@@ -130,7 +131,7 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
       <LinearGradient colors={colors.headerGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={baseStyles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Open teacher menu"
+          accessibilityLabel={t('Open teacher menu')}
           onPress={() => ctx.setMenuOpen(true)}
           style={baseStyles.headerIconButton}>
           <Icon {...commonIcons.menu} size={19} color="#FFFFFF" />
@@ -138,19 +139,19 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
         <Image source={require('../../../assets/images/school-logo.jpg')} contentFit="cover" style={baseStyles.headerLogo} />
         <View style={baseStyles.headerTitle}>
           <Text numberOfLines={1} style={baseStyles.headerSchool}>Yekatit 25/67</Text>
-          <Text numberOfLines={1} style={[baseStyles.headerSection, { color: colors.gold }]}>{ctx.sectionInfo.title}</Text>
+          <Text numberOfLines={1} style={[baseStyles.headerSection, { color: colors.gold }]}>{t(ctx.sectionInfo.title)}</Text>
         </View>
         <Pressable
           onPress={() => ctx.navigate('profile')}
           accessibilityRole="button"
-          accessibilityLabel="Open profile"
+          accessibilityLabel={t('Open profile')}
           style={baseStyles.headerAvatarButton}>
           <Avatar name={teacherName} size={30} />
         </Pressable>
         <Pressable
           onPress={() => ctx.navigate('notifications')}
           accessibilityRole="button"
-          accessibilityLabel="Notifications"
+          accessibilityLabel={t('Notifications')}
           style={baseStyles.headerIconButton}>
           <Icon {...commonIcons.bell} size={18} color="#FFFFFF" />
           {unreadNotifications.length ? (
@@ -162,9 +163,16 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
         <Pressable
           onPress={toggleTheme}
           accessibilityRole="button"
-          accessibilityLabel={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          accessibilityLabel={t(mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')}
           style={baseStyles.headerIconButton}>
           <Icon {...(mode === 'dark' ? commonIcons.sun : commonIcons.moon)} size={17} color="#FFFFFF" />
+        </Pressable>
+        <Pressable
+          onPress={toggleLanguage}
+          accessibilityRole="button"
+          accessibilityLabel={t('Language')}
+          style={baseStyles.headerIconButton}>
+          <Text style={baseStyles.headerLangText}>{language === 'am' ? 'EN' : 'አማ'}</Text>
         </Pressable>
       </LinearGradient>
 
@@ -200,9 +208,9 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
               <Image source={require('../../../assets/images/school-logo.jpg')} contentFit="cover" style={baseStyles.drawerLogo} />
               <View style={baseStyles.flex}>
                 <Text style={baseStyles.drawerSchool}>የካቲት 25/67</Text>
-                <Text style={baseStyles.drawerRole}>Teacher Panel</Text>
+                <Text style={baseStyles.drawerRole}>{t('Teacher Panel')}</Text>
               </View>
-              <Pressable onPress={() => ctx.setMenuOpen(false)} style={baseStyles.drawerClose} accessibilityLabel="Close menu">
+              <Pressable onPress={() => ctx.setMenuOpen(false)} style={baseStyles.drawerClose} accessibilityLabel={t('Close menu')}>
                 <Icon {...commonIcons.close} size={17} color="#FFFFFF" />
               </Pressable>
             </View>
@@ -223,7 +231,7 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
                     <View style={[baseStyles.drawerItemIconWrap, active && { backgroundColor: 'rgba(244,185,66,0.2)' }]}>
                       <Icon {...icon} size={17} color={active ? colors.gold : '#CFE3E4'} />
                     </View>
-                    <Text style={[baseStyles.drawerItemText, active && { color: colors.gold, fontWeight: '700' }]}>{item.title}</Text>
+                    <Text style={[baseStyles.drawerItemText, active && { color: colors.gold, fontWeight: '700' }]}>{t(item.title)}</Text>
                     {active ? <Text style={baseStyles.drawerItemArrow}>›</Text> : null}
                   </Pressable>
                 );
@@ -235,19 +243,19 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
                 <Avatar name={teacherName} size={40} />
                 <View style={baseStyles.flex}>
                   <Text numberOfLines={1} style={baseStyles.drawerUser}>{teacherName}</Text>
-                  <Text numberOfLines={1} style={baseStyles.drawerEmail}>{teacherRole}</Text>
+                  <Text numberOfLines={1} style={baseStyles.drawerEmail}>{t(teacherRole)}</Text>
                 </View>
                 <Pressable
                   onPress={() => void ctx.signOutTeacher()}
                   style={baseStyles.drawerLogoutButton}
                   accessibilityRole="button"
-                  accessibilityLabel="Sign out">
+                  accessibilityLabel={t('Sign out')}>
                   <Icon {...commonIcons.logout} size={17} color={colors.gold} />
                 </Pressable>
               </View>
             </View>
           </SafeAreaView>
-          <Pressable style={baseStyles.drawerBackdrop} onPress={() => ctx.setMenuOpen(false)} accessibilityLabel="Close menu" />
+          <Pressable style={baseStyles.drawerBackdrop} onPress={() => ctx.setMenuOpen(false)} accessibilityLabel={t('Close menu')} />
         </View>
       </Modal>
     </SafeAreaView>
@@ -289,6 +297,7 @@ const baseStyles = StyleSheet.create({
     paddingHorizontal: 3,
   },
   headerBadgeText: { color: '#1B2A4A', fontSize: 9, fontWeight: '800' },
+  headerLangText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 0.4 },
   headerLogo: { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)' },
   headerTitle: { flex: 1, minWidth: 0 },
   headerSchool: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },

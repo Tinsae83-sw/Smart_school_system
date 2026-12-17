@@ -1,6 +1,15 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Avatar, Badge, Card, EmptyState, Icon, SectionHeader, StatusBadge } from '@/components/student/ui';
+import {
+  Avatar,
+  Badge,
+  Card,
+  EmptyState,
+  Icon,
+  SectionHeader,
+  StatusBadge,
+  TText,
+} from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { InfoRow, ListCard, useStudentTheme } from '../ui';
@@ -31,7 +40,7 @@ function ActionChip({ label, onPress, primary = false }: { label: string; onPres
           opacity: pressed ? 0.8 : 1,
         },
       ]}>
-      <Text style={{ color: primary ? colors.onPrimary : colors.text, fontSize: 11.5, fontWeight: '700' }}>{label}</Text>
+      <TText style={{ color: primary ? colors.onPrimary : colors.text, fontSize: 11.5, fontWeight: '700' }}>{label}</TText>
     </Pressable>
   );
 }
@@ -64,25 +73,25 @@ export function ClassesSection({ ctx }: SectionProps) {
               <ListCard style={active ? { borderColor: colors.primary, borderWidth: 1.5 } : undefined}>
                 <View style={styles.classCardTop}>
                   <Badge tone="success">{meta.subject}</Badge>
-                  <Text style={{ color: colors.faint, fontSize: 11.5, fontWeight: '600' }}>{meta.year}</Text>
+                  <TText style={{ color: colors.faint, fontSize: 11.5, fontWeight: '600' }}>{meta.year}</TText>
                 </View>
-                <Text style={[styles.className, { color: colors.text }]}>{meta.name}</Text>
+                <TText style={[styles.className, { color: colors.text }]}>{meta.name}</TText>
                 <View style={[styles.classStats, { borderTopColor: colors.border }]}>
                   <View>
-                    <Text style={{ color: colors.faint, fontSize: 11 }}>Students</Text>
-                    <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 1 }}>
+                    <TText style={{ color: colors.faint, fontSize: 11 }}>Students</TText>
+                    <TText style={{ color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 1 }}>
                       {meta.count ?? '—'}
-                    </Text>
+                    </TText>
                   </View>
                   <View>
-                    <Text style={{ color: colors.faint, fontSize: 11 }}>Room</Text>
-                    <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 1 }}>{meta.room}</Text>
+                    <TText style={{ color: colors.faint, fontSize: 11 }}>Room</TText>
+                    <TText style={{ color: colors.text, fontSize: 15, fontWeight: '800', marginTop: 1 }}>{meta.room}</TText>
                   </View>
                 </View>
                 <View style={[styles.viewRosterRow, { borderTopColor: colors.border }]}>
-                  <Text style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>
+                  <TText style={{ color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>
                     {active ? 'Viewing roster' : 'View Class Roster'}
-                  </Text>
+                  </TText>
                   <Icon ios="chevron.right" android="chevron_right" size={15} color={colors.primary} />
                 </View>
               </ListCard>
@@ -96,21 +105,21 @@ export function ClassesSection({ ctx }: SectionProps) {
           <ListCard>
             <View style={styles.classCardTop}>
               <Badge tone="success">{activeMeta.subject}</Badge>
-              <Text style={{ color: colors.faint, fontSize: 11.5, fontWeight: '600' }}>{activeMeta.year}</Text>
+              <TText style={{ color: colors.faint, fontSize: 11.5, fontWeight: '600' }}>{activeMeta.year}</TText>
             </View>
-            <Text style={[styles.className, { color: colors.text, marginTop: 6 }]}>
+            <TText style={[styles.className, { color: colors.text, marginTop: 6 }]}>
               {activeMeta.name} Roster
-            </Text>
-            <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
+            </TText>
+            <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 3 }}>
               {activeMeta.year} · {ctx.students.length} Enrolled Students
-            </Text>
+            </TText>
             <View style={styles.actionsRow}>
               <ActionChip label="Mark Attendance" onPress={() => ctx.navigate('attendance')} />
               <ActionChip label="Enter Marks" onPress={() => ctx.navigate('grades')} primary />
             </View>
           </ListCard>
 
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Student Roster</Text>
+          <TText style={[styles.sectionTitle, { color: colors.text }]}>Student Roster</TText>
           {ctx.students.length === 0 ? (
             <Card>
               <EmptyState
@@ -127,17 +136,17 @@ export function ClassesSection({ ctx }: SectionProps) {
               return (
                 <ListCard key={student.student_id}>
                   <View style={styles.studentRow}>
-                    <Text style={{ color: colors.faint, fontSize: 12, fontWeight: '700', width: 22 }}>
+                    <TText style={{ color: colors.faint, fontSize: 12, fontWeight: '700', width: 22 }}>
                       {index + 1}
-                    </Text>
+                    </TText>
                     <Avatar name={name} size={36} />
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text numberOfLines={1} style={[styles.studentName, { color: colors.text }]}>
+                      <TText numberOfLines={1} style={[styles.studentName, { color: colors.text }]}>
                         {name}
-                      </Text>
-                      <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 11.5, marginTop: 1 }}>
+                      </TText>
+                      <TText numberOfLines={1} style={{ color: colors.muted, fontSize: 11.5, marginTop: 1 }}>
                         {studentId} · {email}
-                      </Text>
+                      </TText>
                     </View>
                     <StatusBadge value="Active" />
                   </View>
@@ -152,7 +161,7 @@ export function ClassesSection({ ctx }: SectionProps) {
             })
           )}
 
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>Class Timetable</Text>
+          <TText style={[styles.sectionTitle, { color: colors.text }]}>Class Timetable</TText>
           {ctx.classTimetable.length === 0 ? (
             <Card>
               <EmptyState
@@ -172,7 +181,7 @@ export function ClassesSection({ ctx }: SectionProps) {
                   : `Period ${index + 1}`;
               return (
                 <ListCard key={entry.id ?? entry.timetable_id ?? index}>
-                  <Text style={[styles.timetableTitle, { color: colors.text }]}>{title}</Text>
+                  <TText style={[styles.timetableTitle, { color: colors.text }]}>{title}</TText>
                   {scalars.map(([key, value]) => (
                     <InfoRow
                       key={key}

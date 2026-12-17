@@ -1,11 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type * as DocumentPicker from 'expo-document-picker';
 
-import type {
-  Notice,
-  Row,
-  StudentSectionInfo,
-} from './shared';
+import type { Notice, Row, StudentSectionInfo } from './shared';
 import { uploadAsset } from './shared';
 
 export type StudentSectionContext = {

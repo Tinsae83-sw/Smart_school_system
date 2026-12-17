@@ -6,6 +6,8 @@ export const ROLE_ID_CODES: Record<string, string> = {
   TEACHER: "TCH",
   ADMIN: "ADM",
   FINANCIAL_OFFICER: "FIN",
+  NON_ACADEMIC_STAFF: "NAS",
+  REGISTRAR: "REG",
 };
 
 export function getEmployeeIdPreview(role: string): string {

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SIC_API_BASE as API_BASE } from "@/lib/api";
+import { sicFetch } from "@/lib/api";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { sicMemberTranslations } from "@/translations/sic-member";
 
 type Recommendation = {
   recommendation_id: number;
@@ -27,6 +29,9 @@ type Announcement = {
 };
 
 export default function CommunicationPage() {
+  const { language } = useLanguage();
+  const t = sicMemberTranslations[language === "am" ? "am" : "en"];
+  const c = t.communication;
   const [activeTab, setActiveTab] = useState<"recommendations" | "announcements">("recommendations");
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -52,8 +57,8 @@ export default function CommunicationPage() {
     setLoading(true);
     try {
       const [recRes, annRes] = await Promise.all([
-        fetch(`${API_BASE}/recommendations`),
-        fetch(`${API_BASE}/announcements`)
+        sicFetch(`/recommendations`),
+        sicFetch(`/announcements`)
       ]);
 
       if (recRes.ok) {
@@ -79,7 +84,7 @@ export default function CommunicationPage() {
   async function submitRecommendation(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE}/recommendations`, {
+      const res = await sicFetch(`/recommendations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newRecommendation)
@@ -102,7 +107,7 @@ export default function CommunicationPage() {
   async function postAnnouncement(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await fetch(`${API_BASE}/announcements`, {
+      const res = await sicFetch(`/announcements`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(newAnnouncement)
@@ -125,7 +130,7 @@ export default function CommunicationPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-slate-500 dark:text-slate-400">Loading communication data...</div>
+        <div className="text-slate-500 dark:text-slate-400">{c.loading}</div>
       </div>
     );
   }
@@ -133,8 +138,8 @@ export default function CommunicationPage() {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Communication</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Manage recommendations and announcements</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.nav.communication}</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">{c.subtitle}</p>
       </div>
 
       {/* Tab Navigation */}
@@ -148,7 +153,7 @@ export default function CommunicationPage() {
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            Recommendations
+            {c.tabRecommendations}
           </button>
           <button
             onClick={() => setActiveTab("announcements")}
@@ -158,7 +163,7 @@ export default function CommunicationPage() {
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            Announcements
+            {c.tabAnnouncements}
           </button>
         </nav>
       </div>
@@ -168,21 +173,21 @@ export default function CommunicationPage() {
         <div className="space-y-6">
           <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between gap-4 mb-5">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">My Recommendations</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{c.myRecommendations}</h2>
               <button
                 onClick={() => setShowRecForm(!showRecForm)}
                 className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
               >
-                Submit Recommendation
+                {c.submitRecommendation}
               </button>
             </div>
 
             {showRecForm && (
               <form onSubmit={submitRecommendation} className="mb-6 rounded-xl bg-rose-50 dark:bg-rose-900/30 p-4">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Submit New Recommendation</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{c.submitNewRecommendation}</h3>
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Title</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.title}</label>
                     <input
                       type="text"
                       value={newRecommendation.title}
@@ -192,55 +197,55 @@ export default function CommunicationPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.description}</label>
                     <textarea
                       value={newRecommendation.description}
                       onChange={(e) => setNewRecommendation(prev => ({ ...prev, description: e.target.value }))}
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                       rows={4}
-                      placeholder="Provide detailed explanation of your recommendation..."
+                      placeholder={c.descriptionPlaceholder}
                       required
                     />
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Category</label>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.category}</label>
                       <select
                         value={newRecommendation.category}
                         onChange={(e) => setNewRecommendation(prev => ({ ...prev, category: e.target.value }))}
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                       >
-                        <option value="ACADEMIC">Academic</option>
-                        <option value="INFRASTRUCTURE">Infrastructure</option>
-                        <option value="FINANCIAL">Financial</option>
-                        <option value="STAFF">Staff</option>
-                        <option value="POLICY">Policy</option>
-                        <option value="OTHER">Other</option>
+                        <option value="ACADEMIC">{t.common.categoryNames.ACADEMIC}</option>
+                        <option value="INFRASTRUCTURE">{t.common.categoryNames.INFRASTRUCTURE}</option>
+                        <option value="FINANCIAL">{t.common.categoryNames.FINANCIAL}</option>
+                        <option value="STAFF">{t.common.categoryNames.STAFF}</option>
+                        <option value="POLICY">{t.common.categoryNames.POLICY}</option>
+                        <option value="OTHER">{t.common.categoryNames.OTHER}</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Priority</label>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.priority}</label>
                       <select
                         value={newRecommendation.priority}
                         onChange={(e) => setNewRecommendation(prev => ({ ...prev, priority: e.target.value }))}
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                       >
-                        <option value="LOW">Low</option>
-                        <option value="MEDIUM">Medium</option>
-                        <option value="HIGH">High</option>
+                        <option value="LOW">{t.common.priorityNames.LOW}</option>
+                        <option value="MEDIUM">{t.common.priorityNames.MEDIUM}</option>
+                        <option value="HIGH">{t.common.priorityNames.HIGH}</option>
                       </select>
                     </div>
                   </div>
                   <div className="flex gap-2">
                     <button type="submit" className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition">
-                      Submit
+                      {t.common.submit}
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowRecForm(false)}
                       className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                     >
-                      Cancel
+                      {t.common.cancel}
                     </button>
                   </div>
                 </div>
@@ -248,7 +253,7 @@ export default function CommunicationPage() {
             )}
 
             {recommendations.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-slate-500">No recommendations submitted yet.</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500">{c.noRecommendations}</p>
             ) : (
               <div className="space-y-3">
                 {recommendations.map((rec) => (
@@ -256,7 +261,7 @@ export default function CommunicationPage() {
                     <div className="flex items-start justify-between gap-3 mb-2">
                       <div>
                         <p className="font-medium text-slate-900 dark:text-white text-sm">{rec.title}</p>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{rec.category}</p>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{(t.common.categoryNames as Record<string, string>)[String(rec.category).toUpperCase()] || rec.category}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -264,19 +269,19 @@ export default function CommunicationPage() {
                           rec.priority === 'MEDIUM' ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300' :
                           'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                         }`}>
-                          {rec.priority}
+                          {(t.common.priorityNames as Record<string, string>)[String(rec.priority).toUpperCase()] || rec.priority}
                         </span>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
                           rec.status === 'APPROVED' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
                           rec.status === 'REJECTED' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300' :
                           'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
                         }`}>
-                          {rec.status}
+                          {(t.common.statusNames as Record<string, string>)[String(rec.status).toUpperCase()] || rec.status}
                         </span>
                       </div>
                     </div>
                     <p className="text-sm text-slate-700 dark:text-slate-300 mb-2">{rec.description}</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500">Submitted: {new Date(rec.submitted_at).toLocaleString()}</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500">{c.submittedAt.replace("{date}", new Date(rec.submitted_at).toLocaleString())}</p>
                   </div>
                 ))}
               </div>
@@ -290,21 +295,21 @@ export default function CommunicationPage() {
         <div className="space-y-6">
           <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between gap-4 mb-5">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">School Announcements</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{c.schoolAnnouncements}</h2>
               <button
                 onClick={() => setShowAnnForm(!showAnnForm)}
                 className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
               >
-                Post Announcement
+                {c.postAnnouncement}
               </button>
             </div>
 
             {showAnnForm && (
               <form onSubmit={postAnnouncement} className="mb-6 rounded-xl bg-rose-50 dark:bg-rose-900/30 p-4">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Post New Announcement</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{c.postNewAnnouncement}</h3>
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Title</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.title}</label>
                     <input
                       type="text"
                       value={newAnnouncement.title}
@@ -314,54 +319,54 @@ export default function CommunicationPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Content</label>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{c.announcementContent}</label>
                     <textarea
                       value={newAnnouncement.content}
                       onChange={(e) => setNewAnnouncement(prev => ({ ...prev, content: e.target.value }))}
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                       rows={4}
-                      placeholder="Enter the announcement content..."
+                      placeholder={c.announcementContentPlaceholder}
                       required
                     />
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Type</label>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{c.type}</label>
                       <select
                         value={newAnnouncement.announcement_type}
                         onChange={(e) => setNewAnnouncement(prev => ({ ...prev, announcement_type: e.target.value }))}
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                       >
-                        <option value="GENERAL">General</option>
-                        <option value="URGENT">Urgent</option>
-                        <option value="EVENT">Event</option>
-                        <option value="POLICY">Policy</option>
+                        <option value="GENERAL">{c.typeNames.GENERAL}</option>
+                        <option value="URGENT">{c.typeNames.URGENT}</option>
+                        <option value="EVENT">{c.typeNames.EVENT}</option>
+                        <option value="POLICY">{c.typeNames.POLICY}</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Target Audience</label>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{c.targetAudience}</label>
                       <select
                         value={newAnnouncement.target_audience}
                         onChange={(e) => setNewAnnouncement(prev => ({ ...prev, target_audience: e.target.value }))}
                         className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                       >
-                        <option value="ALL">All</option>
-                        <option value="STAFF">Staff</option>
-                        <option value="STUDENTS">Students</option>
-                        <option value="PARENTS">Parents</option>
+                        <option value="ALL">{c.audienceNames.ALL}</option>
+                        <option value="STAFF">{c.audienceNames.STAFF}</option>
+                        <option value="STUDENTS">{c.audienceNames.STUDENTS}</option>
+                        <option value="PARENTS">{c.audienceNames.PARENTS}</option>
                       </select>
                     </div>
                   </div>
                   <div className="flex gap-2">
                     <button type="submit" className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition">
-                      Post
+                      {c.post}
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowAnnForm(false)}
                       className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                     >
-                      Cancel
+                      {t.common.cancel}
                     </button>
                   </div>
                 </div>
@@ -369,7 +374,7 @@ export default function CommunicationPage() {
             )}
 
             {announcements.length === 0 ? (
-              <p className="text-sm text-slate-400 dark:text-slate-500">No announcements available.</p>
+              <p className="text-sm text-slate-400 dark:text-slate-500">{c.noAnnouncements}</p>
             ) : (
               <div className="space-y-3">
                 {announcements.map((ann) => (
@@ -377,17 +382,17 @@ export default function CommunicationPage() {
                     <div className="flex items-start justify-between gap-3 mb-2">
                       <div>
                         <p className="font-medium text-slate-900 dark:text-white text-sm">{ann.title}</p>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{ann.announcement_type}</p>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{(c.typeNames as Record<string, string>)[String(ann.announcement_type).toUpperCase()] || ann.announcement_type}</p>
                       </div>
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
                         ann.announcement_type === 'URGENT' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300' :
                         'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                       }`}>
-                        {ann.target_audience}
+                        {(c.audienceNames as Record<string, string>)[String(ann.target_audience).toUpperCase()] || ann.target_audience}
                       </span>
                     </div>
                     <p className="text-sm text-slate-700 dark:text-slate-300 mb-2">{ann.content}</p>
-                    <p className="text-xs text-slate-400 dark:text-slate-500">Published: {new Date(ann.publish_date).toLocaleString()}</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500">{c.publishedAt.replace("{date}", new Date(ann.publish_date).toLocaleString())}</p>
                   </div>
                 ))}
               </div>

@@ -6,6 +6,7 @@ const router = express.Router();
 
 router.use(authenticate, authorizeRoles('FINANCIAL_OFFICER', 'VP_ADMINISTRATION', 'ADMIN', 'SUPER_ADMIN'));
 
+router.get('/announcements', financeController.getAnnouncements);
 router.get('/budgets', financeController.getBudgets);
 router.get('/expenditures', financeController.getExpenditures);
 router.post('/expenditures', financeController.createExpenditure);

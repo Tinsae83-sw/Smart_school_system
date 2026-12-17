@@ -21,7 +21,9 @@ import {
   Icon,
 } from '@/components/student/ui';
 
-import { childName, navigation } from './shared';
+import { childName } from './shared';
+import { localizedNavigation, useParentT } from './i18n';
+import { useLanguage } from '@/contexts/language';
 import { useParentSection } from './useParentSection';
 import { SectionBody } from './sections';
 import { commonIcons, sectionIcons } from './icons';
@@ -33,6 +35,7 @@ const sectionAliases: Record<string, string> = {
 
 function NoticeBanner({ notice, onDismiss }: { notice: { text: string; tone: 'success' | 'error' | 'info' }; onDismiss: () => void }) {
   const { colors } = useStudentTheme();
+  const t = useParentT();
   const palette =
     notice.tone === 'error'
       ? { bg: colors.dangerSoft, border: colors.dangerBorder, fg: colors.danger }
@@ -59,7 +62,7 @@ function NoticeBanner({ notice, onDismiss }: { notice: { text: string; tone: 'su
         color={palette.fg}
       />
       <Text style={{ flex: 1, color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{notice.text}</Text>
-      <Pressable onPress={onDismiss} hitSlop={8} accessibilityLabel="Dismiss notification">
+      <Pressable onPress={onDismiss} hitSlop={8} accessibilityLabel={t.layout.dismissNotification}>
         <Icon {...commonIcons.close} size={15} color={colors.muted} />
       </Pressable>
     </View>
@@ -72,9 +75,11 @@ function ParentScreen({ section: sectionProp, children }: { section?: string; ch
   const section = sectionAliases[requested] || requested;
   const ctx = useParentSection(section);
   const { colors, mode, toggleTheme } = useStudentTheme();
+  const { language, toggleLanguage } = useLanguage();
+  const t = useParentT();
 
-  const parentName = ctx.profile?.full_name || ctx.profile?.name || 'Parent';
-  const parentRole = ctx.profile?.relationship || 'Guardian';
+  const parentName = ctx.profile?.full_name || ctx.profile?.name || t.common.parent;
+  const parentRole = ctx.profile?.relationship || t.common.guardian;
   const unreadNotifications =
     section === 'notifications' || section === 'dashboard'
       ? ctx.records.filter((item) => !item.read && !item.is_read)
@@ -100,27 +105,27 @@ function ParentScreen({ section: sectionProp, children }: { section?: string; ch
       <LinearGradient colors={colors.headerGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={baseStyles.header}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Open parent menu"
+          accessibilityLabel={t.layout.openMenu}
           onPress={() => ctx.setMenuOpen(true)}
           style={baseStyles.headerIconButton}>
           <Icon {...commonIcons.menu} size={19} color="#FFFFFF" />
         </Pressable>
         <Image source={require('../../../assets/images/school-logo.jpg')} contentFit="cover" style={baseStyles.headerLogo} />
         <View style={baseStyles.headerTitle}>
-          <Text numberOfLines={1} style={baseStyles.headerSchool}>Yekatit 25/67</Text>
+          <Text numberOfLines={1} style={baseStyles.headerSchool}>{language === 'am' ? t.layout.schoolNameAm : t.layout.schoolName}</Text>
           <Text numberOfLines={1} style={[baseStyles.headerSection, { color: colors.gold }]}>{ctx.sectionInfo.title}</Text>
         </View>
         <Pressable
           onPress={() => ctx.navigate('profile')}
           accessibilityRole="button"
-          accessibilityLabel="Open profile"
+          accessibilityLabel={t.layout.openProfile}
           style={baseStyles.headerAvatarButton}>
           <Avatar name={parentName} size={30} />
         </Pressable>
         <Pressable
           onPress={() => ctx.navigate('notifications')}
           accessibilityRole="button"
-          accessibilityLabel="Notifications"
+          accessibilityLabel={t.layout.notifications}
           style={baseStyles.headerIconButton}>
           <Icon {...commonIcons.bell} size={18} color="#FFFFFF" />
           {unreadNotifications.length ? (
@@ -135,6 +140,13 @@ function ParentScreen({ section: sectionProp, children }: { section?: string; ch
           accessibilityLabel={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           style={baseStyles.headerIconButton}>
           <Icon {...(mode === 'dark' ? commonIcons.sun : commonIcons.moon)} size={17} color="#FFFFFF" />
+        </Pressable>
+        <Pressable
+          onPress={toggleLanguage}
+          accessibilityRole="button"
+          accessibilityLabel={language === 'en' ? 'Switch to Amharic' : 'Switch to English'}
+          style={baseStyles.headerIconButton}>
+          <Text style={baseStyles.headerLangText}>{language === 'en' ? 'EN' : 'አማ'}</Text>
         </Pressable>
       </LinearGradient>
 
@@ -170,9 +182,9 @@ function ParentScreen({ section: sectionProp, children }: { section?: string; ch
               <Image source={require('../../../assets/images/school-logo.jpg')} contentFit="cover" style={baseStyles.drawerLogo} />
               <View style={baseStyles.flex}>
                 <Text style={baseStyles.drawerSchool}>የካቲት 25/67</Text>
-                <Text style={baseStyles.drawerRole}>Parent Portal</Text>
+                <Text style={baseStyles.drawerRole}>{t.layout.parentPortal}</Text>
               </View>
-              <Pressable onPress={() => ctx.setMenuOpen(false)} style={baseStyles.drawerClose} accessibilityLabel="Close menu">
+              <Pressable onPress={() => ctx.setMenuOpen(false)} style={baseStyles.drawerClose} accessibilityLabel={t.layout.closeMenu}>
                 <Icon {...commonIcons.close} size={17} color="#FFFFFF" />
               </Pressable>
             </View>
@@ -183,14 +195,14 @@ function ParentScreen({ section: sectionProp, children }: { section?: string; ch
                 <View style={baseStyles.flex}>
                   <Text numberOfLines={1} style={baseStyles.drawerUser}>{childName(ctx.selectedChild)}</Text>
                   <Text numberOfLines={1} style={baseStyles.drawerEmail}>
-                    {[ctx.selectedChild.class_name, ctx.selectedChild.school_name].filter(Boolean).join(' · ') || 'Student'}
+                    {[ctx.selectedChild.class_name, ctx.selectedChild.school_name].filter(Boolean).join(' · ') || t.common.student}
                   </Text>
                 </View>
               </View>
             ) : null}
 
             <ScrollView style={baseStyles.drawerNav} showsVerticalScrollIndicator={false}>
-              {navigation.map((item) => {
+              {localizedNavigation(t).map((item) => {
                 const active = section === item.id;
                 const icon = sectionIcons[item.id] || commonIcons.book;
                 return (
@@ -223,13 +235,13 @@ function ParentScreen({ section: sectionProp, children }: { section?: string; ch
                   onPress={() => void ctx.signOutParent()}
                   style={baseStyles.drawerLogoutButton}
                   accessibilityRole="button"
-                  accessibilityLabel="Sign out">
+                  accessibilityLabel={t.common.signOut}>
                   <Icon {...commonIcons.logout} size={17} color={colors.gold} />
                 </Pressable>
               </View>
             </View>
           </SafeAreaView>
-          <Pressable style={baseStyles.drawerBackdrop} onPress={() => ctx.setMenuOpen(false)} accessibilityLabel="Close menu" />
+          <Pressable style={baseStyles.drawerBackdrop} onPress={() => ctx.setMenuOpen(false)} accessibilityLabel={t.layout.closeMenu} />
         </View>
       </Modal>
     </SafeAreaView>
@@ -257,6 +269,7 @@ const baseStyles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.10)',
   },
+  headerLangText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   headerAvatarButton: { borderRadius: 15, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
   headerBadge: {
     position: 'absolute',

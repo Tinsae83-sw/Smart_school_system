@@ -79,7 +79,7 @@ function getTypeBadgeColor(type: string) {
 function getGradeColor(grade: string | null) {
   if (!grade) return "text-slate-500 bg-slate-100 dark:bg-slate-700 dark:text-slate-400";
   const g = grade.toUpperCase();
-  if (g.startsWith("A")) return "text-emerald-700 bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400";
+  if (g.startsWith("A")) return "text-orange-700 bg-orange-100 dark:bg-orange-900/20 dark:text-orange-400";
   if (g.startsWith("B")) return "text-blue-700 bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400";
   if (g.startsWith("C")) return "text-yellow-700 bg-yellow-100 dark:bg-yellow-900/20 dark:text-yellow-400";
   if (g.startsWith("D")) return "text-orange-700 bg-orange-100 dark:bg-orange-900/20 dark:text-orange-400";
@@ -136,7 +136,7 @@ export default function StudentExamsPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-sky-200 dark:border-slate-600 border-t-sky-600 dark:border-t-sky-400 rounded-full animate-spin mx-auto mb-4" />
+          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin mx-auto mb-4" />
           <p className="text-slate-500 dark:text-slate-400">Loading exam data...</p>
         </div>
       </div>
@@ -146,7 +146,7 @@ export default function StudentExamsPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 p-6 text-white shadow-xl">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-orange-600 via-orange-600 to-orange-600 p-6 text-white shadow-xl">
         <div className="absolute top-0 right-0 -mt-4 -mr-4 w-32 h-32 bg-white/10 rounded-full blur-2xl" />
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-2">
@@ -155,7 +155,7 @@ export default function StudentExamsPage() {
             </div>
             <h1 className="text-2xl font-bold">Exams</h1>
           </div>
-          <p className="text-purple-100">View your exam schedule and personal results.</p>
+          <p className="text-orange-100">View your exam schedule and personal results.</p>
           {upcomingExams.length > 0 && (
             <div className="mt-3 inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-lg px-3 py-1.5 text-sm font-medium">
               <AlertCircle className="w-4 h-4" />
@@ -173,7 +173,7 @@ export default function StudentExamsPage() {
             onClick={() => setActiveTab(tab)}
             className={`px-5 py-3 text-sm font-medium border-b-2 transition capitalize ${
               activeTab === tab
-                ? "border-violet-500 text-violet-600 dark:text-violet-400"
+                ? "border-orange-500 text-orange-600 dark:text-orange-400"
                 : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -188,7 +188,7 @@ export default function StudentExamsPage() {
           {/* Upcoming Exams */}
           <section>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
               Upcoming Exams ({upcomingExams.length})
             </h2>
             {upcomingExams.length > 0 ? (
@@ -217,7 +217,7 @@ export default function StudentExamsPage() {
                               )}
                             </div>
                             <h3 className="font-bold text-slate-900 dark:text-white text-lg">{exam.title}</h3>
-                            <p className="text-sm text-violet-600 dark:text-violet-400 font-medium mt-0.5">
+                            <p className="text-sm text-orange-600 dark:text-orange-400 font-medium mt-0.5">
                               {exam.subject_name} {exam.subject_code && `• ${exam.subject_code}`}
                             </p>
                           </div>
@@ -256,7 +256,7 @@ export default function StudentExamsPage() {
                         {exam.instructions && (
                           <button
                             onClick={() => setExpandedExam(isExpanded ? null : exam.exam_id)}
-                            className="mt-3 flex items-center gap-1 text-sm text-violet-600 dark:text-violet-400 hover:text-violet-700 dark:hover:text-violet-300 font-medium"
+                            className="mt-3 flex items-center gap-1 text-sm text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium"
                           >
                             {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                             {isExpanded ? "Hide" : "Show"} instructions
@@ -266,8 +266,8 @@ export default function StudentExamsPage() {
 
                       {isExpanded && exam.instructions && (
                         <div className="px-5 pb-5">
-                          <div className="rounded-xl bg-violet-50 dark:bg-violet-900/20 border border-violet-100 dark:border-violet-800 p-4">
-                            <p className="text-xs font-semibold text-violet-600 dark:text-violet-400 uppercase tracking-wider mb-2">
+                          <div className="rounded-xl bg-orange-50 dark:bg-orange-900/20 border border-orange-100 dark:border-orange-800 p-4">
+                            <p className="text-xs font-semibold text-orange-600 dark:text-orange-400 uppercase tracking-wider mb-2">
                               Instructions
                             </p>
                             <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">
@@ -282,7 +282,7 @@ export default function StudentExamsPage() {
               </div>
             ) : (
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-10 text-center">
-                <CheckCircle className="w-12 h-12 mx-auto text-emerald-300 dark:text-emerald-600 mb-3" />
+                <CheckCircle className="w-12 h-12 mx-auto text-orange-300 dark:text-orange-600 mb-3" />
                 <p className="text-slate-500 dark:text-slate-400 font-medium">No upcoming exams scheduled.</p>
                 <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">You're all clear for now!</p>
               </div>
@@ -351,14 +351,14 @@ export default function StudentExamsPage() {
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
                   Average Score
                 </p>
-                <p className="text-4xl font-bold text-blue-600 dark:text-blue-400">{avgPercentage}%</p>
+                <p className="text-4xl font-bold text-orange-600 dark:text-orange-400">{avgPercentage}%</p>
                 <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Across all exams</p>
               </div>
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
                   Best Score
                 </p>
-                <p className="text-4xl font-bold text-emerald-600 dark:text-emerald-400">{highestScore}%</p>
+                <p className="text-4xl font-bold text-orange-600 dark:text-orange-400">{highestScore}%</p>
                 <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Highest achieved</p>
               </div>
             </div>
@@ -372,7 +372,7 @@ export default function StudentExamsPage() {
                 onClick={() => setFilterType(type)}
                 className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
                   filterType === type
-                    ? "bg-violet-600 text-white"
+                    ? "bg-orange-600 text-white"
                     : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
                 }`}
               >
@@ -442,7 +442,7 @@ export default function StudentExamsPage() {
                           <div
                             className={`h-full rounded-full transition-all duration-700 ${
                               result.percentage >= 80
-                                ? "bg-emerald-500"
+                                ? "bg-orange-500"
                                 : result.percentage >= 60
                                 ? "bg-blue-500"
                                 : result.percentage >= 50

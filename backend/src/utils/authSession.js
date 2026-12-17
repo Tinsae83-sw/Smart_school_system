@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/prisma');
 const { JWT_SECRET } = require('../config/jwt');
+const { withDbRetry } = require('./dbRetry');
 
 const SESSION_ACTIVITY_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -55,9 +56,9 @@ async function createLoginSession(user, token, req) {
 
 async function verifyAccessToken(token) {
   const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
-  const user = await prisma.user.findUnique({
+  const user = await withDbRetry(() => prisma.user.findUnique({
     where: { user_id: decoded.userId }
-  });
+  }));
 
   if (!user || !user.is_active) {
     const error = new Error('Invalid token or user not active');
@@ -65,7 +66,7 @@ async function verifyAccessToken(token) {
     throw error;
   }
 
-  const session = await prisma.userSession.findUnique({
+  const session = await withDbRetry(() => prisma.userSession.findUnique({
     where: { token: hashToken(token) },
     select: {
       session_id: true,
@@ -73,7 +74,7 @@ async function verifyAccessToken(token) {
       expires_at: true,
       last_activity: true
     }
-  });
+  }));
 
   const isExpired = session?.expires_at && session.expires_at.getTime() <= Date.now();
   if (!session || session.user_id !== user.user_id || isExpired) {

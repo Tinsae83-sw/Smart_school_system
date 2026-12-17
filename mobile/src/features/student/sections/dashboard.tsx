@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
@@ -8,6 +8,7 @@ import {
   ProgressBar,
   SectionHeader,
   StatCard,
+  TText,
 } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 
@@ -91,7 +92,7 @@ export function DashboardSection({ ctx }: SectionProps) {
         <Card style={styles.halfCard}>
           <View style={styles.cardHeaderRow}>
             <Icon ios="clock" android="schedule" size={16} color={colors.warning} />
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Upcoming Deadlines</Text>
+            <TText style={[styles.cardTitle, { color: colors.text }]}>Upcoming Deadlines</TText>
           </View>
           {upcomingAssignments.length === 0 ? (
             <EmptyState
@@ -106,21 +107,21 @@ export function DashboardSection({ ctx }: SectionProps) {
                 style={[styles.listItem, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                 <Badge tone="warning">{index + 1}</Badge>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
+                  <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
                     {assignment.title ?? '—'}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+                  </TText>
+                  <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
                     {assignment.subject || 'Subject'}
-                  </Text>
+                  </TText>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text style={{ color: colors.warning, fontSize: 12, fontWeight: '800' }}>
+                  <TText style={{ color: colors.warning, fontSize: 12, fontWeight: '800' }}>
                     {formatDisplayDate(assignment.due_date)}
-                  </Text>
+                  </TText>
                   {assignment.max_score != null ? (
-                    <Text style={{ color: colors.faint, fontSize: 10.5, marginTop: 2 }}>
+                    <TText style={{ color: colors.faint, fontSize: 10.5, marginTop: 2 }}>
                       {assignment.max_score} pts
-                    </Text>
+                    </TText>
                   ) : null}
                 </View>
               </View>
@@ -131,7 +132,7 @@ export function DashboardSection({ ctx }: SectionProps) {
         <Card style={styles.halfCard}>
           <View style={styles.cardHeaderRow}>
             <Icon ios="chart.line.uptrend.xyaxis" android="trending_up" size={16} color={colors.success} />
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Recent Grades</Text>
+            <TText style={[styles.cardTitle, { color: colors.text }]}>Recent Grades</TText>
           </View>
           {recentGrades.length === 0 ? (
             <EmptyState
@@ -145,12 +146,12 @@ export function DashboardSection({ ctx }: SectionProps) {
                 key={grade.submission_id ?? grade.mark_id ?? index}
                 style={[styles.listItem, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
+                  <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
                     {grade.assignment_title || grade.subject || 'Assignment'}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
+                  </TText>
+                  <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }} numberOfLines={1}>
                     {grade.subject || ''}
-                  </Text>
+                  </TText>
                 </View>
                 <Badge tone={grade.grade ? 'success' : 'neutral'}>
                   {grade.grade || (grade.score != null ? `${grade.score} pts` : 'Pending')}
@@ -165,7 +166,7 @@ export function DashboardSection({ ctx }: SectionProps) {
         <Card>
           <View style={styles.cardHeaderRow}>
             <Icon ios="bell" android="notifications" size={16} color={colors.info} />
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Announcements</Text>
+            <TText style={[styles.cardTitle, { color: colors.text }]}>Announcements</TText>
           </View>
           {announcements.length === 0 ? (
             <EmptyState
@@ -178,16 +179,16 @@ export function DashboardSection({ ctx }: SectionProps) {
               <View
                 key={announcement.announcement_id ?? announcement.id ?? index}
                 style={[styles.announcement, { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder }]}>
-                <Text style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>
+                <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>
                   {announcement.title ?? '—'}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 }} numberOfLines={3}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 }} numberOfLines={3}>
                   {announcement.body ?? ''}
-                </Text>
+                </TText>
                 {announcement.created_at ? (
-                  <Text style={{ color: colors.faint, fontSize: 10.5, marginTop: 6 }}>
+                  <TText style={{ color: colors.faint, fontSize: 10.5, marginTop: 6 }}>
                     {formatDisplayDate(announcement.created_at)}
-                  </Text>
+                  </TText>
                 ) : null}
               </View>
             ))
@@ -197,34 +198,34 @@ export function DashboardSection({ ctx }: SectionProps) {
         <Card>
           <View style={styles.cardHeaderRow}>
             <Icon ios="calendar" android="calendar_month" size={16} color={colors.info} />
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Attendance Summary</Text>
+            <TText style={[styles.cardTitle, { color: colors.text }]}>Attendance Summary</TText>
           </View>
           <View style={styles.attendanceTop}>
-            <Text style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>Overall Attendance</Text>
-            <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{attendancePercent}%</Text>
+            <TText style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>Overall Attendance</TText>
+            <TText style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{attendancePercent}%</TText>
           </View>
           <ProgressBar value={Math.max(attendancePercent, 5)} color={colors.primary} height={10} />
           <View style={styles.attendanceGrid}>
             <View style={[styles.attendanceStat, { backgroundColor: colors.successSoft, borderColor: colors.successBorder }]}>
               <Icon ios="checkmark.circle.fill" android="check_circle" size={18} color={colors.success} />
-              <Text style={{ color: colors.success, fontSize: 10.5, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
+              <TText style={{ color: colors.success, fontSize: 10.5, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
                 PRESENT
-              </Text>
-              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{present}</Text>
+              </TText>
+              <TText style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{present}</TText>
             </View>
             <View style={[styles.attendanceStat, { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder }]}>
               <Icon ios="xmark.circle.fill" android="cancel" size={18} color={colors.danger} />
-              <Text style={{ color: colors.danger, fontSize: 10.5, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
+              <TText style={{ color: colors.danger, fontSize: 10.5, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
                 ABSENT
-              </Text>
-              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{absent}</Text>
+              </TText>
+              <TText style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{absent}</TText>
             </View>
             <View style={[styles.attendanceStat, { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder }]}>
               <Icon ios="person.2" android="groups" size={18} color={colors.info} />
-              <Text style={{ color: colors.info, fontSize: 10.5, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
+              <TText style={{ color: colors.info, fontSize: 10.5, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
                 TOTAL
-              </Text>
-              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{totalDays}</Text>
+              </TText>
+              <TText style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{totalDays}</TText>
             </View>
           </View>
         </Card>
@@ -233,7 +234,7 @@ export function DashboardSection({ ctx }: SectionProps) {
       <Card>
         <View style={styles.cardHeaderRow}>
           <Icon ios="graduationcap" android="school" size={16} color={colors.gold} />
-          <Text style={[styles.cardTitle, { color: colors.text }]}>Quick Actions</Text>
+          <TText style={[styles.cardTitle, { color: colors.text }]}>Quick Actions</TText>
         </View>
         <View style={styles.quickGrid}>
           {quickActions.map((action) => (
@@ -248,16 +249,16 @@ export function DashboardSection({ ctx }: SectionProps) {
               <View style={[styles.actionIconWrap, { backgroundColor: colors.primarySoft }]}>
                 <Icon {...action.icon} size={20} color={colors.primary} />
               </View>
-              <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
+              <TText style={{ color: colors.text, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
                 {action.title}
-              </Text>
+              </TText>
             </Pressable>
           ))}
         </View>
         {className ? (
-          <Text style={{ color: colors.faint, fontSize: 11, marginTop: 10 }}>
+          <TText style={{ color: colors.faint, fontSize: 11, marginTop: 10 }}>
             {studentName} · {className}
-          </Text>
+          </TText>
         ) : null}
       </Card>
     </View>

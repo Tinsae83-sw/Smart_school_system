@@ -196,7 +196,7 @@ export default function StudentNotes() {
       case "PDF":
         return <FileText className="w-5 h-5 text-red-500" />;
       case "VIDEO":
-        return <Video className="w-5 h-5 text-purple-500" />;
+        return <Video className="w-5 h-5 text-orange-500" />;
       case "IMAGE":
         return <ImageIcon className="w-5 h-5 text-blue-500" />;
       case "DOCX":
@@ -216,7 +216,7 @@ export default function StudentNotes() {
       </div>
 
       {feedback && (
-        <div className={`rounded-2xl p-4 text-sm ${feedback.includes("success") || feedback.includes("deleted") ? "bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
+        <div className={`rounded-2xl p-4 text-sm ${feedback.includes("success") || feedback.includes("deleted") ? "bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
           {feedback}
         </div>
       )}
@@ -228,7 +228,7 @@ export default function StudentNotes() {
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-              activeTab === tab ? "bg-sky-600 text-white" : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+              activeTab === tab ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             }`}
           >
             {tab === "materials" ? "Materials" : tab === "notes" ? "My Notes" : tab === "books" ? "AI Books" : "Access Log"}
@@ -250,7 +250,7 @@ export default function StudentNotes() {
                       <div>
                         <h3 className="font-semibold text-slate-900 dark:text-white">{material.title}</h3>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="rounded-full bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-400 px-2 py-0.5 text-xs font-medium border border-sky-100 dark:border-sky-800">
+                          <span className="rounded-full bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 px-2 py-0.5 text-xs font-medium border border-orange-100 dark:border-orange-800">
                             {material.subject_name}
                           </span>
                           <span className="text-xs text-slate-500 dark:text-slate-400">{material.class_name}</span>
@@ -272,7 +272,7 @@ export default function StudentNotes() {
                       href={`${API_ORIGIN}${material.file_url}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition"
+                      className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
                     >
                       <Download className="w-4 h-4" />
                       Download
@@ -325,7 +325,7 @@ export default function StudentNotes() {
               <div className="flex gap-3">
                 <button
                   onClick={handleSaveNote}
-                  className="rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-700 transition"
+                  className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
                 >
                   {editingNoteId ? "Update note" : "Save note"}
                 </button>
@@ -349,7 +349,7 @@ export default function StudentNotes() {
               value={noteSearch}
               onChange={(e) => setNoteSearch(e.target.value)}
               placeholder="Search your notes by keyword or subject..."
-              className="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
             />
           </div>
 
@@ -407,13 +407,13 @@ export default function StudentNotes() {
       {activeTab === "books" && (
         /* FR-S37: AI-Supported Books */
         <div className="space-y-4">
-          <div className="bg-gradient-to-r from-violet-600 to-indigo-600 rounded-2xl p-5 text-white flex items-center justify-between shadow-md">
+          <div className="bg-gradient-to-r from-orange-600 to-orange-600 rounded-2xl p-5 text-white flex items-center justify-between shadow-md">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <Bot className="w-5 h-5 text-violet-200" />
+                <Bot className="w-5 h-5 text-orange-200" />
                 <h3 className="font-bold text-lg">AI-Supported Interactive Books</h3>
               </div>
-              <p className="text-xs text-violet-100">
+              <p className="text-xs text-orange-100">
                 Explore course textbooks with interactive chapter assistance, instant summaries, and study quizzes powered by AI.
               </p>
             </div>
@@ -435,7 +435,7 @@ export default function StudentNotes() {
                       </div>
                     )}
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="rounded-full bg-sky-50 dark:bg-sky-900/20 text-sky-700 dark:text-sky-400 px-2 py-0.5 text-xs font-medium border border-sky-100 dark:border-sky-800">
+                      <span className="rounded-full bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 px-2 py-0.5 text-xs font-medium border border-orange-100 dark:border-orange-800">
                         {book.subject_name || "Textbook"}
                       </span>
                     </div>
@@ -447,9 +447,9 @@ export default function StudentNotes() {
                   <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700 flex flex-col gap-2">
                     <button
                       onClick={() => handleOpenBookAssistant(book)}
-                      className="w-full rounded-xl bg-violet-600 hover:bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition flex items-center justify-center gap-2 shadow-sm"
+                      className="w-full rounded-xl bg-orange-600 hover:bg-orange-700 px-4 py-2.5 text-sm font-semibold text-white transition flex items-center justify-center gap-2 shadow-sm"
                     >
-                      <Sparkles className="w-4 h-4 text-violet-200" />
+                      <Sparkles className="w-4 h-4 text-orange-200" />
                       Study with AI Assistant
                     </button>
                     <div className="flex gap-2">
@@ -489,8 +489,8 @@ export default function StudentNotes() {
           <div className="bg-white dark:bg-slate-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 max-h-[90vh] flex flex-col">
             <div className="flex items-start justify-between pb-4 border-b border-slate-200 dark:border-slate-700">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center">
-                  <Bot className="w-5 h-5 text-violet-600 dark:text-violet-400" />
+                <div className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+                  <Bot className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                 </div>
                 <div>
                   <h3 className="text-lg font-bold text-slate-900 dark:text-white">{selectedBookForAI.title}</h3>
@@ -520,7 +520,7 @@ export default function StudentNotes() {
                       key={promptText}
                       onClick={() => handleAskAI(promptText)}
                       disabled={aiLoading}
-                      className="text-xs px-3 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-900/20 text-violet-700 dark:text-violet-300 border border-violet-100 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-800/30 transition text-left"
+                      className="text-xs px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-800/30 transition text-left"
                     >
                       💡 {promptText}
                     </button>
@@ -531,7 +531,7 @@ export default function StudentNotes() {
               {/* AI Response Display */}
               {aiLoading && (
                 <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-700 flex items-center gap-3">
-                  <div className="w-5 h-5 border-2 border-violet-600 border-t-transparent rounded-full animate-spin" />
+                  <div className="w-5 h-5 border-2 border-orange-600 border-t-transparent rounded-full animate-spin" />
                   <p className="text-sm text-slate-600 dark:text-slate-300 font-medium">
                     AI is reviewing "{selectedBookForAI.title}" and drafting your answer...
                   </p>
@@ -539,15 +539,15 @@ export default function StudentNotes() {
               )}
 
               {aiResponse && !aiLoading && (
-                <div className="p-5 rounded-xl bg-violet-50/50 dark:bg-violet-950/20 border border-violet-100 dark:border-violet-900/50 space-y-3">
+                <div className="p-5 rounded-xl bg-orange-50/50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/50 space-y-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-violet-700 dark:text-violet-300 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-violet-500" />
+                    <span className="text-xs font-semibold text-orange-700 dark:text-orange-300 flex items-center gap-1.5">
+                      <Sparkles className="w-4 h-4 text-orange-500" />
                       AI Study Explanation
                     </span>
                     <button
                       onClick={handleSaveAIToNotes}
-                      className="text-xs font-semibold px-3 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition flex items-center gap-1.5"
+                      className="text-xs font-semibold px-3 py-1 rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition flex items-center gap-1.5"
                     >
                       <BookmarkPlus className="w-3.5 h-3.5" />
                       Save to My Notes
@@ -569,12 +569,12 @@ export default function StudentNotes() {
                   onChange={(e) => setAiQuery(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleAskAI()}
                   placeholder={`Ask a question about ${selectedBookForAI.title}...`}
-                  className="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-violet-500"
+                  className="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
                 <button
                   onClick={() => handleAskAI()}
                   disabled={aiLoading || !aiQuery.trim()}
-                  className="px-5 py-2.5 bg-violet-600 text-white rounded-xl text-sm font-semibold hover:bg-violet-700 disabled:opacity-50 transition flex items-center gap-2"
+                  className="px-5 py-2.5 bg-orange-600 text-white rounded-xl text-sm font-semibold hover:bg-orange-700 disabled:opacity-50 transition flex items-center gap-2"
                 >
                   <Send className="w-4 h-4" />
                   Ask

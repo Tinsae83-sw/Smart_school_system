@@ -1,6 +1,7 @@
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
 const { sendCredentialsEmail, isEmailConfigured } = require('../config/mailer');
+const { logError } = require('../utils/safeLog');
 const {
   validateEmail,
   validatePassword,
@@ -79,7 +80,7 @@ exports.getSchoolInfo = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error fetching school info:', error);
+    logError('Error fetching school info:', error);
     res.status(500).json({
       success: false,
       error: 'Failed to fetch school information'
@@ -176,7 +177,7 @@ exports.getAcademicPrograms = async (req, res) => {
       data: result
     });
   } catch (error) {
-    console.error('Error fetching academic programs:', error);
+    logError('Error fetching academic programs:', error);
     res.status(500).json({
       success: false,
       error: 'Failed to fetch academic programs'
@@ -208,7 +209,7 @@ exports.getContactInfo = async (req, res) => {
       }
     });
   } catch (error) {
-    console.error('Error fetching contact info:', error);
+    logError('Error fetching contact info:', error);
     res.status(500).json({
       success: false,
       error: 'Failed to fetch contact information'
@@ -236,7 +237,7 @@ exports.getPublicClasses = async (req, res) => {
       data: classes
     });
   } catch (error) {
-    console.error('Error fetching public classes:', error);
+    logError('Error fetching public classes:', error);
     res.status(500).json({
       success: false,
       error: 'Failed to fetch classes'
@@ -260,7 +261,7 @@ exports.getPublicDepartments = async (req, res) => {
       data: departments.map(d => d.name)
     });
   } catch (error) {
-    console.error('Error fetching public departments:', error);
+    logError('Error fetching public departments:', error);
     res.status(500).json({
       success: false,
       error: 'Failed to fetch departments'
@@ -405,7 +406,7 @@ exports.registerPublicUser = async (req, res) => {
     const credentialRoles = ['TEACHER', 'VP_ACADEMIC', 'VP_ADMINISTRATION', 'DEPARTMENT_HEAD'];
     if (credentialRoles.includes(normalizedRole) && isEmailConfigured()) {
       sendCredentialsEmail(user.email, user.full_name, password, normalizedRole)
-        .catch(err => console.error('Failed to send teacher credentials email:', err));
+        .catch(err => logError('Failed to send teacher credentials email', err));
     }
 
     res.status(201).json({
@@ -428,7 +429,7 @@ exports.registerPublicUser = async (req, res) => {
         : 'An account with those details already exists.';
       return res.status(409).json({ error: message });
     }
-    console.error('Public registration error:', error);
+    logError('Public registration error:', error);
     res.status(500).json({ error: 'Unable to complete registration. Please try again.' });
   }
 };

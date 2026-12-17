@@ -13,13 +13,13 @@ export function FinanceRecentActivity({ activities }: Props) {
   const { language, t } = useFinanceTranslations();
 
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+    <section className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
       <div className="mb-5 flex items-center justify-between gap-4">
         <div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.recentActivity}</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">{t.recentActivityDescription}</p>
         </div>
-        <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800 dark:bg-teal-900/30 dark:text-teal-200">
+        <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-800 dark:bg-orange-900/30 dark:text-orange-200">
           {activities.length} {t.transactions.toLowerCase()}
         </span>
       </div>
@@ -29,7 +29,7 @@ export function FinanceRecentActivity({ activities }: Props) {
             <span
               className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white ${
                 activity.direction === "income"
-                  ? "bg-gradient-to-br from-emerald-500 to-emerald-600"
+                  ? "bg-gradient-to-br from-orange-500 to-orange-600"
                   : "bg-gradient-to-br from-orange-500 to-orange-600"
               }`}
             >
@@ -47,7 +47,7 @@ export function FinanceRecentActivity({ activities }: Props) {
               <p
                 className={`text-sm font-bold ${
                   activity.direction === "income"
-                    ? "text-emerald-600 dark:text-emerald-400"
+                    ? "text-orange-600 dark:text-orange-400"
                     : "text-slate-900 dark:text-white"
                 }`}
               >

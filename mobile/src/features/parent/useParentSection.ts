@@ -6,10 +6,10 @@ import { useParentAuth } from '@/contexts/parent-auth';
 import { API_BASE, jsonBody, parentApi, ParentApiError } from '@/lib/parent-api';
 
 import type { ParentSectionContext } from './context';
+import { localizedNavigation, useParentT } from './i18n';
 import {
   asArray,
   childName,
-  navigation,
   uploadAsset,
   type Notice,
   type ParentChild,
@@ -19,6 +19,7 @@ import {
 export function useParentSection(section: string): ParentSectionContext {
   const router = useRouter();
   const { token, loading: authLoading, signOut } = useParentAuth();
+  const t = useParentT();
   const [menuOpen, setMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -35,7 +36,8 @@ export function useParentSection(section: string): ParentSectionContext {
 
   const selectedChild =
     children.find((child) => Number(child.student_id) === Number(selectedChildId)) || null;
-  const sectionInfo = navigation.find((item) => item.id === section) || navigation[0];
+  const navItems = localizedNavigation(t);
+  const sectionInfo = navItems.find((item) => item.id === section) || navItems[0];
   const childId = selectedChildId ?? undefined;
 
   const setField = useCallback((key: string, value: string) => {
@@ -50,13 +52,13 @@ export function useParentSection(section: string): ParentSectionContext {
     async (error: unknown) => {
       if (error instanceof ParentApiError && error.status === 401) {
         await signOut();
-        router.replace('/login');
+        router.replace({ pathname: '/login', params: { reason: 'expired' } });
         return;
       }
-      const message = error instanceof Error ? error.message : 'Something went wrong.';
+      const message = error instanceof Error ? error.message : t.errors.generic;
       notify(message, 'error');
     },
-    [router, signOut, notify],
+    [router, signOut, notify, t],
   );
 
   useEffect(() => {
@@ -233,13 +235,13 @@ export function useParentSection(section: string): ParentSectionContext {
 
   const request = useCallback(
     async (path: string, method: string, payload?: unknown) => {
-      if (!token) throw new Error('Your parent session has expired. Please sign in again.');
+      if (!token) throw new Error(t.errors.sessionExpired);
       return parentApi<unknown>(path, token, {
         method,
         ...(payload === undefined ? {} : { body: jsonBody(payload) }),
       });
     },
-    [token],
+    [token, t],
   );
 
   const saveAction = useCallback(
@@ -281,7 +283,7 @@ export function useParentSection(section: string): ParentSectionContext {
       console.error('Parent logout request failed:', error);
     } finally {
       await signOut();
-      router.replace('/login');
+      router.replace({ pathname: '/login', params: { reason: 'logged-out' } });
     }
   }, [token, signOut, router]);
 

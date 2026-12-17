@@ -14,17 +14,20 @@ import {
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { useParentT } from '../i18n';
 import { asArray, childName, formatDisplayDate, formatDisplayDateTime, type Row } from '../shared';
 import { useStudentTheme } from '../ui';
 
 type Filter = 'all' | 'open' | 'submitted' | 'graded';
 
-const filterOptions: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'open', label: 'Open' },
-  { id: 'submitted', label: 'Submitted' },
-  { id: 'graded', label: 'Graded' },
-];
+function filterOptions(t: ReturnType<typeof useParentT>) {
+  return [
+    { id: 'all' as Filter, label: t.common.all },
+    { id: 'open' as Filter, label: t.common.open },
+    { id: 'submitted' as Filter, label: t.common.submitted },
+    { id: 'graded' as Filter, label: t.common.graded },
+  ];
+}
 
 function isUnexcusedMissed(assignment: Row) {
   return assignment.status === 'CLOSED' && !assignment.submission;
@@ -32,6 +35,9 @@ function isUnexcusedMissed(assignment: Row) {
 
 export function AssignmentsSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useParentT();
+  const a = t.assignments;
+  const c = t.common;
   const [filter, setFilter] = useState<Filter>('all');
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const assignments = asArray<Row>(ctx.records);
@@ -56,8 +62,8 @@ export function AssignmentsSection({ ctx }: SectionProps) {
     return (
       <EmptyState
         icon={{ ios: 'person.2', android: 'groups' }}
-        title="No child selected"
-        message="Please link a child to your account to view assignments."
+        title={t.dashboard.noChildSelected}
+        message={a.linkChild}
       />
     );
   }
@@ -65,7 +71,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
   return (
     <View>
       <SectionHeader
-        title="Assignment Monitoring"
+        title={a.title}
         subtitle={`${childName(ctx.selectedChild)}${ctx.selectedChild.class_name ? ` · ${ctx.selectedChild.class_name}` : ''}`}
       />
 
@@ -77,11 +83,10 @@ export function AssignmentsSection({ ctx }: SectionProps) {
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ color: colors.danger, fontSize: 14, fontWeight: '800' }}>
-                Missed Assignment Deadlines
+                {a.missedDeadlines}
               </Text>
               <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>
-                {missedDeadlines.length} assignment{missedDeadlines.length > 1 ? 's' : ''} past due without
-                submission.
+                {a.missedDeadlinesMsg.replace('{count}', String(missedDeadlines.length))}
               </Text>
               <View style={styles.alertChips}>
                 {missedDeadlines.map((a) => (
@@ -107,19 +112,19 @@ export function AssignmentsSection({ ctx }: SectionProps) {
       ) : null}
 
       <View style={styles.statsRow}>
-        <StatCard label="Open" value={openCount} icon={commonIcons.file} tint="navy" />
-        <StatCard label="Submitted" value={submittedCount} icon={commonIcons.check} tint="warning" />
-        <StatCard label="Graded" value={gradedCount} icon={commonIcons.star} tint="success" />
+        <StatCard label={c.open} value={openCount} icon={commonIcons.file} tint="navy" />
+        <StatCard label={c.submitted} value={submittedCount} icon={commonIcons.check} tint="warning" />
+        <StatCard label={c.graded} value={gradedCount} icon={commonIcons.star} tint="success" />
       </View>
 
-      <Chips options={filterOptions} selected={filter} onSelect={(id) => setFilter(id as Filter)} />
+      <Chips options={filterOptions(t)} selected={filter} onSelect={(id) => setFilter(id as Filter)} />
 
       {filteredAssignments.length === 0 ? (
         <Card>
           <EmptyState
             icon={{ ios: 'doc.text', android: 'assignment' }}
-            title="No assignments"
-            message="No assignments available for this filter."
+            title={a.noAssignments}
+            message={a.noAssignmentsFilter}
           />
         </Card>
       ) : (
@@ -140,11 +145,11 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                     </Text>
                     <View style={styles.assignmentMeta}>
                       <Text style={{ color: colors.muted, fontSize: 12 }}>
-                        Due: <Text style={{ fontWeight: '600', color: colors.text }}>{formatDisplayDate(assignment.due_date)}</Text>
+                        {c.due}: <Text style={{ fontWeight: '600', color: colors.text }}>{formatDisplayDate(assignment.due_date)}</Text>
                       </Text>
                       {assignment.max_score != null ? (
                         <Text style={{ color: colors.muted, fontSize: 12 }}>
-                          Max: <Text style={{ fontWeight: '600', color: colors.text }}>{assignment.max_score}pts</Text>
+                          {a.maxScore} <Text style={{ fontWeight: '600', color: colors.text }}>{assignment.max_score}{a.pts}</Text>
                         </Text>
                       ) : null}
                     </View>
@@ -165,7 +170,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                     {assignment.description ? (
                       <View style={{ marginBottom: 12 }}>
                         <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginBottom: 4 }}>
-                          DESCRIPTION
+                          {a.descriptionLabel}
                         </Text>
                         <Text style={{ color: colors.text, fontSize: 13, lineHeight: 18 }}>
                           {assignment.description}
@@ -177,7 +182,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                       <View style={{ gap: 10 }}>
                         <View style={[styles.submissionBox, { backgroundColor: colors.surfaceAlt }]}>
                           <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 8 }}>
-                            Submission
+                            {a.submission}
                           </Text>
                           {submission.file_url ? (
                             <Pressable
@@ -200,9 +205,9 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                             </Pressable>
                           ) : null}
                           <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 6 }}>
-                            Submitted: {formatDisplayDateTime(submission.submitted_at)}
+                            {a.submittedAt} {formatDisplayDateTime(submission.submitted_at)}
                             {submission.is_late ? (
-                              <Text style={{ color: colors.danger, fontWeight: '700' }}> (Late)</Text>
+                              <Text style={{ color: colors.danger, fontWeight: '700' }}> {a.lateTag}</Text>
                             ) : null}
                           </Text>
                         </View>
@@ -214,7 +219,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                               { backgroundColor: colors.successSoft, borderColor: colors.successBorder },
                             ]}>
                             <View>
-                              <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700' }}>Grade</Text>
+                              <Text style={{ color: colors.success, fontSize: 12, fontWeight: '700' }}>{c.grade}</Text>
                               <Text style={{ color: colors.success, fontSize: 24, fontWeight: '800', marginTop: 2 }}>
                                 {submission.score}
                                 {assignment.max_score != null ? `/${assignment.max_score}` : ''}
@@ -235,7 +240,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                             <Icon ios="bubble.left" android="chat" size={16} color={colors.info} />
                             <View style={{ flex: 1, minWidth: 0 }}>
                               <Text style={{ color: colors.info, fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4 }}>
-                                TEACHER FEEDBACK
+                                {a.teacherFeedback}
                               </Text>
                               <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 17, marginTop: 4 }}>
                                 {submission.feedback}

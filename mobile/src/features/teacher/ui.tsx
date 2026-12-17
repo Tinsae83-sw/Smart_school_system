@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } fro
 
 import { useStudentTheme } from '@/components/student/theme';
 import { Icon, type IconName } from '@/components/student/ui';
+import { useMobileT } from '@/lib/use-mobile-translate';
 
 export { useStudentTheme };
 
@@ -33,9 +34,10 @@ export function ListCard({
 
 export function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   return (
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 5 }}>
-      <Text style={{ color: colors.muted, fontSize: 12.5, fontWeight: '600', flexShrink: 0 }}>{label}</Text>
+      <Text style={{ color: colors.muted, fontSize: 12.5, fontWeight: '600', flexShrink: 0 }}>{t(label)}</Text>
       <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '600', flex: 1, textAlign: 'right' }} numberOfLines={3}>
         {value ?? '—'}
       </Text>
@@ -55,6 +57,7 @@ export function ChoiceChip({
   icon?: IconName;
 }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   return (
     <Pressable
       onPress={onPress}
@@ -72,7 +75,7 @@ export function ChoiceChip({
       })}>
       {icon ? <Icon {...icon} size={13} color={selected ? colors.onPrimary : colors.muted} /> : null}
       <Text style={{ color: selected ? colors.onPrimary : colors.muted, fontSize: 12, fontWeight: selected ? '700' : '600' }}>
-        {label}
+        {t(label)}
       </Text>
     </Pressable>
   );
@@ -90,6 +93,7 @@ export function ToggleRow({
   onValueChange: (value: boolean) => void;
 }) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   return (
     <Pressable
       onPress={() => onValueChange(!value)}
@@ -98,8 +102,8 @@ export function ToggleRow({
         { borderTopColor: colors.border, opacity: pressed ? 0.8 : 1 },
       ]}>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{label}</Text>
-        {description ? <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>{description}</Text> : null}
+        <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{t(label)}</Text>
+        {description ? <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2, lineHeight: 16 }}>{t(description)}</Text> : null}
       </View>
       <View
         style={[

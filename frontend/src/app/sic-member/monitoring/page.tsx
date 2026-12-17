@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SIC_API_BASE as API_BASE } from "@/lib/api";
+import { sicFetch } from "@/lib/api";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { sicMemberTranslations } from "@/translations/sic-member";
 
 type KPIData = {
   academic_performance: {
@@ -39,23 +41,26 @@ type AcademicPerformanceData = {
 };
 
 type FinancialProgress = {
-  budget_summary: {
+  budget_summary?: {
     total_amount: number;
     allocated_amount: number;
     spent_amount: number;
     remaining_amount: number;
     utilization_rate: string;
   };
-  recent_expenditures: Array<{
+  recent_expenditures?: Array<{
     expenditure_id: number;
     description: string;
     amount: number;
     expenditure_date: string;
   }>;
-  breakdown: any;
+  breakdown?: any;
 };
 
 export default function MonitoringPage() {
+  const { language } = useLanguage();
+  const t = sicMemberTranslations[language === "am" ? "am" : "en"];
+  const m = t.monitoring;
   const [activeTab, setActiveTab] = useState<"kpis" | "academic" | "financial">("kpis");
   const [kpiData, setKpiData] = useState<KPIData | null>(null);
   const [academicData, setAcademicData] = useState<AcademicPerformanceData | null>(null);
@@ -66,9 +71,9 @@ export default function MonitoringPage() {
     setLoading(true);
     try {
       const [kpiRes, academicRes, financialRes] = await Promise.all([
-        fetch(`${API_BASE}/monitoring/kpis`),
-        fetch(`${API_BASE}/monitoring/academic-performance`),
-        fetch(`${API_BASE}/monitoring/financial-progress`)
+        sicFetch(`/monitoring/kpis`),
+        sicFetch(`/monitoring/academic-performance`),
+        sicFetch(`/monitoring/financial-progress`)
       ]);
 
       if (kpiRes.ok) {
@@ -99,16 +104,20 @@ export default function MonitoringPage() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="text-slate-500 dark:text-slate-400">Loading monitoring data...</div>
+        <div className="text-slate-500 dark:text-slate-400">{m.loading}</div>
       </div>
     );
   }
 
+  const budgetSummary = financialData?.budget_summary;
+  const utilizationRate = parseFloat(String(budgetSummary?.utilization_rate ?? "0")) || 0;
+  const fmtAmount = (v: unknown) => Number(v ?? 0).toLocaleString();
+
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white dark:text-white">Monitoring & Evaluation</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">Track school performance and key indicators</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white dark:text-white">{t.nav.monitoring}</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-300">{m.subtitle}</p>
       </div>
 
       {/* Tab Navigation */}
@@ -122,7 +131,7 @@ export default function MonitoringPage() {
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            Key Performance Indicators
+            {m.tabKpis}
           </button>
           <button
             onClick={() => setActiveTab("academic")}
@@ -132,7 +141,7 @@ export default function MonitoringPage() {
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            Academic Performance
+            {m.tabAcademic}
           </button>
           <button
             onClick={() => setActiveTab("financial")}
@@ -142,13 +151,13 @@ export default function MonitoringPage() {
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            Financial Progress
+            {m.tabFinancial}
           </button>
         </nav>
       </div>
 
       {/* KPIs Tab */}
-      {activeTab === "kpis" && kpiData && (
+      {activeTab === "kpis" && kpiData?.academic_performance && kpiData?.attendance && kpiData?.retention && kpiData?.community && (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {/* Academic Performance Card */}
@@ -160,13 +169,13 @@ export default function MonitoringPage() {
                   </svg>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-white">Academic Performance</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-400">Overall pass rate</p>
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">{m.academicPerformance}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-400">{m.overallPassRate}</p>
                 </div>
               </div>
               <p className="text-3xl font-bold text-slate-900 dark:text-white dark:text-white">{kpiData.academic_performance.student_pass_rate}%</p>
               <p className={`text-xs mt-1 ${kpiData.academic_performance.year_over_year_change >= 0 ? "text-emerald-600 dark:text-emerald-400 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400 dark:text-rose-400"}`}>
-                {kpiData.academic_performance.year_over_year_change >= 0 ? "+" : ""}{kpiData.academic_performance.year_over_year_change}% YoY
+                {kpiData.academic_performance.year_over_year_change >= 0 ? "+" : ""}{kpiData.academic_performance.year_over_year_change}% {m.yoy}
               </p>
             </div>
 
@@ -179,13 +188,13 @@ export default function MonitoringPage() {
                   </svg>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-white">Attendance</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-400">Student attendance</p>
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">{m.attendance}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-400">{m.studentAttendance}</p>
                 </div>
               </div>
               <p className="text-3xl font-bold text-slate-900 dark:text-white dark:text-white">{kpiData.attendance.student_attendance_rate}%</p>
               <p className={`text-xs mt-1 ${kpiData.attendance.year_over_year_change >= 0 ? "text-emerald-600 dark:text-emerald-400 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400 dark:text-rose-400"}`}>
-                {kpiData.attendance.year_over_year_change >= 0 ? "+" : ""}{kpiData.attendance.year_over_year_change}% YoY
+                {kpiData.attendance.year_over_year_change >= 0 ? "+" : ""}{kpiData.attendance.year_over_year_change}% {m.yoy}
               </p>
             </div>
 
@@ -198,13 +207,13 @@ export default function MonitoringPage() {
                   </svg>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-slate-900 dark:text-white">Retention</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-400">Student retention</p>
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">{m.retention}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 dark:text-slate-400">{m.studentRetention}</p>
                 </div>
               </div>
               <p className="text-3xl font-bold text-slate-900 dark:text-white dark:text-white">{kpiData.retention.student_retention_rate}%</p>
               <p className={`text-xs mt-1 ${kpiData.retention.year_over_year_change >= 0 ? "text-emerald-600 dark:text-emerald-400 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400 dark:text-rose-400"}`}>
-                {kpiData.retention.year_over_year_change >= 0 ? "+" : ""}{kpiData.retention.year_over_year_change}% YoY
+                {kpiData.retention.year_over_year_change >= 0 ? "+" : ""}{kpiData.retention.year_over_year_change}% {m.yoy}
               </p>
             </div>
           </div>
@@ -212,32 +221,32 @@ export default function MonitoringPage() {
           {/* Detailed KPI Breakdown */}
           <div className="grid gap-6 lg:grid-cols-2">
             <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Academic Performance Details</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{m.academicDetails}</h3>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Grade 10 Pass Rate</span>
+                  <span className="text-sm text-slate-600 dark:text-slate-400">{m.grade10PassRate}</span>
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">{kpiData.academic_performance.grade_10_pass_rate}%</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Grade 12 Pass Rate</span>
+                  <span className="text-sm text-slate-600 dark:text-slate-400">{m.grade12PassRate}</span>
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">{kpiData.academic_performance.grade_12_pass_rate}%</span>
                 </div>
               </div>
             </div>
 
             <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Community Satisfaction</h3>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{m.communitySatisfaction}</h3>
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Parent Satisfaction</span>
+                  <span className="text-sm text-slate-600 dark:text-slate-400">{m.parentSatisfaction}</span>
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">{kpiData.community.parent_satisfaction}/5</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Student Satisfaction</span>
+                  <span className="text-sm text-slate-600 dark:text-slate-400">{m.studentSatisfaction}</span>
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">{kpiData.community.student_satisfaction}/5</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm text-slate-600 dark:text-slate-400">Community Engagement</span>
+                  <span className="text-sm text-slate-600 dark:text-slate-400">{m.communityEngagement}</span>
                   <span className="text-sm font-semibold text-slate-900 dark:text-white">{kpiData.community.community_engagement_score}/5</span>
                 </div>
               </div>
@@ -250,18 +259,18 @@ export default function MonitoringPage() {
       {activeTab === "academic" && academicData && (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Object.entries(academicData).map(([grade, data]) => (
+            {Object.entries(academicData).map(([grade, data]) => data && (
               <div key={grade} className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">{grade.replace('_', ' ')}</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">{data.total_students} students</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">{m.studentsCount.replace("{count}", String(data.total_students ?? 0))}</p>
                 <div className="space-y-3">
                   <div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Average Score</p>
-                    <p className="text-2xl font-bold text-slate-900 dark:text-white">{data.average_score}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{m.averageScore}</p>
+                    <p className="text-2xl font-bold text-slate-900 dark:text-white">{data.average_score ?? 0}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">Pass Rate</p>
-                    <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{data.pass_rate}%</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{m.passRate}</p>
+                    <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{data.pass_rate ?? 0}%</p>
                   </div>
                 </div>
               </div>
@@ -270,13 +279,13 @@ export default function MonitoringPage() {
 
           {/* Subject Breakdown */}
           <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Subject Performance Breakdown</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{m.subjectBreakdown}</h3>
             <div className="space-y-4">
-              {Object.entries(academicData).map(([grade, data]) => (
+              {Object.entries(academicData).map(([grade, data]) => data && (
                 <div key={grade}>
                   <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">{grade.replace('_', ' ')}</h4>
                   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {Object.entries(data.subject_breakdown).map(([subject, score]) => (
+                    {Object.entries(data.subject_breakdown ?? {}).map(([subject, score]) => (
                       <div key={subject} className="flex items-center justify-between rounded-lg bg-slate-50 dark:bg-slate-700/50 px-3 py-2">
                         <span className="text-sm text-slate-600 dark:text-slate-400">{subject}</span>
                         <span className="text-sm font-semibold text-slate-900 dark:text-white">{score}</span>
@@ -293,41 +302,47 @@ export default function MonitoringPage() {
       {/* Financial Progress Tab */}
       {activeTab === "financial" && financialData && (
         <div className="space-y-6">
+          {!budgetSummary ? (
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+              <p className="text-sm text-slate-400">{m.noBudgetData}</p>
+            </div>
+          ) : (
           <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Budget Summary</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{m.budgetSummary}</h3>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Total Budget</p>
-                <p className="text-2xl font-bold text-slate-900 dark:text-white">ETB {financialData.budget_summary.total_amount.toLocaleString()}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{m.totalBudget}</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white">ETB {fmtAmount(budgetSummary.total_amount)}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Allocated</p>
-                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">ETB {financialData.budget_summary.allocated_amount.toLocaleString()}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{m.allocated}</p>
+                <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">ETB {fmtAmount(budgetSummary.allocated_amount)}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Spent</p>
-                <p className="text-2xl font-bold text-rose-600 dark:text-rose-400">ETB {financialData.budget_summary.spent_amount.toLocaleString()}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{m.spent}</p>
+                <p className="text-2xl font-bold text-rose-600 dark:text-rose-400">ETB {fmtAmount(budgetSummary.spent_amount)}</p>
               </div>
               <div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">Remaining</p>
-                <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">ETB {financialData.budget_summary.remaining_amount.toLocaleString()}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{m.remaining}</p>
+                <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">ETB {fmtAmount(budgetSummary.remaining_amount)}</p>
               </div>
             </div>
             <div className="mt-4">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Utilization Rate</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">{m.utilizationRate}</p>
               <div className="flex items-center gap-2">
                 <div className="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
-                  <div className="h-full bg-rose-500 rounded-full" style={{ width: financialData.budget_summary.utilization_rate }} />
+                  <div className="h-full bg-rose-500 rounded-full" style={{ width: `${Math.min(utilizationRate, 100)}%` }} />
                 </div>
-                <span className="text-sm font-semibold text-slate-900 dark:text-white">{financialData.budget_summary.utilization_rate}</span>
+                <span className="text-sm font-semibold text-slate-900 dark:text-white">{utilizationRate.toFixed(1)}%</span>
               </div>
             </div>
           </div>
+          )}
 
           <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Recent Expenditures</h3>
-            {financialData.recent_expenditures.length === 0 ? (
-              <p className="text-sm text-slate-400">No recent expenditures recorded.</p>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{m.recentExpenditures}</h3>
+            {!financialData.recent_expenditures || financialData.recent_expenditures.length === 0 ? (
+              <p className="text-sm text-slate-400">{m.noRecentExpenditures}</p>
             ) : (
               <div className="space-y-3">
                 {financialData.recent_expenditures.map((exp) => (

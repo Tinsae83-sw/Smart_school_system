@@ -1,22 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, View } from 'react-native';
 
-import {
-  Badge,
-  Button,
-  EmptyState,
-  SectionHeader,
-  StatCard,
-} from '@/components/student/ui';
+import { Badge, Button, EmptyState, SectionHeader, StatCard, TText } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
-import {
-  asArray,
-  formatDisplayDate,
-  studentName,
-  type Row,
-} from '../shared';
+import { asArray, formatDisplayDate, studentName, type Row } from '../shared';
 import { ChoiceChip, InfoRow, ListCard, useStudentTheme } from '../ui';
 
 type ReportTab = 'class' | 'student';
@@ -82,9 +71,9 @@ function studentReportText(report: Row) {
 function SubHeading({ children }: { children: string }) {
   const { colors } = useStudentTheme();
   return (
-    <Text style={{ color: colors.muted, fontSize: 13, fontWeight: '800', marginTop: 14, marginBottom: 8 }}>
+    <TText style={{ color: colors.muted, fontSize: 13, fontWeight: '800', marginTop: 14, marginBottom: 8 }}>
       {children}
-    </Text>
+    </TText>
   );
 }
 
@@ -112,7 +101,7 @@ function ReportTabButton({
         paddingHorizontal: 8,
         opacity: pressed ? 0.8 : 1,
       })}>
-      <Text
+      <TText
         style={{
           color: selected ? colors.primary : colors.muted,
           fontSize: 12.5,
@@ -120,7 +109,7 @@ function ReportTabButton({
           textAlign: 'center',
         }}>
         {label}
-      </Text>
+      </TText>
       <View
         style={{
           marginTop: 6,
@@ -239,9 +228,9 @@ export function ReportsSection({ ctx }: SectionProps) {
 
         {activeTab === 'student' ? (
           <>
-            <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>
+            <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>
               Select Student *
-            </Text>
+            </TText>
             <View style={styles.chipWrap}>
               {ctx.students.map((student) => (
                 <ChoiceChip
@@ -253,7 +242,7 @@ export function ReportsSection({ ctx }: SectionProps) {
               ))}
             </View>
             {ctx.students.length === 0 ? (
-              <Text style={{ color: colors.muted, fontSize: 12.5 }}>No students in this class roster.</Text>
+              <TText style={{ color: colors.muted, fontSize: 12.5 }}>No students in this class roster.</TText>
             ) : null}
           </>
         ) : null}
@@ -301,15 +290,15 @@ export function ReportsSection({ ctx }: SectionProps) {
               {asArray<Row>(classReport.top_performers).map((tp, index) => (
                 <View key={index} style={styles.perfRow}>
                   <View style={[styles.rankBadge, { backgroundColor: colors.goldSoft }]}>
-                    <Text style={{ color: colors.mode === 'dark' ? colors.gold : '#8a5b00', fontSize: 11, fontWeight: '800' }}>
+                    <TText style={{ color: colors.mode === 'dark' ? colors.gold : '#8a5b00', fontSize: 11, fontWeight: '800' }}>
                       #{index + 1}
-                    </Text>
+                    </TText>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
+                    <TText numberOfLines={1} style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
                       {tp.name}
-                    </Text>
-                    <Text style={{ color: colors.muted, fontSize: 11.5 }}>Score: {tp.average ?? '—'}%</Text>
+                    </TText>
+                    <TText style={{ color: colors.muted, fontSize: 11.5 }}>Score: {tp.average ?? '—'}%</TText>
                   </View>
                 </View>
               ))}
@@ -321,7 +310,7 @@ export function ReportsSection({ ctx }: SectionProps) {
               <SubHeading>Subject Performance Distribution</SubHeading>
               {asArray<Row>(classReport.subject_performance).map((sp, index) => (
                 <ListCard key={index} style={{ marginBottom: 8 }}>
-                  <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{sp.subject}</Text>
+                  <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{sp.subject}</TText>
                   <InfoRow label="Average" value={`${sp.average ?? '—'}%`} />
                   <InfoRow label="Highest" value={`${sp.highest ?? '—'}%`} />
                   <InfoRow label="Lowest" value={`${sp.lowest ?? '—'}%`} />
@@ -350,10 +339,10 @@ export function ReportsSection({ ctx }: SectionProps) {
             />
             <StatCard label="Conduct Grade" value={studentReport.conduct?.grade || 'A'} icon={commonIcons.star} tint="gold" />
           </View>
-          <Text style={{ color: colors.muted, fontSize: 11.5, marginBottom: 10 }}>
+          <TText style={{ color: colors.muted, fontSize: 11.5, marginBottom: 10 }}>
             {studentReport.attendance_rate?.present_days ?? 0} of {studentReport.attendance_rate?.total_days ?? 0} days present ·
             Rating: {studentReport.conduct?.rating ?? 5}/5 Stars
-          </Text>
+          </TText>
 
           {asArray<Row>(studentReport.subject_grades).length > 0 ? (
             <>
@@ -363,8 +352,8 @@ export function ReportsSection({ ctx }: SectionProps) {
                   key={index}
                   style={[styles.gradeRow, { borderTopColor: colors.border }]}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{grade.subject}</Text>
-                    <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>Score: {grade.score ?? '—'}</Text>
+                    <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '700' }}>{grade.subject}</TText>
+                    <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 2 }}>Score: {grade.score ?? '—'}</TText>
                   </View>
                   <Badge tone="success">{grade.letter_grade || 'A'}</Badge>
                 </View>
@@ -382,12 +371,12 @@ export function ReportsSection({ ctx }: SectionProps) {
                 padding: 12,
                 marginTop: 8,
               }}>
-              <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 }}>
+              <TText style={{ color: colors.muted, fontSize: 11, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 4 }}>
                 Conduct & Behavioral Evaluation Comments
-              </Text>
-              <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 18 }}>
+              </TText>
+              <TText style={{ color: colors.text, fontSize: 12.5, lineHeight: 18 }}>
                 {studentReport.conduct.comments}
-              </Text>
+              </TText>
             </View>
           ) : null}
         </ListCard>

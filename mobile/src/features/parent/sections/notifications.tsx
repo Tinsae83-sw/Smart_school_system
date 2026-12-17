@@ -6,6 +6,7 @@ import type { IconName } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { useParentT } from '../i18n';
 import { formatDisplayDateTime, type Row } from '../shared';
 import { ListCard, useStudentTheme } from '../ui';
 
@@ -31,6 +32,8 @@ let persistedNotificationFilter: 'all' | 'unread' = 'all';
 
 export function NotificationsSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useParentT();
+  const n = t.notifications;
   const [filter, setFilterState] = useState<'all' | 'unread'>(persistedNotificationFilter);
   const setFilter = (value: 'all' | 'unread') => {
     persistedNotificationFilter = value;
@@ -50,7 +53,7 @@ export function NotificationsSection({ ctx }: SectionProps) {
       ctx.setRecords((current) =>
         current.map((item) => (Number(item.id) === Number(notificationId) ? { ...item, read: true } : item)),
       );
-    }, 'Notification marked as read.');
+    }, n.markedAsRead);
   };
 
   const markAllAsRead = () => {
@@ -59,18 +62,18 @@ export function NotificationsSection({ ctx }: SectionProps) {
         await ctx.request('/parent/notifications/read', 'POST', { notificationId: notification.id });
       }
       ctx.setRecords((current) => current.map((item) => ({ ...item, read: true })));
-    }, 'All notifications marked as read.');
+    }, n.allMarkedAsRead);
   };
 
   return (
     <>
       <SectionHeader
-        title="Notifications"
-        subtitle={`${unreadNotifications.length} unread notification${unreadNotifications.length !== 1 ? 's' : ''}`}
+        title={n.title}
+        subtitle={n.unreadCount.replace('{count}', String(unreadNotifications.length))}
         right={
           unreadNotifications.length ? (
             <Button
-              label="Mark all as read"
+              label={n.markAllRead}
               variant="secondary"
               disabled={ctx.saving}
               onPress={markAllAsRead}
@@ -82,8 +85,8 @@ export function NotificationsSection({ ctx }: SectionProps) {
       />
       <Chips
         options={[
-          { id: 'all', label: `All (${notifications.length})` },
-          { id: 'unread', label: `Unread (${unreadNotifications.length})` },
+          { id: 'all', label: n.all.replace('{count}', String(notifications.length)) },
+          { id: 'unread', label: n.unread.replace('{count}', String(unreadNotifications.length)) },
         ]}
         selected={filter}
         onSelect={(id) => setFilter(id as 'all' | 'unread')}
@@ -93,8 +96,8 @@ export function NotificationsSection({ ctx }: SectionProps) {
         <ListCard>
           <EmptyState
             icon={commonIcons.bell}
-            title={filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
-            message={filter === 'unread' ? 'You are all caught up.' : 'New notifications will appear here.'}
+            title={filter === 'unread' ? n.noUnread : n.noneYet}
+            message={filter === 'unread' ? n.caughtUp : n.appearHere}
           />
         </ListCard>
       ) : (
@@ -129,7 +132,7 @@ export function NotificationsSection({ ctx }: SectionProps) {
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                     <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800', flexShrink: 1 }} numberOfLines={2}>
-                      {String(notification.title || 'Notification')}
+                      {String(notification.title || t.common.notification)}
                     </Text>
                     {unread ? (
                       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />
@@ -146,7 +149,7 @@ export function NotificationsSection({ ctx }: SectionProps) {
                   {unread ? (
                     <View style={{ alignItems: 'flex-end', marginTop: 10 }}>
                       <Button
-                        label="Mark read"
+                        label={n.markRead}
                         variant="secondary"
                         disabled={ctx.saving}
                         onPress={() => markAsRead(notification.id)}

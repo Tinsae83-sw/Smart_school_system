@@ -64,6 +64,7 @@ interface Assignment {
   description?: string;
   due_date: string;
   max_score: number;
+  attachments?: string[];
   class_subject?: ClassSubject;
   submissions?: Submission[];
 }
@@ -104,6 +105,10 @@ export default function AssignmentPage() {
     resubmission_deadline: "",
     max_resubmissions: "1",
   });
+
+  // Attachment files state
+  const [attachmentFiles, setAttachmentFiles] = useState<File[]>([]);
+  const [uploadingAttachments, setUploadingAttachments] = useState(false);
 
   // Individual Students State
   const [individualClassSubjectId, setIndividualClassSubjectId] = useState<number | "">("");
@@ -345,6 +350,23 @@ export default function AssignmentPage() {
     setCreateLoading(true);
 
     try {
+      // Upload any attached files first and collect their URLs
+      let attachmentUrls: string[] = [];
+      if (attachmentFiles.length > 0) {
+        setUploadingAttachments(true);
+        for (const file of attachmentFiles) {
+          const formData = new FormData();
+          formData.append("file", file);
+          const uploaded = await authFetch(
+            "/api/teacher/assignments/upload-attachment",
+            { method: "POST", body: formData },
+            token
+          );
+          if (uploaded?.url) attachmentUrls.push(uploaded.url);
+        }
+        setUploadingAttachments(false);
+      }
+
       if (assignmentScope === "class") {
         // Multi-Class / Single Class Creation
         const payload = {
@@ -353,7 +375,7 @@ export default function AssignmentPage() {
           description: createForm.description.trim() || null,
           due_date: new Date(createForm.due_date).toISOString(),
           max_score: parseFloat(createForm.max_score),
-          attachments: [],
+          attachments: attachmentUrls,
           allow_resubmission: createForm.allow_resubmission,
           resubmission_deadline: createForm.allow_resubmission && createForm.resubmission_deadline
             ? new Date(createForm.resubmission_deadline).toISOString()
@@ -386,6 +408,7 @@ export default function AssignmentPage() {
           due_date: new Date(createForm.due_date).toISOString(),
           max_score: parseFloat(createForm.max_score),
           description: createForm.description.trim() || null,
+          attachments: attachmentUrls,
           allow_resubmission: createForm.allow_resubmission,
           individual_assignments: individualPayload,
         };
@@ -410,6 +433,8 @@ export default function AssignmentPage() {
       });
       setIndividualDrafts({});
       setTouchedFields({});
+      setAttachmentFiles([]);
+      setUploadingAttachments(false);
 
       await reloadAssignments();
       setActiveTab("list");
@@ -417,6 +442,7 @@ export default function AssignmentPage() {
       showToast(e.message || "Failed to create assignment(s)", "error");
     } finally {
       setCreateLoading(false);
+      setUploadingAttachments(false);
     }
   }
 
@@ -744,6 +770,26 @@ export default function AssignmentPage() {
                         <p className="text-xs text-slate-600 dark:text-slate-300 mt-2 line-clamp-2">
                           {assign.description}
                         </p>
+                      )}
+
+                      {Array.isArray(assign.attachments) && assign.attachments.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {assign.attachments.map((url, i) => {
+                            const fileName = url.split("/").pop() || `Attachment ${i + 1}`;
+                            return (
+                              <a
+                                key={i}
+                                href={`${API_BASE}${url}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 hover:text-emerald-700 dark:hover:text-emerald-300 transition truncate max-w-[180px]"
+                                title={fileName}
+                              >
+                                📎 <span className="truncate">{fileName}</span>
+                              </a>
+                            );
+                          })}
+                        </div>
                       )}
 
                       <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -1231,6 +1277,83 @@ export default function AssignmentPage() {
                 <div className="flex justify-end text-xs text-slate-400 mt-1 font-mono">
                   {createForm.description.length}/2000
                 </div>
+              </div>
+
+              {/* Attachments / Document Upload */}
+              <div>
+                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Attachments (Optional)
+                </label>
+                <label
+                  className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer transition ${
+                    uploadingAttachments
+                      ? "border-emerald-400 bg-emerald-50/50 dark:bg-emerald-950/20 cursor-wait"
+                      : "border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/40 hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/20"
+                  }`}
+                >
+                  <input
+                    type="file"
+                    multiple
+                    className="hidden"
+                    accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.zip,.mp4,.mov"
+                    disabled={uploadingAttachments || createLoading}
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files || []);
+                      if (files.length > 0) {
+                        setAttachmentFiles((prev) => [...prev, ...files]);
+                      }
+                      e.target.value = "";
+                    }}
+                  />
+                  <svg className="w-8 h-8 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                  </svg>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      {uploadingAttachments
+                        ? "Uploading attachments..."
+                        : "Click to upload documents or drag files here"}
+                    </p>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      PDF, Word, PowerPoint, Excel, images, videos, ZIP — max 50MB per file
+                    </p>
+                  </div>
+                </label>
+
+                {attachmentFiles.length > 0 && (
+                  <div className="mt-3 space-y-2">
+                    {attachmentFiles.map((file, idx) => (
+                      <div
+                        key={`${file.name}-${idx}`}
+                        className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-base">📎</span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+                              {file.name}
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              {(file.size / 1024 / 1024).toFixed(2)} MB
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={uploadingAttachments}
+                          onClick={() =>
+                            setAttachmentFiles((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="p-1 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 transition disabled:opacity-50"
+                        >
+                          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Resubmission Options */}

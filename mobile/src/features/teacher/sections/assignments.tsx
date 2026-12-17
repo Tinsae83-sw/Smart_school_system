@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { API_BASE } from '@/lib/teacher-api';
+import { useMobileT } from '@/lib/use-mobile-translate';
 import {
   Badge,
   Button,
@@ -12,6 +13,8 @@ import {
   ProgressBar,
   SectionHeader,
   StatusBadge,
+  TText,
+  TTextInput,
 } from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
@@ -40,6 +43,7 @@ function boolField(value: string | undefined) {
 
 export function AssignmentsSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const t = useMobileT();
   const assignments = asArray<Row>(ctx.records);
 
   const [tab, setTab] = useState<Tab>('list');
@@ -339,12 +343,12 @@ export function AssignmentsSection({ ctx }: SectionProps) {
 
   function handleDelete(assignmentId: number) {
     Alert.alert(
-      'Delete Assignment',
-      'Are you sure you want to delete this assignment? All submissions will also be deleted.',
+      t('Delete Assignment'),
+      t('Are you sure you want to delete this assignment? All submissions will also be deleted.'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('Cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('Delete'),
           style: 'destructive',
           onPress: () => {
             void ctx.saveAction(async () => {
@@ -433,12 +437,12 @@ export function AssignmentsSection({ ctx }: SectionProps) {
     <View style={[styles.errorBox, { borderColor: colors.dangerBorder, backgroundColor: colors.dangerSoft }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}>
         <Icon ios="exclamationmark.triangle" android="warning" size={15} color={colors.danger} />
-        <Text style={{ color: colors.danger, fontSize: 13, fontWeight: '800' }}>Validation Errors:</Text>
+        <TText style={{ color: colors.danger, fontSize: 13, fontWeight: '800' }}>Validation Errors:</TText>
       </View>
       {validationErrors.map((err, i) => (
-        <Text key={i} style={{ color: colors.danger, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>
+        <TText key={i} style={{ color: colors.danger, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>
           • {err}
-        </Text>
+        </TText>
       ))}
     </View>
   ) : null;
@@ -471,7 +475,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
       {tab === 'list' ? (
         <View>
           <ListCard>
-            <TextInput
+            <TTextInput
               value={listSearch}
               onChangeText={setListSearch}
               placeholder="Search by title, student name, class or subject..."
@@ -542,45 +546,45 @@ export function AssignmentsSection({ ctx }: SectionProps) {
 
                   {isIndividual && assign.student ? (
                     <View style={[styles.studentBox, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
-                      <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.6 }}>
+                      <TText style={{ color: colors.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.6 }}>
                         ASSIGNED TO STUDENT
-                      </Text>
-                      <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '800', marginTop: 3 }}>
+                      </TText>
+                      <TText style={{ color: colors.text, fontSize: 13.5, fontWeight: '800', marginTop: 3 }}>
                         {assign.student.user?.full_name ?? 'Assigned Student'}
-                      </Text>
-                      <Text style={{ color: colors.muted, fontSize: 11, marginTop: 1 }}>
+                      </TText>
+                      <TText style={{ color: colors.muted, fontSize: 11, marginTop: 1 }}>
                         {assign.student.student_number ?? `ID: ${assign.student.student_id}`}
-                      </Text>
+                      </TText>
                     </View>
                   ) : null}
 
-                  <Text style={{ color: colors.text, fontSize: 15.5, fontWeight: '800', marginTop: 6 }}>
+                  <TText style={{ color: colors.text, fontSize: 15.5, fontWeight: '800', marginTop: 6 }}>
                     {assign.title}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+                  </TText>
+                  <TText style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
                     {cs.school_class?.class_name ?? '—'} • {cs.subject?.subject_name ?? '—'}
-                  </Text>
+                  </TText>
                   {assign.description ? (
-                    <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12, marginTop: 6, lineHeight: 17 }}>
+                    <TText numberOfLines={2} style={{ color: colors.muted, fontSize: 12, marginTop: 6, lineHeight: 17 }}>
                       {assign.description}
-                    </Text>
+                    </TText>
                   ) : null}
 
                   <View style={styles.dueRow}>
-                    <Text style={{ color: colors.muted, fontSize: 12 }}>
-                      Due: <Text style={{ color: colors.text, fontWeight: '700' }}>{formatDisplayDate(assign.due_date)}</Text>
-                    </Text>
-                    <Text style={{ color: colors.muted, fontSize: 12 }}>
-                      Max: <Text style={{ color: colors.text, fontWeight: '700' }}>{assign.max_score} pts</Text>
-                    </Text>
+                    <TText style={{ color: colors.muted, fontSize: 12 }}>
+                      Due: <TText style={{ color: colors.text, fontWeight: '700' }}>{formatDisplayDate(assign.due_date)}</TText>
+                    </TText>
+                    <TText style={{ color: colors.muted, fontSize: 12 }}>
+                      Max: <TText style={{ color: colors.text, fontWeight: '700' }}>{assign.max_score} pts</TText>
+                    </TText>
                   </View>
 
                   <View style={[styles.submissionBox, { backgroundColor: colors.surfaceAlt }]}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <Text style={{ color: colors.text, fontSize: 11.5, fontWeight: '700' }}>Submissions</Text>
-                      <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>
+                      <TText style={{ color: colors.text, fontSize: 11.5, fontWeight: '700' }}>Submissions</TText>
+                      <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>
                         {graded} / {total} Graded
-                      </Text>
+                      </TText>
                     </View>
                     <ProgressBar value={total > 0 ? (graded / total) * 100 : 0} height={6} />
                   </View>
@@ -613,14 +617,14 @@ export function AssignmentsSection({ ctx }: SectionProps) {
       {/* ── CREATE TAB ───────────────────────────────────────────────────── */}
       {tab === 'create' ? (
         <Card>
-          <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>Create New Assignment</Text>
-          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4, marginBottom: 14, lineHeight: 17 }}>
+          <TText style={{ color: colors.text, fontSize: 17, fontWeight: '800' }}>Create New Assignment</TText>
+          <TText style={{ color: colors.muted, fontSize: 12, marginTop: 4, marginBottom: 14, lineHeight: 17 }}>
             Publish coursework for multiple classes at once, or assign individual custom topics to specific students.
-          </Text>
+          </TText>
 
           {errorBox}
 
-          <Text style={styles.label}>Assignment Target Scope *</Text>
+          <TText style={styles.label}>Assignment Target Scope *</TText>
           <View style={styles.scopeRow}>
             {(
               [
@@ -646,8 +650,8 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                     color={selected ? colors.primary : colors.muted}
                   />
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>{option.title}</Text>
-                    <Text style={{ color: colors.muted, fontSize: 10.5, marginTop: 3, lineHeight: 14 }}>{option.desc}</Text>
+                    <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>{option.title}</TText>
+                    <TText style={{ color: colors.muted, fontSize: 10.5, marginTop: 3, lineHeight: 14 }}>{option.desc}</TText>
                   </View>
                 </Pressable>
               );
@@ -657,19 +661,19 @@ export function AssignmentsSection({ ctx }: SectionProps) {
           {scope === 'class' ? (
             <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={[styles.label, { marginBottom: 0 }]}>Select Target Classes *</Text>
+                <TText style={[styles.label, { marginBottom: 0 }]}>Select Target Classes *</TText>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <Pressable onPress={() => ctx.setAssignmentClassIds(ctx.classes.map((c) => c.class_subject_id))}>
-                    <Text style={{ color: colors.primary, fontSize: 11.5, fontWeight: '700' }}>Select All</Text>
+                    <TText style={{ color: colors.primary, fontSize: 11.5, fontWeight: '700' }}>Select All</TText>
                   </Pressable>
                   <Pressable onPress={() => ctx.setAssignmentClassIds([])}>
-                    <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>Clear</Text>
+                    <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>Clear</TText>
                   </Pressable>
                 </View>
               </View>
-              <Text style={{ color: colors.muted, fontSize: 11, marginBottom: 10 }}>
+              <TText style={{ color: colors.muted, fontSize: 11, marginBottom: 10 }}>
                 Select one or more classes to publish this assignment simultaneously.
-              </Text>
+              </TText>
               {ctx.classes.map((cls) => {
                 const checked = ctx.assignmentClassIds.includes(cls.class_subject_id);
                 return (
@@ -697,10 +701,10 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                       color={checked ? colors.primary : colors.faint}
                     />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>
+                      <TText style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>
                         {cls.school_class?.class_name ?? `Class ${cls.class_id}`}
-                      </Text>
-                      <Text style={{ color: colors.muted, fontSize: 11 }}>{cls.subject?.subject_name ?? '—'}</Text>
+                      </TText>
+                      <TText style={{ color: colors.muted, fontSize: 11 }}>{cls.subject?.subject_name ?? '—'}</TText>
                     </View>
                   </Pressable>
                 );
@@ -708,7 +712,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
             </View>
           ) : (
             <View style={[styles.panel, { borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}>
-              <Text style={styles.label}>Step 1: Choose Class & Subject *</Text>
+              <TText style={styles.label}>Step 1: Choose Class & Subject *</TText>
               <View style={styles.filterRow}>
                 {ctx.classes.map((cls) => (
                   <ChoiceChip
@@ -720,8 +724,8 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                 ))}
               </View>
 
-              <Text style={styles.label}>Search Students in Class</Text>
-              <TextInput
+              <TText style={styles.label}>Search Students in Class</TText>
+              <TTextInput
                 value={studentSearch}
                 onChangeText={setStudentSearch}
                 placeholder="Filter by student name or ID..."
@@ -730,27 +734,27 @@ export function AssignmentsSection({ ctx }: SectionProps) {
               />
 
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10, marginBottom: 8 }}>
-                <Text style={[styles.label, { marginBottom: 0, flex: 1 }]}>
+                <TText style={[styles.label, { marginBottom: 0, flex: 1 }]}>
                   Step 2: Select Students ({ctx.assignmentStudentIds.length} selected)
-                </Text>
+                </TText>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                   <Pressable onPress={() => selectAllStudents(true)}>
-                    <Text style={{ color: colors.primary, fontSize: 11.5, fontWeight: '700' }}>Select All</Text>
+                    <TText style={{ color: colors.primary, fontSize: 11.5, fontWeight: '700' }}>Select All</TText>
                   </Pressable>
                   <Pressable onPress={() => selectAllStudents(false)}>
-                    <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>Clear</Text>
+                    <TText style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700' }}>Clear</TText>
                   </Pressable>
                 </View>
               </View>
 
               {rosterLoading ? (
-                <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center', paddingVertical: 18 }}>
+                <TText style={{ color: colors.muted, fontSize: 12, textAlign: 'center', paddingVertical: 18 }}>
                   Loading class student roster...
-                </Text>
+                </TText>
               ) : filteredRoster.length === 0 ? (
-                <Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center', paddingVertical: 18 }}>
+                <TText style={{ color: colors.muted, fontSize: 12, textAlign: 'center', paddingVertical: 18 }}>
                   No students currently enrolled in this class.
-                </Text>
+                </TText>
               ) : (
                 filteredRoster.map((student) => {
                   const id = student.student_id;
@@ -775,12 +779,12 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                           color={selected ? colors.primary : colors.faint}
                         />
                         <View style={{ flex: 1 }}>
-                          <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>
+                          <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '800' }}>
                             {studentName(student)}
-                          </Text>
-                          <Text style={{ color: colors.muted, fontSize: 10.5 }}>
+                          </TText>
+                          <TText style={{ color: colors.muted, fontSize: 10.5 }}>
                             {student.student_number ?? `STU-${id}`}
-                          </Text>
+                          </TText>
                         </View>
                         {selected ? (
                           <Badge tone="info">Custom Topic</Badge>
@@ -788,10 +792,10 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                       </Pressable>
                       {selected ? (
                         <View style={{ marginTop: 10, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }}>
-                          <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '700', marginBottom: 5 }}>
+                          <TText style={{ color: colors.muted, fontSize: 11, fontWeight: '700', marginBottom: 5 }}>
                             Individual Title for {firstName} *
-                          </Text>
-                          <TextInput
+                          </TText>
+                          <TTextInput
                             value={title}
                             onChangeText={(value) =>
                               ctx.setIndividualAssignmentTitles({ ...ctx.individualAssignmentTitles, [id]: value })
@@ -808,16 +812,16 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                             ]}
                           />
                           {title.trim().length < 3 ? (
-                            <Text style={{ color: colors.danger, fontSize: 10, marginTop: 3 }}>
+                            <TText style={{ color: colors.danger, fontSize: 10, marginTop: 3 }}>
                               Title must be between 3 and 200 characters.
-                            </Text>
+                            </TText>
                           ) : null}
                           <View style={styles.extraRow}>
                             <View style={{ flex: 1 }}>
-                              <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700', marginBottom: 4 }}>
+                              <TText style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700', marginBottom: 4 }}>
                                 Max Score
-                              </Text>
-                              <TextInput
+                              </TText>
+                              <TTextInput
                                 value={individualExtra[id]?.max_score ?? ''}
                                 onChangeText={(value) =>
                                   setIndividualExtra((prev) => ({
@@ -832,10 +836,10 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                               />
                             </View>
                             <View style={{ flex: 1.6 }}>
-                              <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700', marginBottom: 4 }}>
+                              <TText style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700', marginBottom: 4 }}>
                                 Due Date (optional)
-                              </Text>
-                              <TextInput
+                              </TText>
+                              <TTextInput
                                 value={individualExtra[id]?.due_date ?? ''}
                                 onChangeText={(value) =>
                                   setIndividualExtra((prev) => ({
@@ -869,7 +873,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
             }
           />
           {showErrors && scope === 'class' && form('title').trim() && validationErrors.some((e) => e.includes('Title')) ? (
-            <Text style={{ color: colors.danger, fontSize: 11, marginTop: -8, marginBottom: 10 }}>{validationErrors.find((e) => e.includes('Title'))}</Text>
+            <TText style={{ color: colors.danger, fontSize: 11, marginTop: -8, marginBottom: 10 }}>{validationErrors.find((e) => e.includes('Title'))}</TText>
           ) : null}
 
           <View style={{ flexDirection: 'row', gap: 12 }}>
@@ -891,9 +895,9 @@ export function AssignmentsSection({ ctx }: SectionProps) {
               />
             </View>
           </View>
-          <Text style={{ color: colors.faint, fontSize: 10.5, marginTop: -8, marginBottom: 12 }}>
+          <TText style={{ color: colors.faint, fontSize: 10.5, marginTop: -8, marginBottom: 12 }}>
             Due date must be in the future. Score scale 1 - 100 points.
-          </Text>
+          </TText>
 
           <Field
             label="Instructions & Grading Rubric"
@@ -952,9 +956,9 @@ export function AssignmentsSection({ ctx }: SectionProps) {
       {tab === 'grade' ? (
         <View>
           <ListCard>
-            <Text style={[styles.label, { marginBottom: 10 }]}>Select Assignment to Grade</Text>
+            <TText style={[styles.label, { marginBottom: 10 }]}>Select Assignment to Grade</TText>
             {assignments.length === 0 ? (
-              <Text style={{ color: colors.muted, fontSize: 12 }}>No assignments available.</Text>
+              <TText style={{ color: colors.muted, fontSize: 12 }}>No assignments available.</TText>
             ) : (
               assignments.map((assign) => {
                 const selected = selectedAssignmentId === assign.assignment_id;
@@ -976,10 +980,10 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                       size={16}
                       color={selected ? colors.primary : colors.faint}
                     />
-                    <Text numberOfLines={2} style={{ flex: 1, color: colors.text, fontSize: 12, fontWeight: '600' }}>
+                    <TText numberOfLines={2} style={{ flex: 1, color: colors.text, fontSize: 12, fontWeight: '600' }}>
                       {assign.student_id ? '[Individual] ' : '[Class] '}
                       {assign.title} ({cs.school_class?.class_name ?? '—'} • Due: {formatDisplayDate(assign.due_date)})
-                    </Text>
+                    </TText>
                   </Pressable>
                 );
               })
@@ -995,24 +999,24 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                   ) : (
                     <Badge tone="primary">Class Assignment</Badge>
                   )}
-                  <Text style={{ color: colors.faint, fontSize: 11 }}>
+                  <TText style={{ color: colors.faint, fontSize: 11 }}>
                     Due: {formatDisplayDateTime(selectedAssignment.due_date)}
-                  </Text>
+                  </TText>
                 </View>
-                <Text style={{ color: colors.text, fontSize: 17, fontWeight: '800', marginTop: 6 }}>
+                <TText style={{ color: colors.text, fontSize: 17, fontWeight: '800', marginTop: 6 }}>
                   {selectedAssignment.title}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 4 }}>
+                </TText>
+                <TText style={{ color: colors.muted, fontSize: 11.5, marginTop: 4 }}>
                   Class: {selectedAssignment.class_subject?.school_class?.class_name ?? '—'} • Subject:{' '}
                   {selectedAssignment.class_subject?.subject?.subject_name ?? '—'} • Max:{' '}
                   {selectedAssignment.max_score} pts
-                </Text>
+                </TText>
                 <View style={[styles.gradedSummary, { backgroundColor: colors.successSoft, borderColor: colors.successBorder }]}>
-                  <Text style={{ color: colors.success, fontSize: 11, fontWeight: '800' }}>SUBMISSIONS</Text>
-                  <Text style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginTop: 2 }}>
+                  <TText style={{ color: colors.success, fontSize: 11, fontWeight: '800' }}>SUBMISSIONS</TText>
+                  <TText style={{ color: colors.text, fontSize: 16, fontWeight: '800', marginTop: 2 }}>
                     {asArray<Row>(selectedAssignment.submissions).filter((s) => s.grade).length} /{' '}
                     {asArray<Row>(selectedAssignment.submissions).length} Graded
-                  </Text>
+                  </TText>
                 </View>
               </Card>
 
@@ -1042,24 +1046,24 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                     <Card key={sub.submission_id} style={{ marginBottom: 14 }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                         <View style={{ flex: 1 }}>
-                          <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800' }}>
+                          <TText style={{ color: colors.text, fontSize: 14.5, fontWeight: '800' }}>
                             {sub.student?.user?.full_name ?? sub.student?.full_name ?? 'Student'}
-                          </Text>
-                          <Text style={{ color: colors.faint, fontSize: 11, marginTop: 2 }}>
+                          </TText>
+                          <TText style={{ color: colors.faint, fontSize: 11, marginTop: 2 }}>
                             {sub.student?.student_number ?? `STU-${sub.student_id}`}
-                          </Text>
+                          </TText>
                         </View>
-                        <Text style={{ color: colors.faint, fontSize: 10.5 }}>
+                        <TText style={{ color: colors.faint, fontSize: 10.5 }}>
                           {formatDisplayDateTime(sub.submitted_at)}
-                        </Text>
+                        </TText>
                       </View>
 
                       {sub.content ? (
                         <View style={[styles.workBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                          <Text style={{ color: colors.faint, fontSize: 10.5, fontWeight: '800', marginBottom: 4 }}>
+                          <TText style={{ color: colors.faint, fontSize: 10.5, fontWeight: '800', marginBottom: 4 }}>
                             STUDENT WORK / TEXT
-                          </Text>
-                          <Text style={{ color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{sub.content}</Text>
+                          </TText>
+                          <TText style={{ color: colors.text, fontSize: 12.5, lineHeight: 18 }}>{sub.content}</TText>
                         </View>
                       ) : null}
 
@@ -1068,17 +1072,17 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                           onPress={() => void Linking.openURL(fileUrl).catch(() => ctx.notify('Could not open attachment.', 'error'))}
                           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
                           <Icon {...commonIcons.attach} size={14} color={colors.primary} />
-                          <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
+                          <TText style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
                             View Attached Submission Document
-                          </Text>
+                          </TText>
                         </Pressable>
                       ) : null}
 
                       <View style={{ marginTop: 12, gap: 10 }}>
                         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
                           <View style={{ flex: 1 }}>
-                            <Text style={styles.miniLabel}>Score (out of {maxScore})</Text>
-                            <TextInput
+                            <TText style={styles.miniLabel}>Score (out of {maxScore})</TText>
+                            <TTextInput
                               value={entry.score}
                               onChangeText={(value) =>
                                 setGrading((prev) => ({
@@ -1099,22 +1103,22 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                               ]}
                             />
                             {entry.score !== '' && !hasValidScore ? (
-                              <Text style={{ color: colors.danger, fontSize: 10, marginTop: 3 }}>
+                              <TText style={{ color: colors.danger, fontSize: 10, marginTop: 3 }}>
                                 Score must be between 0 and {maxScore}.
-                              </Text>
+                              </TText>
                             ) : null}
                           </View>
                           <View style={{ alignItems: 'center', minWidth: 44 }}>
-                            <Text style={[styles.miniLabel, { textAlign: 'center' }]}>Grade</Text>
+                            <TText style={[styles.miniLabel, { textAlign: 'center' }]}>Grade</TText>
                             <View style={[styles.letterBox, { borderColor: colors.border, backgroundColor: colors.surface }]}>
-                              <Text style={{ color: colors.primary, fontSize: 15, fontWeight: '800' }}>{letter}</Text>
+                              <TText style={{ color: colors.primary, fontSize: 15, fontWeight: '800' }}>{letter}</TText>
                             </View>
                           </View>
                         </View>
 
                         <View>
-                          <Text style={styles.miniLabel}>Feedback / Teacher Comments</Text>
-                          <TextInput
+                          <TText style={styles.miniLabel}>Feedback / Teacher Comments</TText>
+                          <TTextInput
                             value={entry.feedback}
                             onChangeText={(value) =>
                               setGrading((prev) => ({

@@ -68,7 +68,7 @@ export function FinanceTabs({
   return (
     <section
       id="finance-sections"
-      className="scroll-mt-20 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900"
+      className="scroll-mt-20 overflow-hidden rounded-3xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900"
     >
       <nav
         role="tablist"
@@ -84,7 +84,7 @@ export function FinanceTabs({
             onClick={() => onSelectTab(tab.id)}
             className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
               activeTab === tab.id
-                ? "bg-white text-teal-800 shadow-sm dark:bg-slate-700 dark:text-teal-200"
+                ? "bg-white text-orange-800 shadow-sm dark:bg-slate-700 dark:text-orange-200"
                 : "text-slate-500 hover:bg-white/60 hover:text-slate-800 dark:hover:bg-slate-700/60 dark:hover:text-slate-200"
             }`}
           >
@@ -93,7 +93,7 @@ export function FinanceTabs({
               <span
                 className={`rounded-full px-2 py-0.5 text-xs font-bold ${
                   activeTab === tab.id
-                    ? "bg-teal-50 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300"
+                    ? "bg-orange-50 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
                     : "bg-slate-200/70 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
                 }`}
               >
@@ -106,7 +106,7 @@ export function FinanceTabs({
 
       {loading ? (
         <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-8 text-slate-500">
-          <RefreshCw className="h-6 w-6 animate-spin text-teal-700" aria-hidden="true" />
+          <RefreshCw className="h-6 w-6 animate-spin text-orange-700" aria-hidden="true" />
           <p className="text-sm">{t.loading}</p>
         </div>
       ) : (

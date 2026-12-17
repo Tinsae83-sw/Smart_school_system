@@ -319,7 +319,7 @@ function validateAttendance(req, res, next) {
 
 function validateBulkMarks(req, res, next) {
   const errors = [];
-  const validTypes = ['TEST', 'MID', 'FINAL', 'ASSIGNMENT', 'OTHER'];
+  const validTypes = ['TEST', 'QUIZ', 'MID', 'FINAL', 'ASSIGNMENT', 'ATTENDANCE', 'OTHER'];
 
   if (req.body.grades && Array.isArray(req.body.grades)) {
     const { grades, class_id } = req.body;
@@ -377,24 +377,36 @@ function validateBulkMarks(req, res, next) {
 
 function validateConduct(req, res, next) {
   const errors = [];
-  const { student_id, class_id, score, comment } = req.body;
+  const { student_id, term, academic_year, grade, rating, comments } = req.body;
 
   if (!student_id || isNaN(parseInt(student_id))) {
     errors.push('Valid student_id is required');
   }
 
-  if (!class_id || isNaN(parseInt(class_id))) {
-    errors.push('Valid class_id is required');
+  if (!term || typeof term !== 'string' || term.trim().length === 0) {
+    errors.push('Term is required');
   }
 
-  if (score !== undefined) {
-    const numScore = parseFloat(score);
-    if (isNaN(numScore) || numScore < 0 || numScore > 100) {
-      errors.push('Score must be a number between 0 and 100');
+  if (!academic_year || typeof academic_year !== 'string' || academic_year.trim().length === 0) {
+    errors.push('Academic year is required');
+  }
+
+  if (grade !== undefined) {
+    const validGrades = ['A', 'B', 'C', 'D', 'F'];
+    if (!validGrades.includes(String(grade).toUpperCase())) {
+      errors.push(`Grade must be one of: ${validGrades.join(', ')}`);
     }
   }
 
-  if (comment && typeof comment === 'string' && comment.length > 500) {
+  if (rating !== undefined) {
+    const numRating = parseFloat(rating);
+    if (isNaN(numRating) || numRating < 1 || numRating > 5) {
+      errors.push('Rating must be a number between 1 and 5');
+    }
+  }
+
+  const commentText = comments || req.body.comment;
+  if (commentText && typeof commentText === 'string' && commentText.length > 500) {
     errors.push('Comment cannot exceed 500 characters');
   }
 
@@ -407,13 +419,14 @@ function validateConduct(req, res, next) {
 
 function validateLessonPlan(req, res, next) {
   const errors = [];
-  const { class_id, subject_id, title, week_number, start_date } = req.body;
+  const { class_subject_id, class_id, subject_id, title, week_number, start_date } = req.body;
 
-  if (!class_id || isNaN(parseInt(class_id))) {
-    errors.push('Valid class_id is required');
+  if ((!class_subject_id || isNaN(parseInt(class_subject_id))) &&
+      (!class_id || isNaN(parseInt(class_id)))) {
+    errors.push('Valid class_subject_id is required');
   }
 
-  if (!subject_id || isNaN(parseInt(subject_id))) {
+  if (subject_id !== undefined && isNaN(parseInt(subject_id))) {
     errors.push('Valid subject_id is required');
   }
 

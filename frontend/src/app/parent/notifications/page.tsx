@@ -3,9 +3,14 @@
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
 import { MOCK_NOTIFICATIONS } from "../mockData";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { parentTranslations } from "@/translations/parent";
 
 export default function NotificationsPage() {
   const { authFetch } = useParent();
+  const { language } = useLanguage();
+  const t = parentTranslations[language === "am" ? "am" : "en"];
+  const n = t.notifications;
   const [notifications, setNotifications] = useState<any[]>([]);
   const [filter, setFilter] = useState<"all" | "unread">("all");
 
@@ -104,9 +109,9 @@ export default function NotificationsPage() {
     <div className="space-y-6 max-w-3xl">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Notifications</h1>
+          <h1 className="text-2xl font-bold text-slate-900">{n.title}</h1>
           <p className="text-sm text-slate-500 mt-1">
-            {unreadCount} unread notification{unreadCount !== 1 ? "s" : ""}
+            {n.unreadCount.replace("{count}", String(unreadCount))}
           </p>
         </div>
         {unreadCount > 0 && (
@@ -114,7 +119,7 @@ export default function NotificationsPage() {
             onClick={handleMarkAllRead}
             className="rounded-xl bg-emerald-50 border border-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition"
           >
-            Mark all as read
+            {n.markAllRead}
           </button>
         )}
       </div>
@@ -127,7 +132,7 @@ export default function NotificationsPage() {
             filter === "all" ? "bg-emerald-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
-          All ({notifications.length})
+          {n.all} ({notifications.length})
         </button>
         <button
           onClick={() => setFilter("unread")}
@@ -135,7 +140,7 @@ export default function NotificationsPage() {
             filter === "unread" ? "bg-emerald-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
-          Unread ({unreadCount})
+          {n.unread} ({unreadCount})
         </button>
       </div>
 
@@ -169,7 +174,7 @@ export default function NotificationsPage() {
                     onClick={() => handleMarkRead(notification.id)}
                     className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition flex-shrink-0"
                   >
-                    Mark read
+                    {n.markRead}
                   </button>
                 )}
               </div>
@@ -182,7 +187,7 @@ export default function NotificationsPage() {
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.058-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
           </svg>
           <p className="text-slate-500 font-medium">
-            {filter === "unread" ? "No unread notifications" : "No notifications yet"}
+            {filter === "unread" ? n.noUnread : n.noneYet}
           </p>
         </div>
       )}

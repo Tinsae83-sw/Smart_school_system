@@ -5,7 +5,7 @@
   "main": "src/server.js",
   "scripts": {
     "prestart": "npm run db:generate",
-    "start": "npm run db:transport && node src/server.js",
+    "start": "node src/start.js",
     "predev": "npm run db:generate",
     "dev": "nodemon src/server.js",
     "seed": "node seed.js",
@@ -17,6 +17,7 @@
     "db:push": "npx prisma db push",
     "db:transport": "npx prisma db execute --file prisma/transport-schema.sql",
     "db:ptsa-settings": "npx prisma db execute --file prisma/ptsa-settings-migration.sql",
+    "db:ptsa-meeting-mode": "npx prisma db execute --file prisma/ptsa-meeting-mode.sql",
     "db:generate": "npx prisma generate",
     "db:studio": "npx prisma studio"
   },

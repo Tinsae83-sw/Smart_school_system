@@ -154,6 +154,7 @@ export default function SchoolImprovementPage() {
 
       setFeedbackText("");
       setShowFeedbackForm(false);
+      toast.success("Feedback submitted successfully!");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to submit feedback. Please try again.");
     } finally {

@@ -188,11 +188,23 @@ exports.createApplication = async (req, res) => {
       const currentYear = await prisma.academicYear.findFirst({ where: { is_current: true } });
       const academicYearName = currentYear?.year_name;
 
-      const candidates = await prisma.schoolClass.findMany({
-        where: { grade_level: gradeLevel, stream: academic.stream },
+      const allClasses = await prisma.schoolClass.findMany({
         include: { _count: { select: { students: true } } },
         orderBy: { class_id: 'asc' }
       });
+
+      // Some classes store the grade only in the class name (for example "Grade 9A")
+      // and leave grade_level/stream empty. Accept those too.
+      const gradeClasses = allClasses.filter(c => {
+        const nameGrade = Number((String(c.class_name || '').match(/grade\s*(\d+)/i) || [])[1]) || null;
+        const classGrade = c.grade_level != null ? Number(c.grade_level) : nameGrade;
+        return classGrade === gradeLevel;
+      });
+
+      // Prefer classes of the requested stream. If this grade has no class labeled
+      // with that stream, use any class of the grade (its stream may be empty).
+      const streamClasses = gradeClasses.filter(c => c.stream === academic.stream);
+      const candidates = streamClasses.length > 0 ? streamClasses : gradeClasses;
 
       // Prefer classes in the current academic year, then any year
       const ordered = [...candidates].sort((a, b) => {

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const sicController = require('../controllers/sicController');
+const ptsaController = require('../controllers/ptsaController');
 const { authenticateSIC } = require('../middleware/sicAuth');
 
 /**
@@ -56,6 +57,10 @@ router.get('/monitoring/financial-progress', sicController.getFinancialProgress)
 // Get SIC Meeting Schedule
 // GET /api/sic/meetings
 router.get('/meetings', sicController.getSICMeetings);
+
+// PTSA meetings shared with SIC members (read only, includes online links)
+// GET /api/sic/ptsa-meetings
+router.get('/ptsa-meetings', ptsaController.getPtsaMeetingsFull);
 
 // Get Meeting Agenda
 // GET /api/sic/meetings/:meetingId/agenda

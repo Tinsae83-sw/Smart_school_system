@@ -1,12 +1,77 @@
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
 const PDFDocument = require('pdfkit');
 const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
+const { sendMeetingInvitationEmail, isEmailConfigured } = require('../config/mailer');
 
 const reportsDir = path.join(__dirname, '../../reports');
 if (!fs.existsSync(reportsDir)) {
   fs.mkdirSync(reportsDir, { recursive: true });
+}
+
+/**
+ * Resolve the academic year that the PTSA pages must use.
+ * Uses the current academic year, then the newest budget year, then the calendar year.
+ */
+async function resolveAcademicYear() {
+  const currentYear = await prisma.academicYear.findFirst({
+    where: { is_current: true }
+  });
+  if (currentYear?.year_name) return currentYear.year_name;
+
+  const latestBudget = await prisma.budget.findFirst({
+    orderBy: { academic_year: 'desc' }
+  });
+  if (latestBudget?.academic_year) return latestBudget.academic_year;
+
+  const year = new Date().getFullYear();
+  return `${year}-${year + 1}`;
+}
+
+/**
+ * Find the SIP for the current year, or the newest SIP when none matches.
+ */
+async function resolveSIP() {
+  const academicYear = await resolveAcademicYear();
+  const current = await prisma.schoolImprovementPlan.findFirst({
+    where: { academic_year: academicYear },
+    orderBy: { created_at: 'desc' }
+  });
+  if (current) return current;
+
+  return prisma.schoolImprovementPlan.findFirst({
+    orderBy: { created_at: 'desc' }
+  });
+}
+
+/**
+ * Convert a "HH:MM" string into the Date value used by TIME columns.
+ */
+function toTimeValue(time) {
+  const [hours, minutes] = String(time || '00:00').split(':').map((part) => Number(part));
+  return new Date(Date.UTC(1970, 0, 1, hours || 0, minutes || 0, 0));
+}
+
+/**
+ * Build a real, working online meeting room link (Jitsi Meet, no account needed).
+ */
+function buildMeetingLink() {
+  const room = `SmartSchoolPTSA-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
+  return `https://meet.jit.si/${room}`;
+}
+
+/**
+ * Format a TIME column value as "HH:MM".
+ */
+function formatTime(value) {
+  if (!value) return '09:00';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value).slice(0, 5);
+  const hours = String(date.getUTCHours()).padStart(2, '0');
+  const minutes = String(date.getUTCMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
 }
 
 /**
@@ -182,6 +247,8 @@ async function getPtsaMeetings(req, res) {
       title: m.title,
       date: m.scheduled_date,
       location: m.location || 'Main Hall',
+      meeting_type: m.meeting_type || 'IN_PERSON',
+      meeting_link: m.meeting_link || null,
       status: m.status === 'SCHEDULED' ? 'Upcoming' : 'Completed'
     })));
   } catch (error) {
@@ -800,32 +867,31 @@ async function getPerformanceTrends(req, res) {
  */
 async function getBudgetSummary(req, res) {
   try {
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const fiscalYear = await resolveAcademicYear();
 
-    const budget = await prisma.budget.findFirst({
+    let budget = await prisma.budget.findFirst({
       where: { academic_year: fiscalYear }
     });
 
     if (!budget) {
-      return res.json({
-        fiscal_year: fiscalYear,
-        total_income: 0,
-        total_expenditure: 0,
-        balance: 0
+      budget = await prisma.budget.findFirst({
+        orderBy: { academic_year: 'desc' }
       });
     }
 
+    // Income added on the finance page is not linked to a budget, so sum all income.
     const totalIncome = await prisma.incomeTransaction.aggregate({
-      where: { budget_id: budget.budget_id },
       _sum: { amount: true }
     });
 
+    const incomeAmount = parseFloat(totalIncome._sum.amount || 0);
+    const expenditureAmount = budget ? parseFloat(budget.spent_amount) : 0;
+
     res.json({
-      fiscal_year: fiscalYear,
-      total_income: parseFloat(totalIncome._sum.amount || 0),
-      total_expenditure: parseFloat(budget.spent_amount),
-      balance: parseFloat(budget.remaining_amount)
+      fiscal_year: budget?.academic_year || fiscalYear,
+      total_income: incomeAmount,
+      total_expenditure: expenditureAmount,
+      balance: incomeAmount - expenditureAmount
     });
   } catch (error) {
     logError('Error fetching budget summary:', error);
@@ -839,12 +905,17 @@ async function getBudgetSummary(req, res) {
  */
 async function getExpenditureBreakdown(req, res) {
   try {
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const fiscalYear = await resolveAcademicYear();
 
-    const budget = await prisma.budget.findFirst({
+    let budget = await prisma.budget.findFirst({
       where: { academic_year: fiscalYear }
     });
+
+    if (!budget) {
+      budget = await prisma.budget.findFirst({
+        orderBy: { academic_year: 'desc' }
+      });
+    }
 
     if (!budget) {
       return res.json([]);
@@ -1005,13 +1076,8 @@ async function submitBudgetAdvisory(req, res) {
  */
 async function getSchoolImprovementPlan(req, res) {
   try {
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
-
-    const sip = await prisma.schoolImprovementPlan.findFirst({
-      where: { academic_year: fiscalYear },
-      orderBy: { created_at: 'desc' }
-    });
+    const fiscalYear = await resolveAcademicYear();
+    const sip = await resolveSIP();
 
     if (!sip) {
       return res.json(null);
@@ -1040,15 +1106,15 @@ async function getSchoolImprovementPlan(req, res) {
  */
 async function getSIPProgress(req, res) {
   try {
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const academicYear = await resolveAcademicYear();
+    const resolved = await resolveSIP();
 
-    const sip = await prisma.schoolImprovementPlan.findFirst({
-      where: { academic_year: fiscalYear },
-      include: {
-        progress_items: true
-      }
-    });
+    const sip = resolved
+      ? await prisma.schoolImprovementPlan.findUnique({
+          where: { sip_id: resolved.sip_id },
+          include: { progress_items: true }
+        })
+      : null;
 
     if (!sip) {
       return res.json([]);
@@ -1157,12 +1223,11 @@ async function submitSIPFeedback(req, res) {
       return res.status(400).json({ error: 'Feedback text is required' });
     }
 
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const sip = await resolveSIP();
 
-    const sip = await prisma.schoolImprovementPlan.findFirst({
-      where: { academic_year: fiscalYear }
-    });
+    if (!sip) {
+      return res.status(400).json({ error: 'No school improvement plan is available for feedback' });
+    }
 
     const user = await prisma.pTSARepresentative.findFirst({
       where: { user: { role: 'PTSA_REPRESENTATIVE' } }
@@ -1174,7 +1239,7 @@ async function submitSIPFeedback(req, res) {
 
     await prisma.sIPFeedback.create({
       data: {
-        sip_id: sip ? sip.sip_id : null,
+        sip_id: sip.sip_id,
         submitted_by: user.user_id,
         feedback: feedback
       }
@@ -1203,8 +1268,10 @@ async function getPtsaMeetingsFull(req, res) {
       title: m.title,
       description: m.description || '',
       date: m.scheduled_date,
-      time: m.scheduled_time || '09:00',
+      time: formatTime(m.scheduled_time),
       location: m.location || 'Main Hall',
+      meeting_type: m.meeting_type || 'IN_PERSON',
+      meeting_link: m.meeting_link || null,
       agenda: [],
       status: m.status === 'SCHEDULED' ? 'Upcoming' : m.status === 'COMPLETED' ? 'Completed' : m.status,
       created_at: m.created_at
@@ -1279,11 +1346,16 @@ async function getMeetingAttendance(req, res) {
  */
 async function createMeeting(req, res) {
   try {
-    const { title, description, date, time, location, agenda } = req.body;
+    const { title, description, date, time, location, agenda, meeting_type, meeting_link } = req.body;
 
     if (!title || !date || !time) {
       return res.status(400).json({ error: 'Title, date, and time are required' });
     }
+
+    const meetingType = meeting_type === 'ONLINE' ? 'ONLINE' : 'IN_PERSON';
+    const link = meetingType === 'ONLINE'
+      ? (String(meeting_link || '').trim() || buildMeetingLink())
+      : null;
 
     const user = await prisma.pTSARepresentative.findFirst({
       where: { user: { role: 'PTSA_REPRESENTATIVE' } }
@@ -1298,16 +1370,27 @@ async function createMeeting(req, res) {
         title,
         description,
         scheduled_date: new Date(date),
-        scheduled_time: time,
-        location,
+        scheduled_time: toTimeValue(time),
+        location: meetingType === 'ONLINE' ? (location || 'Online') : location,
+        meeting_type: meetingType,
+        meeting_link: link,
         created_by: user.user_id,
         status: 'SCHEDULED'
       }
     });
 
-    res.json({ success: true, meeting_id: meeting.meeting_id });
+    res.json({ success: true, meeting_id: meeting.meeting_id, meeting_link: link });
   } catch (error) {
     logError('Error creating meeting:', error);
+    const message = String(error?.message || '');
+    const columnsMissing = error?.code === 'P2022'
+      || /meeting_type|meeting_link/.test(message)
+      || /column .* does not exist/i.test(message);
+    if (columnsMissing) {
+      return res.status(500).json({
+        error: 'The meeting columns are missing in the database. Run npm run db:ptsa-meeting-mode on the server.'
+      });
+    }
     res.status(500).json({ error: 'Failed to create meeting' });
   }
 }
@@ -1364,9 +1447,95 @@ async function sendMeetingInvitations(req, res) {
       return res.status(404).json({ error: 'Meeting not found' });
     }
 
-    // In a real implementation, this would send emails/notifications
-    // For now, we'll just return success
-    res.json({ success: true, message: 'Invitations sent successfully' });
+    const meetingLink = meeting.meeting_type === 'ONLINE' && !meeting.meeting_link
+      ? buildMeetingLink()
+      : meeting.meeting_link;
+
+    if (meetingLink !== meeting.meeting_link) {
+      await prisma.pTSAMeeting.update({
+        where: { meeting_id: meeting.meeting_id },
+        data: { meeting_link: meetingLink }
+      });
+    }
+
+    // Recipients: invited attendees, or every PTSA member when nobody is listed yet.
+    const attendees = await prisma.pTSAMeetingAttendee.findMany({
+      where: { meeting_id: meeting.meeting_id },
+      include: { user: { select: { user_id: true, email: true, full_name: true } } }
+    });
+
+    const recipients = attendees.length > 0
+      ? attendees.map(a => a.user).filter(u => u?.email)
+      : await prisma.user.findMany({
+          where: {
+            role: { in: ['PTSA_REPRESENTATIVE', 'SIC_MEMBER', 'PRINCIPAL'] },
+            is_active: true
+          },
+          select: { user_id: true, email: true, full_name: true }
+        });
+
+    if (recipients.length === 0) {
+      return res.status(400).json({ error: 'No members found to invite.' });
+    }
+
+    const dateText = new Date(meeting.scheduled_date).toISOString().split('T')[0];
+    const timeText = formatTime(meeting.scheduled_time);
+    const emailConfigured = isEmailConfigured();
+    let sent = 0;
+    const failures = [];
+
+    for (const recipient of recipients) {
+      if (emailConfigured && recipient.email) {
+        try {
+          await sendMeetingInvitationEmail(recipient.email, {
+            title: meeting.title,
+            date: dateText,
+            time: timeText,
+            location: meeting.location,
+            meetingType: meeting.meeting_type,
+            meetingLink,
+            description: meeting.description
+          });
+          sent += 1;
+        } catch (error) {
+          failures.push(recipient.email);
+        }
+      }
+
+      // Always post the invitation on the member's own page as a notification.
+      try {
+        await prisma.notification.create({
+          data: {
+            user_id: recipient.user_id,
+            type: 'SYSTEM',
+            title: `PTSA meeting: ${meeting.title}`.slice(0, 200),
+            content: (`${dateText} at ${timeText}. ` +
+              (meeting.meeting_type === 'ONLINE'
+                ? `Join online: ${meetingLink}`
+                : `Place: ${meeting.location || 'Main Hall'}`)).slice(0, 500),
+            metadata: {
+              meeting_id: meeting.meeting_id,
+              meeting_type: meeting.meeting_type,
+              meeting_link: meetingLink
+            }
+          }
+        });
+      } catch (error) {
+        console.error('Failed to create meeting notification:', error.message);
+      }
+    }
+
+    res.json({
+      success: true,
+      recipients: recipients.length,
+      emails_sent: sent,
+      email_failed: failures.length,
+      email_configured: emailConfigured,
+      meeting_link: meetingLink,
+      message: emailConfigured
+        ? `Invitations sent to ${sent} member(s).`
+        : `Invitations posted to ${recipients.length} member page(s). No email was sent because SMTP is not set.`
+    });
   } catch (error) {
     logError('Error sending invitations:', error);
     res.status(500).json({ error: 'Failed to send invitations' });

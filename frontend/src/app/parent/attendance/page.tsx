@@ -1,260 +1,236 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParent } from "../ParentContext";
-import { MOCK_ATTENDANCE, MOCK_ATTENDANCE_SUMMARY } from "../mockData";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { parentTranslations } from "@/translations/parent";
+import { useState } from "react";
+import { CalendarX, Check, ChevronLeft, ChevronRight, Clock, FileCheck, X } from "lucide-react";
+import { Badge, Card, Child, EmptyState, ForSelectedChild, LoadFailed, PageHeader, PageSkeleton, PercentBar, StatCard, Tabs, Tone } from "../ui";
+import { useParentData, useParentDates, useParentText } from "../useParentData";
+
+type Month = { period: string; present: number; absent: number; late: number; excused: number; total: number; percentage: number };
+type Day = { attendance_id: number; date: string; status: string; remarks: string };
+
+const RECENT_DAYS = 14;
+
+const STATUS: Record<string, { tone: Tone; icon: typeof Check; cell: string }> = {
+  PRESENT: { tone: "good", icon: Check, cell: "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300" },
+  LATE: { tone: "warning", icon: Clock, cell: "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300" },
+  ABSENT: { tone: "bad", icon: X, cell: "bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300" },
+  EXCUSED: { tone: "info", icon: FileCheck, cell: "bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300" },
+};
+
+/** Teachers sometimes write "none" instead of leaving the remark empty. */
+function remarkOf(text: string | null | undefined) {
+  const remark = (text ?? "").trim();
+  return remark.toLowerCase() === "none" ? "" : remark;
+}
+
+function periodOf(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function shiftPeriod(period: string, months: number) {
+  const [year, month] = period.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 7);
+}
 
 export default function AttendancePage() {
-  const { selectedChildId, selectedChild, authFetch } = useParent();
-  const { language } = useLanguage();
-  const t = parentTranslations[language === "am" ? "am" : "en"];
+  return <ForSelectedChild page={Attendance} />;
+}
+
+function Attendance({ child }: { child: Child }) {
+  const t = useParentText();
   const a = t.attendance;
-  const c = t.common;
+  const dates = useParentDates();
+  const [view, setView] = useState<"calendar" | "summary">("calendar");
+  const base = `/api/parent/children/${child.student_id}/attendance`;
+  const summary = useParentData<Month[]>(`${base}/summary`);
+  const recent = useParentData<{ attendance: Day[] }>(`${base}/daily?page=1&limit=${RECENT_DAYS}`);
 
-  function statusLabel(status: string) {
-    switch (status) {
-      case "PRESENT": return c.present;
-      case "ABSENT": return c.absent;
-      case "LATE": return c.late;
-      default: return status;
-    }
+  if (summary.failed) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={a.title} child={child} />
+        <LoadFailed onRetry={summary.reload} />
+      </div>
+    );
   }
-  const [attendance, setAttendance] = useState<any[]>([]);
-  const [summary, setSummary] = useState<any[]>([]);
-  const [activeView, setActiveView] = useState<"daily" | "summary">("daily");
+  if (!summary.data) return <PageSkeleton />;
 
-  useEffect(() => {
-    if (!selectedChildId) return;
-    loadAttendance();
-    loadSummary();
-  }, [selectedChildId]);
-
-  async function loadAttendance() {
-    try {
-      const data = await authFetch(`/api/parent/children/${selectedChildId}/attendance`);
-      const attendanceArray = Array.isArray(data) ? data : [];
-      setAttendance(attendanceArray);
-    } catch {
-      setAttendance(MOCK_ATTENDANCE);
-    }
+  const total = { present: 0, late: 0, absent: 0, excused: 0, days: 0 };
+  for (const month of summary.data) {
+    total.present += month.present;
+    total.late += month.late;
+    total.absent += month.absent;
+    total.excused += month.excused;
+    total.days += month.total;
   }
 
-  async function loadSummary() {
-    try {
-      const data = await authFetch(`/api/parent/children/${selectedChildId}/attendance/summary`);
-      const summaryArray = Array.isArray(data) ? data : [];
-      setSummary(summaryArray);
-    } catch {
-      setSummary(MOCK_ATTENDANCE_SUMMARY);
-    }
-  }
-
-  function getStatusStyle(status: string) {
-    switch (status) {
-      case "PRESENT": return "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800";
-      case "ABSENT": return "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800";
-      case "LATE": return "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800";
-      default: return "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-600";
-    }
-  }
-
-  function getStatusIcon(status: string) {
-    switch (status) {
-      case "PRESENT":
-        return (
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-          </svg>
-        );
-      case "ABSENT":
-        return (
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        );
-      case "LATE":
-        return (
-          <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        );
-      default: return null;
-    }
-  }
-
-  const totalDays = attendance.length;
-  const presentDays = attendance.filter((a) => a.status === "PRESENT").length;
-  const absentDays = attendance.filter((a) => a.status === "ABSENT").length;
-  const lateDays = attendance.filter((a) => a.status === "LATE").length;
-  const overallRate = totalDays ? Math.round((presentDays / totalDays) * 100) : 0;
-
-  // FR-P22: Check for recent unexcused absences
-  const recentUnexcusedAbsences = attendance.filter(
-    (a) => a.status === "ABSENT" && (!a.remark || a.remark.toLowerCase() === "none" || a.remark.trim() === "")
-  );
+  // Date-only strings compare correctly as text
+  const since = new Date(Date.now() - RECENT_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const unexplained = (recent.data?.attendance ?? []).filter((day) => day.status === "ABSENT" && day.date >= since && !remarkOf(day.remarks));
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{a.title}</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          {selectedChild?.full_name || c.student} &middot; {selectedChild?.class_name || ""}
-        </p>
-      </div>
+      <PageHeader title={a.title} child={child} />
 
-      {/* FR-P22: Real-time Absence Notification */}
-      {recentUnexcusedAbsences.length > 0 && (
-        <div className="rounded-2xl bg-red-50 dark:bg-red-900/30 border border-red-100 dark:border-red-800 p-5">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-800 flex items-center justify-center flex-shrink-0">
-              <svg className="w-5 h-5 text-red-600 dark:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" />
-              </svg>
-            </div>
-            <div>
-              <p className="font-semibold text-red-800 dark:text-red-300">{a.absenceAlert}</p>
-              <p className="text-sm text-red-700 dark:text-red-400 mt-1">
-                {a.unexcusedAbsences.replace("{name}", selectedChild?.full_name || "").replace("{count}", String(recentUnexcusedAbsences.length))}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {recentUnexcusedAbsences.map((a, i) => (
-                  <span key={i} className="rounded-lg bg-red-100 dark:bg-red-800 px-2 py-1 text-xs font-medium text-red-700 dark:text-red-300">
-                    {a.date}
-                  </span>
-                ))}
-              </div>
+      {unexplained.length > 0 && (
+        <section className="flex items-start gap-3 rounded-2xl border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 p-5">
+          <CalendarX aria-hidden className="w-6 h-6 flex-shrink-0 text-red-600 dark:text-red-400" />
+          <div>
+            <h2 className="font-semibold text-red-800 dark:text-red-300">{a.absenceAlert}</h2>
+            <p className="mt-1 text-sm text-red-700 dark:text-red-300">
+              {a.recentAbsences.replace("{name}", child.full_name).replace("{count}", String(unexplained.length)).replace("{days}", String(RECENT_DAYS))}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {unexplained.map((day) => <Badge key={day.attendance_id} tone="bad">{dates.day(day.date, { weekday: "short", month: "short", day: "numeric" })}</Badge>)}
             </div>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{a.overallRate}</p>
-          <p className="text-3xl font-bold text-slate-900 dark:text-white mt-2">{overallRate}%</p>
+      <div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+          <StatCard label={a.overallRate} value={total.days ? `${Math.round((total.present / total.days) * 100)}%` : null} />
+          <StatCard label={t.common.present} value={total.present} />
+          <StatCard label={t.common.late} value={total.late} />
+          <StatCard
+            label={t.common.absent}
+            value={total.absent + total.excused}
+            hint={total.excused > 0 ? `${a.excused}: ${total.excused}` : undefined}
+          />
         </div>
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">{c.present}</p>
-          <p className="text-3xl font-bold text-emerald-700 dark:text-emerald-300 mt-2">{presentDays}</p>
-        </div>
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-red-600 dark:text-red-400 uppercase tracking-wider">{c.absent}</p>
-          <p className="text-3xl font-bold text-red-700 dark:text-red-300 mt-2">{absentDays}</p>
-        </div>
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider">{c.late}</p>
-          <p className="text-3xl font-bold text-amber-700 dark:text-amber-300 mt-2">{lateDays}</p>
-        </div>
+        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{a.lastSixMonths}</p>
       </div>
 
-      {/* View Toggle */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setActiveView("daily")}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeView === "daily" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
-          }`}
-        >
-          {a.dailyRecord}
-        </button>
-        <button
-          onClick={() => setActiveView("summary")}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeView === "summary" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
-          }`}
-        >
-          {a.monthlySummary}
-        </button>
-      </div>
+      <Tabs
+        label={a.title}
+        active={view}
+        onChange={setView}
+        tabs={[
+          { key: "calendar", label: a.calendar },
+          { key: "summary", label: a.monthlySummary },
+        ]}
+      />
 
-      {/* FR-P19: Daily Attendance Record */}
-      {activeView === "daily" && (
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{a.dailyAttendance}</h2>
-          </div>
-          {attendance.length > 0 ? (
-            <div className="divide-y divide-slate-100 dark:divide-slate-700">
-              {attendance.map((entry, index) => (
-                <div key={`${entry.attendance_id}-${entry.date}-${index}`} className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
-                  <div className="flex items-center gap-4">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center border ${getStatusStyle(entry.status)}`}>
-                      {getStatusIcon(entry.status)}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-900 dark:text-white">{new Date(entry.date).toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
-                      {/* FR-P21: Attendance Remarks */}
-                      {entry.remark && entry.remark.trim() && entry.remark.toLowerCase() !== "none" && (
-                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                          <span className="font-medium">{a.remark}</span> {entry.remark}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <span className={`rounded-xl px-3 py-1.5 text-xs font-bold border ${getStatusStyle(entry.status)}`}>
-                    {statusLabel(entry.status)}
-                  </span>
-                </div>
+      {view === "calendar" ? (
+        <MonthCalendar base={base} />
+      ) : summary.data.length === 0 ? (
+        <EmptyState message={a.noAttendanceSummary} />
+      ) : (
+        <Card className="divide-y divide-slate-100 dark:divide-slate-700">
+          {summary.data.map((month) => (
+            <div key={month.period} className="p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="font-semibold text-slate-900 dark:text-white">{dates.month(month.period)}</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {t.common.present}: {month.present} &middot; {t.common.late}: {month.late} &middot; {t.common.absent}: {month.absent}
+                  {month.excused > 0 && <> &middot; {a.excused}: {month.excused}</>}
+                </p>
+              </div>
+              <div className="mt-2">
+                <PercentBar percent={month.percentage} label={dates.month(month.period)} />
+              </div>
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function MonthCalendar({ base }: { base: string }) {
+  const t = useParentText();
+  const a = t.attendance;
+  const dates = useParentDates();
+  const thisMonth = periodOf(new Date());
+  const [period, setPeriod] = useState(thisMonth);
+
+  const [year, month] = period.split("-").map(Number);
+  const dayCount = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const offset = (new Date(Date.UTC(year, month - 1, 1)).getUTCDay() + 6) % 7; // the week starts on Monday
+  const result = useParentData<{ attendance: Day[] }>(
+    `${base}/daily?start_date=${period}-01&end_date=${period}-${dayCount}&page=1&limit=${dayCount}`
+  );
+
+  const labels: Record<string, string> = { PRESENT: t.common.present, LATE: t.common.late, ABSENT: t.common.absent, EXCUSED: a.excused };
+  const labelOf = (status: string) => labels[status] ?? status;
+  const byDate = new Map((result.data?.attendance ?? []).map((day) => [day.date, day]));
+  const notable = [...byDate.values()].filter((day) => day.status !== "PRESENT" || remarkOf(day.remarks));
+
+  const navButton = "rounded-xl border border-slate-200 dark:border-slate-600 p-2 text-slate-600 dark:text-slate-300 transition hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500";
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr] items-start">
+      <Card className="p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <button type="button" aria-label={a.previousMonth} onClick={() => setPeriod(shiftPeriod(period, -1))} className={navButton}>
+            <ChevronLeft aria-hidden className="w-5 h-5" />
+          </button>
+          <h2 aria-live="polite" className="font-semibold text-slate-900 dark:text-white">{dates.month(period)}</h2>
+          <button type="button" aria-label={a.nextMonth} disabled={period >= thisMonth} onClick={() => setPeriod(shiftPeriod(period, 1))} className={navButton}>
+            <ChevronRight aria-hidden className="w-5 h-5" />
+          </button>
+        </div>
+
+        {result.failed ? (
+          <div className="mt-4"><LoadFailed onRetry={result.reload} /></div>
+        ) : (
+          <>
+            <div className="mt-4 grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-xs font-medium text-slate-500 dark:text-slate-400" aria-hidden>
+              {[1, 2, 3, 4, 5, 6, 0].map((day) => <span key={day}>{dates.weekday(day)}</span>)}
+            </div>
+            <ol className={`mt-2 grid grid-cols-7 gap-1 sm:gap-1.5 transition-opacity ${result.loading ? "opacity-40" : ""}`} aria-busy={result.loading}>
+              {Array.from({ length: dayCount }, (_, index) => {
+                const date = `${period}-${String(index + 1).padStart(2, "0")}`;
+                const day = byDate.get(date);
+                const status = day ? STATUS[day.status] : undefined;
+                const Icon = status?.icon;
+                const label = day ? `${dates.day(date)}: ${labelOf(day.status)}${remarkOf(day.remarks) ? ` (${remarkOf(day.remarks)})` : ""}` : dates.day(date);
+                return (
+                  <li
+                    key={date}
+                    title={label}
+                    aria-label={label}
+                    style={index === 0 ? { gridColumnStart: offset + 1 } : undefined}
+                    className={`flex h-12 sm:h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-sm tabular-nums ${
+                      status?.cell ?? (day ? "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300" : "text-slate-400 dark:text-slate-500")
+                    }`}
+                  >
+                    {index + 1}
+                    {Icon && <Icon aria-hidden className="w-3.5 h-3.5" strokeWidth={2.5} />}
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {Object.entries(STATUS).map(([status, { tone, icon: Icon }]) => (
+                <Badge key={status} tone={tone}><Icon aria-hidden className="w-3.5 h-3.5" />{labelOf(status)}</Badge>
               ))}
             </div>
+          </>
+        )}
+      </Card>
+
+      {!result.failed && !result.loading && (
+        <Card className="p-5">
+          <h2 className="font-semibold text-slate-900 dark:text-white">{a.absentAndLateDays}</h2>
+          {byDate.size === 0 ? (
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{a.noRecordsThisMonth}</p>
+          ) : notable.length === 0 ? (
+            <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{a.fullAttendance}</p>
           ) : (
-            <div className="p-8 text-center">
-              <p className="text-slate-500 dark:text-slate-400">{a.noAttendanceRecords}</p>
-            </div>
+            <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-700">
+              {notable.map((day) => (
+                <li key={day.attendance_id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{dates.day(day.date, { weekday: "long", month: "long", day: "numeric" })}</p>
+                    {remarkOf(day.remarks) && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{a.remark} {remarkOf(day.remarks)}</p>}
+                  </div>
+                  <Badge tone={STATUS[day.status]?.tone}>{labelOf(day.status)}</Badge>
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
-      )}
-
-      {/* FR-P20: Attendance Summary by Month/Term */}
-      {activeView === "summary" && (
-        <div className="space-y-4">
-          {summary.length > 0 ? (
-            summary.map((month) => (
-              <div key={month.month} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-semibold text-slate-900 dark:text-white">{month.month}</h3>
-                  <span className={`rounded-xl px-3 py-1.5 text-sm font-bold ${
-                    month.percentage >= 90 ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300" : month.percentage >= 75 ? "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300"
-                  }`}>
-                    {month.percentage}% {c.present}
-                  </span>
-                </div>
-
-                {/* Progress bar */}
-                <div className="h-4 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden mb-4">
-                  <div
-                    className={`h-full rounded-full transition-all duration-500 ${
-                      month.percentage >= 90 ? "bg-emerald-500" : month.percentage >= 75 ? "bg-amber-500" : "bg-red-500"
-                    }`}
-                    style={{ width: `${month.percentage}%` }}
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
-                  <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/30 p-3">
-                    <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">{c.present}</p>
-                    <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{month.present}</p>
-                  </div>
-                  <div className="rounded-xl bg-red-50 dark:bg-red-900/30 p-3">
-                    <p className="text-xs text-red-600 dark:text-red-400 font-medium">{c.absent}</p>
-                    <p className="text-lg font-bold text-red-700 dark:text-red-300">{month.absent}</p>
-                  </div>
-                  <div className="rounded-xl bg-amber-50 dark:bg-amber-900/30 p-3">
-                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">{c.late}</p>
-                    <p className="text-lg font-bold text-amber-700 dark:text-amber-300">{month.late}</p>
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 shadow-sm text-center">
-              <p className="text-slate-500 dark:text-slate-400">{a.noAttendanceSummary}</p>
-            </div>
-          )}
-        </div>
+        </Card>
       )}
     </div>
   );

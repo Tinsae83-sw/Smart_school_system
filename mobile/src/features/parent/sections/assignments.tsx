@@ -17,7 +17,14 @@ import { fileNameOf } from '@/lib/file-url';
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
 import { useParentT } from '../i18n';
-import { asArray, childName, formatDisplayDate, formatDisplayDateTime, type Row } from '../shared';
+import {
+  asArray,
+  childName,
+  formatDisplayDate,
+  formatDisplayDateTime,
+  letterGradeTone,
+  type Row,
+} from '../shared';
 import { useStudentTheme } from '../ui';
 
 type Filter = 'all' | 'open' | 'submitted' | 'graded';
@@ -33,6 +40,21 @@ function filterOptions(t: ReturnType<typeof useParentT>) {
 
 function isUnexcusedMissed(assignment: Row) {
   return assignment.status === 'CLOSED' && !assignment.submission;
+}
+
+function FileLink({ path, onOpen }: { path: string; onOpen: (path: string) => Promise<void> }) {
+  const { colors } = useStudentTheme();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={() => void onOpen(path)}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}>
+      <Icon {...commonIcons.file} size={16} color={colors.muted} />
+      <Text numberOfLines={1} style={{ flex: 1, color: colors.primary, fontSize: 12.5, fontWeight: '600' }}>
+        {fileNameOf(path)}
+      </Text>
+    </Pressable>
+  );
 }
 
 export function AssignmentsSection({ ctx }: SectionProps) {
@@ -145,6 +167,9 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                     <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '700' }}>
                       {assignment.title ?? '—'}
                     </Text>
+                    <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3 }}>
+                      {[assignment.subject, assignment.teacher_name].filter(Boolean).join(' · ')}
+                    </Text>
                     <View style={styles.assignmentMeta}>
                       <Text style={{ color: colors.muted, fontSize: 12 }}>
                         {c.due}: <Text style={{ fontWeight: '600', color: colors.text }}>{formatDisplayDate(assignment.due_date)}</Text>
@@ -157,7 +182,11 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                     </View>
                   </View>
                   <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                    <StatusBadge value={assignment.status} />
+                    {isUnexcusedMissed(assignment) ? (
+                      <Badge tone="danger">{a.notSubmitted}</Badge>
+                    ) : (
+                      <StatusBadge value={assignment.status} />
+                    )}
                     <Icon
                       ios={isExpanded ? 'chevron.up' : 'chevron.down'}
                       android={isExpanded ? 'keyboard_arrow_up' : 'keyboard_arrow_down'}
@@ -180,6 +209,19 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                       </View>
                     ) : null}
 
+                    {asArray<string>(assignment.attachments).length > 0 ? (
+                      <View style={{ marginBottom: 12 }}>
+                        <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '700', marginBottom: 6 }}>
+                          {a.attachments}
+                        </Text>
+                        <View style={{ gap: 8 }}>
+                          {asArray<string>(assignment.attachments).map((file) => (
+                            <FileLink key={file} path={file} onOpen={ctx.openFile} />
+                          ))}
+                        </View>
+                      </View>
+                    ) : null}
+
                     {submission ? (
                       <View style={{ gap: 10 }}>
                         <View style={[styles.submissionBox, { backgroundColor: colors.surfaceAlt }]}>
@@ -187,22 +229,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                             {a.submission}
                           </Text>
                           {submission.file_url ? (
-                            <Pressable
-                              accessibilityRole="link"
-                              onPress={() => void ctx.openFile(submission.file_url)}
-                              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}>
-                              <Icon {...commonIcons.file} size={16} color={colors.muted} />
-                              <Text
-                                numberOfLines={1}
-                                style={{
-                                  flex: 1,
-                                  color: colors.primary,
-                                  fontSize: 12.5,
-                                  fontWeight: '600',
-                                }}>
-                                {fileNameOf(submission.file_url)}
-                              </Text>
-                            </Pressable>
+                            <FileLink path={submission.file_url} onOpen={ctx.openFile} />
                           ) : null}
                           <Text style={{ color: colors.muted, fontSize: 11.5, marginTop: 6 }}>
                             {a.submittedAt} {formatDisplayDateTime(submission.submitted_at)}
@@ -226,7 +253,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                               </Text>
                             </View>
                             {submission.grade ? (
-                              <Badge tone="success">{String(submission.grade)}</Badge>
+                              <Badge tone={letterGradeTone(submission.grade)}>{String(submission.grade).trim()}</Badge>
                             ) : null}
                           </View>
                         ) : null}
@@ -264,6 +291,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
 const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 14,
   },

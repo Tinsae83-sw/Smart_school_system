@@ -94,6 +94,8 @@ export const parentTranslations = {
       maxScore: 'Max:',
       pts: 'pts',
       descriptionLabel: 'DESCRIPTION',
+      attachments: 'Files from the teacher',
+      notSubmitted: 'Not submitted',
     },
     attendance: {
       title: 'Attendance Monitoring',
@@ -362,6 +364,8 @@ export const parentTranslations = {
       maxScore: 'ከፍተኛ:',
       pts: 'ነጥብ',
       descriptionLabel: 'መግለጫ',
+      attachments: 'ከአስተማሪው የተላኩ ፋይሎች',
+      notSubmitted: 'አልቀረበም',
     },
     attendance: {
       title: 'የመገኘት ክትትል',

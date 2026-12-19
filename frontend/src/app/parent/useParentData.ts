@@ -60,6 +60,12 @@ export function useParentDates() {
   return {
     day: (value: string, options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }) =>
       new Date(value).toLocaleDateString(locale, /^\d{4}-\d{2}-\d{2}$/.test(value) ? { ...options, timeZone: "UTC" } : options),
+    /** "tomorrow", "in 3 days", … counted in calendar days */
+    fromToday: (value: string) => {
+      const midnight = (date: Date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+      const days = Math.round((midnight(new Date(value)) - midnight(new Date())) / 86_400_000);
+      return new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(days, "day");
+    },
     dateTime: (value: string) => new Date(value).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }),
     month: (period: string, format: "long" | "short" = "long") =>
       new Date(`${period}-01T00:00:00Z`).toLocaleDateString(locale, {

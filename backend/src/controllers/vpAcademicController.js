@@ -578,16 +578,18 @@ async function getNotifications(req, res) {
       }
     });
 
-    const teacherLeaveRequests = await prisma.staffLeaveRequest.findMany({
-      where: {
-        status: 'PENDING',
-        staff: {
-          teacher: {
-            isNot: null
+    const teacherUserIds = (
+      await prisma.teacher.findMany({ select: { user_id: true } })
+    ).map((t) => t.user_id);
+
+    const teacherLeaveRequests = teacherUserIds.length
+      ? await prisma.staffLeaveRequest.findMany({
+          where: {
+            status: 'PENDING',
+            user_id: { in: teacherUserIds }
           }
-        }
-      }
-    });
+        })
+      : [];
 
     return res.json({
       notifications,
@@ -1161,21 +1163,43 @@ async function editTimetable(req, res) {
  */
 async function getSubstituteAssignments(req, res) {
   try {
-    const teacherLeave = await prisma.staffLeaveRequest.findMany({
-      where: {
-        status: 'APPROVED',
-        start_date: { lte: new Date() },
-        end_date: { gte: new Date() }
-      },
-      include: {
-        staff: {
+    const teacherUserIds = (
+      await prisma.teacher.findMany({ select: { user_id: true } })
+    ).map((t) => t.user_id);
+
+    const leaveRequests = teacherUserIds.length
+      ? await prisma.staffLeaveRequest.findMany({
+          where: {
+            status: 'APPROVED',
+            user_id: { in: teacherUserIds },
+            start_date: { lte: new Date() },
+            end_date: { gte: new Date() }
+          },
           include: {
-            user: true,
-            teacher: true
+            staff: {
+              include: {
+                user: true
+              }
+            }
           }
-        }
-      }
+        })
+      : [];
+
+    const userIds = [...new Set(leaveRequests.map((l) => l.user_id).filter(Boolean))];
+    const users = await prisma.user.findMany({
+      where: { user_id: { in: userIds } }
     });
+    const userMap = new Map(users.map((u) => [u.user_id, u]));
+
+    const teacherLeave = leaveRequests.map((l) => ({
+      ...l,
+      user: userMap.get(l.user_id) || l.staff?.user || null,
+      original_teacher: {
+        user: userMap.get(l.user_id) || l.staff?.user || null
+      },
+      date: l.start_date,
+      status: l.leave_type
+    }));
 
     return res.json(teacherLeave);
   } catch (error) {
@@ -3502,6 +3526,10 @@ async function generateNationalExamResults(req, res) {
   try {
     const { exam_type, grade_level, results } = req.body;
 
+    if (!Array.isArray(results) || results.length === 0) {
+      return res.status(400).json({ error: 'results must be a non-empty array.' });
+    }
+
     const created = await prisma.examResult.createMany({
       data: results.map(r => ({
         exam_id: r.exam_id,
@@ -3790,25 +3818,110 @@ async function getReportsOverview(req, res) {
 }
 
 /**
+ * Collect normalized score entries (0-100%) from student marks,
+ * assignment grades, and exam results.
+ */
+async function collectScoreEntries() {
+  const entries = [];
+
+  const marks = await prisma.studentMark.findMany({
+    include: {
+      student: { include: { current_class: true } },
+      class_subject: {
+        include: {
+          subject: true,
+          school_class: true
+        }
+      }
+    }
+  });
+  marks.forEach((m) => {
+    entries.push({
+      className:
+        m.class_subject?.school_class?.class_name ||
+        m.student?.current_class?.class_name ||
+        'Unassigned',
+      subjectName: m.class_subject?.subject?.subject_name || 'Unknown',
+      score: Number(m.score),
+      studentId: m.student_id
+    });
+  });
+
+  const grades = await prisma.grade.findMany({
+    include: {
+      submission: {
+        include: {
+          student: { include: { current_class: true } },
+          assignment: {
+            include: {
+              class_subject: {
+                include: {
+                  subject: true,
+                  school_class: true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+  grades.forEach((g) => {
+    const maxScore = Number(g.submission?.assignment?.max_score) || 0;
+    const rawScore = Number(g.score);
+    const pct = maxScore > 0 ? (rawScore / maxScore) * 100 : rawScore;
+    entries.push({
+      className:
+        g.submission?.assignment?.class_subject?.school_class?.class_name ||
+        g.submission?.student?.current_class?.class_name ||
+        'Unassigned',
+      subjectName:
+        g.submission?.assignment?.class_subject?.subject?.subject_name || 'Unknown',
+      score: pct,
+      studentId: g.submission?.student_id ?? g.submission?.student?.student_id
+    });
+  });
+
+  const examResults = await prisma.examResult.findMany({
+    include: {
+      student: { include: { current_class: true } },
+      exam: {
+        include: {
+          class_subject: {
+            include: {
+              subject: true,
+              school_class: true
+            }
+          }
+        }
+      }
+    }
+  });
+  examResults.forEach((r) => {
+    const maxScore = Number(r.exam?.total_marks) || 0;
+    const rawScore = Number(r.score);
+    const pct = maxScore > 0 ? (rawScore / maxScore) * 100 : rawScore;
+    entries.push({
+      className:
+        r.exam?.class_subject?.school_class?.class_name ||
+        r.student?.current_class?.class_name ||
+        'Unassigned',
+      subjectName: r.exam?.class_subject?.subject?.subject_name || 'Unknown',
+      score: pct,
+      studentId: r.student_id
+    });
+  });
+
+  return entries;
+}
+
+/**
  * View School-Wide Grades
  * GET /api/vp-academic/academic/grades
  */
 async function getSchoolWideGrades(req, res) {
   try {
-    const grades = await prisma.studentMark.findMany({
-      include: {
-        student: {
-          include: {
-            current_class: true
-          }
-        },
-        class_subject: {
-          include: {
-            subject: true
-          }
-        }
-      }
-    });
+    const entries = await collectScoreEntries();
 
     // Get all attendance records upfront
     const allAttendanceRecords = await prisma.attendanceRecord.findMany({
@@ -3819,8 +3932,8 @@ async function getSchoolWideGrades(req, res) {
 
     // Group by class
     const classData = {};
-    grades.forEach(grade => {
-      const className = grade.student.current_class?.class_name || 'Unassigned';
+    entries.forEach((entry) => {
+      const className = entry.className;
       if (!classData[className]) {
         classData[className] = {
           class_name: className,
@@ -3828,12 +3941,12 @@ async function getSchoolWideGrades(req, res) {
           studentIds: new Set()
         };
       }
-      classData[className].grades.push(Number(grade.score));
-      classData[className].studentIds.add(grade.student_id);
+      classData[className].grades.push(entry.score);
+      classData[className].studentIds.add(entry.studentId);
     });
 
     // Calculate performance metrics per class
-    const performanceData = Object.values(classData).map(cls => {
+    const performanceData = Object.values(classData).map((cls) => {
       const scores = cls.grades;
       const averageGrade = scores.length > 0
         ? scores.reduce((sum, s) => sum + s, 0) / scores.length
@@ -3851,13 +3964,12 @@ async function getSchoolWideGrades(req, res) {
 
       // Find top and weak performing subjects
       const subjectScores = {};
-      grades.forEach(grade => {
-        if (grade.student.current_class?.class_name === cls.class_name) {
-          const subjectName = grade.class_subject.subject.subject_name;
-          if (!subjectScores[subjectName]) {
-            subjectScores[subjectName] = [];
+      entries.forEach((entry) => {
+        if (entry.className === cls.class_name) {
+          if (!subjectScores[entry.subjectName]) {
+            subjectScores[entry.subjectName] = [];
           }
-          subjectScores[subjectName].push(Number(grade.score));
+          subjectScores[entry.subjectName].push(entry.score);
         }
       });
 
@@ -3892,20 +4004,12 @@ async function getSchoolWideGrades(req, res) {
  */
 async function getGradeDistribution(req, res) {
   try {
-    const grades = await prisma.studentMark.findMany({
-      include: {
-        class_subject: {
-          include: {
-            subject: true
-          }
-        }
-      }
-    });
+    const entries = await collectScoreEntries();
 
     // Group by subject
     const subjectData = {};
-    grades.forEach(grade => {
-      const subjectName = grade.class_subject.subject.subject_name;
+    entries.forEach((entry) => {
+      const subjectName = entry.subjectName;
       if (!subjectData[subjectName]) {
         subjectData[subjectName] = {
           subject_name: subjectName,
@@ -3913,7 +4017,7 @@ async function getGradeDistribution(req, res) {
           total_students: 0
         };
       }
-      subjectData[subjectName].scores.push(Number(grade.score));
+      subjectData[subjectName].scores.push(entry.score);
       subjectData[subjectName].total_students++;
     });
 
@@ -4704,22 +4808,65 @@ async function scheduleConference(req, res) {
  */
 async function sendParentAlert(req, res) {
   try {
-    const { student_ids, message, alert_type } = req.body;
+    const { title, message, student_id, student_ids, alert_type, target_audience } = req.body;
 
-    const notifications = student_ids.map(student_id =>
-      prisma.notification.create({
-        data: {
-          user_id: student_id,
-          type: 'GRADE',
-          content: message,
-          metadata: { alert_type }
-        }
-      })
-    );
+    const cleanTitle = normalizeTrimmedString(title);
+    const cleanMessage = normalizeTrimmedString(message);
+    if (!cleanTitle || cleanTitle.length < 3) {
+      return res.status(400).json({ error: 'Alert title must be at least 3 characters.' });
+    }
+    if (!cleanMessage || cleanMessage.length < 3) {
+      return res.status(400).json({ error: 'Alert message must be at least 3 characters.' });
+    }
 
-    await prisma.$transaction(notifications);
+    // Resolve target student IDs (single student_id or array)
+    let targetStudentIds = [];
+    if (Array.isArray(student_ids)) {
+      targetStudentIds = student_ids.map((id) => parseInt(id)).filter((id) => !isNaN(id));
+    } else if (student_id) {
+      const parsed = parseInt(student_id);
+      if (!isNaN(parsed)) targetStudentIds = [parsed];
+    }
 
-    return res.json({ message: 'Parent alerts sent successfully' });
+    let delivered = 0;
+    if (targetStudentIds.length > 0) {
+      // Notify the parents linked to the target students
+      const links = await prisma.studentParent.findMany({
+        where: { student_id: { in: targetStudentIds } },
+        include: { parent: { select: { user_id: true } } }
+      });
+      const parentUserIds = [...new Set(links.map((l) => l.parent?.user_id).filter(Boolean))];
+      if (parentUserIds.length > 0) {
+        await prisma.notification.createMany({
+          data: parentUserIds.map((user_id) => ({
+            user_id,
+            type: 'SYSTEM',
+            title: cleanTitle,
+            content: cleanMessage.slice(0, 500),
+            is_read: false,
+            is_sent: false,
+            metadata: { kind: 'ALERT', alert_type: alert_type || 'ACADEMIC', student_ids: targetStudentIds }
+          }))
+        });
+        delivered = parentUserIds.length;
+      }
+    } else {
+      // No specific students — broadcast to the requested audience (default PARENTS)
+      const audience = target_audience || 'PARENTS';
+      const result = await notifyAudience(audience, {
+        kind: 'ALERT',
+        title: cleanTitle,
+        content: cleanMessage,
+        refId: null
+      });
+      delivered = result.delivered;
+    }
+
+    if (delivered === 0) {
+      return res.status(400).json({ error: 'No recipients found for this alert.' });
+    }
+
+    return res.json({ message: 'Parent alerts sent successfully', delivered });
   } catch (error) {
     logError('Send parent alert error:', error);
     return res.status(500).json({ error: 'Internal server error' });
@@ -4810,21 +4957,47 @@ async function getDepartmentPerformance(req, res) {
  */
 async function createTeacherEvaluation(req, res) {
   try {
-    const { form_id, evaluator_id, evaluatee_id, scores, comments, term } = req.body;
+    const { teacher_id, rating, comments, term } = req.body;
 
-    const evaluation = await prisma.peerEvaluation.create({
+    const teacherId = parseInt(teacher_id);
+    const numericRating = Number(rating);
+    if (!teacherId || isNaN(numericRating) || numericRating < 1 || numericRating > 5) {
+      return res.status(400).json({ error: 'Valid teacher_id and rating (1-5) are required.' });
+    }
+    if (!comments || typeof comments !== 'string' || comments.trim().length < 3) {
+      return res.status(400).json({ error: 'Evaluation comments are required.' });
+    }
+
+    const teacher = await prisma.teacher.findUnique({
+      where: { teacher_id: teacherId },
+      include: { user: { select: { user_id: true, full_name: true } } }
+    });
+    if (!teacher) {
+      return res.status(404).json({ error: 'Teacher not found.' });
+    }
+
+    const now = new Date();
+    const academicYear = `${now.getFullYear()}-${now.getFullYear() + 1}`;
+    const ratingLabels = { 5: 'EXCELLENT', 4: 'GOOD', 3: 'SATISFACTORY' };
+    const overallRating = ratingLabels[Math.round(numericRating)] || 'NEEDS_IMPROVEMENT';
+
+    const performance = await prisma.staffPerformance.create({
       data: {
-        form_id: parseInt(form_id),
-        evaluator_id: parseInt(evaluator_id),
-        evaluatee_id: parseInt(evaluatee_id),
-        scores,
-        comments,
-        term,
-        overall_score: Object.values(scores).reduce((sum, val) => sum + val, 0) / Object.keys(scores).length
+        user_id: teacher.user_id,
+        academic_year: academicYear,
+        term: String(term || 'Term 1').slice(0, 20),
+        overall_rating: overallRating,
+        metrics: { rating: numericRating, source: 'VP_ACADEMIC' },
+        strengths: [],
+        areas_for_improvement: [],
+        goals: [],
+        reviewed_by: await getVPAcademicId(req),
+        review_date: now,
+        comments: comments.trim()
       }
     });
 
-    return res.json(evaluation);
+    return res.status(201).json(performance);
   } catch (error) {
     logError('Create teacher evaluation error:', error);
     return res.status(500).json({ error: 'Internal server error' });

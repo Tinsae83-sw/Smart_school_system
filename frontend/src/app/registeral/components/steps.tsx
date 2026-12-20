@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Search, UserRound } from "lucide-react";
 import { admissionsApi } from "@/lib/api";
 import { inputClass, labelClass } from "./shared";
 import DocumentUploadCard, { StagedDocument } from "./DocumentUploadCard";
@@ -20,6 +20,8 @@ export type FormState = {
   previous_school_name: string; previous_grade: string; previous_academic_year: string; transfer_date: string;
   // contact
   home_address: string; emergency_contact_name: string; emergency_contact_phone: string;
+  // photo (staged file, uploaded after application creation)
+  photo: File | null;
   // guardians
   guardians: Guardian[];
   declaration: boolean;
@@ -33,6 +35,84 @@ export const ADMISSION_TYPES = [
 
 const RELATIONSHIPS = ["Father", "Mother", "Guardian", "Other"];
 const GENDERS = ["MALE", "FEMALE"];
+const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+const PHOTO_EXTS = ["jpg", "jpeg", "png", "webp"];
+const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
+export function validatePhotoFile(file: File): string {
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  if (!PHOTO_EXTS.includes(ext)) return "Photo must be a JPG, JPEG, PNG, or WEBP image.";
+  if (file.size > PHOTO_MAX_BYTES) return "Photo must be 5 MB or smaller.";
+  return "";
+}
+
+function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState>) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string>("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!form.photo) { setPreview(""); return; }
+    const url = URL.createObjectURL(form.photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [form.photo]);
+
+  function pick(file: File | null) {
+    setError("");
+    if (!file) return;
+    const err = validatePhotoFile(file);
+    if (err) { setError(err); return; }
+    set({ photo: file });
+  }
+
+  return (
+    <div className="sm:col-span-2">
+      <label className={labelClass}>Student photo</label>
+      <div className="flex items-center gap-4">
+        <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-700/40">
+          {preview ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={preview} alt="Student photo preview" className="h-full w-full object-cover" />
+          ) : (
+            <UserRound className="h-8 w-8 text-slate-400" />
+          )}
+        </div>
+        <div className="min-w-0">
+          <input
+            ref={inputRef}
+            type="file"
+            accept={PHOTO_ACCEPT}
+            className="hidden"
+            onChange={e => { pick(e.target.files?.[0] || null); e.target.value = ""; }}
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+            >
+              {form.photo ? "Change photo" : "Choose photo"}
+            </button>
+            {form.photo && (
+              <button
+                type="button"
+                onClick={() => { set({ photo: null }); setError(""); }}
+                className="text-sm font-semibold text-rose-500 hover:text-rose-700"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+            {form.photo ? form.photo.name : "JPG, PNG or WEBP — max 5 MB. Passport-style photo recommended."}
+          </p>
+          {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function PersonalStep({ form, set }: { form: FormState; set: (p: Partial<FormState>) => void }) {
   return (
@@ -52,6 +132,7 @@ export function PersonalStep({ form, set }: { form: FormState; set: (p: Partial<
       <div><label className={labelClass}>Nationality</label><input className={inputClass} value={form.nationality} onChange={e => set({ nationality: e.target.value })} /></div>
       <div><label className={labelClass}>Student phone</label><input className={inputClass} value={form.student_phone} onChange={e => set({ student_phone: e.target.value })} placeholder="+2519..." /></div>
       <div className="sm:col-span-2"><label className={labelClass}>Student email</label><input type="email" className={inputClass} value={form.student_email} onChange={e => set({ student_email: e.target.value })} /></div>
+      <PhotoField form={form} set={set} />
     </div>
   );
 }
@@ -262,6 +343,7 @@ export function ReviewStep({ form, documents, set }: { form: FormState; document
           {form.first_name} {form.middle_name} {form.last_name} · {form.gender === "MALE" ? "Male" : form.gender === "FEMALE" ? "Female" : ""} · {form.date_of_birth}
         </p>
         <p className="text-xs text-slate-500">{form.student_email || form.student_phone || "No contact info"}</p>
+        {form.photo && <p className="text-xs text-slate-500">Photo: {form.photo.name}</p>}
       </div>
       <div>
         <h3 className="font-semibold text-slate-900 dark:text-white">Academic</h3>

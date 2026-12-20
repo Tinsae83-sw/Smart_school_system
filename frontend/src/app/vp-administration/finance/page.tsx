@@ -38,7 +38,7 @@ type FinanceAnnouncement = {
   created_at: string;
 };
 
-export function FinanceWorkspace({ section = "overview" }: { section?: FinanceSection }) {
+export function FinanceWorkspace({ section = "overview", readOnly = false }: { section?: FinanceSection; readOnly?: boolean }) {
   const { t } = useFinanceTranslations();
   const router = useRouter();
   const {
@@ -84,16 +84,16 @@ export function FinanceWorkspace({ section = "overview" }: { section?: FinanceSe
       case "budget":
         return <FinanceBudgetTab budgets={budgets} />;
       case "expenditures":
-        return <FinanceExpendituresTab expenditures={expenditures} onAddExpenditure={() => openModal("expenditure")} />;
+        return <FinanceExpendituresTab expenditures={expenditures} onAddExpenditure={readOnly ? undefined : () => openModal("expenditure")} />;
       case "income":
-        return <FinanceIncomeTab income={income} onAddIncome={() => openModal("income")} />;
+        return <FinanceIncomeTab income={income} onAddIncome={readOnly ? undefined : () => openModal("income")} />;
       case "requests":
         return (
           <FinanceRequestsTab
             purchaseRequests={purchaseRequests}
-            onNewRequest={() => openModal("request")}
-            onApprove={(requestId) => updatePurchaseRequest(requestId, "approve")}
-            onReject={(requestId) => updatePurchaseRequest(requestId, "reject")}
+            onNewRequest={readOnly ? undefined : () => openModal("request")}
+            onApprove={readOnly ? undefined : (requestId) => updatePurchaseRequest(requestId, "approve")}
+            onReject={readOnly ? undefined : (requestId) => updatePurchaseRequest(requestId, "reject")}
           />
         );
       case "transactions":
@@ -129,6 +129,7 @@ export function FinanceWorkspace({ section = "overview" }: { section?: FinanceSe
         onReviewRequests={goToRequests}
         onAddExpenditure={() => openModal("expenditure")}
         onAddIncome={() => openModal("income")}
+        readOnly={readOnly}
       />
 
       {section === "overview" ? (
@@ -154,11 +155,13 @@ export function FinanceWorkspace({ section = "overview" }: { section?: FinanceSe
               activeBudgets={summary.activeBudgets}
               budgetUtilization={summary.budgetUtilization}
             />
-            <FinanceQuickActions
-              onAddExpenditure={() => openModal("expenditure")}
-              onAddIncome={() => openModal("income")}
-              onNewRequest={() => openModal("request")}
-            />
+            {!readOnly && (
+              <FinanceQuickActions
+                onAddExpenditure={() => openModal("expenditure")}
+                onAddIncome={() => openModal("income")}
+                onNewRequest={() => openModal("request")}
+              />
+            )}
           </section>
 
           <FinanceRecentActivity activities={summary.recentActivity} />
@@ -200,7 +203,7 @@ export function FinanceWorkspace({ section = "overview" }: { section?: FinanceSe
         <div className={SECTION_WRAPPER}>{sectionContent}</div>
       )}
 
-      {showModal && (
+      {showModal && !readOnly && (
         <FinanceModal
           modalType={modalType}
           formData={formData}
@@ -215,5 +218,5 @@ export function FinanceWorkspace({ section = "overview" }: { section?: FinanceSe
 }
 
 export default function FinancePage() {
-  return <FinanceWorkspace section="overview" />;
+  return <FinanceWorkspace section="overview" readOnly />;
 }

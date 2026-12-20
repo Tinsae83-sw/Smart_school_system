@@ -6,17 +6,20 @@ import React, { useEffect, useState } from "react";
 import { isAuthenticated, getUser } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
+import LanguageToggle from "@/components/LanguageToggle";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { ptsaTranslations } from "@/translations/ptsa";
 import { PTSA_API_BASE as API_BASE } from "@/lib/api";
 
 type NavItem = {
-  label: string;
+  labelKey: keyof typeof ptsaTranslations.en;
   href: string;
   icon: React.ReactNode;
 };
 
 const navigation: NavItem[] = [
   {
-    label: "Dashboard",
+    labelKey: "navDashboard",
     href: "/ptsa-representative",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -25,7 +28,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Academic Performance",
+    labelKey: "navAcademicPerformance",
     href: "/ptsa-representative/academic-performance",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -36,7 +39,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Financial Oversight",
+    labelKey: "navFinancialOversight",
     href: "/ptsa-representative/financial-oversight",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -45,7 +48,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "School Improvement",
+    labelKey: "navSchoolImprovement",
     href: "/ptsa-representative/school-improvement",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -54,7 +57,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Meetings",
+    labelKey: "navMeetings",
     href: "/ptsa-representative/meetings",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -63,7 +66,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Feedback",
+    labelKey: "navFeedback",
     href: "/ptsa-representative/feedback",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -72,7 +75,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Grievances",
+    labelKey: "navGrievances",
     href: "/ptsa-representative/grievances",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -81,7 +84,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Reports",
+    labelKey: "navReports",
     href: "/ptsa-representative/reports",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -91,7 +94,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Calendar",
+    labelKey: "navCalendar",
     href: "/ptsa-representative/calendar",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -100,7 +103,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Announcements",
+    labelKey: "navAnnouncements",
     href: "/ptsa-representative/announcements",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -109,7 +112,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Surveys",
+    labelKey: "navSurveys",
     href: "/ptsa-representative/surveys",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -118,7 +121,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Discussions",
+    labelKey: "navDiscussions",
     href: "/ptsa-representative/discussions",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -127,7 +130,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Compliance",
+    labelKey: "navCompliance",
     href: "/ptsa-representative/compliance",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -136,7 +139,7 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Settings",
+    labelKey: "navSettings",
     href: "/ptsa-representative/settings",
     icon: (
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -149,6 +152,8 @@ const navigation: NavItem[] = [
 export default function PTSARepresentativeLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { language } = useLanguage();
+  const t = ptsaTranslations[language];
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [ptsaUser, setPtsaUser] = useState<{ full_name: string; role: string; position: string } | null>(null);
   const [loading, setLoading] = useState(true);
@@ -179,7 +184,7 @@ export default function PTSARepresentativeLayout({ children }: { children: React
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-navy-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-slate-600 dark:text-slate-400">Loading...</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">{t.loading}</p>
         </div>
       </div>
     );
@@ -204,7 +209,7 @@ export default function PTSARepresentativeLayout({ children }: { children: React
             </div>
             <div>
               <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Yekatit 25/67</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">PTSA Panel</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t.ptsaPanel}</p>
             </div>
             <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
               <svg className="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -228,7 +233,7 @@ export default function PTSARepresentativeLayout({ children }: { children: React
                   }`}
                 >
                   <span className={isActive ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500"}>{item.icon}</span>
-                  {item.label}
+                  {t[item.labelKey]}
                 </Link>
               );
             })}
@@ -240,10 +245,10 @@ export default function PTSARepresentativeLayout({ children }: { children: React
                 {ptsaUser?.full_name?.charAt(0)?.toUpperCase() || "P"}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{ptsaUser?.full_name || "PTSA Rep"}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{ptsaUser?.position || "Representative"}</p>
+                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{ptsaUser?.full_name || t.ptsaRepFallback}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{ptsaUser?.position || t.representativeFallback}</p>
               </div>
-              <button onClick={handleLogout} title="Sign out" className="text-slate-400 dark:text-slate-500 hover:text-rose-500 transition">
+              <button onClick={handleLogout} title={t.signOutTitle} className="text-slate-400 dark:text-slate-500 hover:text-rose-500 transition">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
                 </svg>
@@ -263,7 +268,8 @@ export default function PTSARepresentativeLayout({ children }: { children: React
           <div className="flex-1" />
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>
+            <LanguageToggle />
+            <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString(language === "am" ? "am-ET" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>
           </div>
         </header>
 

@@ -46,6 +46,8 @@ const uploadsDir = path.join(__dirname, '../uploads');
 const materialsDir = path.join(uploadsDir, 'materials');
 const messagesDir = path.join(uploadsDir, 'messages');
 const assignmentsDir = path.join(uploadsDir, 'assignments');
+const photosDir = path.join(uploadsDir, 'photos');
+const policiesDir = path.join(uploadsDir, 'policies');
 
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
@@ -59,6 +61,12 @@ if (!fs.existsSync(messagesDir)) {
 if (!fs.existsSync(assignmentsDir)) {
   fs.mkdirSync(assignmentsDir, { recursive: true });
 }
+if (!fs.existsSync(photosDir)) {
+  fs.mkdirSync(photosDir, { recursive: true });
+}
+if (!fs.existsSync(policiesDir)) {
+  fs.mkdirSync(policiesDir, { recursive: true });
+}
 
 // Configure multer for file uploads
 const storage = multer.diskStorage({
@@ -67,6 +75,10 @@ const storage = multer.diskStorage({
       cb(null, messagesDir);
     } else if (req.originalUrl?.includes('/assignments') || req.url?.includes('/assignments')) {
       cb(null, assignmentsDir);
+    } else if (req.originalUrl?.includes('/photo') || req.url?.includes('/photo')) {
+      cb(null, photosDir);
+    } else if (req.originalUrl?.includes('/policies') || req.url?.includes('/policies')) {
+      cb(null, policiesDir);
     } else {
       cb(null, materialsDir);
     }

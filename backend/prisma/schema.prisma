@@ -1250,6 +1250,8 @@ model AcademicPolicy {
   policy_type    String   @db.VarChar(50) // ATTENDANCE, DISCIPLINE, DRESS_CODE, ACADEMIC
   content        String   @db.Text
   effective_date DateTime @db.Date
+  file_url       String?  @db.Text
+  file_name      String?  @db.VarChar(255)
   is_active      Boolean  @default(true)
   created_at     DateTime @default(now())
   updated_at     DateTime @default(now()) @updatedAt

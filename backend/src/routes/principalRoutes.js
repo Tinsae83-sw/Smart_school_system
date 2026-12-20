@@ -139,17 +139,35 @@ router.post('/settings/fees', principalController.createSchoolFee);
 // GET /api/principal/settings/fees
 router.get('/settings/fees', principalController.getSchoolFees);
 
-// Create Academic Policy
+// Create Academic Policy (supports optional file upload)
 // POST /api/principal/settings/policies
-router.post('/settings/policies', principalController.createAcademicPolicy);
+router.post('/settings/policies', (req, res, next) => {
+  const upload = req.upload;
+  if (!upload) return res.status(500).json({ error: 'Upload middleware not configured' });
+  upload.single('file')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message || 'File upload failed' });
+    }
+    next();
+  });
+}, principalController.createAcademicPolicy);
 
 // Get Academic Policies
 // GET /api/principal/settings/policies
 router.get('/settings/policies', principalController.getAcademicPolicies);
 
-// Update Academic Policy
+// Update Academic Policy (supports optional file upload)
 // PUT /api/principal/settings/policies/:id
-router.put('/settings/policies/:id', principalController.updateAcademicPolicy);
+router.put('/settings/policies/:id', (req, res, next) => {
+  const upload = req.upload;
+  if (!upload) return res.status(500).json({ error: 'Upload middleware not configured' });
+  upload.single('file')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message || 'File upload failed' });
+    }
+    next();
+  });
+}, principalController.updateAcademicPolicy);
 
 // Delete Academic Policy
 // DELETE /api/principal/settings/policies/:id

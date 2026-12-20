@@ -13,8 +13,8 @@ const outfit = Outfit({
 });
 
 export const metadata: Metadata = {
-  title: "Yekatit 25/67 Secondary School | School Management System",
-  description: "Modern school management system for Yekatit 25/67 Secondary School.",
+  title: "Smart School Connect | Connected School Management Platform",
+  description: "Smart School Connect unifies students, parents, teachers, and administrators in one intelligent school management ecosystem.",
   icons: {
     icon: "/school-logo.jpg",
   },

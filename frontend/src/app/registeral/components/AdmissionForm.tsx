@@ -6,7 +6,7 @@ import { admissionsApi } from "@/lib/api";
 import { cardClass } from "./shared";
 import {
   AcademicStep, ContactStep, DocumentsStep, FormState, GuardianStep,
-  PersonalStep, ReviewStep,
+  PersonalStep, ReviewStep, validatePhotoFile,
 } from "./steps";
 import { StagedDocument } from "./DocumentUploadCard";
 
@@ -29,6 +29,7 @@ function initialForm(): FormState {
     grade_level: "", stream: "",
     previous_school_name: "", previous_grade: "", previous_academic_year: "", transfer_date: "",
     home_address: "", emergency_contact_name: "", emergency_contact_phone: "",
+    photo: null,
     guardians: [{ full_name: "", relationship: "Father", email: "", phone_number: "" }],
     declaration: false,
   };
@@ -41,7 +42,7 @@ export default function AdmissionForm() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [result, setResult] = useState<{ id: number; number: string; uploaded: number; failed: number } | null>(null);
+  const [result, setResult] = useState<{ id: number; number: string; uploaded: number; failed: number; photoOk: boolean | null } | null>(null);
 
   const set = useCallback((patch: Partial<FormState>) => setFormState(f => ({ ...f, ...patch })), []);
   const setDocument = useCallback((doc: StagedDocument) => {
@@ -55,6 +56,10 @@ export default function AdmissionForm() {
       const dob = new Date(form.date_of_birth);
       if (isNaN(dob.getTime())) return "Enter a valid date of birth.";
       if (dob > new Date()) return "Date of birth cannot be in the future.";
+      if (form.photo) {
+        const photoErr = validatePhotoFile(form.photo);
+        if (photoErr) return photoErr;
+      }
     }
     if (step === 1) {
       if (!form.grade_level) return "Select a grade level.";
@@ -149,7 +154,16 @@ export default function AdmissionForm() {
         if (up.ok) uploaded += 1; else failed += 1;
       }
 
-      setResult({ id: applicationId, number: applicationNumber, uploaded, failed });
+      // Upload student photo (optional)
+      let photoOk: boolean | null = null;
+      if (form.photo) {
+        const fd = new FormData();
+        fd.append("file", form.photo);
+        const up = await admissionsApi.upload(`/applications/${applicationId}/photo`, fd);
+        photoOk = up.ok;
+      }
+
+      setResult({ id: applicationId, number: applicationNumber, uploaded, failed, photoOk });
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -170,6 +184,9 @@ export default function AdmissionForm() {
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
             {result.uploaded} document(s) uploaded{result.failed > 0 ? `, ${result.failed} failed — re-upload from the admin panel` : ""}.
           </p>
+          {result.photoOk === false && (
+            <p className="mt-1 text-sm text-amber-600">Student photo failed to upload — re-upload it from the application detail.</p>
+          )}
           <div className="mt-6 flex flex-col gap-3">
             <button
               onClick={() => { setFormState(initialForm()); setDocuments(initialDocuments()); setResult(null); setStep(0); }}

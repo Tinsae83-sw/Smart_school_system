@@ -94,7 +94,9 @@ export default function ReportsPage() {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `report-${reportId}.pdf`;
+        const disposition = res.headers.get("content-disposition") || "";
+        const match = disposition.match(/filename="?([^";]+)"?/);
+        a.download = match ? match[1] : `report-${reportId}.pdf`;
         document.body.appendChild(a);
         a.click();
         window.URL.revokeObjectURL(url);
@@ -179,15 +181,17 @@ export default function ReportsPage() {
                       <p className="text-xs text-slate-500 mt-1">{report.type} • {report.description}</p>
                       <p className="text-xs text-slate-400 mt-2">Generated: {new Date(report.generated_at).toLocaleDateString()}</p>
                     </div>
-                    <button
-                      onClick={() => downloadReport(report.report_id)}
-                      className="shrink-0 rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 hover:bg-teal-100 transition flex items-center gap-1"
-                    >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                      </svg>
-                      Download
-                    </button>
+                    {report.file_url && (
+                      <button
+                        onClick={() => downloadReport(report.report_id)}
+                        className="shrink-0 rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 hover:bg-teal-100 transition flex items-center gap-1"
+                      >
+                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                        </svg>
+                        Download
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

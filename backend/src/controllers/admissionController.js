@@ -587,6 +587,53 @@ exports.uploadDocument = async (req, res) => {
 };
 
 /**
+ * POST /api/admissions/applications/:id/photo
+ * Multipart upload: file (student photo). Sets student.photo_url.
+ */
+exports.uploadStudentPhoto = async (req, res) => {
+  try {
+    if (!isAdmissionAdmin(req)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+
+    const applicationId = parseInt(req.params.id, 10);
+    const application = await prisma.admissionApplication.findUnique({
+      where: { application_id: applicationId },
+      include: { student: { select: { student_id: true } } }
+    });
+    if (!application) {
+      return res.status(404).json({ error: 'Application not found.' });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: 'A photo file is required.' });
+    }
+
+    const ext = path.extname(req.file.originalname).toLowerCase();
+    const mimeOk = ['image/jpeg', 'image/png', 'image/webp'].includes(req.file.mimetype);
+    const extOk = ['.jpg', '.jpeg', '.png', '.webp'].includes(ext);
+    if (!mimeOk || !extOk) {
+      fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ error: 'Only JPG, JPEG, PNG, and WEBP images are allowed.' });
+    }
+    if (req.file.size > MAX_FILE_SIZE) {
+      fs.unlink(req.file.path, () => {});
+      return res.status(400).json({ error: 'Photo must be 5 MB or smaller.' });
+    }
+
+    const photoUrl = `/uploads/photos/${req.file.filename}`;
+    await prisma.student.update({
+      where: { student_id: application.student.student_id },
+      data: { photo_url: photoUrl }
+    });
+
+    res.json({ success: true, data: { photo_url: photoUrl } });
+  } catch (error) {
+    logError('Upload student photo error:', error);
+    res.status(500).json({ error: 'Unable to upload the student photo.' });
+  }
+};
+
+/**
  * GET /api/admissions/applications/:id/documents
  */
 exports.listApplicationDocuments = async (req, res) => {

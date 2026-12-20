@@ -3,11 +3,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  CheckCircle2, Download, FileText, Info, Plus, Search, ShieldCheck, Upload, X, XCircle,
+  CheckCircle2, Download, FileText, IdCard, Info, Plus, Search, ShieldCheck, Upload, X, XCircle,
 } from "lucide-react";
 import { admissionsApi } from "@/lib/api";
 import { getAuthenticatedRole, getToken } from "@/lib/auth";
 import { cardClass, inputClass, readError } from "../components/shared";
+import { StudentIdCard, printIdCard, IdCardStudent } from "../components/StudentIdCard";
 
 type ApplicationRow = {
   application_id: number;
@@ -55,6 +56,7 @@ type ApplicationDetail = {
     emergency_contact_phone?: string;
     student_phone?: string;
     student_email?: string;
+    photo_url?: string | null;
     user: { full_name: string; email: string; is_active: boolean };
     current_class?: { class_name: string; academic_year: string } | null;
     student_parents: {
@@ -95,6 +97,24 @@ const ADMISSION_TYPE_LABELS: Record<string, string> = {
   RETURNING: "Returning",
 };
 
+function ageFromDob(dob?: string | null): number | null {
+  if (!dob) return null;
+  const d = new Date(dob);
+  if (isNaN(d.getTime())) return null;
+  const now = new Date();
+  let age = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+  return age >= 0 ? age : null;
+}
+
+function idValidUntil(): string {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() + 1);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${d.getFullYear()}/${months[d.getMonth()]}/${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export default function ApplicationsPage() {
   const [applications, setApplications] = useState<ApplicationRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -113,6 +133,7 @@ export default function ApplicationsPage() {
     reason: string;
   } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [idCardOpen, setIdCardOpen] = useState(false);
 
   useEffect(() => {
     const role = getAuthenticatedRole();
@@ -230,6 +251,24 @@ export default function ApplicationsPage() {
     } finally {
       setUploading(false);
     }
+  }
+
+  function buildIdCardStudent(d: ApplicationDetail): IdCardStudent | null {
+    if (!d.student) return null;
+    const primary =
+      d.student.student_parents.find(sp => sp.is_primary_contact) || d.student.student_parents[0];
+    return {
+      student_id: d.student.student_id,
+      student_number: d.student.student_number,
+      name: d.student.user.full_name,
+      gender: d.student.gender ?? null,
+      age: ageFromDob(d.student.date_of_birth),
+      dateOfBirth: d.student.date_of_birth ?? null,
+      phone: d.student.student_phone || primary?.parent.user.phone_number || null,
+      address: d.student.home_address || null,
+      validUntil: idValidUntil(),
+      photoUrl: d.student.photo_url || null,
+    };
   }
 
   return (
@@ -445,6 +484,17 @@ export default function ApplicationsPage() {
                   )}
                 </section>
 
+                {detail.student && (
+                  <section className="mb-6">
+                    <button
+                      onClick={() => setIdCardOpen(true)}
+                      className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+                    >
+                      <IdCard className="h-4 w-4" /> Generate ID Card
+                    </button>
+                  </section>
+                )}
+
                 {canApprove && !["ACTIVE", "REJECTED"].includes(detail.status) && (
                   <section className="border-t border-slate-200 dark:border-slate-700 pt-4 flex flex-wrap gap-2">
                     <button disabled={busyId === -1} onClick={() => applicationAction("approve")} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
@@ -460,6 +510,46 @@ export default function ApplicationsPage() {
                 )}
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {idCardOpen && detail && buildIdCardStudent(detail) && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/50 px-4 backdrop-blur-sm"
+          onClick={() => setIdCardOpen(false)}
+        >
+          <div
+            className={`${cardClass} w-full max-w-lg p-6 shadow-xl`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Student ID Card</h2>
+              <button
+                onClick={() => setIdCardOpen(false)}
+                className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+              >
+                Close
+              </button>
+            </div>
+            <StudentIdCard
+              student={buildIdCardStudent(detail)!}
+              className={detail.student?.current_class?.class_name}
+              academicYear={detail.student?.current_class?.academic_year}
+            />
+            <div className="mt-4 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => printIdCard(
+                  buildIdCardStudent(detail)!,
+                  detail.student?.current_class?.class_name,
+                  detail.student?.current_class?.academic_year
+                )}
+                className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700"
+              >
+                <Download className="h-4 w-4" /> Print / Save PDF
+              </button>
+            </div>
           </div>
         </div>
       )}

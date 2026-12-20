@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { PTSA_API_BASE as API_BASE } from "@/lib/api";
 import { getAuthenticatedRole, getToken } from "@/lib/auth";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { ptsaTranslations } from "@/translations/ptsa";
 
 function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
   const role = getAuthenticatedRole();
@@ -78,6 +80,9 @@ type PerformanceTrend = {
 };
 
 export default function AcademicPerformancePage() {
+  const { language } = useLanguage();
+  const t = ptsaTranslations[language];
+  const dateLocale = language === "am" ? "am-ET" : "en-US";
   const [gradeSummaries, setGradeSummaries] = useState<GradeSummary[]>([]);
   const [gradeDistributions, setGradeDistributions] = useState<GradeDistribution[]>([]);
   const [attendanceSummaries, setAttendanceSummaries] = useState<AttendanceSummary[]>([]);
@@ -100,7 +105,7 @@ export default function AcademicPerformancePage() {
         if (!cancelled) setClasses(data);
       } catch (loadError) {
         console.error("Error loading academic classes:", loadError);
-        if (!cancelled) setClassError("Unable to load classes. Please try again.");
+        if (!cancelled) setClassError(t.academicClassError);
       }
     }
 
@@ -142,7 +147,7 @@ export default function AcademicPerformancePage() {
         setPerformanceTrends(trends);
       } catch (loadError) {
         console.error("Error loading academic data:", loadError);
-        if (!cancelled) setError("Unable to load academic performance data. Please try again.");
+        if (!cancelled) setError(t.academicDataError);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -160,20 +165,20 @@ export default function AcademicPerformancePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Academic Performance Monitoring</h1>
+          <h1 className="text-2xl font-bold text-slate-900">{t.academicTitle}</h1>
           <p className="text-sm text-slate-500 mt-1">
             {selectedClassId === null
-              ? "School-wide academic overview"
-              : `Academic overview for ${selectedClass ? `${selectedClass.class_name} (${selectedClass.academic_year})` : "selected class"}`}
+              ? t.academicSubtitleAll
+              : t.academicSubtitleClass.replace("{class}", selectedClass ? `${selectedClass.class_name} (${selectedClass.academic_year})` : t.academicSelectedClass)}
           </p>
         </div>
         <select
           value={selectedClassId ?? ""}
           onChange={(event) => setSelectedClassId(event.target.value === "" ? null : Number(event.target.value))}
-          aria-label="Filter academic performance by class"
+          aria-label={t.academicFilterAria}
           className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 focus:border-teal-500 focus:ring-2 focus:ring-teal-200 focus:outline-none"
         >
-          <option value="">All Classes</option>
+          <option value="">{t.allClasses}</option>
           {classes.map((schoolClass) => (
             <option key={schoolClass.class_id} value={schoolClass.class_id}>
               {schoolClass.class_name} ({schoolClass.academic_year})
@@ -184,7 +189,7 @@ export default function AcademicPerformancePage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <div className="text-slate-500">Loading academic data...</div>
+          <div className="text-slate-500">{t.loadingAcademic}</div>
         </div>
       ) : error || classError ? (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -200,24 +205,24 @@ export default function AcademicPerformancePage() {
                   <span className="text-xs font-medium text-slate-500 uppercase tracking-wider">
                     {summary.class_name}
                   </span>
-                  <span className="text-xs text-slate-400">{summary.student_count} students</span>
+                  <span className="text-xs text-slate-400">{t.studentsCount.replace("{count}", String(summary.student_count))}</span>
                 </div>
                 <p className="text-lg font-semibold text-slate-900">{summary.subject}</p>
-                <p className="text-3xl font-bold text-teal-600 mt-2">{summary.average_grade?.toFixed(1) ?? "N/A"}%</p>
+                <p className="text-3xl font-bold text-teal-600 mt-2">{summary.average_grade?.toFixed(1) ?? t.na}%</p>
               </div>
             ))}
           </div>
 
           {/* Grade Distribution */}
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Grade Distribution</h2>
+            <h2 className="text-lg font-bold text-slate-900 mb-4">{t.gradeDistribution}</h2>
             <div className="space-y-4">
               {gradeDistributions.map((dist) => (
                 <div key={dist.class_id} className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-medium text-slate-900">{dist.class_name}</span>
                     <span className="text-sm text-slate-500">
-                      Total: {dist.a_count + dist.b_count + dist.c_count + dist.d_count + dist.f_count}
+                      {t.totalLabel}: {dist.a_count + dist.b_count + dist.c_count + dist.d_count + dist.f_count}
                     </span>
                   </div>
                   <div className="flex gap-2 h-8">
@@ -259,13 +264,13 @@ export default function AcademicPerformancePage() {
 
           {/* Attendance Summary */}
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Attendance Summary</h2>
+            <h2 className="text-lg font-bold text-slate-900 mb-4">{t.attendanceSummary}</h2>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {attendanceSummaries.map((summary) => (
                 <div key={summary.class_id} className="rounded-xl bg-slate-50 p-4 border border-slate-200">
                   <p className="text-sm font-medium text-slate-600">{summary.class_name}</p>
-                  <p className="text-2xl font-bold text-slate-900 mt-2">{summary.attendance_rate?.toFixed(1) ?? "N/A"}%</p>
-                  <p className="text-xs text-slate-500 mt-1">{summary.total_students} students</p>
+                  <p className="text-2xl font-bold text-slate-900 mt-2">{summary.attendance_rate?.toFixed(1) ?? t.na}%</p>
+                  <p className="text-xs text-slate-500 mt-1">{t.studentsCount.replace("{count}", String(summary.total_students))}</p>
                   <div className="mt-3 h-2 bg-slate-200 rounded-full overflow-hidden">
                     <div 
                       className="h-full bg-emerald-500 rounded-full"
@@ -279,16 +284,16 @@ export default function AcademicPerformancePage() {
 
           {/* Conduct Summary */}
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Conduct Summary</h2>
+            <h2 className="text-lg font-bold text-slate-900 mb-4">{t.conductSummary}</h2>
             <div className="space-y-4">
               {conductSummaries.map((summary) => (
                 <div key={summary.class_id} className="rounded-xl bg-slate-50 p-4 border border-slate-200">
                   <div className="flex items-center justify-between mb-3">
                     <p className="font-medium text-slate-900">{summary.class_name}</p>
                     <div className="flex gap-4 text-sm">
-                      <span className="text-emerald-600 font-medium">Excellent: {summary.excellent_count}</span>
-                      <span className="text-blue-600 font-medium">Good: {summary.good_count}</span>
-                      <span className="text-amber-600 font-medium">Needs Improvement: {summary.needs_improvement_count}</span>
+                      <span className="text-emerald-600 font-medium">{t.excellent}: {summary.excellent_count}</span>
+                      <span className="text-blue-600 font-medium">{t.good}: {summary.good_count}</span>
+                      <span className="text-amber-600 font-medium">{t.needsImprovement}: {summary.needs_improvement_count}</span>
                     </div>
                   </div>
                   <div className="flex gap-2 h-6">
@@ -318,16 +323,16 @@ export default function AcademicPerformancePage() {
 
           {/* National Exam Results */}
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">National Exam Results (Grade 10 & 12)</h2>
+            <h2 className="text-lg font-bold text-slate-900 mb-4">{t.nationalExamResults}</h2>
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-slate-200">
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">Exam Type</th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">Year</th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">School Average</th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">National Average</th>
-                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">Pass Rate</th>
+                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">{t.examType}</th>
+                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">{t.yearLabel}</th>
+                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">{t.schoolAverage}</th>
+                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">{t.nationalAverage}</th>
+                    <th className="text-left py-3 px-4 text-sm font-semibold text-slate-900">{t.passRate}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -335,11 +340,11 @@ export default function AcademicPerformancePage() {
                     <tr key={`${result.exam_type}-${result.year}`} className="border-b border-slate-100">
                       <td className="py-3 px-4 text-sm text-slate-900">{result.exam_type}</td>
                       <td className="py-3 px-4 text-sm text-slate-600">{result.year}</td>
-                      <td className="py-3 px-4 text-sm font-medium text-teal-600">{result.school_average?.toFixed(1) ?? "N/A"}%</td>
+                      <td className="py-3 px-4 text-sm font-medium text-teal-600">{result.school_average?.toFixed(1) ?? t.na}%</td>
                       <td className="py-3 px-4 text-sm text-slate-600">
-                        {result.national_average === null ? "N/A" : `${result.national_average.toFixed(1)}%`}
+                        {result.national_average === null ? t.na : `${result.national_average.toFixed(1)}%`}
                       </td>
-                      <td className="py-3 px-4 text-sm font-medium text-emerald-600">{result.pass_rate?.toFixed(1) ?? "N/A"}%</td>
+                      <td className="py-3 px-4 text-sm font-medium text-emerald-600">{result.pass_rate?.toFixed(1) ?? t.na}%</td>
                     </tr>
                   ))}
                 </tbody>
@@ -349,7 +354,7 @@ export default function AcademicPerformancePage() {
 
           {/* Performance Trends */}
           <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">Subject Performance Trends (3 Years)</h2>
+            <h2 className="text-lg font-bold text-slate-900 mb-4">{t.performanceTrends}</h2>
             <div className="space-y-4">
               {Object.entries(
                 performanceTrends.reduce((acc: Record<string, PerformanceTrend[]>, trend: PerformanceTrend) => {
@@ -370,7 +375,7 @@ export default function AcademicPerformancePage() {
                             className="h-full bg-gradient-to-r from-teal-400 to-teal-600 rounded-full flex items-center justify-end pr-2 transition-all"
                             style={{ width: `${trend.average_score ?? 0}%` }}
                           >
-                          <span className="text-xs font-bold text-white">{trend.average_score?.toFixed(1) ?? "N/A"}%</span>
+                          <span className="text-xs font-bold text-white">{trend.average_score?.toFixed(1) ?? t.na}%</span>
                           </div>
                         </div>
                       </div>

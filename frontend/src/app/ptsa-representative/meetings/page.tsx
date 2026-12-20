@@ -1,22 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
-import { getAuthenticatedRole, getToken } from "@/lib/auth";
+import { useCallback, useEffect, useState } from "react";
+import { ptsaFetch } from "@/lib/api";
 import { toast } from "@/components/Toast";
-
-function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
-  const role = getAuthenticatedRole();
-  const token = role ? getToken(role) : null;
-  const headers: HeadersInit = {
-    "Content-Type": "application/json",
-    ...(options.headers || {}),
-  };
-  if (token) {
-    (headers as Record<string, string>).Authorization = `Bearer ${token}`;
-  }
-  return fetch(`${API_BASE}${endpoint}`, { ...options, headers });
-}
+import { useLanguage } from "@/contexts/LanguageContext";
+import { ptsaTranslations } from "@/translations/ptsa";
 
 type Meeting = {
   meeting_id: number;
@@ -41,17 +29,26 @@ type MeetingMinutes = {
 };
 
 const STATUS_STYLES: Record<string, string> = {
-  Upcoming: "bg-emerald-50 text-emerald-700",
-  Completed: "bg-blue-50 text-blue-700",
-  SCHEDULED: "bg-emerald-50 text-emerald-700",
-  APPROVED: "bg-teal-50 text-teal-700",
-  CANCELLED: "bg-rose-50 text-rose-700",
+  Upcoming: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
+  Completed: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+  Cancelled: "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
+  SCHEDULED: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
+  APPROVED: "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300",
+  CANCELLED: "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
 };
 
 export default function MeetingsPage() {
+  const { language } = useLanguage();
+  const t = ptsaTranslations[language];
+  const dateLocale = language === "am" ? "am-ET" : "en-US";
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [minutes, setMinutes] = useState<MeetingMinutes[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [scheduling, setScheduling] = useState(false);
+  const [uploadingMinutes, setUploadingMinutes] = useState(false);
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{ type: "meeting" | "minutes"; id: number } | null>(null);
 
   const [showScheduleForm, setShowScheduleForm] = useState(false);
   const [showMinutesForm, setShowMinutesForm] = useState(false);
@@ -68,121 +65,185 @@ export default function MeetingsPage() {
   });
   const [newMinutes, setNewMinutes] = useState({ content: "", action_items: "" });
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  async function loadData() {
+  const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [meetingsRes, minutesRes] = await Promise.all([
-        ptsaFetch(`/meetings/all`),
-        ptsaFetch(`/meetings/minutes`),
+        ptsaFetch("/meetings/all"),
+        ptsaFetch("/meetings/minutes"),
       ]);
+      if (!meetingsRes.ok || !minutesRes.ok) {
+        setLoadError("Unable to load some meeting records.");
+      }
       if (meetingsRes.ok) setMeetings(await meetingsRes.json());
       if (minutesRes.ok) setMinutes(await minutesRes.json());
     } catch (error) {
       console.error("Error loading meeting data:", error);
+      setLoadError("Failed to connect to the server.");
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   async function scheduleMeeting() {
-    if (!newMeeting.title || !newMeeting.date || !newMeeting.time) {
-      toast.error("Please fill in all required fields.");
+    if (!newMeeting.title.trim() || !newMeeting.date || !newMeeting.time) {
+      toast.error(t.fillRequired);
       return;
     }
+    setScheduling(true);
     try {
-      const res = await ptsaFetch(`/meetings`, {
+      const res = await ptsaFetch("/meetings", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...newMeeting,
-          agenda: newMeeting.agenda.split("\n").filter((i) => i.trim()),
+          title: newMeeting.title.trim(),
+          agenda: newMeeting.agenda.split("\n").map((i) => i.trim()).filter(Boolean),
         }),
       });
+      const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
         throw new Error(body?.error || `Server error ${res.status}`);
       }
-      const saved = await res.json();
-      setNewMeeting({ title: "", description: "", date: "", time: "", location: "", meeting_type: "IN_PERSON", meeting_link: "", agenda: "" });
+      setNewMeeting({
+        title: "",
+        description: "",
+        date: "",
+        time: "",
+        location: "",
+        meeting_type: "IN_PERSON",
+        meeting_link: "",
+        agenda: "",
+      });
       setShowScheduleForm(false);
-      toast.success(saved?.meeting_link ? `Meeting scheduled. Online link: ${saved.meeting_link}` : "Meeting scheduled.");
-      loadData();
+      toast.success(
+        body?.meeting_link
+          ? t.meetingScheduledLink.replace("{link}", body.meeting_link)
+          : t.meetingScheduled
+      );
+      await loadData();
     } catch (error) {
       console.error("Error scheduling meeting:", error);
       const reason = error instanceof Error && error.message ? error.message : "";
-      toast.error(reason ? `Failed to schedule meeting: ${reason}` : "Failed to schedule meeting. Please try again.");
+      toast.error(reason ? `${t.meetingScheduleFail}: ${reason}` : t.meetingScheduleFail);
+    } finally {
+      setScheduling(false);
     }
   }
 
   async function uploadMinutes() {
-    if (!selectedMeeting || !newMinutes.content) {
-      toast.error("Please select a meeting and provide minutes content.");
+    if (!selectedMeeting || !newMinutes.content.trim()) {
+      toast.error(t.minutesRequired);
       return;
     }
+    setUploadingMinutes(true);
     try {
-      const res = await ptsaFetch(`/meetings/minutes`, {
+      const res = await ptsaFetch("/meetings/minutes", {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           meeting_id: selectedMeeting,
-          content: newMinutes.content,
-          action_items: newMinutes.action_items.split("\n").filter((i) => i.trim()),
+          content: newMinutes.content.trim(),
+          action_items: newMinutes.action_items.split("\n").map((i) => i.trim()).filter(Boolean),
         }),
       });
-      if (!res.ok) throw new Error("Failed to upload minutes");
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error || t.minutesUploadFail);
       setNewMinutes({ content: "", action_items: "" });
       setShowMinutesForm(false);
       setSelectedMeeting(null);
-      loadData();
+      toast.success("Meeting minutes saved.");
+      await loadData();
     } catch (error) {
       console.error("Error uploading minutes:", error);
-      toast.error("Failed to upload minutes. Please try again.");
+      toast.error(error instanceof Error ? error.message : t.minutesUploadFail);
+    } finally {
+      setUploadingMinutes(false);
     }
   }
 
   async function sendInvitations(meetingId: number) {
+    setBusyId(meetingId);
     try {
       const res = await ptsaFetch(`/meetings/${meetingId}/invite`, { method: "POST" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(body?.error || "Failed to send invitations.");
+        toast.error(body?.error || t.invitationsFail);
         return;
       }
-      toast.success(body?.message || "Invitations sent successfully!");
+      toast.success(body?.message || t.invitationsSent);
     } catch (error) {
       console.error("Error sending invitations:", error);
-      toast.error("Failed to send invitations. Please try again.");
+      toast.error(t.invitationsSendFail);
+    } finally {
+      setBusyId(null);
     }
   }
 
-  async function deleteMeeting(meetingId: number) {
-    if (!confirm("Are you sure you want to delete this meeting? This will also delete its minutes.")) return;
+  async function updateStatus(meetingId: number, status: "COMPLETED" | "CANCELLED" | "SCHEDULED") {
+    setBusyId(meetingId);
     try {
-      const res = await ptsaFetch(`/meetings/${meetingId}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete meeting");
-      loadData();
-    } catch (error) {
-      console.error("Error deleting meeting:", error);
-      toast.error("Failed to delete meeting. Please try again.");
+      const res = await ptsaFetch(`/meetings/${meetingId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(body?.error || t.requestFailed);
+        return;
+      }
+      await loadData();
+      toast.success("Meeting status updated.");
+    } catch {
+      toast.error(t.requestFailed);
+    } finally {
+      setBusyId(null);
     }
   }
 
-  async function deleteMinutes(minutesId: number) {
-    if (!confirm("Are you sure you want to delete these minutes?")) return;
+  async function executeDelete() {
+    if (!confirmDelete) return;
+    const { type, id } = confirmDelete;
     try {
-      const res = await ptsaFetch(`/meetings/minutes/${minutesId}`, { method: "DELETE" });
-      if (!res.ok) throw new Error("Failed to delete minutes");
-      loadData();
+      const endpoint = type === "meeting" ? `/meetings/${id}` : `/meetings/minutes/${id}`;
+      const res = await ptsaFetch(endpoint, { method: "DELETE" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(body?.error || (type === "meeting" ? t.deleteMeetingFail : t.deleteMinutesFail));
+      }
+      setConfirmDelete(null);
+      await loadData();
+      toast.success(type === "meeting" ? "Meeting deleted." : "Minutes deleted.");
     } catch (error) {
-      console.error("Error deleting minutes:", error);
-      toast.error("Failed to delete minutes. Please try again.");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : type === "meeting"
+          ? t.deleteMeetingFail
+          : t.deleteMinutesFail
+      );
     }
   }
 
-  function openMinutesForm(meetingId: number) {
+  function openMinutesForm(meetingId: number, existing?: MeetingMinutes) {
     setSelectedMeeting(meetingId);
+    if (existing) {
+      setNewMinutes({
+        content: existing.content || "",
+        action_items: (existing.action_items || [])
+          .map((i) => (typeof i === "string" ? i : i.task || ""))
+          .filter(Boolean)
+          .join("\n"),
+      });
+    } else {
+      setNewMinutes({ content: "", action_items: "" });
+    }
     setShowMinutesForm(true);
   }
 
@@ -191,164 +252,182 @@ export default function MeetingsPage() {
     return acc;
   }, {});
 
+  function meetingStatusLabel(status: string): string {
+    if (status === "Upcoming" || status === "SCHEDULED") return t.statusUpcoming;
+    if (status === "Completed" || status === "COMPLETED") return t.statusCompleted;
+    if (status === "Cancelled" || status === "CANCELLED") return t.statusCancelled;
+    return status;
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">PTSA Meetings</h1>
-          <p className="text-sm text-slate-500 mt-1">Schedule and manage PTSA meetings</p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.meetTitle}</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.meetSubtitle}</p>
         </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => setShowScheduleForm((v) => !v)}
-            className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
-          >
-            {showScheduleForm ? "Cancel" : "Schedule Meeting"}
-          </button>
-        </div>
+        <button
+          onClick={() => setShowScheduleForm((v) => !v)}
+          className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
+        >
+          {showScheduleForm ? t.cancel : t.scheduleMeeting}
+        </button>
       </div>
 
+      {loadError && (
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-900/20 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+          <span>{loadError}</span>
+          <button onClick={loadData} className="font-semibold underline">
+            {t.retry}
+          </button>
+        </div>
+      )}
+
       {showScheduleForm && (
-        <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">Schedule New Meeting</h2>
+        <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.newMeetingTitle}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Title *</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.titleRequired}</label>
               <input
                 type="text"
                 value={newMeeting.title}
                 onChange={(e) => setNewMeeting({ ...newMeeting, title: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
-                placeholder="Meeting title"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                placeholder={t.meetingTitlePlaceholder}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Date *</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.dateLabel} *</label>
               <input
                 type="date"
                 value={newMeeting.date}
                 onChange={(e) => setNewMeeting({ ...newMeeting, date: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Time *</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.timeLabel} *</label>
               <input
                 type="time"
                 value={newMeeting.time}
                 onChange={(e) => setNewMeeting({ ...newMeeting, time: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Meeting type</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.meetingTypeLabel}</label>
               <select
                 value={newMeeting.meeting_type}
                 onChange={(e) => setNewMeeting({ ...newMeeting, meeting_type: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
               >
-                <option value="IN_PERSON">In person</option>
-                <option value="ONLINE">Online</option>
+                <option value="IN_PERSON">{t.inPerson}</option>
+                <option value="ONLINE">{t.online}</option>
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                {newMeeting.meeting_type === "ONLINE" ? "Location (optional)" : "Location"}
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {newMeeting.meeting_type === "ONLINE" ? t.locationOptional : t.locationLabel}
               </label>
               <input
                 type="text"
                 value={newMeeting.location}
                 onChange={(e) => setNewMeeting({ ...newMeeting, location: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
-                placeholder={newMeeting.meeting_type === "ONLINE" ? "e.g. Online" : "Meeting location"}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                placeholder={newMeeting.meeting_type === "ONLINE" ? t.online : t.meetingLocationPlaceholder}
               />
             </div>
             {newMeeting.meeting_type === "ONLINE" && (
               <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 mb-1">Meeting link</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.meetingLinkLabel}</label>
                 <input
                   type="url"
                   value={newMeeting.meeting_link}
                   onChange={(e) => setNewMeeting({ ...newMeeting, meeting_link: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
-                  placeholder="Leave empty to create a free online room link"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                  placeholder={t.linkPlaceholder}
                 />
-                <p className="mt-1 text-xs text-slate-500">
-                  Leave empty and the system creates a real online room link for you.
-                </p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t.linkHint}</p>
               </div>
             )}
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Description</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.description}</label>
               <textarea
                 value={newMeeting.description}
                 onChange={(e) => setNewMeeting({ ...newMeeting, description: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={2}
-                placeholder="Meeting description"
+                placeholder={t.meetingDescPlaceholder}
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Agenda (one item per line)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.agendaLabel}</label>
               <textarea
                 value={newMeeting.agenda}
                 onChange={(e) => setNewMeeting({ ...newMeeting, agenda: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={4}
-                placeholder="Agenda items..."
+                placeholder={t.agendaItemsPlaceholder}
               />
             </div>
           </div>
           <div className="flex gap-2 mt-4">
             <button
               onClick={scheduleMeeting}
-              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
+              disabled={scheduling}
+              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50 transition"
             >
-              Schedule Meeting
+              {scheduling ? t.saving : t.scheduleMeeting}
             </button>
           </div>
         </div>
       )}
 
       {showMinutesForm && selectedMeeting && (
-        <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">
-            Upload Minutes — {meetings.find((m) => m.meeting_id === selectedMeeting)?.title}
+        <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
+            {t.uploadMinutesTitle} — {meetings.find((m) => m.meeting_id === selectedMeeting)?.title}
           </h2>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Minutes Content *</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.minutesContentLabel}</label>
               <textarea
                 value={newMinutes.content}
                 onChange={(e) => setNewMinutes({ ...newMinutes, content: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={6}
-                placeholder="Meeting minutes content..."
+                placeholder={t.minutesPlaceholder}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Action Items (one per line)</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.actionItemsLabel}</label>
               <textarea
                 value={newMinutes.action_items}
                 onChange={(e) => setNewMinutes({ ...newMinutes, action_items: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={3}
-                placeholder="Action items..."
+                placeholder={t.actionItemsPlaceholder}
               />
             </div>
           </div>
           <div className="flex gap-2 mt-4">
             <button
               onClick={uploadMinutes}
-              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
+              disabled={uploadingMinutes}
+              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50 transition"
             >
-              Upload Minutes
+              {uploadingMinutes ? t.saving : t.uploadMinutes}
             </button>
             <button
-              onClick={() => { setShowMinutesForm(false); setSelectedMeeting(null); }}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              onClick={() => {
+                setShowMinutesForm(false);
+                setSelectedMeeting(null);
+              }}
+              disabled={uploadingMinutes}
+              className="rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
             >
-              Cancel
+              {t.cancel}
             </button>
           </div>
         </div>
@@ -356,68 +435,80 @@ export default function MeetingsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <div className="text-slate-500">Loading meetings...</div>
+          <div className="text-slate-500 dark:text-slate-400">{t.loadingMeetings}</div>
         </div>
       ) : (
-        <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">Meetings</h2>
+        <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.meetingsListTitle}</h2>
           <div className="space-y-3">
             {meetings.map((meeting) => {
               const meetingMinutes = minutesByMeeting[meeting.meeting_id] || [];
               return (
-                <div key={meeting.meeting_id} className="rounded-xl border border-slate-200 p-4 hover:border-teal-300 transition">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1">
-                      <p className="font-medium text-slate-900 text-sm">{meeting.title}</p>
+                <div key={meeting.meeting_id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 hover:border-teal-300 dark:hover:border-teal-600 transition">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-slate-900 dark:text-white text-sm">{meeting.title}</p>
                       {meeting.description && (
-                        <p className="text-xs text-slate-500 mt-1">{meeting.description}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{meeting.description}</p>
                       )}
                       <div className="flex flex-wrap gap-4 mt-2 text-xs text-slate-400">
-                        <span>{new Date(meeting.date).toLocaleDateString()}</span>
+                        <span>{new Date(meeting.date).toLocaleDateString(dateLocale)}</span>
                         <span>{meeting.time}</span>
                         {meeting.location && <span>{meeting.location}</span>}
-                        <span>{meeting.meeting_type === "ONLINE" ? "Online" : "In person"}</span>
+                        <span>{meeting.meeting_type === "ONLINE" ? t.online : t.inPerson}</span>
                       </div>
                       {meeting.meeting_type === "ONLINE" && meeting.meeting_link && (
                         <a
                           href={meeting.meeting_link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="mt-2 inline-block text-xs font-medium text-teal-700 underline break-all"
+                          className="mt-2 inline-block text-xs font-medium text-teal-700 dark:text-teal-400 underline break-all"
                         >
-                          Join online: {meeting.meeting_link}
+                          {t.joinOnline}: {meeting.meeting_link}
                         </a>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[meeting.status] || "bg-slate-50 text-slate-700"}`}>
-                        {meeting.status}
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_STYLES[meeting.status] || "bg-slate-100 text-slate-700"}`}>
+                        {meetingStatusLabel(meeting.status)}
                       </span>
                       <button
+                        disabled={busyId === meeting.meeting_id}
                         onClick={() => sendInvitations(meeting.meeting_id)}
-                        className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 hover:bg-teal-100 transition"
+                        className="rounded-lg bg-teal-50 dark:bg-teal-900/30 px-3 py-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-teal-100 disabled:opacity-50 transition"
                       >
-                        Send Invites
+                        {t.sendInvites}
                       </button>
                       <button
-                        onClick={() => openMinutesForm(meeting.meeting_id)}
-                        className="rounded-lg bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 transition"
+                        onClick={() => openMinutesForm(meeting.meeting_id, meetingMinutes[0])}
+                        className="rounded-lg bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 transition"
                       >
-                        Add Minutes
+                        {meetingMinutes.length > 0 ? "Edit Minutes" : t.addMinutes}
                       </button>
+                      {meeting.status === "Upcoming" && (
+                        <button
+                          disabled={busyId === meeting.meeting_id}
+                          onClick={() => updateStatus(meeting.meeting_id, "COMPLETED")}
+                          className="rounded-lg bg-slate-100 dark:bg-slate-700 px-3 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 disabled:opacity-50 transition"
+                        >
+                          Mark Completed
+                        </button>
+                      )}
                       <button
-                        onClick={() => deleteMeeting(meeting.meeting_id)}
-                        className="rounded-lg bg-rose-50 px-3 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 transition"
+                        disabled={busyId === meeting.meeting_id}
+                        onClick={() => setConfirmDelete({ type: "meeting", id: meeting.meeting_id })}
+                        className="rounded-lg bg-rose-50 dark:bg-rose-900/30 px-3 py-1 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-50 transition"
                       >
-                        Delete
+                        {t.delete}
                       </button>
                     </div>
                   </div>
 
                   {meeting.agenda.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-slate-100">
-                      <p className="text-xs font-semibold text-slate-900 mb-1">Agenda:</p>
-                      <ul className="list-disc list-inside space-y-1 text-xs text-slate-600">
+                    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white mb-1">{t.agendaTitle}</p>
+                      <ul className="list-disc list-inside space-y-1 text-xs text-slate-600 dark:text-slate-300">
                         {meeting.agenda.map((item, i) => (
                           <li key={i}>{item}</li>
                         ))}
@@ -426,30 +517,30 @@ export default function MeetingsPage() {
                   )}
 
                   {meetingMinutes.length > 0 && (
-                    <div className="mt-3 pt-3 border-t border-slate-100 space-y-2">
+                    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700 space-y-2">
                       {meetingMinutes.map((m) => (
-                        <div key={m.minutes_id} className="rounded-lg bg-slate-50 p-3">
+                        <div key={m.minutes_id} className="rounded-lg bg-slate-50 dark:bg-slate-900/50 p-3">
                           <div className="flex items-start justify-between gap-2 mb-1">
-                            <p className="text-xs font-semibold text-slate-700">
-                              Minutes — {new Date(m.created_at).toLocaleDateString()}
+                            <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                              {t.minutesTitle} — {new Date(m.created_at).toLocaleDateString(dateLocale)}
                             </p>
                             <button
-                              onClick={() => deleteMinutes(m.minutes_id)}
-                              className="text-xs text-rose-600 hover:text-rose-800 font-medium"
+                              onClick={() => setConfirmDelete({ type: "minutes", id: m.minutes_id })}
+                              className="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-800 font-medium"
                             >
-                              Delete
+                              {t.delete}
                             </button>
                           </div>
-                          <p className="text-xs text-slate-600 whitespace-pre-wrap">{m.content}</p>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap">{m.content}</p>
                           {m.action_items.length > 0 && (
                             <div className="mt-2">
-                              <p className="text-xs font-semibold text-slate-700 mb-1">Action Items:</p>
-                              <ul className="list-disc list-inside space-y-0.5 text-xs text-slate-600">
+                              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">{t.actionItemsTitle}</p>
+                              <ul className="list-disc list-inside space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
                                 {m.action_items.map((item, i) => (
                                   <li key={i}>
                                     {typeof item === "string"
                                       ? item
-                                      : `${item.task || "Action item"}${item.deadline ? ` — Due ${item.deadline}` : ""}${item.assigned_to ? ` (${item.assigned_to})` : ""}`}
+                                      : `${item.task || t.actionItemDefault}${item.deadline ? ` — ${t.dueLabel} ${item.deadline}` : ""}${item.assigned_to ? ` (${item.assigned_to})` : ""}`}
                                   </li>
                                 ))}
                               </ul>
@@ -463,8 +554,42 @@ export default function MeetingsPage() {
               );
             })}
             {meetings.length === 0 && (
-              <p className="text-sm text-slate-400">No meetings scheduled.</p>
+              <p className="text-sm text-slate-400">{t.noMeetings}</p>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {confirmDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setConfirmDelete(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl border border-slate-200 dark:border-slate-700"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              {confirmDelete.type === "meeting" ? "Delete meeting?" : "Delete minutes?"}
+            </h3>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              {confirmDelete.type === "meeting" ? t.deleteMeetingConfirm : t.deleteMinutesConfirm}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setConfirmDelete(null)}
+                className="rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200"
+              >
+                {t.cancel}
+              </button>
+              <button
+                onClick={executeDelete}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+              >
+                {t.delete}
+              </button>
+            </div>
           </div>
         </div>
       )}

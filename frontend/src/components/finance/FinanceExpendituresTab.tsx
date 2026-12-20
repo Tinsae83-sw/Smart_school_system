@@ -7,7 +7,7 @@ import { useFinanceTranslations } from "./useFinanceTranslations";
 
 type Props = {
   expenditures: Expenditure[];
-  onAddExpenditure: () => void;
+  onAddExpenditure?: () => void;
 };
 
 export function FinanceExpendituresTab({ expenditures, onAddExpenditure }: Props) {
@@ -22,13 +22,15 @@ export function FinanceExpendituresTab({ expenditures, onAddExpenditure }: Props
             {expenditures.length} {t.expenditures.toLowerCase()}
           </p>
         </div>
-        <button
-          onClick={onAddExpenditure}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          {t.addExpenditure}
-        </button>
+        {onAddExpenditure && (
+          <button
+            onClick={onAddExpenditure}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {t.addExpenditure}
+          </button>
+        )}
       </div>
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-slate-100">

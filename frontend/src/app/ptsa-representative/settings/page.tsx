@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { PTSA_API_BASE as API_BASE } from "@/lib/api";
-import { getToken } from "@/lib/auth";
+import { useCallback, useEffect, useState } from "react";
+import { ptsaFetch } from "@/lib/api";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { ptsaTranslations } from "@/translations/ptsa";
 
 type UserProfile = {
   user_id: number;
@@ -13,14 +14,6 @@ type UserProfile = {
   preferred_language: string;
 };
 
-type PTSAProfile = {
-  ptsa_rep_id: number;
-  position: string;
-  term_start: string | null;
-  term_end: string | null;
-  notification_preferences: NotificationPreferences;
-};
-
 type NotificationPreferences = {
   email_notifications: boolean;
   sms_notifications: boolean;
@@ -28,6 +21,14 @@ type NotificationPreferences = {
   meeting_reminders: boolean;
   announcement_alerts: boolean;
   grievance_updates: boolean;
+};
+
+type PTSAProfile = {
+  ptsa_rep_id: number;
+  position: string;
+  term_start: string | null;
+  term_end: string | null;
+  notification_preferences: NotificationPreferences;
 };
 
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
@@ -44,7 +45,7 @@ type MeetingMinutes = {
   meeting_id: number;
   meeting_title: string;
   content: string;
-  action_items: string[];
+  action_items: Array<string | { task?: string; deadline?: string; assigned_to?: string }>;
   created_at: string;
 };
 
@@ -52,108 +53,112 @@ function formatDateInput(value: string | null): string | null {
   return value ? value.slice(0, 10) : null;
 }
 
-function getSettingsHeaders(includeJson = false): Record<string, string> {
-  const token = getToken("PTSA_REPRESENTATIVE");
-  return {
-    ...(includeJson && { "Content-Type": "application/json" }),
-    ...(token && { Authorization: `Bearer ${token}` }),
-  };
-}
-
 export default function SettingsPage() {
+  const { language, setLanguage } = useLanguage();
+  const t = ptsaTranslations[language];
+  const dateLocale = language === "am" ? "am-ET" : "en-US";
+
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [ptsaProfile, setPTSAProfile] = useState<PTSAProfile | null>(null);
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const [meetingMinutes, setMeetingMinutes] = useState<MeetingMinutes[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [activeTab, setActiveTab] = useState("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "ptsa" | "notifications" | "documents">("profile");
   const [loadError, setLoadError] = useState("");
   const [ptsaProfileError, setPTSAProfileError] = useState("");
   const [documentsError, setDocumentsError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [saveError, setSaveError] = useState("");
 
-  useEffect(() => {
-    let cancelled = false;
-    async function loadSettingsData() {
-      setLoading(true);
-      setLoadError("");
-      setPTSAProfileError("");
-      setDocumentsError("");
+  const loadSettingsData = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    setPTSAProfileError("");
+    setDocumentsError("");
 
-      try {
-        const [userRes, ptsaRes, minutesRes] = await Promise.all([
-          fetch(`${API_BASE}/settings/profile`, { headers: getSettingsHeaders() }),
-          fetch(`${API_BASE}/settings/ptsa-profile`, { headers: getSettingsHeaders() }),
-          fetch(`${API_BASE}/meetings/minutes`, { headers: getSettingsHeaders() }),
-        ]);
+    try {
+      const [userRes, ptsaRes, minutesRes] = await Promise.all([
+        ptsaFetch("/settings/profile"),
+        ptsaFetch("/settings/ptsa-profile"),
+        ptsaFetch("/meetings/minutes"),
+      ]);
 
-        if (!userRes.ok) {
-          throw new Error(`Account profile request failed (${userRes.status})`);
-        }
-        const user: UserProfile = await userRes.json();
-        if (cancelled) return;
-        setUserProfile(user);
-
-        if (ptsaRes.ok) {
-          const profile: PTSAProfile = await ptsaRes.json();
-          if (!cancelled) {
-            setPTSAProfile({
-              ...profile,
-              term_start: formatDateInput(profile.term_start),
-              term_end: formatDateInput(profile.term_end),
-              notification_preferences: {
-                ...DEFAULT_NOTIFICATION_PREFERENCES,
-                ...profile.notification_preferences,
-              },
-            });
-            setNotificationPrefs({
-              ...DEFAULT_NOTIFICATION_PREFERENCES,
-              ...profile.notification_preferences,
-            });
-          }
-        } else if (!cancelled) {
-          setPTSAProfileError(`Unable to load PTSA profile (${ptsaRes.status}).`);
-        }
-
-        if (minutesRes.ok) {
-          const minutes: MeetingMinutes[] = await minutesRes.json();
-          if (!cancelled) setMeetingMinutes(minutes);
-        } else if (!cancelled) {
-          setDocumentsError(`Unable to load meeting minutes (${minutesRes.status}).`);
-        }
-      } catch (error) {
-        console.error("Error loading PTSA settings:", error);
-        if (!cancelled) setLoadError("Unable to load your settings from the database. Please try again.");
-      } finally {
-        if (!cancelled) setLoading(false);
+      if (!userRes.ok) {
+        throw new Error(`Account profile request failed (${userRes.status})`);
       }
-    }
+      const user: UserProfile = await userRes.json();
+      setUserProfile(user);
 
+      if (ptsaRes.ok) {
+        const profile: PTSAProfile = await ptsaRes.json();
+        setPTSAProfile({
+          ...profile,
+          term_start: formatDateInput(profile.term_start),
+          term_end: formatDateInput(profile.term_end),
+          notification_preferences: {
+            ...DEFAULT_NOTIFICATION_PREFERENCES,
+            ...profile.notification_preferences,
+          },
+        });
+        setNotificationPrefs({
+          ...DEFAULT_NOTIFICATION_PREFERENCES,
+          ...profile.notification_preferences,
+        });
+      } else {
+        setPTSAProfileError(`Unable to load PTSA profile (${ptsaRes.status}).`);
+      }
+
+      if (minutesRes.ok) {
+        setMeetingMinutes(await minutesRes.json());
+      } else {
+        setDocumentsError(`Unable to load meeting minutes (${minutesRes.status}).`);
+      }
+    } catch (error) {
+      console.error("Error loading PTSA settings:", error);
+      setLoadError(t.setLoadError);
+    } finally {
+      setLoading(false);
+    }
+  }, [t.setLoadError]);
+
+  useEffect(() => {
     void loadSettingsData();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  }, [loadSettingsData]);
 
   async function saveUserProfile() {
     if (!userProfile) return;
+    if (!userProfile.full_name.trim() || !userProfile.email.includes("@")) {
+      setSaveError("Please enter a valid full name and email address.");
+      return;
+    }
+
     setSaving(true);
     setSaveMessage("");
     setSaveError("");
     try {
-      const response = await fetch(`${API_BASE}/settings/profile`, {
+      const response = await ptsaFetch("/settings/profile", {
         method: "PUT",
-        headers: getSettingsHeaders(true),
-        body: JSON.stringify(userProfile),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: userProfile.full_name.trim(),
+          email: userProfile.email.trim(),
+          phone_number: userProfile.phone_number?.trim() || null,
+          preferred_language: userProfile.preferred_language,
+        }),
       });
-      if (!response.ok) throw new Error(`Profile update failed (${response.status})`);
-      setUserProfile(await response.json());
-      setSaveMessage("Profile updated successfully.");
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body.error || `Profile update failed (${response.status})`);
+      }
+      setUserProfile(body);
+      if (body.preferred_language === "en" || body.preferred_language === "am") {
+        setLanguage(body.preferred_language);
+      }
+      setSaveMessage(t.setProfileUpdated);
     } catch (error) {
       console.error("Error updating profile:", error);
-      setSaveError("Failed to update profile. Please try again.");
+      setSaveError(error instanceof Error ? error.message : t.setProfileUpdateFail);
     } finally {
       setSaving(false);
     }
@@ -161,26 +166,37 @@ export default function SettingsPage() {
 
   async function savePTSAProfile() {
     if (!ptsaProfile) return;
+    if (ptsaProfile.term_start && ptsaProfile.term_end && ptsaProfile.term_end < ptsaProfile.term_start) {
+      setSaveError("Term end date cannot be earlier than term start date.");
+      return;
+    }
+
     setSaving(true);
     setSaveMessage("");
     setSaveError("");
     try {
-      const response = await fetch(`${API_BASE}/settings/ptsa-profile`, {
+      const response = await ptsaFetch("/settings/ptsa-profile", {
         method: "PUT",
-        headers: getSettingsHeaders(true),
-        body: JSON.stringify(ptsaProfile),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          position: ptsaProfile.position,
+          term_start: ptsaProfile.term_start || null,
+          term_end: ptsaProfile.term_end || null,
+        }),
       });
-      if (!response.ok) throw new Error(`PTSA profile update failed (${response.status})`);
-      const profile: PTSAProfile = await response.json();
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body.error || `PTSA profile update failed (${response.status})`);
+      }
       setPTSAProfile({
-        ...profile,
-        term_start: formatDateInput(profile.term_start),
-        term_end: formatDateInput(profile.term_end),
+        ...body,
+        term_start: formatDateInput(body.term_start),
+        term_end: formatDateInput(body.term_end),
       });
-      setSaveMessage("PTSA profile updated successfully.");
+      setSaveMessage(t.setPtsaUpdated);
     } catch (error) {
       console.error("Error updating PTSA profile:", error);
-      setSaveError("Failed to update PTSA profile. Please try again.");
+      setSaveError(error instanceof Error ? error.message : t.setPtsaUpdateFail);
     } finally {
       setSaving(false);
     }
@@ -192,150 +208,139 @@ export default function SettingsPage() {
     setSaveMessage("");
     setSaveError("");
     try {
-      const response = await fetch(`${API_BASE}/settings/ptsa-profile`, {
+      const response = await ptsaFetch("/settings/ptsa-profile", {
         method: "PUT",
-        headers: getSettingsHeaders(true),
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ notification_preferences: notificationPrefs }),
       });
-      if (!response.ok) throw new Error(`Notification preference update failed (${response.status})`);
-      const profile: PTSAProfile = await response.json();
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(body.error || `Notification preference update failed (${response.status})`);
+      }
       setPTSAProfile({
-        ...profile,
-        term_start: formatDateInput(profile.term_start),
-        term_end: formatDateInput(profile.term_end),
+        ...body,
+        term_start: formatDateInput(body.term_start),
+        term_end: formatDateInput(body.term_end),
         notification_preferences: {
           ...DEFAULT_NOTIFICATION_PREFERENCES,
-          ...profile.notification_preferences,
+          ...body.notification_preferences,
         },
       });
       setNotificationPrefs({
         ...DEFAULT_NOTIFICATION_PREFERENCES,
-        ...profile.notification_preferences,
+        ...body.notification_preferences,
       });
-      setSaveMessage("Notification preferences saved to your account.");
+      setSaveMessage(t.setNotifSaved);
     } catch (error) {
       console.error("Error saving notification preferences:", error);
-      setSaveError("Failed to save notification preferences. Please try again.");
+      setSaveError(error instanceof Error ? error.message : t.setNotifSaveFail);
     } finally {
       setSaving(false);
     }
   }
 
+  const tabs: Array<{ key: "profile" | "ptsa" | "notifications" | "documents"; label: string }> = [
+    { key: "profile", label: t.tabPersonalProfile },
+    { key: "ptsa", label: t.tabPtsaProfile },
+    { key: "notifications", label: t.tabNotifications },
+    { key: "documents", label: t.tabDocuments },
+  ];
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Settings & Profile</h1>
-        <p className="text-sm text-slate-500 mt-1">Manage your account and PTSA settings</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.setTitle}</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.setSubtitle}</p>
       </div>
 
       {loadError && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          {loadError}
+        <div role="alert" className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-900/20 p-4 text-sm text-rose-700 dark:text-rose-300">
+          <span>{loadError}</span>
+          <button onClick={loadSettingsData} className="font-semibold underline">
+            {t.retry}
+          </button>
         </div>
       )}
       {saveError && (
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-900/20 p-4 text-sm text-rose-700 dark:text-rose-300">
           {saveError}
         </div>
       )}
       {saveMessage && (
-        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">
+        <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-900/20 p-4 text-sm text-emerald-700 dark:text-emerald-300">
           {saveMessage}
         </div>
       )}
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-slate-200">
-        <button
-          onClick={() => setActiveTab("profile")}
-          className={`px-4 py-2 text-sm font-medium transition ${
-            activeTab === "profile"
-              ? "border-b-2 border-teal-600 text-teal-600"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          Personal Profile
-        </button>
-        <button
-          onClick={() => setActiveTab("ptsa")}
-          className={`px-4 py-2 text-sm font-medium transition ${
-            activeTab === "ptsa"
-              ? "border-b-2 border-teal-600 text-teal-600"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          PTSA Profile
-        </button>
-        <button
-          onClick={() => setActiveTab("notifications")}
-          className={`px-4 py-2 text-sm font-medium transition ${
-            activeTab === "notifications"
-              ? "border-b-2 border-teal-600 text-teal-600"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          Notifications
-        </button>
-        <button
-          onClick={() => setActiveTab("documents")}
-          className={`px-4 py-2 text-sm font-medium transition ${
-            activeTab === "documents"
-              ? "border-b-2 border-teal-600 text-teal-600"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          Documents
-        </button>
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-700">
+        {tabs.map((tab) => (
+          <button
+            key={tab.key}
+            onClick={() => {
+              setActiveTab(tab.key);
+              setSaveError("");
+              setSaveMessage("");
+            }}
+            className={`px-4 py-2 text-sm font-medium transition ${
+              activeTab === tab.key
+                ? "border-b-2 border-teal-600 text-teal-600 dark:text-teal-400"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <div className="text-slate-500">Loading settings...</div>
+          <div className="text-slate-500 dark:text-slate-400">{t.loadingSettings}</div>
         </div>
       ) : (
         <>
           {activeTab === "profile" && userProfile && (
-            <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">Personal Profile</h2>
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.tabPersonalProfile}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.fullName}</label>
                   <input
                     type="text"
                     value={userProfile.full_name}
-                    onChange={(e) => setUserProfile({...userProfile, full_name: e.target.value})}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    onChange={(e) => setUserProfile({ ...userProfile, full_name: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email}</label>
                   <input
                     type="email"
                     value={userProfile.email}
-                    onChange={(e) => setUserProfile({...userProfile, email: e.target.value})}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    onChange={(e) => setUserProfile({ ...userProfile, email: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phoneNumber}</label>
                   <input
                     type="tel"
                     value={userProfile.phone_number || ""}
-                    onChange={(e) => setUserProfile({...userProfile, phone_number: e.target.value})}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    onChange={(e) => setUserProfile({ ...userProfile, phone_number: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Preferred Language</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.preferredLanguage}</label>
                   <select
                     value={userProfile.preferred_language}
-                    onChange={(e) => setUserProfile({...userProfile, preferred_language: e.target.value})}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    onChange={(e) => setUserProfile({ ...userProfile, preferred_language: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
                   >
                     <option value="en">English</option>
-                    <option value="am">Amharic</option>
-                    <option value="or">Oromo</option>
-                    <option value="ti">Tigrinya</option>
+                    <option value="am">Amharic (አማርኛ)</option>
+                    <option value="or">Afaan Oromoo</option>
+                    <option value="ti">Tigrigna (ትግርኛ)</option>
                   </select>
                 </div>
               </div>
@@ -345,41 +350,41 @@ export default function SettingsPage() {
                   disabled={saving}
                   className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : "Save Changes"}
+                  {saving ? t.saving : t.save}
                 </button>
               </div>
             </div>
           )}
 
           {activeTab === "ptsa" && ptsaProfile && (
-            <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">PTSA Group Profile</h2>
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.ptsaGroupProfile}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Position</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.position}</label>
                   <input
                     type="text"
                     value={ptsaProfile.position || ""}
-                    onChange={(e) => setPTSAProfile({...ptsaProfile, position: e.target.value})}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    onChange={(e) => setPTSAProfile({ ...ptsaProfile, position: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Term Start</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.termStart}</label>
                   <input
                     type="date"
-                    value={ptsaProfile.term_start ? new Date(ptsaProfile.term_start).toISOString().split('T')[0] : ""}
-                    onChange={(e) => setPTSAProfile({...ptsaProfile, term_start: e.target.value})}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    value={ptsaProfile.term_start ? ptsaProfile.term_start.slice(0, 10) : ""}
+                    onChange={(e) => setPTSAProfile({ ...ptsaProfile, term_start: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Term End</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.termEnd}</label>
                   <input
                     type="date"
-                    value={ptsaProfile.term_end ? new Date(ptsaProfile.term_end).toISOString().split('T')[0] : ""}
-                    onChange={(e) => setPTSAProfile({...ptsaProfile, term_end: e.target.value})}
-                    className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    value={ptsaProfile.term_end ? ptsaProfile.term_end.slice(0, 10) : ""}
+                    onChange={(e) => setPTSAProfile({ ...ptsaProfile, term_end: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
                   />
                 </div>
               </div>
@@ -389,59 +394,54 @@ export default function SettingsPage() {
                   disabled={saving}
                   className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : "Save Changes"}
+                  {saving ? t.saving : t.save}
                 </button>
               </div>
             </div>
           )}
 
           {activeTab === "ptsa" && ptsaProfileError && (
-            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-              {ptsaProfileError} Contact the school administrator if your PTSA representative record is missing.
+            <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-900/20 p-4 text-sm text-rose-700 dark:text-rose-300">
+              {ptsaProfileError} {t.setPtsaProfileErrorSuffix}
             </div>
           )}
 
           {activeTab === "notifications" && (
-            <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">Notification Preferences</h2>
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.notificationPrefs}</h2>
               {!ptsaProfile && (
-                <p role="alert" className="mb-4 text-sm text-red-700">
-                  Notification preferences are unavailable because your PTSA profile could not be loaded.
+                <p role="alert" className="mb-4 text-sm text-rose-700 dark:text-rose-300">
+                  {t.notifUnavailable}
                 </p>
               )}
               <div className="space-y-4">
                 {[
-                  { key: "email_notifications", label: "Email Notifications" },
-                  { key: "sms_notifications", label: "SMS Notifications" },
-                  { key: "in_app_notifications", label: "In-App Notifications" },
-                  { key: "meeting_reminders", label: "Meeting Reminders" },
-                  { key: "announcement_alerts", label: "Announcement Alerts" },
-                  { key: "grievance_updates", label: "Grievance Updates" },
+                  { key: "email_notifications", label: t.prefEmail, desc: t.prefEmailDesc },
+                  { key: "sms_notifications", label: t.prefSms, desc: t.prefSmsDesc },
+                  { key: "in_app_notifications", label: t.prefInApp, desc: t.prefInAppDesc },
+                  { key: "meeting_reminders", label: t.prefMeetingReminders, desc: t.prefMeetingRemindersDesc },
+                  { key: "announcement_alerts", label: t.prefAnnouncementAlerts, desc: t.prefAnnouncementAlertsDesc },
+                  { key: "grievance_updates", label: t.prefGrievanceUpdates, desc: t.prefGrievanceUpdatesDesc },
                 ].map((pref) => (
-                  <div key={pref.key} className="flex items-center justify-between p-4 bg-slate-50 rounded-xl">
+                  <div key={pref.key} className="flex items-center justify-between p-4 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200/70 dark:border-slate-700">
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">{pref.label}</p>
-                      <p className="text-xs text-slate-500 mt-1">
-                        {pref.key === "email_notifications" && "Receive notifications via email"}
-                        {pref.key === "sms_notifications" && "Receive notifications via SMS"}
-                        {pref.key === "in_app_notifications" && "Receive notifications in the app"}
-                        {pref.key === "meeting_reminders" && "Get reminded about upcoming PTSA meetings"}
-                        {pref.key === "announcement_alerts" && "Get alerts for new school announcements"}
-                        {pref.key === "grievance_updates" && "Get updates on grievance resolutions"}
-                      </p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">{pref.label}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{pref.desc}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
                         type="checkbox"
                         checked={notificationPrefs[pref.key as keyof NotificationPreferences]}
                         disabled={!ptsaProfile}
-                        onChange={(e) => setNotificationPrefs({
-                          ...notificationPrefs,
-                          [pref.key]: e.target.checked
-                        })}
+                        onChange={(e) =>
+                          setNotificationPrefs({
+                            ...notificationPrefs,
+                            [pref.key]: e.target.checked,
+                          })
+                        }
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-teal-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600"></div>
+                      <div className="w-11 h-6 bg-slate-200 dark:bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-teal-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-teal-600" />
                     </label>
                   </div>
                 ))}
@@ -452,31 +452,45 @@ export default function SettingsPage() {
                   disabled={saving || !ptsaProfile}
                   className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : "Save Preferences"}
+                  {saving ? t.saving : t.savePreferences}
                 </button>
               </div>
             </div>
           )}
 
           {activeTab === "documents" && (
-            <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-              <h2 className="text-lg font-bold text-slate-900 mb-4">PTSA Meeting Minutes</h2>
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.ptsaMeetingMinutes}</h2>
               {documentsError && (
-                <p role="alert" className="mb-4 text-sm text-red-700">{documentsError}</p>
+                <p role="alert" className="mb-4 text-sm text-rose-700 dark:text-rose-300">{documentsError}</p>
               )}
               {meetingMinutes.length === 0 && !documentsError ? (
-                <p className="text-sm text-slate-500">No meeting minutes are available.</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t.noMinutesAvailable}</p>
               ) : (
                 <div className="space-y-3">
                   {meetingMinutes.map((minutes) => (
-                    <details key={minutes.minutes_id} className="rounded-xl border border-slate-200 p-4">
-                      <summary className="cursor-pointer font-medium text-slate-900">
-                        {minutes.meeting_title || `PTSA Meeting ${minutes.meeting_id}`}
-                        <span className="ml-2 text-xs font-normal text-slate-500">
-                          {new Date(minutes.created_at).toLocaleDateString()}
+                    <details key={minutes.minutes_id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4">
+                      <summary className="cursor-pointer font-medium text-slate-900 dark:text-white">
+                        {minutes.meeting_title || `${t.ptsaMeetingFallback} #${minutes.meeting_id}`}
+                        <span className="ml-2 text-xs font-normal text-slate-500 dark:text-slate-400">
+                          {new Date(minutes.created_at).toLocaleDateString(dateLocale)}
                         </span>
                       </summary>
-                      <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700">{minutes.content}</p>
+                      <p className="mt-3 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300">{minutes.content}</p>
+                      {Array.isArray(minutes.action_items) && minutes.action_items.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700">
+                          <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">{t.actionItemsTitle}</p>
+                          <ul className="list-disc list-inside space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                            {minutes.action_items.map((item, idx) => (
+                              <li key={idx}>
+                                {typeof item === "string"
+                                  ? item
+                                  : `${item.task || t.actionItemDefault}${item.deadline ? ` (${item.deadline})` : ""}`}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </details>
                   ))}
                 </div>

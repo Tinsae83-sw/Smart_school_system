@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { ptsaFetch } from "@/lib/api";
 import { toast } from "@/components/Toast";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { ptsaTranslations } from "@/translations/ptsa";
 
 type FeedbackItem = {
   feedback_id: number;
@@ -14,7 +15,7 @@ type FeedbackItem = {
   category: string;
   status: string;
   submitted_date: string;
-  response?: string;
+  response?: string | null;
 };
 
 type Announcement = {
@@ -24,17 +25,25 @@ type Announcement = {
   created_by: string;
   created_at: string;
   target_audience: string;
+  can_manage?: boolean;
 };
 
 export default function FeedbackPage() {
+  const { language } = useLanguage();
+  const t = ptsaTranslations[language];
+  const dateLocale = language === "am" ? "am-ET" : "en-US";
   const [feedback, setFeedback] = useState<FeedbackItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
   const [showAnnouncementForm, setShowAnnouncementForm] = useState(false);
   const [editingFeedbackId, setEditingFeedbackId] = useState<number | null>(null);
   const [editingAnnouncementId, setEditingAnnouncementId] = useState<number | null>(null);
-  
+  const [savingFeedback, setSavingFeedback] = useState(false);
+  const [savingAnnouncement, setSavingAnnouncement] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<{ type: "feedback" | "announcement"; id: number } | null>(null);
+
   const [newFeedback, setNewFeedback] = useState({
     recipient: "principal",
     recipient_role: "Principal",
@@ -42,33 +51,42 @@ export default function FeedbackPage() {
     message: "",
     category: "General",
   });
-  
+
   const [newAnnouncement, setNewAnnouncement] = useState({
     title: "",
     message: "",
     target_audience: "ALL",
   });
 
-  useEffect(() => {
-    loadCommunicationData();
-  }, []);
-
-  async function loadCommunicationData() {
+  const loadCommunicationData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [feedbackRes, announcementsRes] = await Promise.all([
         ptsaFetch("/feedback-items"),
         ptsaFetch("/ptsa-announcements"),
       ]);
 
+      if (!feedbackRes.ok || !announcementsRes.ok) {
+        setLoadError("Unable to load some communication records.");
+      }
+
       if (feedbackRes.ok) setFeedback(await feedbackRes.json());
-      if (announcementsRes.ok) setAnnouncements(await announcementsRes.json());
+      if (announcementsRes.ok) {
+        const list = await announcementsRes.json();
+        setAnnouncements(Array.isArray(list) ? list.filter((a: Announcement & { source?: string }) => !a.source || a.source === "PTSA") : []);
+      }
     } catch (error) {
       console.error("Error loading communication data:", error);
+      setLoadError("Failed to connect to the server.");
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    loadCommunicationData();
+  }, [loadCommunicationData]);
 
   function openFeedbackForm(item?: FeedbackItem) {
     if (item) {
@@ -94,49 +112,43 @@ export default function FeedbackPage() {
   }
 
   async function submitFeedback() {
-    if (!newFeedback.subject || !newFeedback.message) {
-      toast.error("Please fill in subject and message.");
+    if (!newFeedback.subject.trim() || !newFeedback.message.trim()) {
+      toast.error(t.fillTitleMessage);
       return;
     }
 
+    setSavingFeedback(true);
     try {
+      const payload = {
+        ...newFeedback,
+        subject: newFeedback.subject.trim(),
+        message: newFeedback.message.trim(),
+      };
       const res = editingFeedbackId
         ? await ptsaFetch(`/feedback-items/${editingFeedbackId}`, {
             method: "PUT",
-            body: JSON.stringify(newFeedback),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
           })
         : await ptsaFetch("/feedback-items", {
             method: "POST",
-            body: JSON.stringify(newFeedback),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
           });
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Request failed");
+        throw new Error(data.error || t.requestFailed);
       }
 
       closeFeedbackForm();
-      loadCommunicationData();
-      toast.success(editingFeedbackId ? "Feedback updated successfully!" : "Feedback submitted successfully!");
+      await loadCommunicationData();
+      toast.success(editingFeedbackId ? t.feedbackUpdated : t.feedbackSubmitted);
     } catch (error) {
       console.error("Error submitting feedback:", error);
-      toast.error(error instanceof Error ? error.message : "Failed to submit feedback. Please try again.");
-    }
-  }
-
-  async function deleteFeedback(feedbackId: number) {
-    if (!confirm("Are you sure you want to delete this feedback?")) return;
-
-    try {
-      const res = await ptsaFetch(`/feedback-items/${feedbackId}`, { method: "DELETE" });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to delete feedback");
-      }
-      loadCommunicationData();
-    } catch (error) {
-      console.error("Error deleting feedback:", error);
-      toast.error(error instanceof Error ? error.message : "Failed to delete feedback. Please try again.");
+      toast.error(error instanceof Error ? error.message : t.feedbackSubmitFail);
+    } finally {
+      setSavingFeedback(false);
     }
   }
 
@@ -162,193 +174,254 @@ export default function FeedbackPage() {
   }
 
   async function postAnnouncement() {
-    if (!newAnnouncement.title || !newAnnouncement.message) {
-      toast.error("Please fill in title and message.");
+    if (!newAnnouncement.title.trim() || !newAnnouncement.message.trim()) {
+      toast.error(t.fillTitleMessage);
       return;
     }
 
+    setSavingAnnouncement(true);
     try {
+      const payload = {
+        ...newAnnouncement,
+        title: newAnnouncement.title.trim(),
+        message: newAnnouncement.message.trim(),
+      };
       const res = editingAnnouncementId
         ? await ptsaFetch(`/ptsa-announcements/${editingAnnouncementId}`, {
             method: "PUT",
-            body: JSON.stringify(newAnnouncement),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
           })
         : await ptsaFetch("/ptsa-announcements", {
             method: "POST",
-            body: JSON.stringify(newAnnouncement),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
           });
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Request failed");
+        throw new Error(data.error || t.requestFailed);
       }
 
       closeAnnouncementForm();
-      loadCommunicationData();
-      toast.success(editingAnnouncementId ? "Announcement updated successfully!" : "Announcement posted successfully!");
+      await loadCommunicationData();
+      toast.success(editingAnnouncementId ? t.announcementUpdated : t.announcementPosted);
     } catch (error) {
       console.error("Error posting announcement:", error);
-      toast.error(error instanceof Error ? error.message : "Failed to post announcement. Please try again.");
+      toast.error(error instanceof Error ? error.message : t.announcementPostFail);
+    } finally {
+      setSavingAnnouncement(false);
     }
   }
 
-  async function deleteAnnouncement(announcementId: number) {
-    if (!confirm("Are you sure you want to delete this announcement?")) return;
-
+  async function executeDelete() {
+    if (!confirmDelete) return;
+    const { type, id } = confirmDelete;
     try {
-      const res = await ptsaFetch(`/ptsa-announcements/${announcementId}`, { method: "DELETE" });
+      const endpoint = type === "feedback" ? `/feedback-items/${id}` : `/ptsa-announcements/${id}`;
+      const res = await ptsaFetch(endpoint, { method: "DELETE" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to delete announcement");
+        throw new Error(data.error || t.requestFailed);
       }
-      loadCommunicationData();
+      setConfirmDelete(null);
+      await loadCommunicationData();
+      toast.success(type === "feedback" ? "Feedback deleted." : "Announcement deleted.");
     } catch (error) {
-      console.error("Error deleting announcement:", error);
-      toast.error(error instanceof Error ? error.message : "Failed to delete announcement. Please try again.");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : type === "feedback"
+          ? t.feedbackDeleteFail
+          : t.announcementDeleteFail
+      );
     }
+  }
+
+  function feedbackBadgeClass(status: string): string {
+    const s = status.toLowerCase();
+    if (s === "pending") return "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
+    if (s === "reviewed") return "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300";
+    return "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
+  }
+
+  function feedbackStatusLabel(status: string): string {
+    const s = status.toLowerCase();
+    if (s === "pending") return t.statusPending;
+    if (s === "reviewed") return t.statusReviewed;
+    if (s === "responded") return "Responded";
+    return t.statusResolved;
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Communication & Feedback</h1>
-          <p className="text-sm text-slate-500 mt-1">Send feedback and manage PTSA communications</p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.fbTitle}</h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.fbSubtitle}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => openFeedbackForm()}
             className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
           >
-            Submit Feedback
+            {t.submitFeedback}
           </button>
           <button
             onClick={() => openAnnouncementForm()}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
           >
-            Post Announcement
+            {t.postAnnouncement}
           </button>
         </div>
       </div>
 
+      {loadError && (
+        <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-900/20 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">
+          <span>{loadError}</span>
+          <button onClick={loadCommunicationData} className="font-semibold underline">
+            {t.retry}
+          </button>
+        </div>
+      )}
+
       {showFeedbackForm && (
-        <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">{editingFeedbackId ? "Edit Feedback" : "Submit Feedback"}</h2>
+        <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
+            {editingFeedbackId ? t.editFeedbackTitle : t.submitFeedback}
+          </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Recipient</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.recipientLabel}</label>
               <select
                 value={newFeedback.recipient}
-                onChange={(e) => setNewFeedback({...newFeedback, recipient: e.target.value, recipient_role: e.target.value === "principal" ? "Principal" : e.target.value === "vp_academic" ? "VP Academic" : "VP Admin"})}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                onChange={(e) =>
+                  setNewFeedback({
+                    ...newFeedback,
+                    recipient: e.target.value,
+                    recipient_role:
+                      e.target.value === "principal"
+                        ? "Principal"
+                        : e.target.value === "vp_academic"
+                        ? "VP Academic"
+                        : "VP Admin",
+                  })
+                }
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
               >
-                <option value="principal">Principal</option>
-                <option value="vp_academic">VP Academic</option>
-                <option value="vp_admin">VP Admin</option>
+                <option value="principal">{t.recipientPrincipal}</option>
+                <option value="vp_academic">{t.recipientVpAcademic}</option>
+                <option value="vp_admin">{t.recipientVpAdmin}</option>
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Category</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.category}</label>
               <select
                 value={newFeedback.category}
-                onChange={(e) => setNewFeedback({...newFeedback, category: e.target.value})}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                onChange={(e) => setNewFeedback({ ...newFeedback, category: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
               >
-                <option value="General">General</option>
-                <option value="Academic">Academic</option>
-                <option value="Financial">Financial</option>
-                <option value="Facility">Facility</option>
-                <option value="Policy">Policy</option>
+                <option value="General">{t.priorityGeneral}</option>
+                <option value="Academic">{t.categoryAcademic}</option>
+                <option value="Financial">{t.categoryFinancial}</option>
+                <option value="Facility">{t.categoryFacility}</option>
+                <option value="Policy">{t.categoryPolicy}</option>
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Subject *</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.subjectRequired}</label>
               <input
                 type="text"
                 value={newFeedback.subject}
-                onChange={(e) => setNewFeedback({...newFeedback, subject: e.target.value})}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
-                placeholder="Feedback subject"
+                onChange={(e) => setNewFeedback({ ...newFeedback, subject: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                placeholder={t.subjectPlaceholder}
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">Message *</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.messageRequired}</label>
               <textarea
                 value={newFeedback.message}
-                onChange={(e) => setNewFeedback({...newFeedback, message: e.target.value})}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                onChange={(e) => setNewFeedback({ ...newFeedback, message: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={4}
-                placeholder="Your feedback message..."
+                placeholder={t.feedbackMessagePlaceholder}
               />
             </div>
           </div>
           <div className="flex gap-2 mt-4">
             <button
               onClick={submitFeedback}
-              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
+              disabled={savingFeedback}
+              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50 transition"
             >
-              {editingFeedbackId ? "Save Changes" : "Submit Feedback"}
+              {savingFeedback ? t.saving : editingFeedbackId ? t.saveChanges : t.submitFeedback}
             </button>
             <button
               onClick={closeFeedbackForm}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              disabled={savingFeedback}
+              className="rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
             >
-              Cancel
+              {t.cancel}
             </button>
           </div>
         </div>
       )}
 
       {showAnnouncementForm && (
-        <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-          <h2 className="text-lg font-bold text-slate-900 mb-4">{editingAnnouncementId ? "Edit PTSA Announcement" : "Post PTSA Announcement"}</h2>
+        <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
+            {editingAnnouncementId ? t.editAnnouncementTitle : t.newAnnouncementTitle}
+          </h2>
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Title *</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.titleRequired}</label>
               <input
                 type="text"
                 value={newAnnouncement.title}
-                onChange={(e) => setNewAnnouncement({...newAnnouncement, title: e.target.value})}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
-                placeholder="Announcement title"
+                onChange={(e) => setNewAnnouncement({ ...newAnnouncement, title: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                placeholder={t.announcementTitlePlaceholder}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Target Audience</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.targetAudience}</label>
               <select
                 value={newAnnouncement.target_audience}
-                onChange={(e) => setNewAnnouncement({...newAnnouncement, target_audience: e.target.value})}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                onChange={(e) => setNewAnnouncement({ ...newAnnouncement, target_audience: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
               >
-                <option value="ALL">All Parents</option>
-                <option value="PTSA">PTSA Members Only</option>
-                <option value="GRADE_9_10">Grade 9-10 Parents</option>
-                <option value="GRADE_11_12">Grade 11-12 Parents</option>
+                <option value="ALL">{t.audienceAllParents}</option>
+                <option value="PTSA">{t.audiencePtsaOnly}</option>
+                <option value="GRADE_9_10">{t.audienceGrade910}</option>
+                <option value="GRADE_11_12">{t.audienceGrade1112}</option>
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">Message *</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.messageRequired}</label>
               <textarea
                 value={newAnnouncement.message}
-                onChange={(e) => setNewAnnouncement({...newAnnouncement, message: e.target.value})}
-                className="w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                onChange={(e) => setNewAnnouncement({ ...newAnnouncement, message: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
                 rows={4}
-                placeholder="Announcement message..."
+                placeholder={t.announcementMessagePlaceholder}
               />
             </div>
           </div>
           <div className="flex gap-2 mt-4">
             <button
               onClick={postAnnouncement}
-              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
+              disabled={savingAnnouncement}
+              className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50 transition"
             >
-              {editingAnnouncementId ? "Save Changes" : "Post Announcement"}
+              {savingAnnouncement ? t.saving : editingAnnouncementId ? t.saveChanges : t.postAnnouncement}
             </button>
             <button
               onClick={closeAnnouncementForm}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+              disabled={savingAnnouncement}
+              className="rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
             >
-              Cancel
+              {t.cancel}
             </button>
           </div>
         </div>
@@ -356,97 +429,142 @@ export default function FeedbackPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-20">
-          <div className="text-slate-500">Loading communication data...</div>
+          <div className="text-slate-500 dark:text-slate-400">{t.loadingCommunication}</div>
         </div>
       ) : (
         <>
           {/* My Feedback */}
-          <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">My Feedback</h2>
+          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.myFeedback}</h2>
             <div className="space-y-3">
               {feedback.map((item) => (
-                <div key={item.feedback_id} className="rounded-xl border border-slate-200 p-4 hover:border-teal-300 transition">
+                <div key={item.feedback_id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 hover:border-teal-300 dark:hover:border-teal-600 transition">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1">
-                      <p className="font-medium text-slate-900 text-sm">{item.subject}</p>
-                      <p className="text-xs text-slate-500 mt-1">To: {item.recipient_role} • {item.category}</p>
-                      <p className="text-sm text-slate-600 mt-2">{item.message}</p>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-slate-900 dark:text-white text-sm">{item.subject}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        {t.toLabel}: {item.recipient_role} • {item.category}
+                      </p>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 whitespace-pre-wrap">{item.message}</p>
                       {item.response && (
-                        <div className="mt-3 p-3 bg-emerald-50 rounded-lg border border-emerald-100">
-                          <p className="text-xs font-semibold text-emerald-700 mb-1">Response:</p>
-                          <p className="text-sm text-emerald-800">{item.response}</p>
+                        <div className="mt-3 p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-lg border border-emerald-100 dark:border-emerald-800">
+                          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mb-1">{t.responseLabel}:</p>
+                          <p className="text-sm text-emerald-800 dark:text-emerald-200">{item.response}</p>
                         </div>
                       )}
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                        item.status === "Pending" ? "bg-amber-50 text-amber-700" :
-                        item.status === "Reviewed" ? "bg-blue-50 text-blue-700" :
-                        "bg-emerald-50 text-emerald-700"
-                      }`}>
-                        {item.status}
+                      <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${feedbackBadgeClass(item.status)}`}>
+                        {feedbackStatusLabel(item.status)}
                       </span>
                       <div className="flex gap-1">
                         <button
                           onClick={() => openFeedbackForm(item)}
-                          className="rounded-lg bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 transition"
+                          className="rounded-lg bg-slate-100 dark:bg-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 transition"
                         >
-                          Edit
+                          {t.edit}
                         </button>
                         <button
-                          onClick={() => deleteFeedback(item.feedback_id)}
-                          className="rounded-lg bg-rose-50 px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-100 transition"
+                          onClick={() => setConfirmDelete({ type: "feedback", id: item.feedback_id })}
+                          className="rounded-lg bg-rose-50 dark:bg-rose-900/30 px-2.5 py-1 text-xs font-medium text-rose-600 dark:text-rose-300 hover:bg-rose-100 transition"
                         >
-                          Delete
+                          {t.delete}
                         </button>
                       </div>
                     </div>
                   </div>
-                  <p className="text-xs text-slate-400 mt-2">{new Date(item.submitted_date).toLocaleDateString()}</p>
+                  <p className="text-xs text-slate-400 mt-2">{new Date(item.submitted_date).toLocaleDateString(dateLocale)}</p>
                 </div>
               ))}
               {feedback.length === 0 && (
-                <p className="text-sm text-slate-400">No feedback submitted yet.</p>
+                <p className="text-sm text-slate-400">{t.noFeedback}</p>
               )}
             </div>
           </div>
 
-          {/* School Announcements */}
-          <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
-            <h2 className="text-lg font-bold text-slate-900 mb-4">School Announcements</h2>
+          {/* PTSA Announcements */}
+          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.schoolAnnouncements}</h2>
             <div className="space-y-3">
               {announcements.map((announcement) => (
-                <div key={announcement.announcement_id} className="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                <div key={announcement.announcement_id} className="rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 p-4">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1">
-                      <p className="font-medium text-slate-900 text-sm">{announcement.title}</p>
-                      <p className="text-xs text-slate-500 mt-1">By: {announcement.created_by} • {announcement.target_audience}</p>
-                      <p className="text-sm text-slate-600 mt-2">{announcement.message}</p>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-slate-900 dark:text-white text-sm">{announcement.title}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        {t.byPrefix} {announcement.created_by} •{" "}
+                        {announcement.target_audience === "ALL"
+                          ? t.audienceAll
+                          : announcement.target_audience === "PTSA"
+                          ? t.audiencePtsaOnly
+                          : announcement.target_audience === "GRADE_9_10"
+                          ? t.audienceGrade910
+                          : announcement.target_audience === "GRADE_11_12"
+                          ? t.audienceGrade1112
+                          : announcement.target_audience}
+                      </p>
+                      <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 whitespace-pre-wrap">{announcement.message}</p>
                     </div>
-                    <div className="flex shrink-0 gap-1">
-                      <button
-                        onClick={() => openAnnouncementForm(announcement)}
-                        className="rounded-lg bg-slate-50 px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100 transition"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => deleteAnnouncement(announcement.announcement_id)}
-                        className="rounded-lg bg-rose-50 px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-100 transition"
-                      >
-                        Delete
-                      </button>
-                    </div>
+                    {(announcement.can_manage ?? true) && typeof announcement.announcement_id === "number" && (
+                      <div className="flex shrink-0 gap-1">
+                        <button
+                          onClick={() => openAnnouncementForm(announcement)}
+                          className="rounded-lg bg-slate-100 dark:bg-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 transition"
+                        >
+                          {t.edit}
+                        </button>
+                        <button
+                          onClick={() => setConfirmDelete({ type: "announcement", id: announcement.announcement_id })}
+                          className="rounded-lg bg-rose-50 dark:bg-rose-900/30 px-2.5 py-1 text-xs font-medium text-rose-600 dark:text-rose-300 hover:bg-rose-100 transition"
+                        >
+                          {t.delete}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <p className="text-xs text-slate-400 mt-2">{new Date(announcement.created_at).toLocaleDateString()}</p>
+                  <p className="text-xs text-slate-400 mt-2">{new Date(announcement.created_at).toLocaleDateString(dateLocale)}</p>
                 </div>
               ))}
               {announcements.length === 0 && (
-                <p className="text-sm text-slate-400">No announcements available.</p>
+                <p className="text-sm text-slate-400">{t.noAnnouncementsAvailable}</p>
               )}
             </div>
           </div>
         </>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {confirmDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={() => setConfirmDelete(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl border border-slate-200 dark:border-slate-700"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+              {confirmDelete.type === "feedback" ? "Delete feedback?" : "Delete announcement?"}
+            </h3>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+              {confirmDelete.type === "feedback" ? t.feedbackDeleteConfirm : t.announcementDeleteConfirm}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setConfirmDelete(null)}
+                className="rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200"
+              >
+                {t.cancel}
+              </button>
+              <button
+                onClick={executeDelete}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+              >
+                {t.delete}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -723,3 +723,39 @@ textarea {
 [data-principal-content] :is(input, select, textarea) {
   font-size: 0.875rem;
 }
+
+/* ---------- Landing page motion ---------- */
+@keyframes sss-fade-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sss-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sss-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes sss-float-slow {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-14px) rotate(1deg); }
+}
+@keyframes sss-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.animate-fade-up { animation: sss-fade-up 0.8s cubic-bezier(0.22, 0.61, 0.36, 1) both; }
+.animate-fade-in { animation: sss-fade-in 1s ease both; }
+.animate-float { animation: sss-float 6s ease-in-out infinite; }
+.animate-float-slow { animation: sss-float-slow 8s ease-in-out infinite; }
+.animate-marquee { animation: sss-marquee 30s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up, .animate-fade-in, .animate-float, .animate-float-slow, .animate-marquee {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

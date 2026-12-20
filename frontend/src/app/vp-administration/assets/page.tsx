@@ -374,10 +374,10 @@ export default function AssetsPage() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mb-6 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-slate-900">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 sm:p-4">
+          <div className="flex max-h-[95dvh] w-full flex-col rounded-t-2xl bg-white shadow-xl sm:max-w-4xl sm:rounded-2xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
+              <h2 className="text-lg font-bold text-slate-900 sm:text-xl">
                 {tr(editingAsset ? "Edit Asset" : "Add New Asset")}
               </h2>
               <button
@@ -390,17 +390,18 @@ export default function AssetsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+              <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
               {/* Basic Information Section */}
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
                   <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   {tr("Basic Information")}</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Asset Name *")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Asset Name *")}</label>
                     <input
                       type="text"
                       name="asset_name"
@@ -408,11 +409,11 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       required
                       placeholder={tr("e.g., Dell Latitude Laptop")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Asset Code *")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Asset Code *")}</label>
                     <input
                       type="text"
                       name="asset_code"
@@ -420,7 +421,7 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       required
                       placeholder={tr("e.g., AST-2024-001")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                 </div>
@@ -428,20 +429,20 @@ export default function AssetsPage() {
 
               {/* Classification Section */}
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
                   <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                   </svg>
                   {tr("Classification")}</h3>
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Category *")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Category *")}</label>
                     <select
                       name="category"
                       value={formData.category}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     >
                       <option value="">{tr("Select category")}</option>
                       {categories.map(cat => (
@@ -450,7 +451,7 @@ export default function AssetsPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Quantity *")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Quantity *")}</label>
                     <input
                       type="number"
                       name="quantity"
@@ -459,17 +460,17 @@ export default function AssetsPage() {
                       required
                       min="1"
                       placeholder="1"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Condition *")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Condition *")}</label>
                     <select
                       name="condition"
                       value={formData.condition}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     >
                       {conditions.map(cond => (
                         <option key={cond} value={cond}>{tr(cond)}</option>
@@ -481,14 +482,14 @@ export default function AssetsPage() {
 
               {/* Financial Information Section */}
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
                   <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   {tr("Financial Information")}</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Unit Cost (ETB)")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Unit Cost (ETB)")}</label>
                     <input
                       type="number"
                       name="unit_cost"
@@ -496,17 +497,28 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       step="0.01"
                       placeholder="0.00"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Purchase Date")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Purchase Date")}</label>
                     <input
                       type="date"
                       name="purchase_date"
                       value={formData.purchase_date}
                       onChange={handleInputChange}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Supplier/Vendor")}</label>
+                    <input
+                      type="text"
+                      name="supplier"
+                      value={formData.supplier}
+                      onChange={handleInputChange}
+                      placeholder={tr("e.g., ABC Technology Solutions")}
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                 </div>
@@ -514,117 +526,97 @@ export default function AssetsPage() {
 
               {/* Product Details Section */}
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
                   <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
                   </svg>
                   {tr("Product Details")}</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Brand")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Brand")}</label>
                     <input
                       type="text"
                       name="brand"
                       value={formData.brand}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., Dell, HP, Samsung")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Model")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Model")}</label>
                     <input
                       type="text"
                       name="model"
                       value={formData.model}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., Latitude 5420")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Serial Number")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Serial Number")}</label>
                     <input
                       type="text"
                       name="serial_number"
                       value={formData.serial_number}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., SN123456789")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Warranty Expiry")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Warranty Expiry")}</label>
                     <input
                       type="date"
                       name="warranty_expiry"
                       value={formData.warranty_expiry}
                       onChange={handleInputChange}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* Supplier Information Section */}
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
-                  <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                  </svg>
-                  {tr("Supplier Information")}</h3>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Supplier/Vendor")}</label>
-                  <input
-                    type="text"
-                    name="supplier"
-                    value={formData.supplier}
-                    onChange={handleInputChange}
-                    placeholder={tr("e.g., ABC Technology Solutions")}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
-                  />
-                </div>
-              </div>
-
               {/* Location & Assignment Section */}
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
                   <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
                   {tr("Location & Assignment")}</h3>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Location")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Location")}</label>
                     <input
                       type="text"
                       name="location"
                       value={formData.location}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., Computer Lab 1, Room 201")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Assigned To")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Assigned To")}</label>
                     <input
                       type="text"
                       name="assigned_to"
                       value={formData.assigned_to}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., John Doe or IT Department")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
-                  <div className="sm:col-span-2">
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Status *")}</label>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Status *")}</label>
                     <select
                       name="status"
                       value={formData.status}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     >
                       {statuses.map(stat => (
                         <option key={stat} value={stat}>{tr(stat.replace(/_/g, " "))}</option>
@@ -636,47 +628,48 @@ export default function AssetsPage() {
 
               {/* Description Section */}
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
+                <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
                   <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                   {tr("Description & Notes")}</h3>
-                <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Description")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Description")}</label>
                     <textarea
                       name="description"
                       value={formData.description}
                       onChange={handleInputChange}
-                      rows={3}
+                      rows={2}
                       placeholder={tr("Provide a detailed description of the asset...")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Additional Notes")}</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Additional Notes")}</label>
                     <textarea
                       name="notes"
                       value={formData.notes}
                       onChange={handleInputChange}
                       rows={2}
                       placeholder={tr("Any additional information or special instructions...")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
                   </div>
                 </div>
               </div>
+              </div>
 
-              <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4">
+              <div className="flex flex-col gap-2 border-t border-slate-200 px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+                  className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition sm:w-auto"
                 >
                   {tr("Cancel")}</button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 transition"
+                  className="w-full rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 transition sm:w-auto"
                 >
                   {tr(editingAsset ? "Update Asset" : "Add Asset")}
                 </button>
@@ -708,7 +701,7 @@ export default function AssetsPage() {
 
             <form onSubmit={handleAssignment} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Assign To *")}</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Assign To *")}</label>
                 <input
                   type="text"
                   name="assigned_to"
@@ -716,7 +709,7 @@ export default function AssetsPage() {
                   onChange={handleInputChange}
                   required
                   placeholder={tr("Enter staff name or department")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
               </div>
 
@@ -761,24 +754,24 @@ export default function AssetsPage() {
 
             <form onSubmit={handleMaintenance} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Description")}</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Description")}</label>
                 <textarea
                   name="description"
                   value={formData.description}
                   onChange={handleInputChange}
                   rows={3}
                   placeholder={tr("Describe the maintenance needed")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Scheduled Date")}</label>
+                <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Scheduled Date")}</label>
                 <input
                   type="date"
                   name="purchase_date"
                   value={formData.purchase_date}
                   onChange={handleInputChange}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
                 />
               </div>
 

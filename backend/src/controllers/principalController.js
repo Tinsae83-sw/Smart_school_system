@@ -2417,7 +2417,9 @@ async function createAcademicPolicy(req, res) {
         policy_name: cleanName,
         policy_type: cleanType,
         content: cleanContent,
-        effective_date: effectiveDate
+        effective_date: effectiveDate,
+        file_url: req.file ? `/uploads/policies/${req.file.filename}` : null,
+        file_name: req.file ? req.file.originalname : null
       }
     });
 
@@ -2486,7 +2488,10 @@ async function updateAcademicPolicy(req, res) {
         policy_name: cleanName,
         policy_type: cleanType,
         content: cleanContent,
-        effective_date: effectiveDate
+        effective_date: effectiveDate,
+        ...(req.file
+          ? { file_url: `/uploads/policies/${req.file.filename}`, file_name: req.file.originalname }
+          : {})
       }
     });
 

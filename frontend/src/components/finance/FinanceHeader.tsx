@@ -11,9 +11,10 @@ type Props = {
   onReviewRequests: () => void;
   onAddExpenditure: () => void;
   onAddIncome: () => void;
+  readOnly?: boolean;
 };
 
-export function FinanceHeader({ pendingRequests, netBalance, budgetUtilization, onReviewRequests, onAddExpenditure, onAddIncome }: Props) {
+export function FinanceHeader({ pendingRequests, netBalance, budgetUtilization, onReviewRequests, onAddExpenditure, onAddIncome, readOnly = false }: Props) {
   const { language, t, schoolName } = useFinanceTranslations();
   const currentDate = new Intl.DateTimeFormat(language === "am" ? "am-ET" : "en-ET", {
     weekday: "short",
@@ -53,6 +54,7 @@ export function FinanceHeader({ pendingRequests, netBalance, budgetUtilization, 
             </span>
           </div>
         </div>
+        {!readOnly && (
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -78,6 +80,7 @@ export function FinanceHeader({ pendingRequests, netBalance, budgetUtilization, 
             {t.addIncome}
           </button>
         </div>
+        )}
       </div>
     </section>
   );

@@ -151,13 +151,6 @@ export default function TeachersPage() {
     return matchesSearch && matchesDepartment && matchesGrade;
   });
 
-  function openRegisterModal() {
-    setEditingTeacher(null);
-    setModalError("");
-    setFormData({ ...EMPTY_FORM, department: departments[0] || "" });
-    setShowModal(true);
-  }
-
   function handleEdit(teacher: Teacher) {
     setEditingTeacher(teacher);
     setModalError("");
@@ -357,12 +350,6 @@ export default function TeachersPage() {
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.availableTeachers}</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.viewManageActiveTeachers}</p>
         </div>
-        <button
-          onClick={openRegisterModal}
-          className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition"
-        >
-          + Register Teacher
-        </button>
       </div>
 
       {statusMessage && (

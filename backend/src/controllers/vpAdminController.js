@@ -569,7 +569,18 @@ exports.getIncidents = async (req, res) => {
     const incidents = await prisma.incident.findMany({
       orderBy: { created_at: 'desc' },
     });
-    res.json(incidents);
+
+    const reporterIds = [...new Set(incidents.map(i => i.reported_by).filter(Boolean))];
+    const reporters = await prisma.user.findMany({
+      where: { user_id: { in: reporterIds } },
+      select: { user_id: true, full_name: true },
+    });
+    const reporterMap = new Map(reporters.map(u => [u.user_id, u.full_name]));
+
+    res.json(incidents.map(i => ({
+      ...i,
+      reported_by_name: reporterMap.get(i.reported_by) || null,
+    })));
   } catch (error) {
     logError('Get incidents error:', error);
     res.status(500).json({ error: 'Failed to fetch incidents' });
@@ -613,7 +624,7 @@ exports.createIncident = async (req, res) => {
         evidence_notes,
         resolution_notes,
         reporter_contact,
-        reported_by: req.user?.id || 1,
+        reported_by: req.user?.user_id ?? req.user?.id ?? 1,
       },
     });
     res.status(201).json(incident);

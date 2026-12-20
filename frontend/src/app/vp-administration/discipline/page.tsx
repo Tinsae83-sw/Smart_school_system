@@ -9,6 +9,7 @@ type Incident = {
   incident_id: number;
   incident_type: string;
   reported_by: string;
+  reported_by_name?: string | null;
   incident_date: string;
   incident_time?: string;
   involved_person_name?: string;
@@ -51,6 +52,8 @@ export default function DisciplinePage() {
   const [modalType, setModalType] = useState<"incident" | "action">("incident");
   const [editingIncident, setEditingIncident] = useState<Incident | null>(null);
   const [editingAction, setEditingAction] = useState<DisciplinaryAction | null>(null);
+  const [formStep, setFormStep] = useState(0);
+  const [formError, setFormError] = useState("");
   const [formData, setFormData] = useState({
     incident_type: "",
     incident_date: "",
@@ -193,6 +196,8 @@ export default function DisciplinePage() {
         duration_days: "",
       });
     }
+    setFormStep(0);
+    setFormError("");
     setShowModal(true);
   }
 
@@ -216,8 +221,35 @@ export default function DisciplinePage() {
     }
   }
 
+  function handleNextStep() {
+    setFormError("");
+    if (modalType !== "incident") return;
+    if (formStep === 0) {
+      if (!formData.incident_type) {
+        setFormError(tr("Incident type is required."));
+        return;
+      }
+      if (!formData.incident_date) {
+        setFormError(tr("Incident date is required."));
+        return;
+      }
+    }
+    if (formStep === 2 && !formData.description.trim()) {
+      setFormError(tr("Incident description is required."));
+      return;
+    }
+    setFormStep((s) => s + 1);
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setFormError("");
+    if (modalType === "incident") {
+      if (!formData.incident_type || !formData.incident_date || !formData.description.trim()) {
+        setFormError(tr("Please complete all required fields."));
+        return;
+      }
+    }
     try {
       let url = "";
       let method = "POST";
@@ -405,7 +437,7 @@ export default function DisciplinePage() {
                             {tr(incident.status)}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-xs text-slate-600">{incident.reporter_contact || "-"}</td>
+                        <td className="px-3 py-2 text-xs text-slate-600">{incident.reported_by_name || incident.reporter_contact || "-"}</td>
                         <td className="px-3 py-2 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button
@@ -522,8 +554,17 @@ export default function DisciplinePage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-6">
+              {formError && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
+              )}
+              {modalType === "incident" && (
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  {tr("Step")} {formStep + 1} / 4
+                </p>
+              )}
               {modalType === "incident" && (
                 <>
+                <div className={formStep === 0 ? "space-y-6" : "hidden"}>
                   {/* Incident Details Section */}
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
@@ -538,7 +579,6 @@ export default function DisciplinePage() {
                           name="incident_type"
                           value={formData.incident_type}
                           onChange={handleInputChange}
-                          required
                           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                         >
                           <option value="">{tr("Select type")}</option>
@@ -553,7 +593,6 @@ export default function DisciplinePage() {
                           name="severity"
                           value={formData.severity}
                           onChange={handleInputChange}
-                          required
                           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                         >
                           {severities.map(sev => (
@@ -579,7 +618,6 @@ export default function DisciplinePage() {
                           name="incident_date"
                           value={formData.incident_date}
                           onChange={handleInputChange}
-                          required
                           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                         />
                       </div>
@@ -595,7 +633,9 @@ export default function DisciplinePage() {
                       </div>
                     </div>
                   </div>
+                </div>
 
+                <div className={formStep === 1 ? "space-y-6" : "hidden"}>
                   {/* Involved Person Section */}
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
@@ -657,7 +697,6 @@ export default function DisciplinePage() {
                           name="priority"
                           value={formData.priority}
                           onChange={handleInputChange}
-                          required
                           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                         >
                           {priorities.map(pri => (
@@ -667,7 +706,9 @@ export default function DisciplinePage() {
                       </div>
                     </div>
                   </div>
+                </div>
 
+                <div className={formStep === 2 ? "space-y-6" : "hidden"}>
                   {/* Description Section */}
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
@@ -681,14 +722,15 @@ export default function DisciplinePage() {
                         name="description"
                         value={formData.description}
                         onChange={handleInputChange}
-                        required
                         rows={4}
                         placeholder={tr("Provide a detailed description of what happened...")}
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                       />
                     </div>
                   </div>
+                </div>
 
+                <div className={formStep === 3 ? "space-y-6" : "hidden"}>
                   {/* Additional Information Section */}
                   <div>
                     <h3 className="text-sm font-semibold text-slate-900 mb-3 flex items-center gap-2">
@@ -754,6 +796,7 @@ export default function DisciplinePage() {
                       </div>
                     </div>
                   </div>
+                </div>
                 </>
               )}
 
@@ -840,11 +883,38 @@ export default function DisciplinePage() {
                   className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >
                   {tr("Cancel")}</button>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
-                >
-                  {tr("Submit")}</button>
+                {modalType === "incident" ? (
+                  <>
+                    {formStep > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => { setFormStep((s) => s - 1); setFormError(""); }}
+                        className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+                      >
+                        {tr("Back")}</button>
+                    )}
+                    {formStep < 3 ? (
+                      <button
+                        type="button"
+                        onClick={handleNextStep}
+                        className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
+                      >
+                        {tr("Next")}</button>
+                    ) : (
+                      <button
+                        type="submit"
+                        className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
+                      >
+                        {tr("Finish")}</button>
+                    )}
+                  </>
+                ) : (
+                  <button
+                    type="submit"
+                    className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition"
+                  >
+                    {tr("Submit")}</button>
+                )}
               </div>
             </form>
           </div>

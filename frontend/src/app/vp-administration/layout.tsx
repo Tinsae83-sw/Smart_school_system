@@ -54,15 +54,6 @@ const navigation: NavItem[] = [
     ),
   },
   {
-    label: "Catering",
-    href: "/vp-administration/catering",
-    icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 3v6a3 3 0 006 0V3M6 3v18m12-18v18m0-18c-2.21 2.21-3 5.79-3 9h6c0-3.21-.79-6.79-3-9z" />
-      </svg>
-    ),
-  },
-  {
     label: "Finance",
     href: "/vp-administration/finance",
     icon: (

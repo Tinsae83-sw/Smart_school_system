@@ -172,11 +172,13 @@ async function getPtsaDashboard(req, res) {
     // Get total students
     const totalStudents = await prisma.student.count();
 
-    // Get upcoming PTSA meetings
+    // Get upcoming PTSA meetings (exclude online discussion threads)
     const upcomingMeetings = await prisma.pTSAMeeting.count({
       where: {
         scheduled_date: { gte: new Date() },
-        status: 'SCHEDULED'
+        status: 'SCHEDULED',
+        meeting_type: { not: 'DISCUSSION' },
+        OR: [{ location: null }, { location: { not: 'Online Discussion' } }]
       }
     });
 
@@ -186,9 +188,12 @@ async function getPtsaDashboard(req, res) {
     });
 
     // Get active discussions
-    const activeDiscussions = await prisma.discussion?.count
-      ? await prisma.discussion.count({ where: { status: 'ACTIVE' } })
-      : await prisma.pTSAMeeting.count({ where: { status: 'SCHEDULED' } });
+    const activeDiscussions = await prisma.pTSAMeeting.count({
+      where: {
+        status: 'SCHEDULED',
+        OR: [{ meeting_type: 'DISCUSSION' }, { location: 'Online Discussion' }]
+      }
+    });
 
     // Parent participation: % of students linked to at least one parent
     const [linkedStudents, totalStudentsCount] = await Promise.all([
@@ -236,7 +241,9 @@ async function getPtsaMeetings(req, res) {
   try {
     const meetings = await prisma.pTSAMeeting.findMany({
       where: {
-        scheduled_date: { gte: new Date() }
+        scheduled_date: { gte: new Date() },
+        meeting_type: { not: 'DISCUSSION' },
+        OR: [{ location: null }, { location: { not: 'Online Discussion' } }]
       },
       orderBy: { scheduled_date: 'asc' },
       take: 10
@@ -433,9 +440,10 @@ async function updatePtsaSettingsPTSAProfile(req, res) {
       (position !== undefined && typeof position !== 'string') ||
       startDate === false ||
       endDate === false ||
+      (startDate && endDate && endDate < startDate) ||
       (notification_preferences !== undefined && !isValidNotificationPreferences(notification_preferences))
     ) {
-      return res.status(400).json({ error: 'Invalid PTSA profile data' });
+      return res.status(400).json({ error: 'Invalid PTSA profile data or term date range' });
     }
 
     const currentProfile = notification_preferences === undefined
@@ -1025,6 +1033,175 @@ async function getProcurementReports(req, res) {
 }
 
 /**
+ * Get Full Financial Overview
+ * GET /api/ptsa/financial/overview
+ * Returns all financial data: budgets, income, expenditures, PTSA funds, procurements, advisories
+ */
+async function getFinancialOverview(req, res) {
+  try {
+    const fiscalYear = await resolveAcademicYear();
+
+    const [budgets, incomeTransactions, expenditures, fundTransactions, purchaseRequests, advisories] =
+      await Promise.all([
+        prisma.budget.findMany({
+          orderBy: [{ academic_year: 'desc' }, { created_at: 'desc' }],
+          take: 10
+        }),
+        prisma.incomeTransaction.findMany({
+          orderBy: { income_date: 'desc' },
+          take: 50
+        }),
+        prisma.expenditure.findMany({
+          orderBy: { expenditure_date: 'desc' },
+          take: 50,
+          include: {
+            budget: { select: { budget_id: true, budget_name: true, academic_year: true } }
+          }
+        }),
+        prisma.pTSAFundTransaction.findMany({
+          orderBy: { transaction_date: 'desc' },
+          take: 50,
+          include: {
+            created_by_user: { select: { user_id: true, full_name: true } }
+          }
+        }),
+        prisma.purchaseRequest.findMany({
+          where: { status: { in: ['APPROVED', 'ORDERED', 'RECEIVED'] } },
+          orderBy: { created_at: 'desc' },
+          take: 20,
+          include: { supplier: { select: { supplier_id: true, supplier_name: true } } }
+        }),
+        prisma.budgetAdvisory.findMany({
+          orderBy: { submitted_at: 'desc' },
+          take: 20,
+          include: {
+            submitted_by_user: { select: { user_id: true, full_name: true } }
+          }
+        })
+      ]);
+
+    // Income added on the finance page is not linked to a budget, so sum all income.
+    const totalIncomeAgg = await prisma.incomeTransaction.aggregate({
+      _sum: { amount: true }
+    });
+    const incomeAmount = parseFloat(totalIncomeAgg._sum.amount || 0);
+
+    const currentBudget = budgets.find((b) => b.academic_year === fiscalYear) || budgets[0] || null;
+    const expenditureAmount = currentBudget ? parseFloat(currentBudget.spent_amount) : 0;
+
+    // Expenditure breakdown by category across all budgets
+    const allExpenditures = await prisma.expenditure.findMany({
+      select: { category: true, amount: true }
+    });
+    const breakdownMap = {};
+    allExpenditures.forEach((exp) => {
+      breakdownMap[exp.category] = (breakdownMap[exp.category] || 0) + parseFloat(exp.amount);
+    });
+    const breakdownTotal = Object.values(breakdownMap).reduce((sum, val) => sum + val, 0);
+    const expenditureBreakdown = Object.entries(breakdownMap).map(([category, amount]) => ({
+      category,
+      amount,
+      percentage: breakdownTotal > 0 ? (amount / breakdownTotal) * 100 : 0
+    }));
+
+    // PTSA fund totals across all transactions
+    let fundContributions = 0;
+    let fundExpenses = 0;
+    const fundTotalsAgg = await prisma.pTSAFundTransaction.groupBy({
+      by: ['transaction_type'],
+      _sum: { amount: true }
+    });
+    fundTotalsAgg.forEach((row) => {
+      const amount = parseFloat(row._sum.amount || 0);
+      if (row.transaction_type === 'CONTRIBUTION') fundContributions = amount;
+      else if (row.transaction_type === 'EXPENSE') fundExpenses = amount;
+    });
+
+    const procurementReports = purchaseRequests.map((pr) => ({
+      procurement_id: pr.request_id,
+      request_number: pr.request_number,
+      item_name: pr.item_name,
+      quantity: pr.quantity,
+      category: pr.category,
+      amount: parseFloat(pr.total_cost || 0),
+      purchase_date: pr.created_at,
+      order_date: pr.order_date,
+      vendor: pr.supplier?.supplier_name || 'Unknown',
+      status: pr.status === 'RECEIVED' ? 'Completed' : pr.status
+    }));
+
+    res.json({
+      fiscal_year: currentBudget?.academic_year || fiscalYear,
+      budget_summary: {
+        fiscal_year: currentBudget?.academic_year || fiscalYear,
+        total_income: incomeAmount,
+        total_expenditure: expenditureAmount,
+        balance: incomeAmount - expenditureAmount
+      },
+      budgets: budgets.map((b) => ({
+        budget_id: b.budget_id,
+        budget_name: b.budget_name,
+        academic_year: b.academic_year,
+        total_amount: parseFloat(b.total_amount),
+        allocated_amount: parseFloat(b.allocated_amount),
+        spent_amount: parseFloat(b.spent_amount),
+        remaining_amount: parseFloat(b.remaining_amount),
+        status: b.status
+      })),
+      income_transactions: incomeTransactions.map((t) => ({
+        income_id: t.income_id,
+        income_source: t.income_source,
+        amount: parseFloat(t.amount),
+        description: t.description,
+        income_date: t.income_date,
+        reference: t.reference
+      })),
+      expenditures: expenditures.map((e) => ({
+        expenditure_id: e.expenditure_id,
+        category: e.category,
+        description: e.description,
+        amount: parseFloat(e.amount),
+        expenditure_date: e.expenditure_date,
+        status: e.status,
+        budget_name: e.budget?.budget_name || null,
+        academic_year: e.budget?.academic_year || null
+      })),
+      expenditure_breakdown: expenditureBreakdown,
+      ptsa_funds: [
+        {
+          fund_id: 1,
+          fund_name: 'PTSA General Fund',
+          total_contributions: fundContributions,
+          total_used: fundExpenses,
+          remaining_balance: fundContributions - fundExpenses,
+          description: 'General PTSA contributions and expenditures'
+        }
+      ],
+      fund_transactions: fundTransactions.map((t) => ({
+        transaction_id: t.transaction_id,
+        transaction_type: t.transaction_type,
+        amount: parseFloat(t.amount),
+        description: t.description,
+        transaction_date: t.transaction_date,
+        created_by: t.created_by_user?.full_name || null
+      })),
+      procurement_reports: procurementReports,
+      budget_advisories: advisories.map((a) => ({
+        advisory_id: a.advisory_id,
+        recommendation: a.recommendation,
+        priority: a.priority,
+        status: a.status,
+        submitted_at: a.submitted_at,
+        submitted_by: a.submitted_by_user?.full_name || null
+      }))
+    });
+  } catch (error) {
+    logError('Error fetching financial overview:', error);
+    res.status(500).json({ error: 'Failed to fetch financial overview' });
+  }
+}
+
+/**
  * Submit Budget Advisory
  * POST /api/ptsa/financial/budget-advisory
  */
@@ -1088,11 +1265,12 @@ async function getSchoolImprovementPlan(req, res) {
     res.json({
       plan_id: sip.sip_id,
       title: sip.plan_name,
-      description: goals.length > 0 ? goals[0] : 'School improvement plan for ' + fiscalYear,
-      goals: goals.slice(1),
-      start_date: sip.submitted_at || new Date().toISOString(),
-      end_date: sip.approved_at || new Date().toISOString(),
-      status: sip.status === 'APPROVED' ? 'Active' : 'Draft'
+      academic_year: sip.academic_year || fiscalYear,
+      description: `School Improvement Plan for academic year ${sip.academic_year || fiscalYear}`,
+      goals: goals.map(g => (typeof g === 'string' ? g : (g?.title || g?.goal || JSON.stringify(g)))),
+      start_date: sip.submitted_at || sip.created_at || new Date().toISOString(),
+      end_date: sip.approved_at || null,
+      status: sip.status === 'APPROVED' ? 'Active' : sip.status === 'SUBMITTED' ? 'Submitted' : 'Draft'
     });
   } catch (error) {
     logError('Error fetching school improvement plan:', error);
@@ -1106,7 +1284,6 @@ async function getSchoolImprovementPlan(req, res) {
  */
 async function getSIPProgress(req, res) {
   try {
-    const academicYear = await resolveAcademicYear();
     const resolved = await resolveSIP();
 
     const sip = resolved
@@ -1126,11 +1303,11 @@ async function getSIPProgress(req, res) {
       const progressItem = sip.progress_items.find(p => p.action_item_id === String(index));
       return {
         initiative_id: index + 1,
-        initiative_name: typeof item === 'object' ? item.title || 'Initiative' : item,
+        initiative_name: typeof item === 'object' ? item.title || item.task || `Initiative ${index + 1}` : String(item),
         description: typeof item === 'object' ? item.description || '' : '',
-        status: progressItem ? progressItem.status : 'Not Started',
+        status: progressItem ? progressItem.status : 'NOT_STARTED',
         completion_percentage: progressItem ? progressItem.progress_percentage : 0,
-        target_date: sip.approved_at || new Date().toISOString()
+        target_date: (typeof item === 'object' && item.deadline) || sip.approved_at || sip.created_at
       };
     });
 
@@ -1191,11 +1368,12 @@ async function getAnnualReports(req, res) {
 
     const result = reports.map(report => {
       const reportData = report.report_data || {};
-      const year = parseInt(report.academic_year.split('-')[0]);
+      const year = parseInt(String(report.academic_year).split('-')[0], 10) || new Date(report.created_at).getFullYear();
 
       return {
         report_id: report.report_id,
-        year: year,
+        year,
+        academic_year: report.academic_year,
         academic_summary: reportData.academic_summary || 'Academic performance data available',
         financial_summary: reportData.financial_summary || 'Financial data available',
         infrastructure_summary: reportData.infrastructure_summary || 'Infrastructure data available',
@@ -1212,14 +1390,46 @@ async function getAnnualReports(req, res) {
 }
 
 /**
+ * Get SIP Feedback submitted by PTSA
+ * GET /api/ptsa/sic/feedback
+ */
+async function getSIPFeedback(req, res) {
+  try {
+    const sip = await resolveSIP();
+    if (!sip) return res.json([]);
+
+    const items = await prisma.sIPFeedback.findMany({
+      where: { sip_id: sip.sip_id },
+      include: {
+        submitted_by_user: { select: { full_name: true, role: true } }
+      },
+      orderBy: { submitted_at: 'desc' },
+      take: 25
+    });
+
+    res.json(items.map(item => ({
+      feedback_id: item.feedback_id,
+      sip_id: item.sip_id,
+      feedback: item.feedback,
+      submitted_by: item.submitted_by_user?.full_name || 'PTSA Representative',
+      submitted_role: item.submitted_by_user?.role || 'PTSA_REPRESENTATIVE',
+      submitted_at: item.submitted_at
+    })));
+  } catch (error) {
+    logError('Error fetching SIP feedback:', error);
+    res.status(500).json({ error: 'Failed to fetch SIP feedback' });
+  }
+}
+
+/**
  * Submit SIP Feedback
  * POST /api/ptsa/sic/feedback
  */
 async function submitSIPFeedback(req, res) {
   try {
-    const { feedback } = req.body;
+    const feedback = typeof req.body?.feedback === 'string' ? req.body.feedback.trim() : '';
 
-    if (!feedback || !feedback.trim()) {
+    if (!feedback) {
       return res.status(400).json({ error: 'Feedback text is required' });
     }
 
@@ -1229,53 +1439,79 @@ async function submitSIPFeedback(req, res) {
       return res.status(400).json({ error: 'No school improvement plan is available for feedback' });
     }
 
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
-
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
-    await prisma.sIPFeedback.create({
+    const created = await prisma.sIPFeedback.create({
       data: {
         sip_id: sip.sip_id,
-        submitted_by: user.user_id,
-        feedback: feedback
+        submitted_by: userId,
+        feedback
       }
     });
 
-    res.json({ success: true, message: 'Feedback submitted successfully' });
+    res.status(201).json({ success: true, message: 'Feedback submitted successfully', feedback_id: created.feedback_id });
   } catch (error) {
     logError('Error submitting SIP feedback:', error);
     res.status(500).json({ error: 'Failed to submit feedback' });
   }
 }
 
+const AGENDA_MARKER = '\n\n---AGENDA---\n';
+
+function encodeMeetingDescription(description, agenda) {
+  const cleanDesc = String(description || '').trim();
+  const cleanAgenda = Array.isArray(agenda) ? agenda.map(i => String(i).trim()).filter(Boolean) : [];
+  if (cleanAgenda.length === 0) return cleanDesc;
+  return `${cleanDesc}${AGENDA_MARKER}${JSON.stringify(cleanAgenda)}`;
+}
+
+function decodeMeetingDescription(raw) {
+  const text = String(raw || '');
+  const idx = text.indexOf(AGENDA_MARKER);
+  if (idx === -1) return { description: text, agenda: [] };
+  const description = text.slice(0, idx);
+  try {
+    const parsed = JSON.parse(text.slice(idx + AGENDA_MARKER.length));
+    return { description, agenda: Array.isArray(parsed) ? parsed : [] };
+  } catch {
+    return { description: text, agenda: [] };
+  }
+}
+
 /**
  * Get All PTSA Meetings (Full Details)
- * GET /api/ptsa/meetings
+ * GET /api/ptsa/meetings/all
  */
 async function getPtsaMeetingsFull(req, res) {
   try {
     const meetings = await prisma.pTSAMeeting.findMany({
+      where: {
+        meeting_type: { not: 'DISCUSSION' },
+        OR: [{ location: null }, { location: { not: 'Online Discussion' } }]
+      },
       orderBy: { scheduled_date: 'desc' },
-      take: 20
+      take: 30
     });
 
-    res.json(meetings.map(m => ({
-      meeting_id: m.meeting_id,
-      title: m.title,
-      description: m.description || '',
-      date: m.scheduled_date,
-      time: formatTime(m.scheduled_time),
-      location: m.location || 'Main Hall',
-      meeting_type: m.meeting_type || 'IN_PERSON',
-      meeting_link: m.meeting_link || null,
-      agenda: [],
-      status: m.status === 'SCHEDULED' ? 'Upcoming' : m.status === 'COMPLETED' ? 'Completed' : m.status,
-      created_at: m.created_at
-    })));
+    res.json(meetings.map(m => {
+      const parsed = decodeMeetingDescription(m.description);
+      return {
+        meeting_id: m.meeting_id,
+        title: m.title,
+        description: parsed.description,
+        date: m.scheduled_date,
+        time: formatTime(m.scheduled_time),
+        location: m.location || 'Main Hall',
+        meeting_type: m.meeting_type || 'IN_PERSON',
+        meeting_link: m.meeting_link || null,
+        agenda: parsed.agenda,
+        status: m.status === 'SCHEDULED' ? 'Upcoming' : m.status === 'COMPLETED' ? 'Completed' : m.status === 'CANCELLED' ? 'Cancelled' : m.status,
+        created_at: m.created_at
+      };
+    }));
   } catch (error) {
     logError('Error fetching PTSA meetings:', error);
     res.status(500).json({ error: 'Failed to fetch meetings' });
@@ -1348,8 +1584,13 @@ async function createMeeting(req, res) {
   try {
     const { title, description, date, time, location, agenda, meeting_type, meeting_link } = req.body;
 
-    if (!title || !date || !time) {
+    if (!title || !String(title).trim() || !date || !time) {
       return res.status(400).json({ error: 'Title, date, and time are required' });
+    }
+
+    const parsedDate = new Date(date);
+    if (Number.isNaN(parsedDate.getTime())) {
+      return res.status(400).json({ error: 'Invalid meeting date' });
     }
 
     const meetingType = meeting_type === 'ONLINE' ? 'ONLINE' : 'IN_PERSON';
@@ -1357,29 +1598,26 @@ async function createMeeting(req, res) {
       ? (String(meeting_link || '').trim() || buildMeetingLink())
       : null;
 
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
-
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
     const meeting = await prisma.pTSAMeeting.create({
       data: {
-        title,
-        description,
-        scheduled_date: new Date(date),
+        title: String(title).trim(),
+        description: encodeMeetingDescription(description, agenda),
+        scheduled_date: parsedDate,
         scheduled_time: toTimeValue(time),
-        location: meetingType === 'ONLINE' ? (location || 'Online') : location,
+        location: meetingType === 'ONLINE' ? (location || 'Online') : (location || 'Main Hall'),
         meeting_type: meetingType,
         meeting_link: link,
-        created_by: user.user_id,
+        created_by: userId,
         status: 'SCHEDULED'
       }
     });
 
-    res.json({ success: true, meeting_id: meeting.meeting_id, meeting_link: link });
+    res.status(201).json({ success: true, meeting_id: meeting.meeting_id, meeting_link: link });
   } catch (error) {
     logError('Error creating meeting:', error);
     const message = String(error?.message || '');
@@ -1396,35 +1634,73 @@ async function createMeeting(req, res) {
 }
 
 /**
- * Upload Meeting Minutes
+ * Update Meeting Status
+ * PATCH /api/ptsa/meetings/:id/status
+ */
+async function updateMeetingStatus(req, res) {
+  try {
+    const meetingId = parseInt(req.params.id, 10);
+    if (Number.isNaN(meetingId)) {
+      return res.status(400).json({ error: 'Invalid meeting ID' });
+    }
+
+    const rawStatus = String(req.body?.status || '').toUpperCase();
+    const allowed = ['SCHEDULED', 'COMPLETED', 'CANCELLED'];
+    if (!allowed.includes(rawStatus)) {
+      return res.status(400).json({ error: 'Invalid meeting status' });
+    }
+
+    const meeting = await prisma.pTSAMeeting.findUnique({ where: { meeting_id: meetingId } });
+    if (!meeting) {
+      return res.status(404).json({ error: 'Meeting not found' });
+    }
+
+    await prisma.pTSAMeeting.update({
+      where: { meeting_id: meetingId },
+      data: { status: rawStatus }
+    });
+
+    res.json({ success: true, status: rawStatus });
+  } catch (error) {
+    logError('Error updating meeting status:', error);
+    res.status(500).json({ error: 'Failed to update meeting status' });
+  }
+}
+
+/**
+ * Upload or Update Meeting Minutes
  * POST /api/ptsa/meetings/minutes
  */
 async function uploadMeetingMinutes(req, res) {
   try {
-    const { meeting_id, content, action_items } = req.body;
+    const meetingId = parseInt(req.body?.meeting_id, 10);
+    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    const action_items = Array.isArray(req.body?.action_items) ? req.body.action_items : [];
 
-    if (!meeting_id || !content) {
+    if (Number.isNaN(meetingId) || !content) {
       return res.status(400).json({ error: 'Meeting ID and content are required' });
     }
 
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
-
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
-    await prisma.pTSAMeetingMinutes.create({
-      data: {
-        meeting_id,
+    await prisma.pTSAMeetingMinutes.upsert({
+      where: { meeting_id: meetingId },
+      create: {
+        meeting_id: meetingId,
         content,
         action_items,
-        created_by: user.user_id
+        created_by: userId
+      },
+      update: {
+        content,
+        action_items
       }
     });
 
-    res.json({ success: true, message: 'Meeting minutes uploaded successfully' });
+    res.json({ success: true, message: 'Meeting minutes saved successfully' });
   } catch (error) {
     logError('Error uploading meeting minutes:', error);
     res.status(500).json({ error: 'Failed to upload meeting minutes' });
@@ -1605,17 +1881,21 @@ async function getReports(req, res) {
   try {
     const reports = await prisma.report.findMany({
       orderBy: { generated_at: 'desc' },
-      take: 20
+      take: 50
     });
 
-    const result = reports.map(r => ({
+    const ptsaTypes = new Set(['school_performance', 'ptsa_activity']);
+    const result = reports
+      .filter(r => ptsaTypes.has(r.data?.type))
+      .slice(0, 20)
+      .map(r => ({
       report_id: r.report_id,
       title: r.title,
       type: r.data?.type === 'ptsa_activity' ? 'PTSA Activity' : 'School Performance',
       description: r.data?.academic_year ? `Academic year ${r.data.academic_year}` : 'Generated report',
       generated_at: r.generated_at,
       has_file: Boolean(r.data?.file_path),
-      file_url: r.data?.file_path ? `/api/ptsa/reports/${r.report_id}/download` : null
+      file_url: `/api/ptsa/reports/${r.report_id}/download`
     }));
 
     res.json(result);
@@ -1673,26 +1953,13 @@ async function getPTSAActivities(req, res) {
   }
 }
 
-/**
- * Generate School Performance Report
- * POST /api/ptsa/reports/school-performance
- */
-async function generateSchoolPerformanceReport(req, res) {
-  try {
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
+async function buildSchoolPerformanceContent() {
+  const currentYear = new Date().getFullYear();
+  const fiscalYear = `${currentYear}-${currentYear + 1}`;
+  const generatedAt = new Date();
 
-    if (!user) {
-      return res.status(404).json({ error: 'PTSA representative not found' });
-    }
-
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
-    const generatedAt = new Date();
-
-    // --- Gather real data ---
-    const [students, classes, attendance, marks] = await Promise.all([
+  // --- Gather real data ---
+    const [students, classes, attendance, marks, grades, examResults] = await Promise.all([
       prisma.student.count(),
       prisma.schoolClass.findMany({
         select: { class_name: true, grade_level: true, academic_year: true, _count: { select: { students: true } } },
@@ -1703,7 +1970,33 @@ async function generateSchoolPerformanceReport(req, res) {
         _count: { _all: true }
       }),
       prisma.studentMark.findMany({
-        select: { score: true, letter_grade: true, class_subject: { select: { subject: { select: { subject_name: true } } } } }
+        select: { score: true, class_subject: { select: { subject: { select: { subject_name: true } } } } }
+      }),
+      prisma.grade.findMany({
+        select: {
+          score: true,
+          submission: {
+            select: {
+              assignment: {
+                select: {
+                  max_score: true,
+                  class_subject: { select: { subject: { select: { subject_name: true } } } }
+                }
+              }
+            }
+          }
+        }
+      }),
+      prisma.examResult.findMany({
+        select: {
+          score: true,
+          exam: {
+            select: {
+              total_marks: true,
+              class_subject: { select: { subject: { select: { subject_name: true } } } }
+            }
+          }
+        }
       })
     ]);
 
@@ -1712,11 +2005,29 @@ async function generateSchoolPerformanceReport(req, res) {
     const attendanceRate = attendanceTotal > 0 ? ((present / attendanceTotal) * 100).toFixed(1) : '0.0';
 
     const marksBySubject = {};
-    for (const m of marks) {
-      const name = m.class_subject?.subject?.subject_name || 'Unknown';
+    const addScore = (name, pct) => {
       marksBySubject[name] = marksBySubject[name] || { total: 0, count: 0 };
-      marksBySubject[name].total += parseFloat(m.score);
+      marksBySubject[name].total += pct;
       marksBySubject[name].count += 1;
+    };
+    for (const m of marks) {
+      addScore(m.class_subject?.subject?.subject_name || 'Unknown', Number(m.score));
+    }
+    for (const g of grades) {
+      const max = Number(g.submission?.assignment?.max_score) || 0;
+      const raw = Number(g.score);
+      addScore(
+        g.submission?.assignment?.class_subject?.subject?.subject_name || 'Unknown',
+        max > 0 ? (raw / max) * 100 : raw
+      );
+    }
+    for (const r of examResults) {
+      const max = Number(r.exam?.total_marks) || 0;
+      const raw = Number(r.score);
+      addScore(
+        r.exam?.class_subject?.subject?.subject_name || 'Unknown',
+        max > 0 ? (raw / max) * 100 : raw
+      );
     }
     const subjectLines = Object.entries(marksBySubject)
       .map(([name, v]) => `${name}: avg ${(v.total / v.count).toFixed(1)} (${v.count} marks)`)
@@ -1726,11 +2037,11 @@ async function generateSchoolPerformanceReport(req, res) {
       `${c.class_name} (${c.academic_year}) — Grade ${c.grade_level ?? 'N/A'}: ${c._count.students} students`
     );
 
-    const fileName = `school-performance-${Date.now()}.pdf`;
-    const filePath = await buildPdfFile({
+    return {
       title: 'School Performance Report',
-      subtitle: `${fiscalYear} · Generated ${generatedAt.toLocaleDateString()}`,
-      fileName,
+      filePrefix: 'school-performance',
+      fiscalYear,
+      generatedAt,
       sections: [
         {
           heading: 'Enrollment Overview',
@@ -1754,19 +2065,39 @@ async function generateSchoolPerformanceReport(req, res) {
             ? subjectLines
             : ['No marks recorded yet.']
         }
-      ]
+      ],
+      summary: { students, classes: classes.length, attendance_rate: attendanceRate }
+    };
+}
+
+/**
+ * Generate School Performance Report
+ * POST /api/ptsa/reports/school-performance
+ */
+async function generateSchoolPerformanceReport(req, res) {
+  try {
+    const generatedBy = req.user.user_id;
+    const content = await buildSchoolPerformanceContent();
+    const { fiscalYear, generatedAt } = content;
+
+    const fileName = `${content.filePrefix}-${Date.now()}.pdf`;
+    await buildPdfFile({
+      title: content.title,
+      subtitle: `${fiscalYear} · Generated ${generatedAt.toLocaleDateString()}`,
+      fileName,
+      sections: content.sections
     });
 
     await prisma.report.create({
       data: {
-        generated_by: user.user_id,
+        generated_by: generatedBy,
         title: `School Performance Report - ${fiscalYear}`,
         data: {
           type: 'school_performance',
           academic_year: fiscalYear,
           generated_at: generatedAt.toISOString(),
           file_path: fileName,
-          summary: { students, classes: classes.length, attendance_rate: attendanceRate }
+          summary: content.summary
         }
       }
     });
@@ -1778,25 +2109,12 @@ async function generateSchoolPerformanceReport(req, res) {
   }
 }
 
-/**
- * Generate PTSA Activity Report
- * POST /api/ptsa/reports/ptsa-activity
- */
-async function generatePTSAActivityReport(req, res) {
-  try {
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
+async function buildPTSAActivityContent() {
+  const currentYear = new Date().getFullYear();
+  const fiscalYear = `${currentYear}-${currentYear + 1}`;
+  const generatedAt = new Date();
 
-    if (!user) {
-      return res.status(404).json({ error: 'PTSA representative not found' });
-    }
-
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
-    const generatedAt = new Date();
-
-    // --- Gather real data ---
+  // --- Gather real data ---
     const [meetings, feedback, transactions, announcements] = await Promise.all([
       prisma.pTSAMeeting.findMany({
         orderBy: { scheduled_date: 'desc' },
@@ -1822,11 +2140,11 @@ async function generatePTSAActivityReport(req, res) {
       `${t.transaction_date.toISOString().slice(0, 10)} — ${t.transaction_type}: ${Number(t.amount).toFixed(2)} — ${t.description.slice(0, 80)}`
     );
 
-    const fileName = `ptsa-activity-${Date.now()}.pdf`;
-    const filePath = await buildPdfFile({
+    return {
       title: 'PTSA Activity Report',
-      subtitle: `${fiscalYear} · Generated ${generatedAt.toLocaleDateString()}`,
-      fileName,
+      filePrefix: 'ptsa-activity',
+      fiscalYear,
+      generatedAt,
       sections: [
         {
           heading: 'Meetings',
@@ -1850,25 +2168,45 @@ async function generatePTSAActivityReport(req, res) {
           heading: 'Recent Transactions',
           lines: txLines.length > 0 ? txLines : ['No transactions recorded.']
         }
-      ]
+      ],
+      summary: {
+        meetings: meetings.length,
+        contributions,
+        expenses,
+        balance,
+        announcements
+      }
+    };
+}
+
+/**
+ * Generate PTSA Activity Report
+ * POST /api/ptsa/reports/ptsa-activity
+ */
+async function generatePTSAActivityReport(req, res) {
+  try {
+    const generatedBy = req.user.user_id;
+    const content = await buildPTSAActivityContent();
+    const { fiscalYear, generatedAt } = content;
+
+    const fileName = `${content.filePrefix}-${Date.now()}.pdf`;
+    await buildPdfFile({
+      title: content.title,
+      subtitle: `${fiscalYear} · Generated ${generatedAt.toLocaleDateString()}`,
+      fileName,
+      sections: content.sections
     });
 
     await prisma.report.create({
       data: {
-        generated_by: user.user_id,
+        generated_by: generatedBy,
         title: `PTSA Activity Report - ${fiscalYear}`,
         data: {
           type: 'ptsa_activity',
           academic_year: fiscalYear,
           generated_at: generatedAt.toISOString(),
           file_path: fileName,
-          summary: {
-            meetings: meetings.length,
-            contributions,
-            expenses,
-            balance,
-            announcements
-          }
+          summary: content.summary
         }
       }
     });
@@ -1896,14 +2234,36 @@ async function downloadReport(req, res) {
       return res.status(404).json({ error: 'Report not found' });
     }
 
-    const fileName = report.data?.file_path;
-    if (!fileName) {
-      return res.status(404).json({ error: 'No file is available for this report.' });
-    }
+    let fileName = report.data?.file_path;
+    let filePath = fileName ? path.join(reportsDir, path.basename(fileName)) : null;
 
-    const filePath = path.join(reportsDir, path.basename(fileName));
-    if (!fs.existsSync(filePath)) {
-      return res.status(404).json({ error: 'Report file is missing from storage.' });
+    if (!filePath || !fs.existsSync(filePath)) {
+      const builder = report.data?.type === 'ptsa_activity'
+        ? buildPTSAActivityContent
+        : report.data?.type === 'school_performance'
+          ? buildSchoolPerformanceContent
+          : null;
+
+      if (!builder) {
+        return res.status(404).json({ error: 'No file is available for this report.' });
+      }
+
+      const content = await builder();
+      fileName = fileName || `${content.filePrefix}-report-${report.report_id}.pdf`;
+      const safeName = path.basename(fileName);
+      filePath = path.join(reportsDir, safeName);
+
+      await buildPdfFile({
+        title: content.title,
+        subtitle: `${content.fiscalYear} · Generated ${content.generatedAt.toLocaleDateString()}`,
+        fileName: safeName,
+        sections: content.sections
+      });
+
+      await prisma.report.update({
+        where: { report_id: report.report_id },
+        data: { data: { ...report.data, file_path: safeName } }
+      });
     }
 
     res.setHeader('Content-Type', 'application/pdf');
@@ -1919,30 +2279,38 @@ async function downloadReport(req, res) {
  * Get Feedback Items
  * GET /api/ptsa/feedback
  */
+function normalizeFeedbackStatus(status) {
+  const s = String(status || '').toUpperCase();
+  if (s === 'REVIEWED') return 'Reviewed';
+  if (s === 'RESPONDED') return 'Responded';
+  if (s === 'RESOLVED') return 'Resolved';
+  return 'Pending';
+}
+
 async function getFeedbackItems(req, res) {
   try {
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
-
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
     const feedback = await prisma.pTSAFeedback.findMany({
-      where: { submitted_by: user.user_id },
+      where: { submitted_by: userId },
+      include: {
+        responded_by_user: { select: { full_name: true, role: true } }
+      },
       orderBy: { submitted_at: 'desc' },
-      take: 20
+      take: 30
     });
 
     const result = feedback.map(f => ({
       feedback_id: f.feedback_id,
-      recipient: 'Principal',
-      recipient_role: 'Principal',
+      recipient: f.responded_by_user?.role ? f.responded_by_user.role.toLowerCase() : 'principal',
+      recipient_role: f.responded_by_user?.full_name || 'School Leadership',
       subject: f.subject,
       message: f.feedback,
       category: f.category || 'General',
-      status: f.status,
+      status: normalizeFeedbackStatus(f.status),
       submitted_date: f.submitted_at,
       response: f.response
     }));
@@ -1956,27 +2324,27 @@ async function getFeedbackItems(req, res) {
 
 /**
  * Submit Feedback
- * POST /api/ptsa/feedback
+ * POST /api/ptsa/feedback-items
  */
 async function submitFeedbackItem(req, res) {
   try {
-    const { recipient, recipient_role, subject, message, category } = req.body;
+    const recipient = typeof req.body?.recipient === 'string' ? req.body.recipient : 'principal';
+    const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    const category = typeof req.body?.category === 'string' ? req.body.category.trim() : 'General';
 
     if (!subject || !message) {
       return res.status(400).json({ error: 'Subject and message are required' });
     }
 
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
-
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
-    await prisma.pTSAFeedback.create({
+    const created = await prisma.pTSAFeedback.create({
       data: {
-        submitted_by: user.user_id,
+        submitted_by: userId,
         category: category || 'General',
         subject,
         feedback: message,
@@ -1984,7 +2352,31 @@ async function submitFeedbackItem(req, res) {
       }
     });
 
-    res.json({ success: true, message: 'Feedback submitted successfully' });
+    try {
+      const targetRole = recipient === 'vp_academic'
+        ? 'VP_ACADEMIC'
+        : recipient === 'vp_admin'
+        ? 'VP_ADMINISTRATION'
+        : 'PRINCIPAL';
+      const recipients = await prisma.user.findMany({
+        where: { role: targetRole, is_active: true },
+        select: { user_id: true }
+      });
+      if (recipients.length > 0) {
+        await prisma.notification.createMany({
+          data: recipients.map(r => ({
+            user_id: r.user_id,
+            type: 'SYSTEM',
+            title: `PTSA Feedback: ${subject}`.slice(0, 200),
+            content: message.slice(0, 500)
+          }))
+        });
+      }
+    } catch (notifyErr) {
+      logError('Non-fatal error notifying feedback recipient:', notifyErr);
+    }
+
+    res.status(201).json({ success: true, message: 'Feedback submitted successfully', feedback_id: created.feedback_id });
   } catch (error) {
     logError('Error submitting feedback:', error);
     res.status(500).json({ error: 'Failed to submit feedback' });
@@ -1997,8 +2389,14 @@ async function submitFeedbackItem(req, res) {
  */
 async function updateFeedbackItem(req, res) {
   try {
-    const feedbackId = parseInt(req.params.id);
-    const { subject, message, category } = req.body;
+    const feedbackId = parseInt(req.params.id, 10);
+    if (Number.isNaN(feedbackId)) {
+      return res.status(400).json({ error: 'Invalid feedback ID' });
+    }
+
+    const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
 
     if (!subject || !message) {
       return res.status(400).json({ error: 'Subject and message are required' });
@@ -2030,7 +2428,7 @@ async function updateFeedbackItem(req, res) {
       subject: updated.subject,
       message: updated.feedback,
       category: updated.category,
-      status: updated.status,
+      status: normalizeFeedbackStatus(updated.status),
       submitted_date: updated.submitted_at
     });
   } catch (error) {
@@ -2045,7 +2443,10 @@ async function updateFeedbackItem(req, res) {
  */
 async function deleteFeedbackItem(req, res) {
   try {
-    const feedbackId = parseInt(req.params.id);
+    const feedbackId = parseInt(req.params.id, 10);
+    if (Number.isNaN(feedbackId)) {
+      return res.status(400).json({ error: 'Invalid feedback ID' });
+    }
 
     const feedback = await prisma.pTSAFeedback.findUnique({
       where: { feedback_id: feedbackId }
@@ -2072,15 +2473,24 @@ async function deleteFeedbackItem(req, res) {
  * Get Announcements
  * GET /api/ptsa/announcements
  */
+async function resolvePtsaUserId(req) {
+  if (req.user?.user_id) return req.user.user_id;
+  const rep = await prisma.pTSARepresentative.findFirst({
+    where: { user: { role: 'PTSA_REPRESENTATIVE' } }
+  });
+  return rep?.user_id || null;
+}
+
 async function getAnnouncements(req, res) {
   try {
+    const currentUserId = req.user?.user_id || null;
     const [announcements, schoolAnnouncements, alerts] = await Promise.all([
       prisma.pTSAAnnouncement.findMany({
         include: {
           created_by_user: true
         },
         orderBy: { published_at: 'desc' },
-        take: 20
+        take: 30
       }),
       // Principal/school announcements targeted at ALL or PARENTS
       prisma.schoolAnnouncement.findMany({
@@ -2090,7 +2500,7 @@ async function getAnnouncements(req, res) {
           OR: [{ expire_date: null }, { expire_date: { gte: new Date() } }]
         },
         orderBy: { created_at: 'desc' },
-        take: 20
+        take: 25
       }),
       // Urgent alerts targeted at ALL or PARENTS
       prisma.urgentAlert.findMany({
@@ -2100,7 +2510,7 @@ async function getAnnouncements(req, res) {
           OR: [{ expires_at: null }, { expires_at: { gte: new Date() } }]
         },
         orderBy: { sent_at: 'desc' },
-        take: 10
+        take: 15
       })
     ]);
 
@@ -2108,47 +2518,70 @@ async function getAnnouncements(req, res) {
       ...schoolAnnouncements.map(a => a.created_by),
       ...alerts.map(a => a.created_by),
     ].filter(Boolean))];
-    const creators = await prisma.user.findMany({
-      where: { user_id: { in: creatorIds } },
-      select: { user_id: true, full_name: true }
-    });
-    const creatorMap = new Map(creators.map(u => [u.user_id, u.full_name]));
+    const creators = creatorIds.length > 0
+      ? await prisma.user.findMany({
+          where: { user_id: { in: creatorIds } },
+          select: { user_id: true, full_name: true, role: true }
+        })
+      : [];
+    const creatorMap = new Map(creators.map(u => [u.user_id, u]));
 
     const result = [
       ...announcements.map(a => ({
         announcement_id: a.announcement_id,
+        raw_id: a.announcement_id,
+        source: 'PTSA',
         title: a.title,
         message: a.content,
-        created_by: a.created_by_user?.full_name || 'PTSA',
+        created_by: a.created_by_user?.full_name || 'PTSA Representative',
         created_by_role: 'PTSA',
         created_at: a.published_at,
         target_audience: 'ALL',
         priority: 'General',
-        is_active: a.is_active
+        is_active: a.is_active,
+        can_manage: currentUserId !== null && a.created_by === currentUserId
       })),
-      ...schoolAnnouncements.map(a => ({
-        announcement_id: `sa-${a.announcement_id}`,
-        title: a.title,
-        message: a.content,
-        created_by: creatorMap.get(a.created_by) || 'School',
-        created_by_role: 'School',
-        created_at: a.publish_date || a.created_at,
-        target_audience: a.target_audience,
-        priority: a.is_urgent ? 'Urgent' : 'General',
-        is_active: true
-      })),
-      ...alerts.map(a => ({
-        announcement_id: `alert-${a.alert_id}`,
-        title: a.title,
-        message: a.message,
-        created_by: creatorMap.get(a.created_by) || 'School',
-        created_by_role: 'School',
-        created_at: a.sent_at,
-        target_audience: a.target_audience,
-        priority: a.severity === 'CRITICAL' || a.severity === 'HIGH' ? 'Urgent' : 'Important',
-        is_active: true
-      }))
-    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at)).slice(0, 30);
+      ...schoolAnnouncements.map(a => {
+        const creator = creatorMap.get(a.created_by);
+        const priority = a.is_urgent
+          ? 'Urgent'
+          : (a.announcement_type === 'ACADEMIC' || a.announcement_type === 'ADMINISTRATIVE' ? 'Important' : 'General');
+        return {
+          announcement_id: `sa-${a.announcement_id}`,
+          raw_id: a.announcement_id,
+          source: 'SCHOOL',
+          title: a.title,
+          message: a.content,
+          created_by: creator?.full_name || 'School Administration',
+          created_by_role: 'School',
+          created_at: a.publish_date || a.created_at,
+          target_audience: a.target_audience,
+          priority,
+          is_active: true,
+          can_manage: false
+        };
+      }),
+      ...alerts.map(a => {
+        const creator = creatorMap.get(a.created_by);
+        const priority = a.severity === 'CRITICAL' || a.severity === 'HIGH'
+          ? 'Urgent'
+          : (a.severity === 'MEDIUM' ? 'Important' : 'General');
+        return {
+          announcement_id: `alert-${a.alert_id}`,
+          raw_id: a.alert_id,
+          source: 'ALERT',
+          title: a.title,
+          message: a.message,
+          created_by: creator?.full_name || 'School Administration',
+          created_by_role: 'School Alert',
+          created_at: a.sent_at,
+          target_audience: a.target_audience,
+          priority,
+          is_active: true,
+          can_manage: false
+        };
+      })
+    ].sort((x, y) => new Date(y.created_at) - new Date(x.created_at)).slice(0, 50);
 
     res.json(result);
   } catch (error) {
@@ -2163,29 +2596,47 @@ async function getAnnouncements(req, res) {
  */
 async function postAnnouncement(req, res) {
   try {
-    const { title, message, target_audience } = req.body;
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
 
     if (!title || !message) {
       return res.status(400).json({ error: 'Title and message are required' });
     }
 
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
-
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
-    await prisma.pTSAAnnouncement.create({
+    const created = await prisma.pTSAAnnouncement.create({
       data: {
         title,
         content: message,
-        created_by: user.user_id
+        created_by: userId
+      },
+      include: {
+        created_by_user: { select: { full_name: true } }
       }
     });
 
-    res.json({ success: true, message: 'Announcement posted successfully' });
+    res.status(201).json({
+      success: true,
+      message: 'Announcement posted successfully',
+      announcement: {
+        announcement_id: created.announcement_id,
+        raw_id: created.announcement_id,
+        source: 'PTSA',
+        title: created.title,
+        message: created.content,
+        created_by: created.created_by_user?.full_name || 'PTSA Representative',
+        created_by_role: 'PTSA',
+        created_at: created.published_at,
+        target_audience: 'ALL',
+        priority: 'General',
+        is_active: created.is_active,
+        can_manage: true
+      }
+    });
   } catch (error) {
     logError('Error posting announcement:', error);
     res.status(500).json({ error: 'Failed to post announcement' });
@@ -2198,11 +2649,9 @@ async function postAnnouncement(req, res) {
  */
 async function updateAnnouncement(req, res) {
   try {
-    const announcementId = parseInt(req.params.id);
-    const { title, message } = req.body;
-
-    if (!title || !message) {
-      return res.status(400).json({ error: 'Title and message are required' });
+    const announcementId = parseInt(req.params.id, 10);
+    if (Number.isNaN(announcementId)) {
+      return res.status(400).json({ error: 'Invalid announcement ID' });
     }
 
     const announcement = await prisma.pTSAAnnouncement.findUnique({
@@ -2217,12 +2666,31 @@ async function updateAnnouncement(req, res) {
       return res.status(403).json({ error: 'You can only edit your own announcements' });
     }
 
+    const data = {};
+    if (typeof req.body?.title === 'string') {
+      const trimmedTitle = req.body.title.trim();
+      if (!trimmedTitle) return res.status(400).json({ error: 'Title cannot be empty' });
+      data.title = trimmedTitle;
+    }
+    if (typeof req.body?.message === 'string') {
+      const trimmedMessage = req.body.message.trim();
+      if (!trimmedMessage) return res.status(400).json({ error: 'Message cannot be empty' });
+      data.content = trimmedMessage;
+    }
+    if (typeof req.body?.is_active === 'boolean') {
+      data.is_active = req.body.is_active;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return res.status(400).json({ error: 'No valid update fields provided' });
+    }
+
     const updated = await prisma.pTSAAnnouncement.update({
       where: { announcement_id: announcementId },
-      data: { title, content: message }
+      data
     });
 
-    res.json({ success: true, announcement_id: updated.announcement_id });
+    res.json({ success: true, announcement_id: updated.announcement_id, is_active: updated.is_active });
   } catch (error) {
     logError('Error updating announcement:', error);
     res.status(500).json({ error: 'Failed to update announcement' });
@@ -2235,7 +2703,10 @@ async function updateAnnouncement(req, res) {
  */
 async function deleteAnnouncement(req, res) {
   try {
-    const announcementId = parseInt(req.params.id);
+    const announcementId = parseInt(req.params.id, 10);
+    if (Number.isNaN(announcementId)) {
+      return res.status(400).json({ error: 'Invalid announcement ID' });
+    }
 
     const announcement = await prisma.pTSAAnnouncement.findUnique({
       where: { announcement_id: announcementId }
@@ -2265,22 +2736,35 @@ async function deleteAnnouncement(req, res) {
 async function getGrievances(req, res) {
   try {
     const grievances = await prisma.grievance.findMany({
+      include: {
+        assigned_to_user: { select: { full_name: true, role: true } }
+      },
       orderBy: { submitted_at: 'desc' },
       take: 50
     });
 
-    const result = grievances.map(g => ({
-      grievance_id: g.grievance_id,
-      category: g.category,
-      description: g.description,
-      status: g.status,
-      submitted_date: g.submitted_at,
-      submitted_by: 'Parent/Student',
-      anonymous: g.submitted_anonymously,
-      resolution_notes: g.resolution,
-      escalated_to: g.escalated_to_woreda ? 'Woreda Education Office' : null,
-      escalated_date: g.escalation_date
-    }));
+    const result = grievances.map(g => {
+      const escalatedTarget = g.escalated_to_woreda
+        ? 'Woreda Education Office'
+        : g.status === 'ESCALATED'
+        ? (g.assigned_to_user?.full_name ? `Principal (${g.assigned_to_user.full_name})` : 'Principal')
+        : null;
+      return {
+        grievance_id: g.grievance_id,
+        category: g.category,
+        subject: g.subject,
+        description: g.description,
+        priority: g.priority,
+        status: g.status,
+        submitted_date: g.submitted_at,
+        resolved_date: g.resolved_at,
+        submitted_by: 'Parent/Student',
+        anonymous: true,
+        resolution_notes: g.resolution,
+        escalated_to: escalatedTarget,
+        escalated_date: g.escalation_date
+      };
+    });
 
     res.json(result);
   } catch (error) {
@@ -2295,27 +2779,49 @@ async function getGrievances(req, res) {
  */
 async function escalateGrievance(req, res) {
   try {
-    const { id } = req.params;
-    const { escalated_to } = req.body;
+    const grievanceId = parseInt(req.params.id, 10);
+    if (Number.isNaN(grievanceId)) {
+      return res.status(400).json({ error: 'Invalid grievance ID' });
+    }
+
+    const escalated_to = typeof req.body?.escalated_to === 'string' ? req.body.escalated_to.trim() : '';
+    const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim() : '';
 
     if (!escalated_to) {
       return res.status(400).json({ error: 'Escalation target is required' });
     }
 
     const grievance = await prisma.grievance.findUnique({
-      where: { grievance_id: parseInt(id) }
+      where: { grievance_id: grievanceId }
     });
 
     if (!grievance) {
       return res.status(404).json({ error: 'Grievance not found' });
     }
 
+    if (grievance.status === 'RESOLVED' || grievance.status === 'CLOSED') {
+      return res.status(400).json({ error: 'Resolved or closed grievances cannot be escalated' });
+    }
+
+    const toWoreda = escalated_to.toLowerCase().includes('woreda');
+    let principalUserId = grievance.assigned_to || null;
+    if (!toWoreda) {
+      const principal = await prisma.user.findFirst({
+        where: { role: { in: ['PRINCIPAL', 'ADMIN', 'SUPER_ADMIN'] }, is_active: true },
+        orderBy: { user_id: 'asc' },
+        select: { user_id: true }
+      });
+      if (principal) principalUserId = principal.user_id;
+    }
+
     await prisma.grievance.update({
-      where: { grievance_id: parseInt(id) },
+      where: { grievance_id: grievanceId },
       data: {
         status: 'ESCALATED',
-        escalated_to_woreda: escalated_to.toLowerCase().includes('woreda'),
-        escalation_date: new Date()
+        escalated_to_woreda: toWoreda,
+        assigned_to: principalUserId,
+        escalation_date: new Date(),
+        ...(notes ? { resolution: grievance.resolution ? `${grievance.resolution}\nEscalation note: ${notes}` : `Escalation note: ${notes}` } : {})
       }
     });
 
@@ -2330,63 +2836,188 @@ async function escalateGrievance(req, res) {
  * Get Calendar Events
  * GET /api/ptsa/calendar
  */
-async function getCalendarEvents(req, res) {
-  try {
-    const { year, month } = req.query;
+function toUtcDateKey(value) {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().slice(0, 10);
+}
 
-    const startDate = new Date(parseInt(year), parseInt(month) - 1, 1);
-    const endDate = new Date(parseInt(year), parseInt(month), 0);
+function normalizeCalendarEventType(rawType) {
+  const t = String(rawType || '').toUpperCase();
+  if (t.includes('EXAM') || t === 'MIDTERM' || t === 'FINAL' || t === 'QUIZ' || t === 'TEST') return 'Exam';
+  if (t.includes('HOLIDAY') || t.includes('BREAK') || t.includes('VACATION')) return 'Holiday';
+  if (t.includes('MEETING') || t === 'PTSA' || t === 'SIC' || t === 'PARENT_TEACHER') return 'Meeting';
+  return 'Event';
+}
 
-    // Get school events
-    const schoolEvents = await prisma.schoolEvent.findMany({
+async function fetchCalendarRange(startDate, endDate) {
+  const [schoolEvents, ptsaMeetings, sicMeetings, conferences, exams] = await Promise.all([
+    prisma.schoolEvent.findMany({
       where: {
-        event_date: {
-          gte: startDate,
-          lte: endDate
-        }
+        event_date: { gte: startDate, lte: endDate },
+        status: { not: 'CANCELLED' }
       },
       orderBy: { event_date: 'asc' }
-    });
-
-    // Get PTSA meetings
-    const ptsaMeetings = await prisma.pTSAMeeting.findMany({
+    }),
+    prisma.pTSAMeeting.findMany({
       where: {
-        scheduled_date: {
-          gte: startDate,
-          lte: endDate
-        }
+        scheduled_date: { gte: startDate, lte: endDate },
+        status: { not: 'CANCELLED' },
+        meeting_type: { not: 'DISCUSSION' },
+        OR: [{ location: null }, { location: { not: 'Online Discussion' } }]
       },
       orderBy: { scheduled_date: 'asc' }
+    }),
+    prisma.sICMeeting.findMany({
+      where: {
+        scheduled_date: { gte: startDate, lte: endDate },
+        status: { not: 'CANCELLED' }
+      },
+      orderBy: { scheduled_date: 'asc' }
+    }),
+    prisma.parentTeacherConference.findMany({
+      where: {
+        conference_date: { gte: startDate, lte: endDate },
+        status: { not: 'CANCELLED' }
+      },
+      orderBy: { conference_date: 'asc' }
+    }),
+    prisma.exam.findMany({
+      where: {
+        exam_date: { gte: startDate, lte: endDate },
+        status: { in: ['APPROVED', 'COMPLETED'] }
+      },
+      include: {
+        class_subject: {
+          include: {
+            subject: { select: { subject_name: true } },
+            school_class: { select: { class_name: true } }
+          }
+        }
+      },
+      orderBy: { exam_date: 'asc' }
+    })
+  ]);
+
+  const events = [];
+
+  schoolEvents.forEach(event => {
+    events.push({
+      event_id: `school-${event.event_id}`,
+      source: 'SCHOOL_EVENT',
+      raw_type: event.event_type,
+      title: event.event_name,
+      description: event.description || event.event_type.replace(/_/g, ' '),
+      event_type: normalizeCalendarEventType(event.event_type),
+      date_key: toUtcDateKey(event.event_date),
+      start_date: event.event_date,
+      end_date: event.event_date,
+      start_time: formatTime(event.start_time),
+      end_time: formatTime(event.end_time),
+      location: event.location || '',
+      status: event.status,
+      is_all_day: false
     });
+  });
 
-    const events = [];
-
-    schoolEvents.forEach(event => {
-      events.push({
-        event_id: event.event_id,
-        title: event.event_name,
-        description: event.description || '',
-        event_type: event.event_type,
-        start_date: event.event_date,
-        end_date: event.event_date,
-        location: event.location,
-        is_all_day: true
-      });
+  ptsaMeetings.forEach(meeting => {
+    events.push({
+      event_id: `ptsa-${meeting.meeting_id}`,
+      source: 'PTSA_MEETING',
+      raw_type: meeting.meeting_type || 'PTSA_MEETING',
+      title: meeting.title,
+      description: meeting.description || 'PTSA Meeting',
+      event_type: 'Meeting',
+      date_key: toUtcDateKey(meeting.scheduled_date),
+      start_date: meeting.scheduled_date,
+      end_date: meeting.scheduled_date,
+      start_time: formatTime(meeting.scheduled_time),
+      end_time: null,
+      location: meeting.location || (meeting.meeting_type === 'ONLINE' ? 'Online' : 'Main Hall'),
+      status: meeting.status,
+      is_all_day: false
     });
+  });
 
-    ptsaMeetings.forEach(meeting => {
-      events.push({
-        event_id: meeting.meeting_id + 10000,
-        title: meeting.title,
-        description: meeting.description || 'PTSA Meeting',
-        event_type: 'Meeting',
-        start_date: meeting.scheduled_date,
-        end_date: meeting.scheduled_date,
-        location: meeting.location,
-        is_all_day: false
-      });
+  sicMeetings.forEach(meeting => {
+    events.push({
+      event_id: `sic-${meeting.meeting_id}`,
+      source: 'SIC_MEETING',
+      raw_type: meeting.meeting_type || 'SIC_MEETING',
+      title: `SIC: ${meeting.title}`,
+      description: meeting.description || 'School Improvement Committee Meeting',
+      event_type: 'Meeting',
+      date_key: toUtcDateKey(meeting.scheduled_date),
+      start_date: meeting.scheduled_date,
+      end_date: meeting.scheduled_date,
+      start_time: formatTime(meeting.scheduled_time),
+      end_time: null,
+      location: meeting.location || 'Conference Room',
+      status: meeting.status,
+      is_all_day: false
     });
+  });
 
+  conferences.forEach(conf => {
+    events.push({
+      event_id: `ptc-${conf.conference_id}`,
+      source: 'CONFERENCE',
+      raw_type: 'PARENT_TEACHER',
+      title: conf.title,
+      description: `Parent-Teacher Conference (${conf.term}, ${conf.academic_year})`,
+      event_type: 'Meeting',
+      date_key: toUtcDateKey(conf.conference_date),
+      start_date: conf.conference_date,
+      end_date: conf.conference_date,
+      start_time: formatTime(conf.start_time),
+      end_time: formatTime(conf.end_time),
+      location: conf.location || '',
+      status: conf.status,
+      is_all_day: false
+    });
+  });
+
+  exams.forEach(exam => {
+    const className = exam.class_subject?.school_class?.class_name;
+    const subjectName = exam.class_subject?.subject?.subject_name;
+    const context = [className, subjectName].filter(Boolean).join(' • ');
+    events.push({
+      event_id: `exam-${exam.exam_id}`,
+      source: 'EXAM',
+      raw_type: exam.exam_type,
+      title: exam.title,
+      description: context ? `${exam.exam_type} (${context})` : exam.exam_type,
+      event_type: 'Exam',
+      date_key: toUtcDateKey(exam.exam_date),
+      start_date: exam.exam_date,
+      end_date: exam.exam_date,
+      start_time: exam.exam_time ? formatTime(exam.exam_time) : null,
+      end_time: null,
+      location: exam.room || '',
+      status: exam.status,
+      is_all_day: !exam.exam_time
+    });
+  });
+
+  return events.sort((a, b) => new Date(a.start_date) - new Date(b.start_date));
+}
+
+/**
+ * Get Calendar Events
+ * GET /api/ptsa/calendar
+ */
+async function getCalendarEvents(req, res) {
+  try {
+    const now = new Date();
+    const rawYear = parseInt(req.query.year, 10);
+    const rawMonth = parseInt(req.query.month, 10);
+    const year = Number.isInteger(rawYear) && rawYear >= 2000 && rawYear <= 2100 ? rawYear : now.getUTCFullYear();
+    const month = Number.isInteger(rawMonth) && rawMonth >= 1 && rawMonth <= 12 ? rawMonth : now.getUTCMonth() + 1;
+
+    const startDate = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+    const endDate = new Date(Date.UTC(year, month, 0, 23, 59, 59, 999));
+
+    const events = await fetchCalendarRange(startDate, endDate);
     res.json(events);
   } catch (error) {
     logError('Error fetching calendar events:', error);
@@ -2395,30 +3026,106 @@ async function getCalendarEvents(req, res) {
 }
 
 /**
+ * Get Upcoming Calendar Events (across upcoming 90 days)
+ * GET /api/ptsa/calendar/upcoming
+ */
+async function getUpcomingCalendarEvents(req, res) {
+  try {
+    const now = new Date();
+    const startDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0));
+    const endDate = new Date(startDate.getTime() + 90 * 24 * 60 * 60 * 1000);
+
+    const events = await fetchCalendarRange(startDate, endDate);
+    res.json(events.slice(0, 15));
+  } catch (error) {
+    logError('Error fetching upcoming calendar events:', error);
+    res.status(500).json({ error: 'Failed to fetch upcoming events' });
+  }
+}
+
+function normalizeSurveyQuestions(rawQuestions) {
+  if (Array.isArray(rawQuestions)) {
+    return rawQuestions.map((q, idx) => ({
+      question_id: q?.question_id ?? idx + 1,
+      question_text: q?.question || q?.question_text || `Question ${idx + 1}`,
+      question_type: q?.type || q?.question_type || 'open_ended',
+      options: Array.isArray(q?.options) ? q.options : undefined
+    }));
+  }
+  if (rawQuestions && typeof rawQuestions === 'object' && Array.isArray(rawQuestions.items)) {
+    return normalizeSurveyQuestions(rawQuestions.items);
+  }
+  return [];
+}
+
+function extractSurveyDescription(rawQuestions) {
+  if (Array.isArray(rawQuestions) && rawQuestions[0]?.survey_description) {
+    return String(rawQuestions[0].survey_description);
+  }
+  if (rawQuestions && typeof rawQuestions === 'object' && typeof rawQuestions.description === 'string') {
+    return rawQuestions.description;
+  }
+  return 'Parent feedback survey';
+}
+
+function normalizeSurveyAnswers(rawAnswers) {
+  const map = {};
+  if (Array.isArray(rawAnswers)) {
+    rawAnswers.forEach((entry, idx) => {
+      if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
+        const key = String(entry.question || entry.question_text || entry.label || `Question ${idx + 1}`);
+        const val = entry.answer ?? entry.value ?? entry.rating ?? entry.response ?? '';
+        map[key] = typeof val === 'object' ? JSON.stringify(val) : String(val);
+      } else {
+        map[`Question ${idx + 1}`] = String(entry ?? '');
+      }
+    });
+    return map;
+  }
+  if (rawAnswers && typeof rawAnswers === 'object') {
+    Object.entries(rawAnswers).forEach(([k, v]) => {
+      if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const val = v.answer ?? v.value ?? v.rating ?? JSON.stringify(v);
+        map[k] = String(val);
+      } else if (Array.isArray(v)) {
+        map[k] = v.join(', ');
+      } else {
+        map[k] = String(v ?? '');
+      }
+    });
+  }
+  return map;
+}
+
+/**
  * Get Surveys
  * GET /api/ptsa/surveys
  */
 async function getSurveys(req, res) {
   try {
+    const currentUserId = req.user?.user_id || null;
     const surveys = await prisma.parentSurvey.findMany({
+      include: {
+        created_by_user: { select: { full_name: true } },
+        _count: { select: { responses: true } }
+      },
       orderBy: { created_at: 'desc' },
-      take: 20
+      take: 30
     });
 
-    const result = await Promise.all(surveys.map(async survey => {
-      const responseCount = await prisma.parentSurveyResponse.count({
-        where: { survey_id: survey.survey_id }
-      });
-
-      return {
-        survey_id: survey.survey_id,
-        title: survey.survey_name,
-        description: 'Parent survey for feedback',
-        created_at: survey.created_at,
-        status: survey.status === 'ACTIVE' ? 'Active' : survey.status === 'CLOSED' ? 'Closed' : 'Draft',
-        response_count: responseCount,
-        target_audience: survey.target_audience
-      };
+    const result = surveys.map(survey => ({
+      survey_id: survey.survey_id,
+      title: survey.survey_name,
+      description: extractSurveyDescription(survey.questions),
+      academic_year: survey.academic_year,
+      term: survey.term,
+      questions: normalizeSurveyQuestions(survey.questions),
+      created_at: survey.created_at,
+      created_by: survey.created_by_user?.full_name || 'PTSA Representative',
+      can_manage: currentUserId === null || survey.created_by === currentUserId,
+      status: survey.status === 'ACTIVE' ? 'Active' : survey.status === 'CLOSED' ? 'Closed' : 'Draft',
+      response_count: survey._count.responses,
+      target_audience: survey.target_audience
     }));
 
     res.json(result);
@@ -2434,21 +3141,25 @@ async function getSurveys(req, res) {
  */
 async function getSurveyResults(req, res) {
   try {
+    const surveyIdParam = req.query.survey_id ? parseInt(req.query.survey_id, 10) : null;
+    const where = surveyIdParam && !Number.isNaN(surveyIdParam) ? { survey_id: surveyIdParam } : {};
+
     const responses = await prisma.parentSurveyResponse.findMany({
+      where,
       include: {
         parent: {
-          include: { user: true }
+          include: { user: { select: { full_name: true } } }
         }
       },
       orderBy: { submitted_at: 'desc' },
-      take: 50
+      take: 100
     });
 
     const result = responses.map(r => ({
       response_id: r.response_id,
       survey_id: r.survey_id,
-      respondent_id: r.parent.user.full_name || 'Anonymous',
-      responses: r.answers,
+      respondent_id: r.parent?.user?.full_name || 'Parent',
+      responses: normalizeSurveyAnswers(r.answers),
       submitted_at: r.submitted_at
     }));
 
@@ -2465,40 +3176,66 @@ async function getSurveyResults(req, res) {
  */
 async function createSurvey(req, res) {
   try {
-    const { title, description, target_audience, questions } = req.body;
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+    const target_audience = typeof req.body?.target_audience === 'string' ? req.body.target_audience.trim() : 'ALL_PARENTS';
+    const questions = Array.isArray(req.body?.questions) ? req.body.questions : [];
 
-    if (!title || !description || !questions || questions.length === 0) {
-      return res.status(400).json({ error: 'Title, description, and questions are required' });
+    if (!title || !description || questions.length === 0) {
+      return res.status(400).json({ error: 'Title, description, and at least one question are required' });
     }
 
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
+    const sanitizedQuestions = questions.map((q, index) => {
+      const qText = typeof q?.question_text === 'string' ? q.question_text.trim() : '';
+      const qType = typeof q?.question_type === 'string' ? q.question_type : 'rating';
+      const opts = Array.isArray(q?.options)
+        ? q.options.map(o => String(o).trim()).filter(Boolean)
+        : undefined;
+      return {
+        question: qText,
+        type: qType,
+        options: opts,
+        ...(index === 0 ? { survey_description: description } : {})
+      };
     });
 
-    if (!user) {
+    if (sanitizedQuestions.some(q => !q.question)) {
+      return res.status(400).json({ error: 'Every question must have non-empty text' });
+    }
+
+    if (sanitizedQuestions.some(q => q.type === 'multiple_choice' && (!q.options || q.options.length < 2))) {
+      return res.status(400).json({ error: 'Multiple choice questions require at least 2 options' });
+    }
+
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
+    const currentAcademicYear = await prisma.academicYear.findFirst({
+      where: { is_current: true },
+      select: { year_name: true }
+    });
     const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const fiscalYear = currentAcademicYear?.year_name || `${currentYear}-${currentYear + 1}`;
 
-    await prisma.parentSurvey.create({
+    const created = await prisma.parentSurvey.create({
       data: {
         survey_name: title,
         academic_year: fiscalYear,
         term: 'Current',
-        questions: questions.map(q => ({
-          question: q.question_text,
-          type: q.question_type,
-          options: q.options
-        })),
+        questions: sanitizedQuestions,
         target_audience: target_audience || 'ALL_PARENTS',
         status: 'DRAFT',
-        created_by: user.user_id
+        created_by: userId
       }
     });
 
-    res.json({ success: true, message: 'Survey created successfully' });
+    res.status(201).json({
+      success: true,
+      message: 'Survey created successfully',
+      survey_id: created.survey_id
+    });
   } catch (error) {
     logError('Error creating survey:', error);
     res.status(500).json({ error: 'Failed to create survey' });
@@ -2511,20 +3248,59 @@ async function createSurvey(req, res) {
  */
 async function sendSurvey(req, res) {
   try {
-    const { id } = req.params;
+    const surveyId = parseInt(req.params.id, 10);
+    if (Number.isNaN(surveyId)) {
+      return res.status(400).json({ error: 'Invalid survey ID' });
+    }
 
     const survey = await prisma.parentSurvey.findUnique({
-      where: { survey_id: parseInt(id) }
+      where: { survey_id: surveyId }
     });
 
     if (!survey) {
       return res.status(404).json({ error: 'Survey not found' });
     }
 
+    if (survey.status === 'CLOSED') {
+      return res.status(400).json({ error: 'Closed surveys cannot be re-sent' });
+    }
+
     await prisma.parentSurvey.update({
-      where: { survey_id: parseInt(id) },
+      where: { survey_id: surveyId },
       data: { status: 'ACTIVE' }
     });
+
+    // Notify active parents & record distribution log (best effort)
+    try {
+      const activeParents = await prisma.user.findMany({
+        where: { role: 'PARENT', is_active: true },
+        select: { user_id: true }
+      });
+
+      if (activeParents.length > 0) {
+        await prisma.notification.createMany({
+          data: activeParents.map(p => ({
+            user_id: p.user_id,
+            title: `PTSA Survey: ${survey.survey_name}`.slice(0, 200),
+            content: extractSurveyDescription(survey.questions).slice(0, 500),
+            type: 'SYSTEM'
+          }))
+        });
+      }
+
+      await prisma.communicationLog.create({
+        data: {
+          communication_type: 'SURVEY',
+          title: survey.survey_name,
+          recipient_count: activeParents.length,
+          sent_by: req.user?.user_id || survey.created_by,
+          status: 'SENT',
+          details: { survey_id: surveyId, target_audience: survey.target_audience }
+        }
+      });
+    } catch (notifyErr) {
+      logError('Non-fatal error logging survey notification:', notifyErr);
+    }
 
     res.json({ success: true, message: 'Survey sent successfully' });
   } catch (error) {
@@ -2534,27 +3310,150 @@ async function sendSurvey(req, res) {
 }
 
 /**
+ * Close Survey
+ * POST /api/ptsa/surveys/:id/close
+ */
+async function closeSurvey(req, res) {
+  try {
+    const surveyId = parseInt(req.params.id, 10);
+    if (Number.isNaN(surveyId)) {
+      return res.status(400).json({ error: 'Invalid survey ID' });
+    }
+
+    const survey = await prisma.parentSurvey.findUnique({
+      where: { survey_id: surveyId }
+    });
+
+    if (!survey) {
+      return res.status(404).json({ error: 'Survey not found' });
+    }
+
+    await prisma.parentSurvey.update({
+      where: { survey_id: surveyId },
+      data: { status: 'CLOSED' }
+    });
+
+    res.json({ success: true, message: 'Survey closed successfully' });
+  } catch (error) {
+    logError('Error closing survey:', error);
+    res.status(500).json({ error: 'Failed to close survey' });
+  }
+}
+
+/**
+ * Delete Survey
+ * DELETE /api/ptsa/surveys/:id
+ */
+async function deleteSurvey(req, res) {
+  try {
+    const surveyId = parseInt(req.params.id, 10);
+    if (Number.isNaN(surveyId)) {
+      return res.status(400).json({ error: 'Invalid survey ID' });
+    }
+
+    const survey = await prisma.parentSurvey.findUnique({
+      where: { survey_id: surveyId }
+    });
+
+    if (!survey) {
+      return res.status(404).json({ error: 'Survey not found' });
+    }
+
+    if (req.user?.user_id && survey.created_by !== req.user.user_id) {
+      return res.status(403).json({ error: 'You can only delete surveys you created' });
+    }
+
+    await prisma.parentSurvey.delete({ where: { survey_id: surveyId } });
+
+    res.json({ success: true, message: 'Survey deleted successfully' });
+  } catch (error) {
+    logError('Error deleting survey:', error);
+    res.status(500).json({ error: 'Failed to delete survey' });
+  }
+}
+
+function normalizeComplianceStatus(status) {
+  const s = String(status || '').toUpperCase();
+  if (s === 'COMPLIANT') return 'Compliant';
+  if (s === 'NON_COMPLIANT') return 'Non-Compliant';
+  if (s === 'PENDING_REVIEW') return 'Pending Review';
+  if (s === 'SUBMITTED') return 'Submitted';
+  return status || 'Pending';
+}
+
+function normalizeFindings(findings) {
+  if (!Array.isArray(findings)) return [];
+  return findings.map(f => {
+    if (typeof f === 'string') return f;
+    if (f && typeof f === 'object') {
+      return f.summary || f.finding || f.description || f.title || JSON.stringify(f);
+    }
+    return String(f);
+  });
+}
+
+/**
  * Get Woreda Reports
  * GET /api/ptsa/compliance/woreda-reports
  */
 async function getWoredaReports(req, res) {
   try {
-    const reports = await prisma.complianceReport.findMany({
-      orderBy: { created_at: 'desc' },
-      take: 20
+    const [complianceReports, annualReports] = await Promise.all([
+      prisma.complianceReport.findMany({
+        orderBy: { created_at: 'desc' },
+        take: 25
+      }),
+      prisma.annualSchoolReport.findMany({
+        orderBy: { created_at: 'desc' },
+        take: 15
+      })
+    ]);
+
+    const mappedCompliance = complianceReports.map(r => {
+      const findings = normalizeFindings(r.findings);
+      const summary = findings.length > 0
+        ? findings.slice(0, 2).join(' • ')
+        : `${r.compliance_type.replace(/_/g, ' ')} compliance review for ${r.academic_year}`;
+      return {
+        report_id: `comp-${r.compliance_id}`,
+        report_type: r.compliance_type.replace(/_/g, ' '),
+        title: r.report_name,
+        academic_year: r.academic_year,
+        submission_date: r.review_date || r.created_at,
+        status: normalizeComplianceStatus(r.status),
+        summary,
+        findings,
+        action_required: Boolean(r.action_required),
+        file_url: null
+      };
     });
 
-    const result = reports.map(r => ({
-      report_id: r.compliance_id,
-      report_type: r.compliance_type,
-      title: r.report_name,
-      submission_date: r.created_at,
-      status: r.status,
-      summary: 'Compliance report submitted to Woreda',
-      file_url: null
-    }));
+    const mappedAnnual = annualReports.map(r => {
+      const dataObj = r.report_data && typeof r.report_data === 'object' ? r.report_data : {};
+      const highlights = [];
+      if (dataObj.total_students != null) highlights.push(`Students: ${dataObj.total_students}`);
+      if (dataObj.pass_rate != null) highlights.push(`Pass rate: ${dataObj.pass_rate}%`);
+      if (dataObj.attendance_rate != null) highlights.push(`Attendance: ${dataObj.attendance_rate}%`);
+      return {
+        report_id: `annual-${r.report_id}`,
+        report_type: 'ANNUAL WOREDA REPORT',
+        title: `Annual School Report (${r.academic_year})`,
+        academic_year: r.academic_year,
+        submission_date: r.submission_date || r.created_at,
+        status: r.submitted_to_woreda ? 'Submitted' : 'Pending',
+        summary: highlights.length > 0
+          ? highlights.join(' • ')
+          : `Comprehensive annual school report for academic year ${r.academic_year}`,
+        findings: highlights,
+        action_required: !r.submitted_to_woreda,
+        file_url: r.pdf_url || null
+      };
+    });
 
-    res.json(result);
+    const combined = [...mappedCompliance, ...mappedAnnual]
+      .sort((a, b) => new Date(b.submission_date) - new Date(a.submission_date));
+
+    res.json(combined);
   } catch (error) {
     logError('Error fetching Woreda reports:', error);
     res.status(500).json({ error: 'Failed to fetch Woreda reports' });
@@ -2567,51 +3466,99 @@ async function getWoredaReports(req, res) {
  */
 async function getPublicMetrics(req, res) {
   try {
-    const currentYear = new Date().getFullYear();
-    const fiscalYear = `${currentYear}-${currentYear + 1}`;
+    const [
+      studentCount,
+      teacherCount,
+      attendanceGroups,
+      latestExamReport,
+      examResults,
+      budgets,
+      complianceReports
+    ] = await Promise.all([
+      prisma.student.count(),
+      prisma.teacher.count(),
+      prisma.attendanceRecord.groupBy({ by: ['status'], _count: { _all: true } }),
+      prisma.nationalExamReport.findFirst({ orderBy: { created_at: 'desc' } }),
+      prisma.nationalExamResult.findMany({ select: { percentage: true } }),
+      prisma.budget.findMany({ orderBy: { academic_year: 'desc' }, take: 5 }),
+      prisma.complianceReport.findMany({ select: { status: true, updated_at: true } })
+    ]);
+
+    const now = new Date();
+    const ratio = teacherCount > 0 ? `1:${Math.max(1, Math.round(studentCount / teacherCount))}` : 'N/A';
+
+    const totalAttendance = attendanceGroups.reduce((sum, g) => sum + g._count._all, 0);
+    const presentCount = attendanceGroups
+      .filter(g => g.status === 'PRESENT' || g.status === 'LATE')
+      .reduce((sum, g) => sum + g._count._all, 0);
+    const attendanceRate = totalAttendance > 0
+      ? `${((presentCount / totalAttendance) * 100).toFixed(1)}%`
+      : 'N/A';
+
+    let passRateText = 'N/A';
+    if (latestExamReport) {
+      passRateText = `${Number(latestExamReport.pass_rate).toFixed(1)}% (${latestExamReport.exam_type})`;
+    } else if (examResults.length > 0) {
+      const valid = examResults.map(r => Number(r.percentage)).filter(Number.isFinite);
+      if (valid.length > 0) {
+        const passed = valid.filter(p => p >= 50).length;
+        passRateText = `${((passed / valid.length) * 100).toFixed(1)}%`;
+      }
+    }
+
+    const totalAllocated = budgets.reduce((sum, b) => sum + Number(b.total_amount || 0), 0);
+    const totalSpent = budgets.reduce((sum, b) => sum + Number(b.spent_amount || 0), 0);
+    const budgetUtilization = totalAllocated > 0
+      ? `${Math.round((totalSpent / totalAllocated) * 100)}%`
+      : 'N/A';
+
+    const compliantCount = complianceReports.filter(r => r.status === 'COMPLIANT').length;
+    const complianceSummary = complianceReports.length > 0
+      ? `${compliantCount}/${complianceReports.length} Compliant`
+      : 'No Audits Yet';
 
     const metrics = [
       {
         metric_id: 1,
         metric_name: 'Student Enrollment',
-        value: '2,450',
+        value: studentCount.toLocaleString(),
         category: 'Academic',
-        last_updated: new Date()
+        last_updated: now
       },
       {
         metric_id: 2,
         metric_name: 'Pass Rate (National Exams)',
-        value: '87.5%',
+        value: passRateText,
         category: 'Academic',
-        last_updated: new Date()
+        last_updated: latestExamReport?.created_at || now
       },
       {
         metric_id: 3,
         metric_name: 'Teacher-Student Ratio',
-        value: '1:35',
+        value: ratio,
         category: 'Academic',
-        last_updated: new Date()
+        last_updated: now
       },
       {
         metric_id: 4,
         metric_name: 'Attendance Rate',
-        value: '94.2%',
+        value: attendanceRate,
         category: 'Attendance',
-        last_updated: new Date()
+        last_updated: now
       },
       {
         metric_id: 5,
         metric_name: 'Budget Utilization',
-        value: '78%',
+        value: budgetUtilization,
         category: 'Financial',
-        last_updated: new Date()
+        last_updated: now
       },
       {
         metric_id: 6,
-        metric_name: 'Facility Compliance',
-        value: 'Compliant',
-        category: 'Facilities',
-        last_updated: new Date()
+        metric_name: 'Compliance Audits',
+        value: complianceSummary,
+        category: 'Governance',
+        last_updated: complianceReports[0]?.updated_at || now
       }
     ];
 
@@ -2622,25 +3569,36 @@ async function getPublicMetrics(req, res) {
   }
 }
 
+function normalizeProposalStatus(status) {
+  const s = String(status || '').toUpperCase();
+  if (s === 'UNDER_REVIEW') return 'Under Review';
+  if (s === 'ACCEPTED' || s === 'APPROVED') return 'Approved';
+  if (s === 'IMPLEMENTED') return 'Implemented';
+  if (s === 'REJECTED') return 'Rejected';
+  return 'Pending';
+}
+
 /**
  * Get Policy Proposals
  * GET /api/ptsa/compliance/policy-proposals
  */
 async function getPolicyProposals(req, res) {
   try {
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
-
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
-    // Use SIC recommendations as policy proposals for PTSA
+    const ptsaUsers = await prisma.user.findMany({
+      where: { role: 'PTSA_REPRESENTATIVE' },
+      select: { user_id: true }
+    });
+    const submitterIds = [...new Set([userId, ...ptsaUsers.map(u => u.user_id)])];
+
     const recommendations = await prisma.sICRecommendation.findMany({
-      where: { submitted_by: user.user_id },
+      where: { submitted_by: { in: submitterIds } },
       orderBy: { submitted_at: 'desc' },
-      take: 20
+      take: 30
     });
 
     const result = recommendations.map(r => ({
@@ -2648,7 +3606,8 @@ async function getPolicyProposals(req, res) {
       title: r.title,
       description: r.description,
       category: r.category,
-      status: r.status === 'UNDER_REVIEW' ? 'Under Review' : r.status,
+      priority: r.priority,
+      status: normalizeProposalStatus(r.status),
       submitted_date: r.submitted_at,
       response: r.response
     }));
@@ -2666,38 +3625,57 @@ async function getPolicyProposals(req, res) {
  */
 async function submitPolicyProposal(req, res) {
   try {
-    const { title, description, category } = req.body;
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+    const category = typeof req.body?.category === 'string' ? req.body.category.trim() : 'General';
+    const rawPriority = typeof req.body?.priority === 'string' ? req.body.priority.toUpperCase() : 'MEDIUM';
+    const priority = ['LOW', 'MEDIUM', 'HIGH'].includes(rawPriority) ? rawPriority : 'MEDIUM';
 
     if (!title || !description) {
       return res.status(400).json({ error: 'Title and description are required' });
     }
 
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
-
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
-    // Submit as SIC recommendation
-    await prisma.sICRecommendation.create({
+    const principal = await prisma.user.findFirst({
+      where: { role: { in: ['PRINCIPAL', 'ADMIN', 'SUPER_ADMIN'] }, is_active: true },
+      orderBy: { user_id: 'asc' },
+      select: { user_id: true }
+    });
+
+    const created = await prisma.sICRecommendation.create({
       data: {
         title,
         description,
         category: category || 'General',
-        priority: 'MEDIUM',
-        submitted_by: user.user_id,
-        submitted_to: 1, // Principal user_id (assuming first user is principal)
+        priority,
+        submitted_by: userId,
+        submitted_to: principal?.user_id || userId,
         status: 'PENDING'
       }
     });
 
-    res.json({ success: true, message: 'Policy proposal submitted successfully' });
+    res.status(201).json({
+      success: true,
+      message: 'Policy proposal submitted successfully',
+      proposal_id: created.recommendation_id
+    });
   } catch (error) {
     logError('Error submitting policy proposal:', error);
     res.status(500).json({ error: 'Failed to submit policy proposal' });
   }
+}
+
+const DISCUSSION_MSG_PREFIX = (id) => `[PTSA_DISCUSSION:${id}] `;
+
+function parseDiscussionCategory(meeting) {
+  if (meeting.meeting_link && meeting.meeting_link.startsWith('category:')) {
+    return meeting.meeting_link.slice('category:'.length) || 'General';
+  }
+  return 'General';
 }
 
 /**
@@ -2706,27 +3684,64 @@ async function submitPolicyProposal(req, res) {
  */
 async function getDiscussions(req, res) {
   try {
-    // Use PTSA meetings as discussion threads
-    const meetings = await prisma.pTSAMeeting.findMany({
-      where: { status: 'SCHEDULED' },
-      orderBy: { scheduled_date: 'desc' },
-      take: 20,
+    const currentUserId = req.user?.user_id || null;
+    const discussions = await prisma.pTSAMeeting.findMany({
+      where: {
+        OR: [{ meeting_type: 'DISCUSSION' }, { location: 'Online Discussion' }]
+      },
+      orderBy: { created_at: 'desc' },
+      take: 30,
       include: {
-        attendees: true
+        created_by_user: { select: { user_id: true, full_name: true } },
+        attendees: { select: { user_id: true } }
       }
     });
 
-    const result = meetings.map(m => ({
-      discussion_id: m.meeting_id,
-      title: m.title,
-      description: m.description || 'PTSA discussion',
-      created_by: 'PTSA Representative',
-      created_at: m.created_at,
-      category: 'General',
-      status: 'Active',
-      participant_count: m.attendees.length,
-      message_count: 0
-    }));
+    const discussionMessages = discussions.length > 0
+      ? await prisma.message.findMany({
+          where: {
+            OR: discussions.map(d => ({
+              content: { startsWith: DISCUSSION_MSG_PREFIX(d.meeting_id) }
+            }))
+          },
+          select: { content: true, sender_id: true }
+        })
+      : [];
+
+    const statsMap = new Map();
+    discussions.forEach(d => {
+      const participants = new Set(d.attendees.map(a => a.user_id));
+      if (d.created_by) participants.add(d.created_by);
+      statsMap.set(d.meeting_id, { count: 0, participants });
+    });
+
+    discussionMessages.forEach(msg => {
+      const match = msg.content.match(/^\[PTSA_DISCUSSION:(\d+)\]\s/);
+      if (match) {
+        const dId = parseInt(match[1], 10);
+        const stat = statsMap.get(dId);
+        if (stat) {
+          stat.count += 1;
+          stat.participants.add(msg.sender_id);
+        }
+      }
+    });
+
+    const result = discussions.map(d => {
+      const stat = statsMap.get(d.meeting_id) || { count: 0, participants: new Set() };
+      return {
+        discussion_id: d.meeting_id,
+        title: d.title,
+        description: d.description || 'PTSA discussion',
+        created_by: d.created_by_user?.full_name || 'PTSA Representative',
+        can_manage: currentUserId !== null && d.created_by === currentUserId,
+        created_at: d.created_at,
+        category: parseDiscussionCategory(d),
+        status: d.status === 'COMPLETED' || d.status === 'CANCELLED' ? 'Closed' : 'Active',
+        participant_count: stat.participants.size,
+        message_count: stat.count
+      };
+    });
 
     res.json(result);
   } catch (error) {
@@ -2741,29 +3756,40 @@ async function getDiscussions(req, res) {
  */
 async function getDiscussionMessages(req, res) {
   try {
-    const { id } = req.params;
+    const discussionId = parseInt(req.params.id, 10);
+    if (Number.isNaN(discussionId)) {
+      return res.status(400).json({ error: 'Invalid discussion ID' });
+    }
 
-    // Get messages related to this discussion (meeting)
+    const discussion = await prisma.pTSAMeeting.findUnique({
+      where: { meeting_id: discussionId }
+    });
+    if (!discussion) {
+      return res.status(404).json({ error: 'Discussion not found' });
+    }
+
+    const prefix = DISCUSSION_MSG_PREFIX(discussionId);
     const messages = await prisma.message.findMany({
       where: {
-        OR: [
-          { content: { contains: String(id) } }
-        ]
+        content: { startsWith: prefix }
       },
-      orderBy: { timestamp: 'desc' },
-      take: 50,
+      orderBy: { timestamp: 'asc' },
+      take: 100,
       include: {
-        sender: true
+        sender: { select: { user_id: true, full_name: true, role: true } }
       }
     });
 
+    const currentUserId = req.user?.user_id || null;
     const result = messages.map(m => ({
       message_id: m.message_id,
-      discussion_id: parseInt(id),
-      sender_name: m.sender.full_name,
-      sender_role: m.sender.role,
-      content: m.content,
-      timestamp: m.timestamp
+      discussion_id: discussionId,
+      sender_id: m.sender_id,
+      sender_name: m.sender?.full_name || 'PTSA Member',
+      sender_role: m.sender?.role || 'PTSA_REPRESENTATIVE',
+      content: m.content.startsWith(prefix) ? m.content.slice(prefix.length) : m.content,
+      timestamp: m.timestamp,
+      is_own: currentUserId !== null && m.sender_id === currentUserId
     }));
 
     res.json(result);
@@ -2779,34 +3805,40 @@ async function getDiscussionMessages(req, res) {
  */
 async function createDiscussion(req, res) {
   try {
-    const { title, description, category } = req.body;
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+    const category = typeof req.body?.category === 'string' && req.body.category.trim()
+      ? req.body.category.trim()
+      : 'General';
 
     if (!title || !description) {
       return res.status(400).json({ error: 'Title and description are required' });
     }
 
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
-    });
-
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
-    // Create as a PTSA meeting that serves as a discussion thread
-    await prisma.pTSAMeeting.create({
+    const created = await prisma.pTSAMeeting.create({
       data: {
         title,
         description,
         scheduled_date: new Date(),
         scheduled_time: new Date(),
         location: 'Online Discussion',
-        created_by: user.user_id,
+        meeting_type: 'DISCUSSION',
+        meeting_link: `category:${category}`,
+        created_by: userId,
         status: 'SCHEDULED'
       }
     });
 
-    res.json({ success: true, message: 'Discussion created successfully' });
+    res.status(201).json({
+      success: true,
+      message: 'Discussion created successfully',
+      discussion_id: created.meeting_id
+    });
   } catch (error) {
     logError('Error creating discussion:', error);
     res.status(500).json({ error: 'Failed to create discussion' });
@@ -2819,43 +3851,141 @@ async function createDiscussion(req, res) {
  */
 async function sendDiscussionMessage(req, res) {
   try {
-    const { id } = req.params;
-    const { content } = req.body;
+    const discussionId = parseInt(req.params.id, 10);
+    if (Number.isNaN(discussionId)) {
+      return res.status(400).json({ error: 'Invalid discussion ID' });
+    }
 
-    if (!content || !content.trim()) {
+    const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+    if (!content) {
       return res.status(400).json({ error: 'Message content is required' });
     }
 
-    const user = await prisma.pTSARepresentative.findFirst({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
+    const discussion = await prisma.pTSAMeeting.findUnique({
+      where: { meeting_id: discussionId }
     });
+    if (!discussion) {
+      return res.status(404).json({ error: 'Discussion not found' });
+    }
+    if (discussion.status === 'COMPLETED' || discussion.status === 'CANCELLED') {
+      return res.status(400).json({ error: 'This discussion is closed' });
+    }
 
-    if (!user) {
+    const userId = await resolvePtsaUserId(req);
+    if (!userId) {
       return res.status(404).json({ error: 'PTSA representative not found' });
     }
 
-    // Send a message to all PTSA representatives
-    const ptsaReps = await prisma.pTSARepresentative.findMany({
-      where: { user: { role: 'PTSA_REPRESENTATIVE' } }
+    const otherMember = await prisma.user.findFirst({
+      where: {
+        user_id: { not: userId },
+        role: { in: ['PTSA_REPRESENTATIVE', 'PRINCIPAL', 'ADMIN'] },
+        is_active: true
+      },
+      select: { user_id: true }
     });
 
-    for (const rep of ptsaReps) {
-      if (rep.user_id !== user.user_id) {
-        await prisma.message.create({
-          data: {
-            sender_id: user.user_id,
-            receiver_id: rep.user_id,
-            content: `[Discussion #${id}] ${content}`,
-            timestamp: new Date()
-          }
-        });
+    const created = await prisma.message.create({
+      data: {
+        sender_id: userId,
+        receiver_id: otherMember?.user_id || userId,
+        content: `${DISCUSSION_MSG_PREFIX(discussionId)}${content}`,
+        timestamp: new Date()
+      },
+      include: {
+        sender: { select: { full_name: true, role: true } }
       }
-    }
+    });
 
-    res.json({ success: true, message: 'Message sent successfully' });
+    res.status(201).json({
+      success: true,
+      message: 'Message sent successfully',
+      data: {
+        message_id: created.message_id,
+        discussion_id: discussionId,
+        sender_id: created.sender_id,
+        sender_name: created.sender?.full_name || 'PTSA Member',
+        sender_role: created.sender?.role || 'PTSA_REPRESENTATIVE',
+        content,
+        timestamp: created.timestamp,
+        is_own: true
+      }
+    });
   } catch (error) {
     logError('Error sending discussion message:', error);
     res.status(500).json({ error: 'Failed to send message' });
+  }
+}
+
+/**
+ * Update Discussion Status (Active / Closed)
+ * PATCH /api/ptsa/discussions/:id/status
+ */
+async function updateDiscussionStatus(req, res) {
+  try {
+    const discussionId = parseInt(req.params.id, 10);
+    if (Number.isNaN(discussionId)) {
+      return res.status(400).json({ error: 'Invalid discussion ID' });
+    }
+
+    const discussion = await prisma.pTSAMeeting.findUnique({
+      where: { meeting_id: discussionId }
+    });
+    if (!discussion) {
+      return res.status(404).json({ error: 'Discussion not found' });
+    }
+    if (req.user?.user_id && discussion.created_by !== req.user.user_id) {
+      return res.status(403).json({ error: 'You can only update discussions you started' });
+    }
+
+    const target = String(req.body?.status || '').toLowerCase();
+    const nextDbStatus = target === 'closed' || target === 'completed' ? 'COMPLETED' : 'SCHEDULED';
+
+    await prisma.pTSAMeeting.update({
+      where: { meeting_id: discussionId },
+      data: { status: nextDbStatus }
+    });
+
+    res.json({
+      success: true,
+      status: nextDbStatus === 'COMPLETED' ? 'Closed' : 'Active'
+    });
+  } catch (error) {
+    logError('Error updating discussion status:', error);
+    res.status(500).json({ error: 'Failed to update discussion status' });
+  }
+}
+
+/**
+ * Delete Discussion
+ * DELETE /api/ptsa/discussions/:id
+ */
+async function deleteDiscussion(req, res) {
+  try {
+    const discussionId = parseInt(req.params.id, 10);
+    if (Number.isNaN(discussionId)) {
+      return res.status(400).json({ error: 'Invalid discussion ID' });
+    }
+
+    const discussion = await prisma.pTSAMeeting.findUnique({
+      where: { meeting_id: discussionId }
+    });
+    if (!discussion) {
+      return res.status(404).json({ error: 'Discussion not found' });
+    }
+    if (req.user?.user_id && discussion.created_by !== req.user.user_id) {
+      return res.status(403).json({ error: 'You can only delete discussions you started' });
+    }
+
+    await prisma.message.deleteMany({
+      where: { content: { startsWith: DISCUSSION_MSG_PREFIX(discussionId) } }
+    });
+    await prisma.pTSAMeeting.delete({ where: { meeting_id: discussionId } });
+
+    res.json({ success: true, message: 'Discussion deleted successfully' });
+  } catch (error) {
+    logError('Error deleting discussion:', error);
+    res.status(500).json({ error: 'Failed to delete discussion' });
   }
 }
 
@@ -2879,16 +4009,19 @@ module.exports = {
   getExpenditureBreakdown,
   getPTSAFunds,
   getProcurementReports,
+  getFinancialOverview,
   submitBudgetAdvisory,
   getSchoolImprovementPlan,
   getSIPProgress,
   getSICMeetingMinutes,
   getAnnualReports,
+  getSIPFeedback,
   submitSIPFeedback,
   getPtsaMeetingsFull,
   getMeetingMinutes,
   getMeetingAttendance,
   createMeeting,
+  updateMeetingStatus,
   uploadMeetingMinutes,
   sendMeetingInvitations,
   deleteMeeting,
@@ -2909,10 +4042,13 @@ module.exports = {
   getGrievances,
   escalateGrievance,
   getCalendarEvents,
+  getUpcomingCalendarEvents,
   getSurveys,
   getSurveyResults,
   createSurvey,
   sendSurvey,
+  closeSurvey,
+  deleteSurvey,
   getWoredaReports,
   getPublicMetrics,
   getPolicyProposals,
@@ -2920,5 +4056,7 @@ module.exports = {
   getDiscussions,
   getDiscussionMessages,
   createDiscussion,
-  sendDiscussionMessage
+  sendDiscussionMessage,
+  updateDiscussionStatus,
+  deleteDiscussion
 };

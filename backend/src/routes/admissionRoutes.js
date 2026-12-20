@@ -15,6 +15,14 @@ router.patch('/applications/:id/reject', admissionController.rejectApplication);
 router.patch('/applications/:id/request-information', admissionController.requestApplicationInformation);
 
 // Documents (upload uses the global multer instance from server.js)
+router.post('/applications/:id/photo', (req, res, next) => {
+  req.upload.single('file')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message || 'File upload failed.' });
+    }
+    next();
+  });
+}, admissionController.uploadStudentPhoto);
 router.post('/applications/:id/documents', (req, res, next) => {
   req.upload.single('file')(req, res, (err) => {
     if (err) {

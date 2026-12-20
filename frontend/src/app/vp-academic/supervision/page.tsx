@@ -49,7 +49,10 @@ export default function VPAcademicSupervisionPage() {
       if (lpRes.ok) setLessonPlans(await lpRes.json());
       if (dhRes.ok) setDeptHeads(await dhRes.json());
       if (dpRes.ok) setDeptPerf(await dpRes.json());
-      if (teachRes.ok) setTeachers(await teachRes.json());
+      if (teachRes.ok) {
+        const data = await teachRes.json();
+        setTeachers(Array.isArray(data) ? data : data.teachers || []);
+      }
       if (pfRes.ok) setParentFeedback(await pfRes.json());
       if (annRes.ok) setAnnouncements(await annRes.json());
     } catch {

@@ -116,7 +116,7 @@ export default function LoginPage() {
             {requiresOtp ? "Verify code" : "Sign in"}
           </h1>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            {requiresOtp ? "Enter the verification code to continue." : "Access your dashboard, grades, attendance, and more."}
+            {requiresOtp ? "Enter the verification code to continue." : "Enter the verification code to continue."}
           </p>
         </div>
 

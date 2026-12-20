@@ -21,16 +21,19 @@ const {
   getExpenditureBreakdown,
   getPTSAFunds,
   getProcurementReports,
+  getFinancialOverview,
   submitBudgetAdvisory,
   getSchoolImprovementPlan,
   getSIPProgress,
   getSICMeetingMinutes,
   getAnnualReports,
+  getSIPFeedback,
   submitSIPFeedback,
   getPtsaMeetingsFull,
   getMeetingMinutes,
   getMeetingAttendance,
   createMeeting,
+  updateMeetingStatus,
   uploadMeetingMinutes,
   sendMeetingInvitations,
   deleteMeeting,
@@ -51,10 +54,13 @@ const {
   getGrievances,
   escalateGrievance,
   getCalendarEvents,
+  getUpcomingCalendarEvents,
   getSurveys,
   getSurveyResults,
   createSurvey,
   sendSurvey,
+  closeSurvey,
+  deleteSurvey,
   getWoredaReports,
   getPublicMetrics,
   getPolicyProposals,
@@ -62,7 +68,9 @@ const {
   getDiscussions,
   getDiscussionMessages,
   createDiscussion,
-  sendDiscussionMessage
+  sendDiscussionMessage,
+  updateDiscussionStatus,
+  deleteDiscussion
 } = require('../controllers/ptsaController');
 
 router.use(authenticatePTSA);
@@ -99,6 +107,9 @@ router.get('/meetings/attendance', getMeetingAttendance);
 
 // POST /api/ptsa/meetings - Create new meeting
 router.post('/meetings', createMeeting);
+
+// PATCH /api/ptsa/meetings/:id/status - Update meeting status
+router.patch('/meetings/:id/status', updateMeetingStatus);
 
 // POST /api/ptsa/meetings/minutes - Upload meeting minutes
 router.post('/meetings/minutes', uploadMeetingMinutes);
@@ -156,6 +167,9 @@ router.get('/financial/ptsa-funds', getPTSAFunds);
 // GET /api/ptsa/financial/procurement-reports - Get procurement reports
 router.get('/financial/procurement-reports', getProcurementReports);
 
+// GET /api/ptsa/financial/overview - Get all financial data in one response
+router.get('/financial/overview', getFinancialOverview);
+
 // POST /api/ptsa/financial/budget-advisory - Submit budget advisory
 router.post('/financial/budget-advisory', submitBudgetAdvisory);
 
@@ -174,6 +188,9 @@ router.get('/sic/meeting-minutes', getSICMeetingMinutes);
 
 // GET /api/ptsa/sic/annual-reports - Get annual reports
 router.get('/sic/annual-reports', getAnnualReports);
+
+// GET /api/ptsa/sic/feedback - Get SIP feedback
+router.get('/sic/feedback', getSIPFeedback);
 
 // POST /api/ptsa/sic/feedback - Submit SIP feedback
 router.post('/sic/feedback', submitSIPFeedback);
@@ -237,6 +254,8 @@ router.delete('/announcements/:id', deleteAnnouncement);
 
 router.get('/discussions', getDiscussions);
 router.post('/discussions', createDiscussion);
+router.patch('/discussions/:id/status', updateDiscussionStatus);
+router.delete('/discussions/:id', deleteDiscussion);
 router.get('/discussions/:id/messages', getDiscussionMessages);
 router.post('/discussions/:id/messages', sendDiscussionMessage);
 
@@ -256,6 +275,7 @@ router.post('/grievances/:id/escalate', escalateGrievance);
 
 // GET /api/ptsa/calendar - Get calendar events
 router.get('/calendar', getCalendarEvents);
+router.get('/calendar/upcoming', getUpcomingCalendarEvents);
 
 // ============================================================
 // SURVEYS
@@ -272,6 +292,8 @@ router.post('/surveys', createSurvey);
 
 // POST /api/ptsa/surveys/:id/send - Send survey
 router.post('/surveys/:id/send', sendSurvey);
+router.post('/surveys/:id/close', closeSurvey);
+router.delete('/surveys/:id', deleteSurvey);
 
 // ============================================================
 // COMPLIANCE

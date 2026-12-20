@@ -12,9 +12,9 @@ import { useFinanceTranslations } from "./useFinanceTranslations";
 
 type Props = {
   purchaseRequests: PurchaseRequest[];
-  onNewRequest: () => void;
-  onApprove: (requestId: number) => void;
-  onReject: (requestId: number) => void;
+  onNewRequest?: () => void;
+  onApprove?: (requestId: number) => void;
+  onReject?: (requestId: number) => void;
 };
 
 export function FinanceRequestsTab({ purchaseRequests, onNewRequest, onApprove, onReject }: Props) {
@@ -29,13 +29,15 @@ export function FinanceRequestsTab({ purchaseRequests, onNewRequest, onApprove, 
             {purchaseRequests.length} {t.purchaseRequests.toLowerCase()}
           </p>
         </div>
-        <button
-          onClick={onNewRequest}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
-        >
-          <FilePlus2 className="h-4 w-4" aria-hidden="true" />
-          {t.submit}
-        </button>
+        {onNewRequest && (
+          <button
+            onClick={onNewRequest}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
+          >
+            <FilePlus2 className="h-4 w-4" aria-hidden="true" />
+            {t.submit}
+          </button>
+        )}
       </div>
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-slate-100">
@@ -94,7 +96,7 @@ export function FinanceRequestsTab({ purchaseRequests, onNewRequest, onApprove, 
                   </span>
                 </td>
                 <td className="whitespace-nowrap px-5 py-4 text-right">
-                  {req.status === "PENDING" && (
+                  {req.status === "PENDING" && onApprove && onReject && (
                     <div className="flex items-center justify-end gap-2">
                       <button
                         onClick={() => onApprove(req.request_id)}

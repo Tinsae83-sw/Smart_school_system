@@ -157,6 +157,26 @@ export function periodLabel(term: unknown, academicYear: unknown) {
   return parts.filter(Boolean).join(' · ') || '—';
 }
 
+/** Letter for a percentage, on the same scale the server uses. */
+export function letterGrade(percent: number | null): string {
+  if (percent === null) return '—';
+  if (percent >= 90) return 'A';
+  if (percent >= 80) return 'B';
+  if (percent >= 70) return 'C';
+  if (percent >= 60) return 'D';
+  return 'F';
+}
+
+/**
+ * Percentage of a graded item, or null when it is not graded yet. Scores have
+ * different maximums (45 out of 50), so they are never compared directly.
+ */
+export function percentOf(item: Row): number | null {
+  if (item.percent !== null && item.percent !== undefined) return Number(item.percent);
+  if (item.score === null || item.score === undefined || !(Number(item.max_score) > 0)) return null;
+  return Math.round((Number(item.score) / Number(item.max_score)) * 100);
+}
+
 export function letterGradeTone(grade: unknown): 'success' | 'primary' | 'warning' | 'danger' | 'neutral' {
   const value = String(grade || '').trim().toUpperCase();
   if (['A+', 'A', 'A-'].includes(value)) return 'success';

@@ -14,7 +14,7 @@ import {
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
 import { useParentT } from '../i18n';
-import { asArray, childName, letterGradeTone, type Row } from '../shared';
+import { asArray, childName, letterGrade, letterGradeTone, percentOf, type Row } from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
 type GradesTab = 'grades' | 'marks' | 'analysis' | 'predictions' | 'transcript';
@@ -29,22 +29,8 @@ function gradeTabs(t: ReturnType<typeof useParentT>): { key: GradesTab; label: s
   ];
 }
 
-function getLetterGrade(score: number | null | undefined): string {
-  if (score === null || score === undefined) return '—';
-  if (score >= 90) return 'A';
-  if (score >= 85) return 'A-';
-  if (score >= 80) return 'B+';
-  if (score >= 75) return 'B';
-  if (score >= 70) return 'B-';
-  if (score >= 65) return 'C+';
-  if (score >= 60) return 'C';
-  if (score >= 55) return 'C-';
-  if (score >= 50) return 'D';
-  return 'F';
-}
-
-function scoreTone(score: number | null | undefined) {
-  if (score === null || score === undefined) return 'neutral' as const;
+function scoreTone(score: number | null) {
+  if (score === null) return 'neutral' as const;
   if (score >= 80) return 'success' as const;
   if (score >= 65) return 'warning' as const;
   return 'danger' as const;
@@ -85,17 +71,21 @@ export function GradesSection({ ctx }: SectionProps) {
   const performance = (ctx.data?.grade_distribution ?? null) as Row | null;
   const transcript = (ctx.data?.transcript ?? null) as Row | null;
 
-  const gradedAssignments = grades.filter((g) => g.score !== null && g.score !== undefined);
-  const averageScore = gradedAssignments.length
-    ? Math.round(gradedAssignments.reduce((sum, g) => sum + Number(g.score), 0) / gradedAssignments.length)
-    : 0;
+  const gradedAssignments = grades.flatMap((grade) => {
+    const percent = percentOf(grade);
+    return percent === null ? [] : [{ ...grade, percent } as Row & { percent: number }];
+  });
+  // Covers assignments and marks, so it matches the dashboard and the web portal.
+  const averageScore: number | null = performance?.average_score ?? null;
 
   const markColumns: { key: string; label: string }[] = [
+    { key: 'quiz', label: g.colQuiz },
     { key: 'test', label: g.colTest },
     { key: 'mid', label: g.colMid },
     { key: 'final', label: g.colFinal },
     { key: 'assignment', label: g.colAssignment },
     { key: 'other', label: g.colOther },
+    { key: 'attendance', label: g.colAttendance },
   ];
 
   if (!ctx.selectedChildId || !child) {
@@ -167,9 +157,7 @@ export function GradesSection({ ctx }: SectionProps) {
           </View>
           {studentMarks.length > 0 ? (
             studentMarks.map((mark, index) => {
-              const total = mark.total ?? markColumns.reduce((sum, col) => sum + Number(mark[col.key] || 0), 0);
-              const average = Number(total) / 5;
-              const letterGrade = mark.letter_grade || getLetterGrade(average);
+              const recorded = markColumns.filter((col) => mark[col.key] !== null && mark[col.key] !== undefined);
               return (
                 <View
                   key={mark.subject_id ?? mark.subject ?? index}
@@ -187,38 +175,34 @@ export function GradesSection({ ctx }: SectionProps) {
                         {mark.class_name}
                       </Text>
                     </View>
-                    {Number(total) > 0 ? (
-                      <Badge tone={letterGradeTone(letterGrade)}>{letterGrade}</Badge>
+                    {mark.letter_grade ? (
+                      <Badge tone={letterGradeTone(mark.letter_grade)}>{`${mark.percent}% (${mark.letter_grade})`}</Badge>
                     ) : null}
                   </View>
-                  <View style={{ flexDirection: 'row', marginTop: 10, gap: 6 }}>
-                    {markColumns.map((col) => {
-                      const value = Number(mark[col.key] || 0);
-                      return (
-                        <View
-                          key={col.key}
-                          style={{
-                            flex: 1,
-                            alignItems: 'center',
-                            borderRadius: 10,
-                            borderWidth: 1,
-                            borderColor: colors.border,
-                            backgroundColor: colors.surface,
-                            paddingVertical: 7,
-                          }}>
-                          <Text style={{ color: colors.faint, fontSize: 9.5, fontWeight: '700' }}>{col.label}</Text>
-                          <Text style={{ color: value > 0 ? colors.text : colors.faint, fontSize: 13, fontWeight: '800', marginTop: 2 }}>
-                            {value > 0 ? value : '-'}
-                          </Text>
-                        </View>
-                      );
-                    })}
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10, gap: 6 }}>
+                    {recorded.map((col) => (
+                      <View
+                        key={col.key}
+                        style={{
+                          flexGrow: 1,
+                          minWidth: 64,
+                          alignItems: 'center',
+                          borderRadius: 10,
+                          borderWidth: 1,
+                          borderColor: colors.border,
+                          backgroundColor: colors.surface,
+                          paddingVertical: 7,
+                        }}>
+                        <Text style={{ color: colors.faint, fontSize: 9.5, fontWeight: '700' }}>{col.label}</Text>
+                        <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800', marginTop: 2 }}>
+                          {mark[col.key]}
+                        </Text>
+                      </View>
+                    ))}
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
                     <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600' }}>{c.total}</Text>
-                    <Text style={{ color: Number(total) > 0 ? colors.text : colors.faint, fontSize: 14, fontWeight: '800' }}>
-                      {Number(total) > 0 ? Number(total).toFixed(1) : '-'}
-                    </Text>
+                    <Text style={{ color: colors.text, fontSize: 14, fontWeight: '800' }}>{mark.total ?? '—'}</Text>
                   </View>
                 </View>
               );
@@ -240,7 +224,7 @@ export function GradesSection({ ctx }: SectionProps) {
           <ListCard>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <Text style={{ color: colors.text, fontSize: 14.5, fontWeight: '800', flex: 1 }}>{g.overallAverage}</Text>
-              <Badge tone={scoreTone(averageScore)}>{averageScore}% ({getLetterGrade(averageScore)})</Badge>
+              <Badge tone={scoreTone(averageScore)}>{averageScore === null ? '—' : `${averageScore}% (${letterGrade(averageScore)})`}</Badge>
             </View>
           </ListCard>
 
@@ -253,12 +237,15 @@ export function GradesSection({ ctx }: SectionProps) {
                       {grade.assignment_title}
                     </Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                      {grade.subject ? <Text style={{ color: colors.muted, fontSize: 12 }}>{grade.subject}</Text> : null}
                       {grade.score !== null && grade.score !== undefined ? (
                         <Text style={{ color: colors.muted, fontSize: 12 }}>
-                          {g.score} <Text style={{ color: colors.text, fontWeight: '800' }}>{grade.score}</Text>
+                          {g.score}{' '}
+                          <Text style={{ color: colors.text, fontWeight: '800' }}>
+                            {grade.score}{grade.max_score ? `/${grade.max_score}` : ''}
+                          </Text>
                         </Text>
                       ) : null}
-                      {grade.grade ? <Badge tone={letterGradeTone(grade.grade)}>{grade.grade}</Badge> : null}
                       {grade.is_late ? <Badge tone="danger">{g.late}</Badge> : null}
                       {grade.status ? <Text style={{ color: colors.faint, fontSize: 11.5 }}>{grade.status}</Text> : null}
                     </View>
@@ -275,10 +262,10 @@ export function GradesSection({ ctx }: SectionProps) {
                       paddingHorizontal: 10,
                     }}>
                     <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>
-                      {grade.score ?? '—'}
+                      {percentOf(grade) === null ? '—' : `${percentOf(grade)}%`}
                     </Text>
                     <Text style={{ color: colors.muted, fontSize: 10.5, fontWeight: '700' }}>
-                      {getLetterGrade(grade.score)}
+                      {String(grade.grade || letterGrade(percentOf(grade))).trim()}
                     </Text>
                   </View>
                 </View>
@@ -342,15 +329,15 @@ export function GradesSection({ ctx }: SectionProps) {
               <Text style={{ color: colors.success, fontSize: 13.5, fontWeight: '800', marginBottom: 8 }}>
                 {g.strengths}
               </Text>
-              {gradedAssignments.filter((g) => Number(g.score) >= 80).length > 0 ? (
+              {gradedAssignments.filter((g) => g.percent >= 80).length > 0 ? (
                 gradedAssignments
-                  .filter((g) => Number(g.score) >= 80)
+                  .filter((g) => g.percent >= 80)
                   .map((g) => (
                     <View key={g.submission_id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}>
                       <Text style={{ color: colors.text, fontSize: 12.5, flex: 1 }} numberOfLines={1}>
                         {g.assignment_title}
                       </Text>
-                      <Text style={{ color: colors.success, fontSize: 12.5, fontWeight: '800' }}>{g.score}%</Text>
+                      <Text style={{ color: colors.success, fontSize: 12.5, fontWeight: '800' }}>{g.percent}%</Text>
                     </View>
                   ))
               ) : (
@@ -370,15 +357,15 @@ export function GradesSection({ ctx }: SectionProps) {
               <Text style={{ color: colors.warning, fontSize: 13.5, fontWeight: '800', marginBottom: 8 }}>
                 {g.areasForImprovement}
               </Text>
-              {gradedAssignments.filter((g) => Number(g.score) < 70).length > 0 ? (
+              {gradedAssignments.filter((g) => g.percent < 70).length > 0 ? (
                 gradedAssignments
-                  .filter((g) => Number(g.score) < 70)
+                  .filter((g) => g.percent < 70)
                   .map((g) => (
                     <View key={g.submission_id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 3 }}>
                       <Text style={{ color: colors.text, fontSize: 12.5, flex: 1 }} numberOfLines={1}>
                         {g.assignment_title}
                       </Text>
-                      <Text style={{ color: colors.warning, fontSize: 12.5, fontWeight: '800' }}>{g.score}%</Text>
+                      <Text style={{ color: colors.warning, fontSize: 12.5, fontWeight: '800' }}>{g.percent}%</Text>
                     </View>
                   ))
               ) : (
@@ -393,7 +380,7 @@ export function GradesSection({ ctx }: SectionProps) {
               {g.gradeDistribution}
             </Text>
             {['A', 'B', 'C', 'D', 'F'].map((letter) => {
-              const count = gradedAssignments.filter((g) => getLetterGrade(g.score).startsWith(letter)).length;
+              const count = gradedAssignments.filter((g) => letterGrade(g.percent) === letter).length;
               const percentage = gradedAssignments.length ? (count / gradedAssignments.length) * 100 : 0;
               return (
                 <View key={letter} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
@@ -432,7 +419,7 @@ export function GradesSection({ ctx }: SectionProps) {
                 <View style={[cardStatStyle, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                   <Text style={[cardStatLabel, { color: colors.muted }]}>{g.averageScore}</Text>
                   <Text style={{ color: colors.text, fontSize: 30, fontWeight: '800', marginTop: 6 }}>
-                    {performance.average_score ?? '—'}%
+                    {averageScore === null ? '—' : `${averageScore}%`}
                   </Text>
                 </View>
               </View>
@@ -478,7 +465,7 @@ export function GradesSection({ ctx }: SectionProps) {
                     />
                   </View>
                   <Text style={{ color: colors.text, fontSize: 13, fontWeight: '800' }}>
-                    {performance.attendance_rate ?? '—'}%
+                    {performance.attendance_rate == null ? '—' : `${performance.attendance_rate}%`}
                   </Text>
                 </View>
                 <Text style={{ color: colors.faint, fontSize: 11, marginTop: 8 }}>

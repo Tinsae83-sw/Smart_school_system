@@ -3,6 +3,8 @@ import {
   attendanceRows,
   attendanceTotals,
   conductTone,
+  letterGrade,
+  percentOf,
   periodLabel,
   profileFormValues,
 } from '../src/features/parent/shared.ts';
@@ -105,6 +107,19 @@ test('links to other sites never receive the token', () => {
 test('file name is readable', () => {
   eq(fileNameOf('/uploads/a/My%20work.pdf?x=1'), 'My work.pdf', 'encoded');
   eq(fileNameOf('/uploads/100%.pdf'), '100%.pdf', 'broken encoding');
+});
+
+test('scores are compared as percentages', () => {
+  eq(percentOf({ score: 45, max_score: 50, percent: 90 }), 90, 'from the server');
+  eq(percentOf({ score: 45, max_score: 50 }), 90, 'worked out');
+  eq(percentOf({ score: 0, max_score: 10 }), 0, 'zero is a score');
+  eq(percentOf({ score: null, max_score: 10 }), null, 'not graded');
+  eq(percentOf({ score: 8 }), null, 'unknown maximum');
+});
+
+test('letter grades follow the scale of the school', () => {
+  eq([90, 89, 80, 70, 60, 59].map(letterGrade), ['A', 'B', 'B', 'C', 'D', 'F'], 'limits');
+  eq(letterGrade(null), '—', 'no grades');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

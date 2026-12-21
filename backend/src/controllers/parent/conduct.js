@@ -47,6 +47,11 @@ exports.getConductSummary = async (req, res) => {
       student_id: studentParent.student.student_id,
       student_name: studentParent.student.user.full_name,
       class_id: studentParent.student.current_class_id,
+      conduct_id: cg.conduct_id,
+      term: cg.term,
+      academic_year: cg.academic_year,
+      graded_at: cg.graded_at,
+      rating: Number(cg.rating),
       conduct: cg.grade,
       notes: cg.conduct_comments.length > 0 ? cg.conduct_comments.map(c => c.comment).join('; ') : cg.comments
     }));

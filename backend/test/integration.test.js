@@ -1036,6 +1036,37 @@ test('the academic vice principal can assign subjects to a teacher', async () =>
   }
 });
 
+test('peer reviews accept the full score and never name an anonymous classmate to parents', async () => {
+  const child = await prisma.student.findFirst({ where: { user: { email: 'john.student@school.edu' } } });
+  const reviewer = await prisma.student.findFirst({
+    where: { current_class_id: child.current_class_id, student_id: { not: child.student_id }, user: { is_active: true } },
+    include: { user: true }
+  });
+  const where = { student_id: child.student_id, evaluator_id: reviewer.student_id };
+  await prisma.studentPeerEvaluation.deleteMany({ where });
+
+  try {
+    const submitted = await fetch(`${BASE}/api/student/peer-evaluations/${child.current_class_id}/submit`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await loginAs(reviewer.user.email)}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reviewee_id: child.student_id, score: 10, comments: 'Great team player' })
+    });
+    assert.strictEqual(submitted.status, 201, await submitted.text());
+
+    const response = await fetch(`${BASE}/api/parent/children/${child.student_id}/peer-evaluations`, {
+      headers: { Authorization: `Bearer ${await loginAs('mary.parent@school.edu')}` }
+    });
+    assert.strictEqual(response.status, 200);
+    const text = await response.text();
+    assert.ok(!text.includes(reviewer.user.full_name), 'the reviewer must stay anonymous');
+    const [evaluation] = JSON.parse(text);
+    assert.ok(evaluation.results.some((result) => result.score === 10 && result.is_anonymous));
+    assert.ok(evaluation.average_score > 0 && evaluation.average_score <= 10);
+  } finally {
+    await prisma.studentPeerEvaluation.deleteMany({ where });
+  }
+});
+
 test('parent notifications share one read state with the notification bell', async () => {
   const [parent, other] = await Promise.all(
     ['mary.parent@school.edu', 'bikila.demisse@school.edu'].map((email) => prisma.user.findUnique({ where: { email } }))

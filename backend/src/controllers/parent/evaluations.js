@@ -1,4 +1,5 @@
 const { prisma, logError, getParentId } = require('./shared');
+const { averageOf } = require('../../utils/scores');
 
 // ============================================
 // 11. CHILD'S PEER EVALUATION RESULTS (READ-ONLY)
@@ -54,6 +55,8 @@ exports.getPeerEvaluationSummary = async (req, res) => {
         evaluationGroups[key] = {
           evaluation_id: pe.evaluation_id,
           title: `${pe.term} Peer Evaluation`,
+          term: pe.term,
+          academic_year: pe.academic_year,
           due_date: pe.submitted_at,
           status: 'OPEN',
           released: true,
@@ -61,28 +64,20 @@ exports.getPeerEvaluationSummary = async (req, res) => {
           results: []
         };
       }
-      
+
       evaluationGroups[key].results.push({
-        reviewer_name: pe.evaluator_student.user.full_name,
+        // Classmates were promised anonymity; the name must not leave the server.
+        reviewer_name: pe.is_anonymous ? 'Anonymous' : pe.evaluator_student.user.full_name,
+        is_anonymous: pe.is_anonymous,
         comments: pe.comments,
         score: (Number(pe.teamwork_score) + Number(pe.participation_score) + Number(pe.collaboration_score) + Number(pe.respect_score)) / 4
       });
     });
 
-    // Calculate averages and format
-    const evaluationsArray = Object.values(evaluationGroups).map(evaluation => {
-      const averageScore = evaluation.results.length > 0 
-        ? evaluation.results.reduce((sum, r) => sum + r.score, 0) / evaluation.results.length 
-        : 0;
-      
-      return {
-        ...evaluation,
-        status: 'OPEN',
-        released: true
-      };
-    });
-
-    res.json(evaluationsArray);
+    res.json(Object.values(evaluationGroups).map(evaluation => ({
+      ...evaluation,
+      average_score: Number(averageOf(evaluation.results.map(result => result.score)).toFixed(1))
+    })));
   } catch (error) {
     logError('Error in getPeerEvaluationSummary:', error);
     res.status(500).json({ error: 'Failed to fetch peer evaluation summary' });

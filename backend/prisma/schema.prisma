@@ -2877,11 +2877,12 @@ model StudentPeerEvaluation {
   class_id            Int      @map("class_id")
   term                String   @db.VarChar(20)
   academic_year       String   @db.VarChar(20)
-  teamwork_score      Decimal  @db.Decimal(3, 2)
-  participation_score Decimal  @db.Decimal(3, 2)
-  collaboration_score Decimal  @db.Decimal(3, 2)
-  respect_score       Decimal  @db.Decimal(3, 2)
-  overall_rating      Decimal  @db.Decimal(3, 2)
+  // Scores go from 0 to 10
+  teamwork_score      Decimal  @db.Decimal(4, 2)
+  participation_score Decimal  @db.Decimal(4, 2)
+  collaboration_score Decimal  @db.Decimal(4, 2)
+  respect_score       Decimal  @db.Decimal(4, 2)
+  overall_rating      Decimal  @db.Decimal(4, 2)
   comments            String?  @db.Text
   is_anonymous        Boolean  @default(true)
   submitted_at        DateTime @default(now())

@@ -37,6 +37,49 @@ const STATUS_STYLES: Record<string, string> = {
   CANCELLED: "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
 };
 
+const ONLINE_LINK_MARKER = "Online meeting link: ";
+
+function buildOnlineLink(): string {
+  const bytes = new Uint8Array(4);
+  crypto.getRandomValues(bytes);
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  return `https://meet.jit.si/SmartSchoolPTSA-${Date.now().toString(36)}-${hex}`;
+}
+
+// The old server sends the time string straight to a date-time column.
+// A full date-time string works there and on the new server.
+function toServerTime(time: string): string {
+  const [rawHours = "0", rawMinutes = "0"] = time.split(":");
+  const hours = rawHours.padStart(2, "0");
+  const minutes = rawMinutes.padStart(2, "0");
+  return `1970-01-01T${hours}:${minutes}:00.000Z`;
+}
+
+function displayTime(time: string): string {
+  const match = String(time || "").match(/T(\d{2}:\d{2})/);
+  return match ? match[1] : String(time || "");
+}
+
+// The old server has no meeting_type and meeting_link fields.
+// The online link is kept at the end of the description so it works on both servers.
+function normalizeMeeting(raw: Meeting): Meeting {
+  const description = String(raw.description || "");
+  const markerIndex = description.indexOf(ONLINE_LINK_MARKER);
+  const markerLink = markerIndex === -1
+    ? ""
+    : (description.slice(markerIndex + ONLINE_LINK_MARKER.length).trim().split(/\s/)[0] || "");
+  const cleanDescription = markerIndex === -1 ? description : description.slice(0, markerIndex).trim();
+  const meetingType = raw.meeting_type || (markerLink ? "ONLINE" : "IN_PERSON");
+  return {
+    ...raw,
+    description: cleanDescription,
+    time: displayTime(raw.time),
+    meeting_type: meetingType,
+    meeting_link: raw.meeting_link || markerLink || null,
+    agenda: Array.isArray(raw.agenda) ? raw.agenda : [],
+  };
+}
+
 export default function MeetingsPage() {
   const { language } = useLanguage();
   const t = ptsaTranslations[language];
@@ -76,7 +119,10 @@ export default function MeetingsPage() {
       if (!meetingsRes.ok || !minutesRes.ok) {
         setLoadError("Unable to load some meeting records.");
       }
-      if (meetingsRes.ok) setMeetings(await meetingsRes.json());
+      if (meetingsRes.ok) {
+        const list = await meetingsRes.json();
+        setMeetings((Array.isArray(list) ? list : []).map(normalizeMeeting));
+      }
       if (minutesRes.ok) setMinutes(await minutesRes.json());
     } catch (error) {
       console.error("Error loading meeting data:", error);
@@ -97,12 +143,27 @@ export default function MeetingsPage() {
     }
     setScheduling(true);
     try {
+      const meetingType = newMeeting.meeting_type === "ONLINE" ? "ONLINE" : "IN_PERSON";
+      const onlineLink = meetingType === "ONLINE"
+        ? (newMeeting.meeting_link.trim() || buildOnlineLink())
+        : "";
+      const cleanDescription = newMeeting.description.trim();
+      const description = meetingType === "ONLINE"
+        ? `${cleanDescription}${cleanDescription ? "\n" : ""}${ONLINE_LINK_MARKER}${onlineLink}`
+        : cleanDescription;
       const res = await ptsaFetch("/meetings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...newMeeting,
           title: newMeeting.title.trim(),
+          description,
+          time: toServerTime(newMeeting.time),
+          location: meetingType === "ONLINE"
+            ? (newMeeting.location.trim() || "Online")
+            : newMeeting.location.trim(),
+          meeting_type: meetingType,
+          meeting_link: onlineLink || null,
           agenda: newMeeting.agenda.split("\n").map((i) => i.trim()).filter(Boolean),
         }),
       });
@@ -121,9 +182,10 @@ export default function MeetingsPage() {
         agenda: "",
       });
       setShowScheduleForm(false);
+      const savedLink = body?.meeting_link || onlineLink;
       toast.success(
-        body?.meeting_link
-          ? t.meetingScheduledLink.replace("{link}", body.meeting_link)
+        savedLink
+          ? t.meetingScheduledLink.replace("{link}", savedLink)
           : t.meetingScheduled
       );
       await loadData();
@@ -174,6 +236,10 @@ export default function MeetingsPage() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast.error(body?.error || t.invitationsFail);
+        return;
+      }
+      if (typeof body?.recipients !== "number") {
+        toast.error(t.invitationsOldServer);
         return;
       }
       toast.success(body?.message || t.invitationsSent);

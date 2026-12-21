@@ -50,7 +50,14 @@ async function resolveSIP() {
  * Convert a "HH:MM" string into the Date value used by TIME columns.
  */
 function toTimeValue(time) {
-  const [hours, minutes] = String(time || '00:00').split(':').map((part) => Number(part));
+  const text = String(time || '00:00').trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+    const date = new Date(text);
+    if (!Number.isNaN(date.getTime())) {
+      return new Date(Date.UTC(1970, 0, 1, date.getUTCHours(), date.getUTCMinutes(), 0));
+    }
+  }
+  const [hours, minutes] = text.split(':').map((part) => Number(part));
   return new Date(Date.UTC(1970, 0, 1, hours || 0, minutes || 0, 0));
 }
 
@@ -1460,6 +1467,7 @@ async function submitSIPFeedback(req, res) {
 }
 
 const AGENDA_MARKER = '\n\n---AGENDA---\n';
+const ONLINE_LINK_MARKER = 'Online meeting link: ';
 
 function encodeMeetingDescription(description, agenda) {
   const cleanDesc = String(description || '').trim();
@@ -1593,9 +1601,17 @@ async function createMeeting(req, res) {
       return res.status(400).json({ error: 'Invalid meeting date' });
     }
 
-    const meetingType = meeting_type === 'ONLINE' ? 'ONLINE' : 'IN_PERSON';
+    // Older clients keep the online link at the end of the description.
+    const rawDescription = String(description || '');
+    const markerIdx = rawDescription.indexOf(ONLINE_LINK_MARKER);
+    const markerLink = markerIdx === -1
+      ? ''
+      : (rawDescription.slice(markerIdx + ONLINE_LINK_MARKER.length).trim().split(/\s+/)[0] || '');
+    const cleanDescription = markerIdx === -1 ? rawDescription : rawDescription.slice(0, markerIdx).trim();
+
+    const meetingType = (meeting_type === 'ONLINE' || markerLink) ? 'ONLINE' : 'IN_PERSON';
     const link = meetingType === 'ONLINE'
-      ? (String(meeting_link || '').trim() || buildMeetingLink())
+      ? (String(meeting_link || '').trim() || markerLink || buildMeetingLink())
       : null;
 
     const userId = await resolvePtsaUserId(req);
@@ -1606,7 +1622,7 @@ async function createMeeting(req, res) {
     const meeting = await prisma.pTSAMeeting.create({
       data: {
         title: String(title).trim(),
-        description: encodeMeetingDescription(description, agenda),
+        description: encodeMeetingDescription(cleanDescription, agenda),
         scheduled_date: parsedDate,
         scheduled_time: toTimeValue(time),
         location: meetingType === 'ONLINE' ? (location || 'Online') : (location || 'Main Hall'),

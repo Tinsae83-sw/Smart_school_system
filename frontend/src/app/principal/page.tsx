@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { Building2, AlertTriangle, AlertCircle, Info, UserRound, Wallet, Activity } from "lucide-react";
 
 async function fetchPrincipalData<T>(path: string): Promise<T> {
   const token = getToken("PRINCIPAL");
@@ -180,30 +181,30 @@ export default function PrincipalDashboardPage() {
   return (
     <div className="space-y-5">
       {/* Compact Executive Header */}
-      <div className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700">
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-teal-500 via-teal-600 to-teal-700 dark:from-teal-600 dark:via-teal-700 dark:to-teal-800 p-5 text-white shadow-md animate-fade-up">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
-            <h1 className="text-slate-900 dark:text-white">{t.yekatitSchool}</h1>
-            <p className="mt-0.5 text-slate-500 dark:text-slate-400 text-xs sm:text-sm">
+            <h1 className="text-xl font-bold">{t.yekatitSchool}</h1>
+            <p className="mt-0.5 text-white/75 text-xs sm:text-sm">
               {schoolProfile?.principal_name ? `${t.principal}: ${schoolProfile.principal_name}` : t.welcomeBack}
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-2 text-xs text-slate-600 dark:text-slate-300">
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-700 px-2.5 py-0.5">
+            <div className="mt-2.5 flex flex-wrap gap-2 text-xs">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-white/90">
                 {schoolProfile?.address ? schoolProfile.address.replace('Addis Ababa, ', '') : 'Ethiopia'}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-2.5 py-0.5 font-medium">
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 font-medium text-white/90">
                 {schoolProfile?.school_type || t.schoolType} ({schoolProfile?.grades_offered || t.gradesOffered})
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-2.5 py-0.5 font-medium">
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-400/25 px-2.5 py-0.5 font-medium text-amber-100">
                 AY {metrics?.academic_year || '2025-2026'}
               </span>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/principal/financial" className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50">
+            <Link href="/principal/financial" className="inline-flex items-center gap-1.5 rounded-xl border border-white/30 bg-white/10 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/20 backdrop-blur transition">
               Financial Oversight
             </Link>
-            <Link href="/principal/settings" className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700">
+            <Link href="/principal/settings" className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-semibold text-navy-900 hover:bg-amber-300 shadow-sm transition">
               {t.editProfile}
             </Link>
           </div>
@@ -216,7 +217,7 @@ export default function PrincipalDashboardPage() {
 
       {/* KPI Cards */}
       <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+        <div className="group rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-teal-300 dark:hover:border-teal-700 animate-fade-up" style={{ animationDelay: '0ms' }}>
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.totalEnrollment}</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400">
@@ -229,7 +230,7 @@ export default function PrincipalDashboardPage() {
           <p className="mt-0.5 text-[11px] text-slate-400">{t.studentsRegistered}</p>
         </div>
 
-        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+        <div className="group rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-teal-300 dark:hover:border-teal-700 animate-fade-up">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.attendanceRate}</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400">
@@ -242,7 +243,7 @@ export default function PrincipalDashboardPage() {
           <p className="mt-0.5 text-[11px] text-slate-400">{t.averageDailyAttendance}</p>
         </div>
 
-        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+        <div className="group rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-teal-300 dark:hover:border-teal-700 animate-fade-up">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.staffCount}</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">
@@ -255,7 +256,7 @@ export default function PrincipalDashboardPage() {
           <p className="mt-0.5 text-[11px] text-slate-400">{t.teacherStudentRatio}: {kpi?.teacher_student_ratio ? kpi.teacher_student_ratio.toFixed(1) : 'N/A'}</p>
         </div>
 
-        <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
+        <div className="group rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg hover:border-teal-300 dark:hover:border-teal-700 animate-fade-up">
           <div className="flex items-center justify-between gap-2 mb-2">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{t.budgetUtilization}</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400">
@@ -271,7 +272,7 @@ export default function PrincipalDashboardPage() {
 
       {/* National Exam Performance */}
       {kpi?.national_exam_performance && (
-        <section className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+        <section className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
           <div className="flex items-center justify-between gap-4 mb-5">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.nationalExamPerformance}</h2>
@@ -311,7 +312,7 @@ export default function PrincipalDashboardPage() {
 
       {/* Compliance Status */}
       {compliance && (
-        <section className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+        <section className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
           <div className="flex items-center justify-between gap-4 mb-5">
             <div>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.complianceStatus}</h2>
@@ -343,7 +344,7 @@ export default function PrincipalDashboardPage() {
         <div className="space-y-6">
           {/* Academic Performance by Grade Level */}
           {metrics?.average_grades_by_level && Object.keys(metrics.average_grades_by_level).length > 0 && (
-            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
               <div className="flex items-center justify-between gap-4 mb-5">
                 <div>
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.academicPerformance}</h2>
@@ -364,7 +365,7 @@ export default function PrincipalDashboardPage() {
 
           {/* Departments Overview */}
           {departments.length > 0 && (
-            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
               <div className="flex items-center justify-between gap-4 mb-5">
                 <div>
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.departments}</h2>
@@ -376,11 +377,16 @@ export default function PrincipalDashboardPage() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {departments.slice(0, 6).map((dept) => (
-                  <div key={dept.department_id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 hover:border-navy-300 dark:hover:border-navy-600 transition">
+                  <div key={dept.department_id} className="group rounded-xl border border-slate-200 dark:border-slate-700 p-4 hover:border-teal-300 dark:hover:border-teal-700 hover:shadow-sm transition-all duration-300">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-slate-900 dark:text-white text-sm truncate">{dept.name}</p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{dept.code || 'N/A'}</p>
+                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-50 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 group-hover:bg-teal-100 dark:group-hover:bg-teal-900/50 transition">
+                          <Building2 className="w-4.5 h-4.5" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-medium text-slate-900 dark:text-white text-sm truncate">{dept.name}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{dept.code || 'N/A'}</p>
+                        </div>
                       </div>
                       <span className={`h-2 w-2 rounded-full ${dept.is_active ? 'bg-orange-500' : 'bg-rose-500'}`} />
                     </div>
@@ -396,7 +402,7 @@ export default function PrincipalDashboardPage() {
           )}
 
           {/* Staff Overview */}
-          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
             <div className="flex items-center justify-between gap-4 mb-5">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.seniorStaff}</h2>
@@ -419,7 +425,14 @@ export default function PrincipalDashboardPage() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
                   {staff.slice(0, 6).map((member) => (
                     <tr key={member.user_id}>
-                      <td className="py-3 pr-4 text-sm font-medium text-slate-900 dark:text-white">{member.full_name}</td>
+                      <td className="py-3 pr-4">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-100 dark:bg-navy-800 text-navy-700 dark:text-navy-300 text-xs font-bold">
+                            {member.full_name?.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase() || <UserRound className="w-4 h-4" />}
+                          </span>
+                          <span className="text-sm font-medium text-slate-900 dark:text-white">{member.full_name}</span>
+                        </div>
+                      </td>
                       <td className="py-3 pr-4 text-sm text-slate-500 dark:text-slate-400">{member.role.replace(/_/g, ' ')}</td>
                       <td className="py-3 pr-4 text-sm text-slate-500 dark:text-slate-400">{member.department || "N/A"}</td>
                       <td className="py-3">
@@ -437,7 +450,7 @@ export default function PrincipalDashboardPage() {
           </div>
 
           {/* Recent Alerts */}
-          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
             <div className="flex items-center justify-between gap-4 mb-5">
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.recentAlerts}</h2>
@@ -449,8 +462,11 @@ export default function PrincipalDashboardPage() {
             </div>
             <div className="space-y-3">
               {alerts.slice(0, 5).map((alert, index) => (
-                <div key={index} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 hover:border-navy-300 dark:hover:border-navy-600 transition">
+                <div key={index} className="group rounded-xl border border-slate-200 dark:border-slate-700 p-4 hover:border-rose-300 dark:hover:border-rose-800 hover:bg-rose-50/40 dark:hover:bg-rose-900/10 transition-all duration-300">
                   <div className="flex items-start justify-between gap-3">
+                    <span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${alert.priority === 'HIGH' ? 'bg-rose-100 text-rose-600 dark:bg-rose-900/40 dark:text-rose-400' : alert.priority === 'MEDIUM' ? 'bg-amber-100 text-amber-600 dark:bg-amber-900/40 dark:text-amber-400' : 'bg-sky-100 text-sky-600 dark:bg-sky-900/40 dark:text-sky-400'}`}>
+                      {alert.priority === 'HIGH' ? <AlertTriangle className="w-4 h-4" /> : alert.priority === 'MEDIUM' ? <AlertCircle className="w-4 h-4" /> : <Info className="w-4 h-4" />}
+                    </span>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-slate-900 dark:text-white text-sm">{alert.message}</p>
                       <div className="flex items-center gap-2 mt-2 flex-wrap">
@@ -469,9 +485,9 @@ export default function PrincipalDashboardPage() {
           </div>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-6 xl:sticky xl:top-24 self-start">
           {/* Quick Actions */}
-          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Quick Actions</h2>
             <div className="space-y-2">
               <Link href="/principal/staff-management" className="flex items-center gap-3 rounded-xl bg-navy-50 dark:bg-navy-900/30 px-4 py-3 text-sm font-medium text-navy-700 dark:text-navy-300 hover:bg-navy-100 dark:hover:bg-navy-900/50 transition">
@@ -507,8 +523,8 @@ export default function PrincipalDashboardPage() {
 
           {/* Financial Health Summary */}
           {metrics?.financial_health && (
-            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Financial Health</h2>
+            <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2"><Wallet className="w-5 h-5 text-purple-500" />Financial Health</h2>
               <div className="space-y-4">
                 <div>
                   <div className="flex items-center justify-between mb-2">
@@ -534,8 +550,8 @@ export default function PrincipalDashboardPage() {
           )}
 
           {/* System Status */}
-          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">System Status</h2>
+          <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700 transition-all duration-300 hover:shadow-md hover:border-teal-200 dark:hover:border-teal-800">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2"><Activity className="w-5 h-5 text-teal-600 dark:text-teal-400" />System Status</h2>
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-slate-600 dark:text-slate-400">Backend API</span>

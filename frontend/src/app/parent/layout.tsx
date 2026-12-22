@@ -318,7 +318,8 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
 
         {/* Main content */}
         <main className="lg:ml-64 pt-16 min-h-screen">
-          <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
+          {/* Extra room at the bottom for the floating "Reset password" button */}
+          <div className="p-4 pb-24 md:p-6 md:pb-24 lg:p-8 lg:pb-24 max-w-7xl mx-auto">
             {children}
           </div>
         </main>

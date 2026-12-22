@@ -1,195 +1,135 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useState } from "react";
+import { Bell, CalendarDays, ChartColumn, CheckCheck, ClipboardList, MessageCircle, Users, Wallet } from "lucide-react";
 import { useParent } from "../ParentContext";
-import { MOCK_NOTIFICATIONS } from "../mockData";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { parentTranslations } from "@/translations/parent";
+import { Card, EmptyState, LoadFailed, PageHeader, PageSkeleton, Tabs } from "../ui";
+import { useParentData, useParentDates, useParentText } from "../useParentData";
+
+type Notification = { id: number; type: string; title: string; body: string; read: boolean; created_at: string };
+
+// Where a parent can read more about each kind of notification
+const KINDS: Record<string, { icon: typeof Bell; href?: string }> = {
+  ATTENDANCE: { icon: CalendarDays, href: "/parent/attendance" },
+  GRADE: { icon: ChartColumn, href: "/parent/grades" },
+  ASSIGNMENT: { icon: ClipboardList, href: "/parent/assignments" },
+  EVALUATION: { icon: Users, href: "/parent/conduct" },
+  MESSAGE: { icon: MessageCircle, href: "/parent/messages" },
+  PAYMENT: { icon: Wallet },
+};
 
 export default function NotificationsPage() {
   const { authFetch } = useParent();
-  const { language } = useLanguage();
-  const t = parentTranslations[language === "am" ? "am" : "en"];
+  const t = useParentText();
   const n = t.notifications;
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const dates = useParentDates();
   const [filter, setFilter] = useState<"all" | "unread">("all");
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const { data, failed, reload, update } = useParentData<Notification[]>("/api/parent/notifications");
 
-  useEffect(() => {
-    loadNotifications();
-  }, []);
+  if (failed) {
+    return (
+      <div className="max-w-3xl space-y-6">
+        <PageHeader title={n.title} />
+        <LoadFailed onRetry={reload} />
+      </div>
+    );
+  }
+  if (!data) return <PageSkeleton />;
 
-  async function loadNotifications() {
+  const unread = data.filter((item) => !item.read);
+  const visible = filter === "unread" ? unread : data;
+
+  async function markRead(id: number | "all") {
+    setSaving(true);
+    setSaveFailed(false);
     try {
-      const data = await authFetch("/api/parent/notifications");
-      setNotifications(data);
+      await authFetch("/api/parent/notifications/read", { method: "POST", body: JSON.stringify({ notificationId: id }) });
+      update((items) => items.map((item) => (id === "all" || item.id === id ? { ...item, read: true } : item)));
     } catch {
-      setNotifications(MOCK_NOTIFICATIONS);
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
     }
   }
-
-  // FR-P34: Mark notifications as read
-  async function handleMarkRead(notificationId: number) {
-    try {
-      await authFetch("/api/parent/notifications/read", {
-        method: "POST",
-        body: JSON.stringify({ notificationId }),
-      });
-      await loadNotifications();
-    } catch (error) {
-      console.error(error);
-    }
-  }
-
-  async function handleMarkAllRead() {
-    const unread = notifications.filter((n) => !n.read);
-    for (const n of unread) {
-      await handleMarkRead(n.id);
-    }
-  }
-
-  function getTypeIcon(type: string) {
-    switch (type) {
-      case "ATTENDANCE":
-        return (
-          <div className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-            </svg>
-          </div>
-        );
-      case "GRADE":
-        return (
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-            </svg>
-          </div>
-        );
-      case "ASSIGNMENT":
-        return (
-          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-            </svg>
-          </div>
-        );
-      case "MESSAGE":
-        return (
-          <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-            </svg>
-          </div>
-        );
-      case "PAYMENT":
-        return (
-          <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-            </svg>
-          </div>
-        );
-      default:
-        return (
-          <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.058-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-            </svg>
-          </div>
-        );
-    }
-  }
-
-  const unreadCount = notifications.filter((n) => !n.read).length;
-  const filteredNotifications = filter === "unread"
-    ? notifications.filter((n) => !n.read)
-    : notifications;
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{n.title}</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {n.unreadCount.replace("{count}", String(unreadCount))}
-          </p>
-        </div>
-        {unreadCount > 0 && (
+    <div className="max-w-3xl space-y-6">
+      <PageHeader
+        title={n.title}
+        action={unread.length > 0 && (
           <button
-            onClick={handleMarkAllRead}
-            className="rounded-xl bg-orange-50 border border-orange-200 px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-100 transition"
+            type="button"
+            disabled={saving}
+            onClick={() => markRead("all")}
+            className="inline-flex items-center gap-2 rounded-xl border border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-900/30 px-4 py-2 text-sm font-semibold text-orange-800 dark:text-orange-300 transition hover:bg-orange-100 dark:hover:bg-orange-900/50 disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
           >
+            <CheckCheck aria-hidden className="w-4 h-4" />
             {n.markAllRead}
           </button>
         )}
-      </div>
+      />
 
-      {/* Filter */}
-      <div className="flex flex-wrap gap-2">
-        <button
-          onClick={() => setFilter("all")}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            filter === "all" ? "bg-orange-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
-          }`}
-        >
-          {n.all} ({notifications.length})
-        </button>
-        <button
-          onClick={() => setFilter("unread")}
-          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            filter === "unread" ? "bg-orange-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
-          }`}
-        >
-          {n.unread} ({unreadCount})
-        </button>
-      </div>
+      {saveFailed && <p role="alert" className="text-sm font-medium text-red-600 dark:text-red-400">{n.markFailed}</p>}
 
-      {/* FR-P33: Real-time Notifications */}
-      {filteredNotifications.length > 0 ? (
-        <div className="space-y-3">
-          {filteredNotifications.map((notification) => (
-            <div
-              key={notification.id}
-              className={`bg-white rounded-2xl border shadow-sm p-4 sm:p-5 transition ${
-                notification.read ? "border-slate-200" : "border-orange-200 bg-orange-50/30"
-              }`}
-            >
-              <div className="flex flex-wrap items-start gap-3 sm:gap-4">
-                {getTypeIcon(notification.type)}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-semibold text-slate-900">{notification.title}</h3>
-                    {!notification.read && (
-                      <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />
-                    )}
-                  </div>
-                  <p className="text-sm text-slate-600 mt-1">{notification.body}</p>
-                  <p className="text-xs text-slate-400 mt-2">
-                    {new Date(notification.created_at).toLocaleString()}
-                  </p>
-                </div>
-                {/* FR-P34: Mark as read */}
-                {!notification.read && (
-                  <button
-                    onClick={() => handleMarkRead(notification.id)}
-                    className="rounded-xl bg-orange-600 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-700 transition flex-shrink-0"
-                  >
-                    {n.markRead}
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+      <Tabs
+        label={n.title}
+        active={filter}
+        onChange={setFilter}
+        tabs={[
+          { key: "all", label: `${n.all} (${data.length})` },
+          { key: "unread", label: `${n.unread} (${unread.length})` },
+        ]}
+      />
+
+      {visible.length === 0 ? (
+        <EmptyState message={filter === "unread" ? n.noUnread : n.noneYet} icon={<Bell aria-hidden className="w-10 h-10" />} />
       ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-sm text-center">
-          <svg className="w-16 h-16 text-slate-200 mx-auto mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.058-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-          </svg>
-          <p className="text-slate-500 font-medium">
-            {filter === "unread" ? n.noUnread : n.noneYet}
-          </p>
-        </div>
+        <ul className="space-y-3">
+          {visible.map((item) => {
+            const { icon: Icon, href } = KINDS[item.type] ?? { icon: Bell };
+            return (
+              <li key={item.id}>
+                <Card className={`flex items-start gap-4 p-4 sm:p-5 ${item.read ? "" : "ring-1 ring-orange-300 dark:ring-orange-700"}`}>
+                  <div className="flex w-10 h-10 flex-shrink-0 items-center justify-center rounded-xl bg-orange-50 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400">
+                    <Icon aria-hidden className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className={`break-words text-slate-900 dark:text-white ${item.read ? "font-medium" : "font-bold"}`}>
+                      {item.title}
+                      {!item.read && <span className="ml-2 inline-block w-2 h-2 rounded-full bg-orange-500 align-middle"><span className="sr-only">{n.unread}</span></span>}
+                    </h2>
+                    <p className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{item.body}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+                      <span className="text-slate-500 dark:text-slate-400">{dates.dateTime(item.created_at)}</span>
+                      {href && (
+                        <Link
+                          href={href}
+                          onClick={() => { if (!item.read) void markRead(item.id); }}
+                          className="font-semibold text-orange-700 dark:text-orange-400 hover:underline"
+                        >
+                          {n.open}
+                        </Link>
+                      )}
+                      {!item.read && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => markRead(item.id)}
+                          className="font-semibold text-slate-600 dark:text-slate-300 hover:underline disabled:opacity-60"
+                        >
+                          {n.markRead}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );

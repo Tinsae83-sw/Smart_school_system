@@ -9,6 +9,19 @@ import { v, validateForm, normalizePhone } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
 
+type Feedback = { ok: boolean; text: string };
+
+const SAVE_BUTTON = "ml-auto rounded-xl bg-orange-600 px-6 py-3 text-white font-semibold hover:bg-orange-700 transition disabled:opacity-60 disabled:cursor-wait focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-800";
+
+function FeedbackMessage({ feedback }: { feedback: Feedback | null }) {
+  if (!feedback) return null;
+  return (
+    <p role={feedback.ok ? "status" : "alert"} className={`text-sm font-medium ${feedback.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
+      {feedback.text}
+    </p>
+  );
+}
+
 export default function ProfilePage() {
   const { profile, authFetch, refreshProfile, children } = useParent();
   const { language } = useLanguage();
@@ -22,16 +35,16 @@ export default function ProfilePage() {
   const [profileLanguage, setProfileLanguage] = useState("");
   const [profileRelationship, setProfileRelationship] = useState("");
   const [profileAddress, setProfileAddress] = useState("");
-  const [feedback, setFeedback] = useState("");
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
   const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
-  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState<"profile" | "password" | null>(null);
 
   // Change password states
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordFeedback, setPasswordFeedback] = useState("");
+  const [passwordFeedback, setPasswordFeedback] = useState<Feedback | null>(null);
 
   useEffect(() => {
     const fallbackUser = getUser('PARENT');
@@ -53,9 +66,14 @@ export default function ProfilePage() {
     }
   }, [profile, language]);
 
+  /** The server explains what is wrong; without an answer there is only the connection to blame. */
+  function reasonOf(error: unknown) {
+    return error instanceof Error && !(error instanceof TypeError) ? error.message : p.saveFailed;
+  }
+
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
-    setFeedback("");
+    setFeedback(null);
     const existingPhone = profile?.phone_number || getUser("PARENT")?.phone_number || "";
     const { isValid, errors } = validateForm(
       {
@@ -77,9 +95,10 @@ export default function ProfilePage() {
     );
     setProfileErrors(errors);
     if (!isValid) {
-      setFeedback("Please correct the highlighted fields.");
+      setFeedback({ ok: false, text: p.correctFields });
       return;
     }
+    setSaving("profile");
     try {
       await authFetch("/api/parent/profile", {
         method: "PUT",
@@ -94,16 +113,18 @@ export default function ProfilePage() {
         }),
       });
       setProfileErrors({});
-      setFeedback(p.profileUpdated);
+      setFeedback({ ok: true, text: p.profileUpdated });
       refreshProfile();
-    } catch {
-      setFeedback(p.profileSavedLocal);
+    } catch (error) {
+      setFeedback({ ok: false, text: reasonOf(error) });
+    } finally {
+      setSaving(null);
     }
   }
 
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
-    setPasswordFeedback("");
+    setPasswordFeedback(null);
     const { isValid, errors } = validateForm(
       { currentPassword, newPassword, confirmPassword },
       {
@@ -117,32 +138,29 @@ export default function ProfilePage() {
     );
     setPasswordErrors(errors);
     if (!isValid) {
-      setPasswordFeedback("Please correct the highlighted password fields.");
+      setPasswordFeedback({ ok: false, text: p.correctFields });
       return;
     }
     if (newPassword === currentPassword) {
-      setPasswordErrors((prev) => ({
-        ...prev,
-        newPassword: "New password must be different from the current password.",
-      }));
-      setPasswordFeedback("New password must be different from the current password.");
+      setPasswordErrors((prev) => ({ ...prev, newPassword: p.passwordSame }));
+      setPasswordFeedback({ ok: false, text: p.correctFields });
       return;
     }
+    setSaving("password");
     try {
       await authFetch("/api/parent/change-password", {
         method: "POST",
         body: JSON.stringify({ currentPassword, newPassword }),
       });
       setPasswordErrors({});
-      setPasswordFeedback(p.passwordChanged);
+      setPasswordFeedback({ ok: true, text: p.passwordChanged });
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-    } catch {
-      setPasswordFeedback(p.passwordSavedLocal);
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
+    } catch (error) {
+      setPasswordFeedback({ ok: false, text: reasonOf(error) });
+    } finally {
+      setSaving(null);
     }
   }
 
@@ -181,15 +199,15 @@ export default function ProfilePage() {
               className="sm:col-span-2"
             />
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.phoneNumber}</label>
               <EthiopianPhoneField id="parent-phone" label={p.phoneNumber} value={profilePhone} onChange={(value) => { setProfilePhone(value); setProfileErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(profileErrors.phone_number)} />
               {profileErrors.phone_number && (
                 <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{profileErrors.phone_number}</p>
               )}
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.preferredLanguage}</label>
+              <label htmlFor="parent-language" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.preferredLanguage}</label>
               <select
+                id="parent-language"
                 value={profileLanguage}
                 onChange={(e) => setProfileLanguage(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
@@ -202,8 +220,9 @@ export default function ProfilePage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.relationship}</label>
+              <label htmlFor="parent-relationship" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.relationship}</label>
               <select
+                id="parent-relationship"
                 value={profileRelationship}
                 onChange={(e) => setProfileRelationship(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
@@ -215,8 +234,9 @@ export default function ProfilePage() {
             </div>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.address}</label>
+            <label htmlFor="parent-address" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.address}</label>
             <textarea
+              id="parent-address"
               value={profileAddress}
               onChange={(e) => {
                 setProfileAddress(e.target.value);
@@ -235,16 +255,9 @@ export default function ProfilePage() {
             )}
           </div>
 
-          <div className="flex items-center justify-between pt-2">
-            {feedback && (
-              <p className={`text-sm ${feedback.includes("success") ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
-                {feedback}
-              </p>
-            )}
-            <button
-              type="submit"
-              className="ml-auto rounded-xl bg-orange-600 px-6 py-3 text-white font-semibold hover:bg-orange-700 transition"
-            >
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <FeedbackMessage feedback={feedback} />
+            <button type="submit" disabled={saving === "profile"} className={SAVE_BUTTON}>
               {p.saveChanges}
             </button>
           </div>
@@ -289,9 +302,11 @@ export default function ProfilePage() {
         <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{p.changePassword}</h2>
         <form onSubmit={handleChangePassword} className="space-y-4 max-w-md">
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.currentPassword}</label>
+            <label htmlFor="current-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.currentPassword}</label>
             <input
+              id="current-password"
               type="password"
+              autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => {
                 setCurrentPassword(e.target.value);
@@ -309,9 +324,11 @@ export default function ProfilePage() {
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.newPassword}</label>
+            <label htmlFor="new-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.newPassword}</label>
             <input
+              id="new-password"
               type="password"
+              autoComplete="new-password"
               value={newPassword}
               onChange={(e) => {
                 setNewPassword(e.target.value);
@@ -329,9 +346,11 @@ export default function ProfilePage() {
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.confirmNewPassword}</label>
+            <label htmlFor="confirm-password" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.confirmNewPassword}</label>
             <input
+              id="confirm-password"
               type="password"
+              autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => {
                 setConfirmPassword(e.target.value);
@@ -349,16 +368,9 @@ export default function ProfilePage() {
             )}
           </div>
 
-          <div className="flex items-center justify-between pt-2">
-            {passwordFeedback && (
-              <p className={`text-sm ${passwordFeedback.includes("success") ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}>
-                {passwordFeedback}
-              </p>
-            )}
-            <button
-              type="submit"
-              className="ml-auto rounded-xl bg-slate-900 dark:bg-slate-700 px-6 py-3 text-white font-semibold hover:bg-slate-800 dark:hover:bg-slate-600 transition"
-            >
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <FeedbackMessage feedback={passwordFeedback} />
+            <button type="submit" disabled={saving === "password"} className={SAVE_BUTTON}>
               {p.updatePassword}
             </button>
           </div>

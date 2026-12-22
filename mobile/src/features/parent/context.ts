@@ -44,6 +44,7 @@ export type ParentSectionContext = {
   saveAction: (action: () => Promise<void>, successMessage: string) => Promise<void>;
   selectDocument: () => Promise<void>;
   openFile: (path: unknown) => Promise<void>;
+  downloadDocument: (path: string, fileName: string) => Promise<void>;
   uploadAsset: typeof uploadAsset;
   signOutParent: () => Promise<void>;
   refresh: () => void;

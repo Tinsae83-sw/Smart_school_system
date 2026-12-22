@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 
 import { useParentAuth } from '@/contexts/parent-auth';
+import { downloadPdf } from '@/lib/download-pdf';
 import { resolveFileUrl } from '@/lib/file-url';
 import { API_BASE, jsonBody, parentApi, ParentApiError } from '@/lib/parent-api';
 
@@ -289,6 +290,24 @@ export function useParentSection(section: string): ParentSectionContext {
     [token, notify, t],
   );
 
+  const downloadDocument = useCallback(
+    async (path: string, fileName: string) => {
+      // Only paths of our own server: the token must not reach another site.
+      const url = path.startsWith('/') ? resolveFileUrl(path, API_BASE, null) : null;
+      setNotice(null);
+      setSaving(true);
+      try {
+        if (!token || !url) throw new Error('The document has no address on the school server.');
+        await downloadPdf(url, token, fileName);
+      } catch {
+        notify(t.errors.downloadFailed, 'error');
+      } finally {
+        setSaving(false);
+      }
+    },
+    [token, notify, t],
+  );
+
   const signOutParent = useCallback(async () => {
     try {
       if (token) {
@@ -338,6 +357,7 @@ export function useParentSection(section: string): ParentSectionContext {
     saveAction,
     selectDocument,
     openFile,
+    downloadDocument,
     uploadAsset,
     signOutParent,
     refresh,

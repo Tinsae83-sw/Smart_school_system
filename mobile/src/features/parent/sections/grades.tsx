@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import {
   Avatar,
@@ -14,7 +14,15 @@ import {
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
 import { useParentT } from '../i18n';
-import { asArray, childName, letterGrade, letterGradeTone, percentOf, type Row } from '../shared';
+import {
+  asArray,
+  childName,
+  formatDisplayDate,
+  letterGrade,
+  letterGradeTone,
+  percentOf,
+  type Row,
+} from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
 type GradesTab = 'grades' | 'marks' | 'analysis' | 'predictions' | 'transcript';
@@ -69,7 +77,8 @@ export function GradesSection({ ctx }: SectionProps) {
     ? []
     : asArray<Row>((gradesPayload as Row | undefined)?.student_marks);
   const performance = (ctx.data?.grade_distribution ?? null) as Row | null;
-  const transcript = (ctx.data?.transcript ?? null) as Row | null;
+  // Documents issued by the registrar, newest first.
+  const transcripts = asArray<Row>(ctx.data?.transcript?.transcript?.official_transcripts);
 
   const gradedAssignments = grades.flatMap((grade) => {
     const percent = percentOf(grade);
@@ -488,46 +497,55 @@ export function GradesSection({ ctx }: SectionProps) {
       {/* Official Transcript */}
       {activeSection === 'transcript' && (
         <ListCard>
-          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{g.officialTranscript}</Text>
-              <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3, lineHeight: 17 }}>
-                {g.transcriptDesc.replace('{name}', childName(child))}
-              </Text>
+          <Text style={{ color: colors.text, fontSize: 15, fontWeight: '800' }}>{g.officialTranscript}</Text>
+          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3, lineHeight: 17 }}>
+            {g.transcriptDesc.replace('{name}', childName(child))}
+          </Text>
+          {transcripts.length > 0 ? (
+            <View style={{ gap: 10, marginTop: 14 }}>
+              {transcripts.map((transcript) => (
+                <View
+                  key={transcript.transcript_id}
+                  style={{
+                    borderRadius: 14,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    backgroundColor: colors.surfaceAlt,
+                    padding: 14,
+                    gap: 12,
+                  }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                    <Icon ios="doc.text" android="description" size={26} color={colors.primary} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={{ color: colors.text, fontSize: 13.5, fontWeight: '800' }} numberOfLines={1}>
+                        {transcript.serial_number}
+                      </Text>
+                      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>
+                        {g.issuedOn.replace('{date}', formatDisplayDate(transcript.issued_at))}
+                      </Text>
+                    </View>
+                  </View>
+                  <Button
+                    label={g.downloadPdf}
+                    icon={commonIcons.download}
+                    disabled={ctx.saving}
+                    onPress={() =>
+                      void ctx.downloadDocument(
+                        String(transcript.download_url),
+                        `${String(transcript.serial_number).replace(/[^\w-]+/g, '_')}.pdf`,
+                      )
+                    }
+                  />
+                </View>
+              ))}
             </View>
-            {transcript?.pdf_url ? (
-              <Button
-                label={g.downloadPdf}
-                icon={commonIcons.download}
-                onPress={() => void Linking.openURL(String(transcript.pdf_url))}
-                style={{ minHeight: 42, paddingHorizontal: 14 }}
-              />
-            ) : null}
-          </View>
-
-          <View
-            style={{
-              borderRadius: 14,
-              borderWidth: 1.5,
-              borderStyle: 'dashed',
-              borderColor: colors.borderStrong,
-              backgroundColor: colors.surfaceAlt,
-              paddingVertical: 28,
-              alignItems: 'center',
-            }}>
-            <Icon ios="doc.text" android="description" size={40} color={colors.faint} />
-            <Text style={{ color: colors.muted, fontSize: 13.5, fontWeight: '700', marginTop: 10 }}>
-              {g.transcriptDocument}
-            </Text>
-            <Text style={{ color: colors.faint, fontSize: 12, marginTop: 2 }}>
-              {childName(child)} · {child.class_name || ''}
-            </Text>
-            <Text style={{ color: transcript?.pdf_url ? colors.success : colors.faint, fontSize: 12, marginTop: 8 }}>
-              {transcript?.pdf_url
-                ? g.clickDownload
-                : g.transcriptNotGenerated}
-            </Text>
-          </View>
+          ) : (
+            <EmptyState
+              icon={{ ios: 'doc.text', android: 'description' }}
+              title={g.noTranscript}
+              message={g.transcriptNotGenerated}
+            />
+          )}
         </ListCard>
       )}
     </View>

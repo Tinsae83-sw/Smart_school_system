@@ -58,9 +58,7 @@ export function NotificationsSection({ ctx }: SectionProps) {
 
   const markAllAsRead = () => {
     void ctx.saveAction(async () => {
-      for (const notification of unreadNotifications) {
-        await ctx.request('/parent/notifications/read', 'POST', { notificationId: notification.id });
-      }
+      await ctx.request('/parent/notifications/read', 'POST', { notificationId: 'all' });
       ctx.setRecords((current) => current.map((item) => ({ ...item, read: true })));
     }, n.allMarkedAsRead);
   };

@@ -1,5 +1,7 @@
 const { prisma, logError, sendMeetingInvitationEmail, isEmailConfigured, toTimeValue, buildMeetingLink, formatTime, encodeMeetingDescription, decodeMeetingDescription, resolvePtsaUserId } = require('./shared');
 
+const ONLINE_LINK_MARKER = 'Online meeting link: ';
+
 
 /**
  * Get All PTSA Meetings (Full Details)
@@ -116,9 +118,17 @@ async function createMeeting(req, res) {
       return res.status(400).json({ error: 'Invalid meeting date' });
     }
 
-    const meetingType = meeting_type === 'ONLINE' ? 'ONLINE' : 'IN_PERSON';
+    // Older clients keep the online link at the end of the description.
+    const rawDescription = String(description || '');
+    const markerIdx = rawDescription.indexOf(ONLINE_LINK_MARKER);
+    const markerLink = markerIdx === -1
+      ? ''
+      : (rawDescription.slice(markerIdx + ONLINE_LINK_MARKER.length).trim().split(/\s+/)[0] || '');
+    const cleanDescription = markerIdx === -1 ? rawDescription : rawDescription.slice(0, markerIdx).trim();
+
+    const meetingType = (meeting_type === 'ONLINE' || markerLink) ? 'ONLINE' : 'IN_PERSON';
     const link = meetingType === 'ONLINE'
-      ? (String(meeting_link || '').trim() || buildMeetingLink())
+      ? (String(meeting_link || '').trim() || markerLink || buildMeetingLink())
       : null;
 
     const userId = await resolvePtsaUserId(req);
@@ -129,7 +139,7 @@ async function createMeeting(req, res) {
     const meeting = await prisma.pTSAMeeting.create({
       data: {
         title: String(title).trim(),
-        description: encodeMeetingDescription(description, agenda),
+        description: encodeMeetingDescription(cleanDescription, agenda),
         scheduled_date: parsedDate,
         scheduled_time: toTimeValue(time),
         location: meetingType === 'ONLINE' ? (location || 'Online') : (location || 'Main Hall'),

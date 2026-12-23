@@ -7,6 +7,7 @@ import { PRINCIPAL_API_BASE, principalApi } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { isDateAfter } from "@/lib/principalValidation";
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
 type SchoolSettings = {
   school_id: number;
@@ -86,6 +87,8 @@ type RegistrationWindow = {
   is_closed: boolean;
   timezone: string;
 };
+
+const cardClass = "rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800";
 
 export default function SchoolSettingsPage() {
   const { language } = useLanguage();
@@ -300,6 +303,7 @@ export default function SchoolSettingsPage() {
     e.preventDefault();
     const errors: Record<string, string> = {};
     for (const [field, rules] of Object.entries(settingsFieldValidators)) {
+      if (field === "phone" && settings && formData.phone === settings.phone) continue;
       const msg = validateField(
         (formData as unknown as Record<string, unknown>)[field],
         rules,
@@ -325,7 +329,9 @@ export default function SchoolSettingsPage() {
       },
       body: JSON.stringify({
         ...formData,
-        phone: normalizePhone(formData.phone || "") || formData.phone,
+        phone: settings && formData.phone === settings.phone
+          ? formData.phone
+          : normalizePhone(formData.phone || "") || formData.phone,
         email: (formData.email || "").trim().toLowerCase(),
       }),
     })
@@ -1190,15 +1196,8 @@ export default function SchoolSettingsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phone}</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.phone || ""}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "phone")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
-                  />
+                  <EthiopianPhoneField id="principal-school-phone" label={t.phone} value={formData.phone || ""} required onChange={(phone) => setFormData({ ...formData, phone })} error={Boolean(settingsErrors.phone)} />
+                  {settingsErrors.phone && <p className="mt-1 text-xs text-rose-600">{settingsErrors.phone}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email}</label>

@@ -8,9 +8,11 @@ interface Props {
   value: string;
   onChange: (value: string) => void;
   required?: boolean;
+  error?: boolean;
+  className?: string;
 }
 
-export default function EthiopianPhoneField({ id, label, value, onChange, required = false }: Props) {
+export default function EthiopianPhoneField({ id, label, value, onChange, required = false, error = false, className = "" }: Props) {
   const local = value.startsWith("+251") ? value.slice(4) : "";
 
   return (
@@ -31,9 +33,15 @@ export default function EthiopianPhoneField({ id, label, value, onChange, requir
           pattern="[79][0-9]{8}"
           maxLength={9}
           required={required}
-          className={`${inputClass(false)} rounded-l-none`}
+          aria-invalid={error || undefined}
+          className={`${inputClass(error)} rounded-l-none ${className}`}
         />
       </div>
+      {value && !value.startsWith("+251") && (
+        <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+          Existing number: {value}. Leave unchanged to keep it, or enter a new number after +251.
+        </p>
+      )}
     </div>
   );
 }

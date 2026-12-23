@@ -5,6 +5,8 @@ import { vpAcademicApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 type Teacher = {
   teacher_id: number;
@@ -19,6 +21,9 @@ type Teacher = {
   user: {
     user_id: number;
     full_name: string;
+    first_name: string | null;
+    middle_name: string | null;
+    last_name: string | null;
     email: string;
     phone_number: string | null;
     is_active: boolean;
@@ -38,7 +43,9 @@ type SchoolClass = {
 };
 
 const EMPTY_FORM = {
-  full_name: "",
+  first_name: "",
+  middle_name: "",
+  last_name: "",
   email: "",
   phone_number: "",
   department: "",
@@ -71,7 +78,9 @@ export default function TeachersPage() {
 
   // Shared validators for the teacher form (blur + submit).
   const teacherValidators: Record<string, Validator[]> = {
-    full_name: [v.required("Full name"), v.minLength(3, "Full name"), v.name("Full name"), v.noDigits("Full name"), v.maxLength(100, "Full name")],
+    first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+    middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+    last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
     email: [v.required("Email"), v.email("Email")],
     phone_number: [v.phone("Phone number")],
     employee_id: [v.required("Employee ID"), v.maxLength(50, "Employee ID")],
@@ -178,7 +187,9 @@ export default function TeachersPage() {
     setModalError("");
     setFieldErrors({});
     setFormData({
-      full_name: teacher.user.full_name,
+      first_name: teacher.user.first_name || "",
+      middle_name: teacher.user.middle_name || "",
+      last_name: teacher.user.last_name || "",
       email: teacher.user.email,
       phone_number: teacher.user.phone_number || "",
       department: teacher.department || "",
@@ -202,6 +213,7 @@ export default function TeachersPage() {
     const errs: Record<string, string> = {};
     for (const [field, rules] of Object.entries(teacherValidators)) {
       if (field === "employee_id" && !editingTeacher) continue;
+      if (field === "phone_number" && editingTeacher && formData.phone_number === (editingTeacher.user.phone_number || "")) continue;
       const msg = validateField(formData[field as keyof typeof formData], rules, formData as unknown as Record<string, unknown>);
       if (msg) errs[field] = msg;
     }
@@ -211,7 +223,6 @@ export default function TeachersPage() {
       return;
     }
 
-    const cleanName = formData.full_name.trim();
     const cleanEmail = formData.email.trim().toLowerCase();
     const ageNum = formData.age ? Number(formData.age) : null;
     const expNum = formData.experience_years ? Number(formData.experience_years) : null;
@@ -225,9 +236,13 @@ export default function TeachersPage() {
     try {
       const payload = {
         ...formData,
-        full_name: cleanName,
+        first_name: formData.first_name.trim(),
+        middle_name: formData.middle_name.trim(),
+        last_name: formData.last_name.trim(),
         email: cleanEmail,
-        phone_number: normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
+        phone_number: editingTeacher && formData.phone_number === (editingTeacher.user.phone_number || "")
+          ? formData.phone_number || null
+          : normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
         age: ageNum,
         experience_years: expNum,
       };
@@ -612,18 +627,16 @@ export default function TeachersPage() {
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.fullName} *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.full_name}
-                    onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-                    onBlur={() => handleFieldBlur("full_name")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
-                  />
-                  {fieldErrors.full_name && <p className="mt-1 text-xs text-rose-600">{fieldErrors.full_name}</p>}
-                </div>
+                <PersonNameFields
+                  value={formData}
+                  legacyFullName={editingTeacher?.user.full_name}
+                  errors={fieldErrors}
+                  onChange={(patch) => {
+                    setFormData((prev) => ({ ...prev, ...patch }));
+                    setFieldErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
+                  }}
+                  className="sm:col-span-2"
+                />
 
                 {editingTeacher ? (
                   <div>
@@ -665,13 +678,7 @@ export default function TeachersPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phoneNumber}</label>
-                  <input
-                    type="text"
-                    value={formData.phone_number}
-                    onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
-                    onBlur={() => handleFieldBlur("phone_number")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
-                  />
+                  <EthiopianPhoneField id="vp-teacher-phone" label={t.phoneNumber} value={formData.phone_number} onChange={(phone_number) => setFormData({ ...formData, phone_number })} error={Boolean(fieldErrors.phone_number)} />
                   {fieldErrors.phone_number && <p className="mt-1 text-xs text-rose-600">{fieldErrors.phone_number}</p>}
                 </div>
 

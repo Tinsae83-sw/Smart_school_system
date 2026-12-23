@@ -10,10 +10,14 @@ import { toast } from "@/components/Toast";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRegistrarTranslation } from "@/translations/registrar";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 const EDIT_RULES: ValidationRules = {
   student_number: [v.required("Student number"), v.maxLength(30, "Student number")],
-  name: [v.required("Full name"), v.name("Full name"), v.noDigits("Full name")],
+  first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+  middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+  last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
   email: [v.email()],
   phone_number: [v.phone("Phone")],
   grade_level: [v.number({ label: "Grade level", min: 1, max: 20, integer: true })],
@@ -34,6 +38,9 @@ type ClassStudent = {
   student_id: number;
   student_number: string;
   name: string;
+  first_name: string | null;
+  middle_name: string | null;
+  last_name: string | null;
   email: string | null;
   phone_number: string | null;
   grade_level: number | null;
@@ -60,7 +67,9 @@ function StudentsByClassContent() {
   const [editing, setEditing] = useState<ClassStudent | null>(null);
   const [editForm, setEditForm] = useState({
     student_number: "",
-    name: "",
+    first_name: "",
+    middle_name: "",
+    last_name: "",
     email: "",
     phone_number: "",
     gender: "",
@@ -105,7 +114,9 @@ function StudentsByClassContent() {
     setEditErrors({});
     setEditForm({
       student_number: s.student_number,
-      name: s.name,
+      first_name: s.first_name || "",
+      middle_name: s.middle_name || "",
+      last_name: s.last_name || "",
       email: s.email || "",
       phone_number: s.phone_number || "",
       gender: s.gender || "",
@@ -120,7 +131,9 @@ function StudentsByClassContent() {
 
   async function saveEdit() {
     if (!editing) return;
-    const { isValid, errors } = validateForm(editForm, EDIT_RULES);
+    const rules = { ...EDIT_RULES };
+    if (editForm.phone_number === (editing.phone_number || "")) delete rules.phone_number;
+    const { isValid, errors } = validateForm(editForm, rules);
     setEditErrors(errors);
     if (!isValid) {
       toast.error(tr("Please correct the highlighted fields."));
@@ -130,7 +143,9 @@ function StudentsByClassContent() {
     try {
       const res = await admissionsApi.put(`/students/${editing.student_id}`, {
         student_number: editForm.student_number,
-        full_name: editForm.name,
+        first_name: editForm.first_name,
+        middle_name: editForm.middle_name,
+        last_name: editForm.last_name,
         email: editForm.email || null,
         phone_number: editForm.phone_number || null,
         gender: editForm.gender || null,
@@ -215,15 +230,17 @@ function StudentsByClassContent() {
                 />
                 <EditError message={editErrors.student_number} />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Full Name")}</label>
-                <input
-                  value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className={editInputClass(editErrors, "name")}
-                />
-                <EditError message={editErrors.name} />
-              </div>
+              <PersonNameFields
+                value={editForm}
+                legacyFullName={editing?.name}
+                errors={editErrors}
+                labels={{
+                  first_name: tr("First name").replace(/ \*$/, ""),
+                  middle_name: tr("Middle name").replace(/ \*$/, ""),
+                  last_name: tr("Last name").replace(/ \*$/, ""),
+                }}
+                onChange={(patch) => setEditForm((prev) => ({ ...prev, ...patch }))}
+              />
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Email")}</label>
                 <input
@@ -236,11 +253,7 @@ function StudentsByClassContent() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Phone")}</label>
-                <input
-                  value={editForm.phone_number}
-                  onChange={(e) => setEditForm({ ...editForm, phone_number: e.target.value })}
-                  className={editInputClass(editErrors, "phone_number")}
-                />
+                <EthiopianPhoneField id="registrar-student-phone" label={tr("Phone")} value={editForm.phone_number} onChange={(phone_number) => setEditForm({ ...editForm, phone_number })} error={Boolean(editErrors.phone_number)} />
                 <EditError message={editErrors.phone_number} />
               </div>
               <div>

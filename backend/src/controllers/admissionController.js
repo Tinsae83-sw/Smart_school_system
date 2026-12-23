@@ -6,6 +6,7 @@ const prisma = require('../config/prisma');
 const { sendCredentialsEmail, sendAdmissionApprovedEmail, isEmailConfigured } = require('../config/mailer');
 const { logError } = require('../utils/safeLog');
 const { emitNewNotifications } = require('../utils/notificationEvents');
+const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../middleware/validators');
 
 const ADMISSION_ROLES = ['ADMIN', 'PRINCIPAL', 'REGISTRAR'];
 const APPROVER_ROLES = ['ADMIN', 'PRINCIPAL'];
@@ -159,17 +160,16 @@ async function findOrCreateParent(guardian, tx) {
   if (guardian.full_name !== undefined) {
     return { error: 'Use guardian first_name, middle_name, and last_name; full_name is read-only.' };
   }
-  if (!guardian.first_name || !guardian.middle_name || !guardian.last_name) {
-    return { error: 'Guardian first_name, middle_name, and last_name are required.' };
+  if (!validateSplitName(guardian)) {
+    return { error: 'Guardian first_name, middle_name, and last_name are required and must be valid.' };
   }
   if (!['Father', 'Mother', 'Guardian'].includes(guardian.relationship)) {
     return { error: 'Guardian relationship must be Father, Mother, or Guardian.' };
   }
-  const guardianFullName = [guardian.first_name, guardian.middle_name, guardian.last_name]
-    .map(value => String(value).trim().replace(/\s+/g, ' '))
-    .join(' ');
+  const guardianFullName = buildFullName(guardian);
   if (email && email.length > 100) return { error: 'Guardian email is too long (max 100 characters).' };
   if (phone && phone.length > 20) return { error: 'Guardian phone number is too long (max 20 characters).' };
+  if (phone && !validatePhone(phone)) return { error: 'Guardian phone number must match +251[79]XXXXXXXX.' };
   if (guardianFullName.length > 152) return { error: 'Guardian name is too long.' };
 
   let user = null;
@@ -203,9 +203,9 @@ async function findOrCreateParent(guardian, tx) {
   const newUser = await tx.user.create({
     data: {
       full_name: guardianFullName,
-      first_name: String(guardian.first_name).trim(),
-      middle_name: String(guardian.middle_name).trim(),
-      last_name: String(guardian.last_name).trim(),
+      first_name: normalizeNamePart(guardian.first_name),
+      middle_name: normalizeNamePart(guardian.middle_name),
+      last_name: normalizeNamePart(guardian.last_name),
       email: placeholderEmail,
       phone_number: phone,
       password_hash: passwordHash,
@@ -257,13 +257,16 @@ exports.createApplication = async (req, res) => {
     if (!student || !academic || !Array.isArray(guardians) || guardians.length === 0) {
       return res.status(400).json({ error: 'student, academic, and at least one guardian are required.' });
     }
-    if (!student.first_name || !student.last_name || !student.gender || !student.date_of_birth) {
-      return res.status(400).json({ error: 'first_name, last_name, gender, and date_of_birth are required.' });
+    if (student.full_name !== undefined || !validateSplitName(student) || !student.gender || !student.date_of_birth) {
+      return res.status(400).json({ error: 'first_name, middle_name, last_name, gender, and date_of_birth are required and must be valid.' });
     }
     if (!student.student_email) {
       return res.status(400).json({ error: 'Student email is required.' });
     }
     const studentEmail = String(student.student_email).trim().toLowerCase();
+    if (!validateEmail(studentEmail)) {
+      return res.status(400).json({ error: 'A valid student email is required.' });
+    }
     const guardianEmails = (guardians || []).map(g =>
       g.email ? String(g.email).trim().toLowerCase() : ''
     );
@@ -275,6 +278,14 @@ exports.createApplication = async (req, res) => {
     }
     if (new Set(guardianEmails).size !== guardianEmails.length) {
       return res.status(400).json({ error: 'Guardian emails must be unique.' });
+    }
+    if (guardianEmails.some(email => !validateEmail(email))) {
+      return res.status(400).json({ error: 'Each guardian email must be valid.' });
+    }
+    for (const [label, rawPhone] of [['Student phone', student.student_phone], ['Emergency contact phone', student.emergency_contact_phone]]) {
+      if (rawPhone && !validatePhone(String(rawPhone).trim())) {
+        return res.status(400).json({ error: `${label} must match +251[79]XXXXXXXX.` });
+      }
     }
     const [studentEmailOwner, ...guardianEmailChecks] = await Promise.all([
       prisma.user.findUnique({ where: { email: studentEmail }, select: { user_id: true } }),
@@ -390,8 +401,7 @@ exports.createApplication = async (req, res) => {
 
     const studentPassword = generateTempPassword();
     const passwordHash = await bcrypt.hash(studentPassword, 10);
-    const fullName = [student.first_name, student.middle_name, student.last_name]
-      .filter(Boolean).join(' ').trim();
+    const fullName = buildFullName(student);
 
     const emailBase = String(student.student_email).trim().toLowerCase();
 
@@ -402,9 +412,9 @@ exports.createApplication = async (req, res) => {
       const user = await tx.user.create({
         data: {
           full_name: fullName,
-          first_name: String(student.first_name).trim(),
-          middle_name: String(student.middle_name).trim(),
-          last_name: String(student.last_name).trim(),
+          first_name: normalizeNamePart(student.first_name),
+          middle_name: normalizeNamePart(student.middle_name),
+          last_name: normalizeNamePart(student.last_name),
           email: String(emailBase).toLowerCase().trim(),
           phone_number: student.student_phone || null,
           password_hash: passwordHash,
@@ -428,9 +438,9 @@ exports.createApplication = async (req, res) => {
           home_address: student.home_address || null,
           emergency_contact_name: student.emergency_contact_name || null,
           emergency_contact_phone: student.emergency_contact_phone || null,
-          first_name: String(student.first_name).trim(),
-          middle_name: student.middle_name ? String(student.middle_name).trim() : null,
-          last_name: String(student.last_name).trim(),
+          first_name: normalizeNamePart(student.first_name),
+          middle_name: normalizeNamePart(student.middle_name),
+          last_name: normalizeNamePart(student.last_name),
           place_of_birth: student.place_of_birth || null,
           photo_url: student.photo_url || null,
           student_phone: student.student_phone || null,
@@ -919,7 +929,7 @@ exports.submitApplication = async (req, res) => {
 
     const previousYear = await previousAcademicYear();
     const transcript = application.documents.find(d => d.document_type === 'TRANSCRIPT');
-    if (transcript?.academic_year && transcript.academic_year !== previousYear) {
+    if (!transcript?.academic_year || transcript.academic_year !== previousYear) {
       return res.status(400).json({
         error: `Transcript must be for the previous academic year (${previousYear}).`,
         previous_academic_year: previousYear
@@ -1532,10 +1542,13 @@ exports.getClassStudents = async (req, res) => {
           select: {
             student_id: true,
             student_number: true,
+            first_name: true,
+            middle_name: true,
+            last_name: true,
             grade_level: true,
             gender: true,
             user: {
-              select: { full_name: true, email: true, phone_number: true }
+              select: { full_name: true, first_name: true, middle_name: true, last_name: true, email: true, phone_number: true }
             }
           }
         }
@@ -1557,6 +1570,9 @@ exports.getClassStudents = async (req, res) => {
           student_id: s.student_id,
           student_number: s.student_number,
           name: s.user?.full_name || s.student_number,
+          first_name: s.first_name || s.user?.first_name || null,
+          middle_name: s.middle_name || s.user?.middle_name || null,
+          last_name: s.last_name || s.user?.last_name || null,
           email: s.user?.email || null,
           phone_number: s.user?.phone_number || null,
           grade_level: s.grade_level,
@@ -1585,11 +1601,14 @@ exports.updateStudent = async (req, res) => {
       return res.status(400).json({ error: 'Invalid student id.' });
     }
 
-    const { full_name, email, phone_number, gender, grade_level, student_number } = req.body || {};
+    const { full_name, first_name, middle_name, last_name, email, phone_number, gender, grade_level, student_number } = req.body || {};
+    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
+    }
 
     const student = await prisma.student.findUnique({
       where: { student_id: studentId },
-      include: { user: { select: { user_id: true, email: true } } }
+      include: { user: { select: { user_id: true, email: true, phone_number: true } } }
     });
 
     if (!student) {
@@ -1605,6 +1624,9 @@ exports.updateStudent = async (req, res) => {
         return res.status(409).json({ error: 'Email is already in use by another account.' });
       }
     }
+    if (email !== undefined && email !== null && email !== '' && !validateEmail(String(email).trim())) {
+      return res.status(400).json({ error: 'A valid email address is required.' });
+    }
 
     if (student_number && student_number !== student.student_number) {
       const numberTaken = await prisma.student.findFirst({
@@ -1616,25 +1638,39 @@ exports.updateStudent = async (req, res) => {
       }
     }
 
-    const updated = await prisma.student.update({
-      where: { student_id: studentId },
-      data: {
-        ...(student_number !== undefined && { student_number }),
-        ...(gender !== undefined && { gender: gender || null }),
-        ...(grade_level !== undefined && {
-          grade_level: grade_level === null || grade_level === '' ? null : parseInt(grade_level, 10)
-        }),
-        user: {
-          update: {
-            ...(full_name !== undefined && { full_name }),
-            ...(email !== undefined && { email }),
-            ...(phone_number !== undefined && { phone_number: phone_number || null })
-          }
+    const cleanPhone = phone_number !== undefined ? (String(phone_number).trim() || null) : student.user.phone_number;
+    if (phone_number !== undefined && cleanPhone !== student.user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
+      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { user_id: student.user_id },
+        data: {
+          first_name: normalizeNamePart(first_name),
+          middle_name: normalizeNamePart(middle_name),
+          last_name: normalizeNamePart(last_name),
+          full_name: buildFullName({ first_name, middle_name, last_name }),
+          ...(email !== undefined && email !== null && email !== '' && { email: String(email).trim().toLowerCase() }),
+          phone_number: cleanPhone
         }
-      },
-      include: {
-        user: { select: { full_name: true, email: true, phone_number: true } }
-      }
+      });
+      return tx.student.update({
+        where: { student_id: studentId },
+        data: {
+          first_name: normalizeNamePart(first_name),
+          middle_name: normalizeNamePart(middle_name),
+          last_name: normalizeNamePart(last_name),
+          ...(student_number !== undefined && { student_number }),
+          ...(gender !== undefined && { gender: gender || null }),
+          ...(grade_level !== undefined && {
+            grade_level: grade_level === null || grade_level === '' ? null : parseInt(grade_level, 10)
+          })
+        },
+        include: {
+          user: { select: { full_name: true, first_name: true, middle_name: true, last_name: true, email: true, phone_number: true } }
+        }
+      });
     });
 
     res.json({

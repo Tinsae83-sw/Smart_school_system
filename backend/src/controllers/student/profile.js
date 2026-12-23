@@ -2,6 +2,7 @@ const bcrypt = require('bcrypt');
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { getStudentId } = require('./shared');
+const { validatePhone } = require('../../middleware/validators');
 
 
 /**
@@ -67,17 +68,24 @@ async function updateStudentProfile(req, res) {
 
     const student = await prisma.student.findUnique({
       where: { student_id: studentId },
-      select: { user_id: true }
+      select: { user_id: true, user: { select: { phone_number: true } } }
     });
 
     if (!student) {
       return res.status(404).json({ error: 'Student not found' });
     }
+    if (phone_number !== undefined && phone_number !== null && typeof phone_number !== 'string') {
+      return res.status(400).json({ error: 'Phone number must be a string.' });
+    }
+    const cleanPhone = phone_number !== undefined ? (phone_number?.trim() || null) : undefined;
+    if (phone_number !== undefined && cleanPhone !== student.user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
+      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
+    }
 
     const updatedUser = await prisma.user.update({
       where: { user_id: student.user_id },
       data: {
-        ...(phone_number !== undefined ? { phone_number } : {})
+        ...(phone_number !== undefined ? { phone_number: cleanPhone } : {})
       }
     });
 

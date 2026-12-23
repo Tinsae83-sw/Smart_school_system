@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { getDepartmentHeadId } = require('./shared');
+const { validateSplitName, normalizeNamePart, buildFullName, validateEmail, validatePhone, validatePassword } = require('../../middleware/validators');
 
 // ==================== TEACHER MANAGEMENT ====================
 
@@ -107,7 +108,19 @@ async function getDepartmentTeachers(req, res) {
 async function addTeachingAssistant(req, res) {
   try {
     const user_id = await getDepartmentHeadId(req);
-    const { full_name, email, phone_number, password, subjects, grade_levels } = req.body;
+    const { full_name, first_name, middle_name, last_name, email, phone_number, password, subjects, grade_levels } = req.body;
+    if (full_name !== undefined) {
+      return res.status(400).json({ error: 'Use first_name, middle_name, and last_name; full_name is read-only.' });
+    }
+    if (!validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
+    }
+    if (!validateEmail(email) || !validatePassword(password).isValid) {
+      return res.status(400).json({ error: 'A valid email and strong password are required.' });
+    }
+    if (phone_number && !validatePhone(phone_number)) {
+      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
+    }
 
     const deptHead = await prisma.departmentHead.findUnique({
       where: { user_id }
@@ -132,9 +145,12 @@ async function addTeachingAssistant(req, res) {
 
     const user = await prisma.user.create({
       data: {
-        full_name,
-        email,
-        phone_number,
+        full_name: buildFullName({ first_name, middle_name, last_name }),
+        first_name: normalizeNamePart(first_name),
+        middle_name: normalizeNamePart(middle_name),
+        last_name: normalizeNamePart(last_name),
+        email: String(email).trim().toLowerCase(),
+        phone_number: phone_number || null,
         password_hash,
         role: 'TEACHER',
         teacher: {

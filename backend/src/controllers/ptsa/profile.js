@@ -1,4 +1,5 @@
 const { prisma, logError, isValidNotificationPreferences, normalizeNotificationPreferences, getPtsaRepId } = require('./shared');
+const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../../middleware/validators');
 
 
 /**
@@ -145,6 +146,9 @@ async function getPtsaProfile(req, res) {
           select: {
             user_id: true,
             full_name: true,
+            first_name: true,
+            middle_name: true,
+            last_name: true,
             email: true,
             phone_number: true,
             profile_picture_url: true
@@ -160,6 +164,9 @@ async function getPtsaProfile(req, res) {
     res.json({
       representative_id: rep.ptsa_rep_id,
       full_name: rep.user.full_name,
+      first_name: rep.user.first_name,
+      middle_name: rep.user.middle_name,
+      last_name: rep.user.last_name,
       email: rep.user.email,
       phone_number: rep.user.phone_number,
       profile_picture_url: rep.user.profile_picture_url,
@@ -179,6 +186,9 @@ async function getPtsaSettingsProfile(req, res) {
       select: {
         user_id: true,
         full_name: true,
+        first_name: true,
+        middle_name: true,
+        last_name: true,
         email: true,
         phone_number: true,
         profile_picture_url: true,
@@ -200,20 +210,33 @@ async function getPtsaSettingsProfile(req, res) {
 
 async function updatePtsaSettingsProfile(req, res) {
   try {
-    const { full_name, email, phone_number, preferred_language } = req.body;
+    const { full_name, first_name, middle_name, last_name, email, phone_number, preferred_language } = req.body;
     if (
-      typeof full_name !== 'string' || !full_name.trim() ||
-      typeof email !== 'string' || !email.includes('@') ||
+      full_name !== undefined ||
+      !validateSplitName({ first_name, middle_name, last_name }) ||
+      typeof email !== 'string' || !validateEmail(email.trim()) ||
       (phone_number !== undefined && phone_number !== null && typeof phone_number !== 'string') ||
       (preferred_language !== undefined && typeof preferred_language !== 'string')
     ) {
       return res.status(400).json({ error: 'Invalid profile data' });
     }
 
+    const currentUser = await prisma.user.findUnique({
+      where: { user_id: req.user.user_id },
+      select: { phone_number: true }
+    });
+    const cleanPhone = phone_number !== undefined ? (phone_number?.trim() || null) : currentUser?.phone_number;
+    if (phone_number !== undefined && cleanPhone !== currentUser?.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
+      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
+    }
+
     const user = await prisma.user.update({
       where: { user_id: req.user.user_id },
       data: {
-        full_name: full_name.trim(),
+        full_name: buildFullName({ first_name, middle_name, last_name }),
+        first_name: normalizeNamePart(first_name),
+        middle_name: normalizeNamePart(middle_name),
+        last_name: normalizeNamePart(last_name),
         email: email.trim(),
         ...(phone_number !== undefined && { phone_number }),
         ...(preferred_language !== undefined && { preferred_language })
@@ -221,6 +244,9 @@ async function updatePtsaSettingsProfile(req, res) {
       select: {
         user_id: true,
         full_name: true,
+        first_name: true,
+        middle_name: true,
+        last_name: true,
         email: true,
         phone_number: true,
         profile_picture_url: true,

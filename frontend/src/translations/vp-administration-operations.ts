@@ -364,6 +364,7 @@ const english = {
 
 const amharic: Record<keyof typeof english, string> = {
   "Asset Management": "የንብረት አስተዳደር",
+  "Select type": "ዓይነት ይምረጡ",
   "Manage school assets and equipment": "የትምህርት ቤቱን ንብረቶችና መሳሪያዎች ያስተዳድሩ",
   "Add New Asset": "አዲስ ንብረት ጨምር",
   "Total Assets": "ጠቅላላ ንብረቶች",

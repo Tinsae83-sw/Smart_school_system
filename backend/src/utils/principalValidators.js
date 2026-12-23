@@ -1,5 +1,12 @@
 const crypto = require('crypto');
-const { validateEmail, validatePassword, validatePhone } = require('../middleware/validators');
+const {
+  validateEmail,
+  validatePassword,
+  validatePhone,
+  validateSplitName,
+  normalizeNamePart,
+  buildFullName,
+} = require('../middleware/validators');
 
 const ALLOWED_GENDERS = ['MALE', 'FEMALE'];
 
@@ -74,14 +81,17 @@ function isFlexiblePhoneValid(phone) {
   return /^(\+?\d[\d\s-]{7,17}\d)$/.test(trimmed);
 }
 
-function validateStaffBase({ full_name, email, phone_number, password, isCreate = true }) {
+function validateStaffBase({ first_name, middle_name, last_name, full_name, email, phone_number, password, isCreate = true }) {
   const errors = [];
-  const name = normalizeTrimmedString(full_name);
   const cleanEmail = normalizeTrimmedString(email).toLowerCase();
 
-  if (isCreate || full_name !== undefined) {
-    if (!name || name.length < 2 || name.length > 100) {
-      errors.push('Full name must be between 2 and 100 characters.');
+  if (full_name !== undefined) {
+    errors.push('Use first_name, middle_name, and last_name; full_name is read-only.');
+  } else {
+    if (!validateSplitName({ first_name, middle_name, last_name })) {
+      errors.push('first_name, middle_name, and last_name are required and must be valid.');
+    } else if (buildFullName({ first_name, middle_name, last_name }).length > 150) {
+      errors.push('The combined name must be 150 characters or fewer.');
     }
   }
 
@@ -119,6 +129,9 @@ module.exports = {
   parseValidDate,
   parseTimeOrDate,
   normalizeTrimmedString,
+  normalizeNamePart,
+  validateSplitName,
+  buildFullName,
   isFlexiblePhoneValid,
   validateStaffBase,
 };

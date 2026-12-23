@@ -270,7 +270,7 @@ async function createAdmissionDraft(token, stamp) {
       student: {
         first_name: 'Draft',
         middle_name: 'Upload',
-        last_name: `Student${stamp}`,
+        last_name: 'Student',
         gender: 'MALE',
         date_of_birth: '2010-01-01',
         grade_level: 9,
@@ -284,7 +284,7 @@ async function createAdmissionDraft(token, stamp) {
       guardians: [{
         first_name: 'Draft',
         middle_name: 'Parent',
-        last_name: `Guardian${stamp}`,
+        last_name: 'Guardian',
         relationship: 'Father',
         email: `guardian-${stamp}@example.test`,
         phone_number: '+251912345678',
@@ -339,6 +339,17 @@ test('a file of exactly 15 MB is rejected and retry cannot duplicate the draft',
     body: birth,
   });
   assert.strictEqual(birthUpload.status, 201);
+
+  const missingAcademicYear = new FormData();
+  missingAcademicYear.append('file', new Blob(['%PDF-1.4\ntranscript'], { type: 'application/pdf' }), 'transcript-no-year.pdf');
+  missingAcademicYear.append('document_type', 'TRANSCRIPT');
+  const missingYearUpload = await fetch(`${BASE}/api/admissions/applications/${draft.application_id}/documents`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: missingAcademicYear,
+  });
+  assert.strictEqual(missingYearUpload.status, 400);
+  assert.match(await missingYearUpload.text(), /previous academic year/i);
 
   const transcript = new FormData();
   transcript.append('file', new Blob(['%PDF-1.4\ntranscript'], { type: 'application/pdf' }), 'transcript.pdf');

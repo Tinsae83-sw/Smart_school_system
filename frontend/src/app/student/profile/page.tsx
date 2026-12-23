@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
 import { v, validateField, validateForm, normalizePhone } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
 export default function StudentProfile() {
   const { profile, authFetch, refreshProfile } = useStudent();
@@ -29,7 +30,8 @@ export default function StudentProfile() {
   }, [profile]);
 
   async function handleSaveProfile() {
-    const phoneErr = validateField(profilePhone, [v.phone("Phone number")]);
+    const phoneUnchanged = profilePhone === (profile?.phone_number || "");
+    const phoneErr = phoneUnchanged ? null : validateField(profilePhone, [v.phone("Phone number")]);
     setPhoneError(phoneErr || "");
     if (phoneErr) {
       setFeedback(phoneErr);
@@ -39,7 +41,7 @@ export default function StudentProfile() {
       await authFetch("/api/student/profile", {
         method: "PUT",
         body: JSON.stringify({
-          phone_number: normalizePhone(profilePhone) ?? profilePhone.trim(),
+          phone_number: phoneUnchanged ? profilePhone : (normalizePhone(profilePhone) ?? profilePhone.trim()),
         }),
       });
       setFeedback("Profile updated successfully!");
@@ -172,12 +174,10 @@ export default function StudentProfile() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
-              <input
-                value={profile?.full_name || profileName}
-                disabled
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900 cursor-not-allowed"
-              />
+              <p className="mb-1 text-sm font-medium text-slate-700 dark:text-slate-300">Full Name</p>
+              <p className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900">
+                {profile?.full_name || profileName}
+              </p>
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Full name cannot be changed from the student portal.</p>
             </div>
 
@@ -192,17 +192,7 @@ export default function StudentProfile() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Phone</label>
-              <input
-                value={profilePhone}
-                onChange={(e) => {
-                  setProfilePhone(e.target.value);
-                  setPhoneError("");
-                }}
-                className={`w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
-                  phoneError ? "border-red-500" : "border-slate-300 dark:border-slate-600"
-                }`}
-              />
+              <EthiopianPhoneField id="student-profile-phone" label="Phone" value={profilePhone} onChange={(phone) => { setProfilePhone(phone); setPhoneError(""); }} error={Boolean(phoneError)} />
               {phoneError && (
                 <p className="text-xs text-red-600 dark:text-red-400 mt-1">{phoneError}</p>
               )}

@@ -6,6 +6,8 @@ import { getUser } from "@/lib/auth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
 import { v, validateForm, normalizePhone } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 export default function ProfilePage() {
   const { profile, authFetch, refreshProfile, children } = useParent();
@@ -13,7 +15,9 @@ export default function ProfilePage() {
   const t = parentTranslations[language === "am" ? "am" : "en"];
   const p = t.profile;
   const c = t.common;
-  const [profileName, setProfileName] = useState("");
+  const [profileFirstName, setProfileFirstName] = useState("");
+  const [profileMiddleName, setProfileMiddleName] = useState("");
+  const [profileLastName, setProfileLastName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileLanguage, setProfileLanguage] = useState("");
   const [profileRelationship, setProfileRelationship] = useState("");
@@ -34,7 +38,14 @@ export default function ProfilePage() {
     const source = profile || fallbackUser;
 
     if (source) {
-      setProfileName(source.full_name || source.name || "");
+      const nameParts = source as typeof source & {
+        first_name?: string | null;
+        middle_name?: string | null;
+        last_name?: string | null;
+      };
+      setProfileFirstName(nameParts.first_name || "");
+      setProfileMiddleName(nameParts.middle_name || "");
+      setProfileLastName(nameParts.last_name || "");
       setProfilePhone(source.phone_number || "");
       setProfileLanguage(source.preferred_language || (language === "am" ? "Amharic" : "English"));
       setProfileRelationship(source.relationship || "Guardian");
@@ -45,20 +56,21 @@ export default function ProfilePage() {
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     setFeedback("");
+    const existingPhone = profile?.phone_number || getUser("PARENT")?.phone_number || "";
     const { isValid, errors } = validateForm(
       {
-        full_name: profileName,
+        first_name: profileFirstName,
+        middle_name: profileMiddleName,
+        last_name: profileLastName,
         phone_number: profilePhone,
         relationship: profileRelationship,
         address: profileAddress,
       },
       {
-        full_name: [
-          v.required("Full name"),
-          v.name("Full name"),
-          v.noDigits("Full name"),
-        ],
-        phone_number: [v.phone("Phone number")],
+        first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+        middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+        last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
+        phone_number: profilePhone === existingPhone ? [] : [v.phone("Phone number")],
         relationship: [v.enum(["Father", "Mother", "Guardian"], "Relationship")],
         address: [v.maxLength(500, "Address")],
       }
@@ -72,8 +84,10 @@ export default function ProfilePage() {
       await authFetch("/api/parent/profile", {
         method: "PUT",
         body: JSON.stringify({
-          full_name: profileName.trim(),
-          phone_number: normalizePhone(profilePhone) ?? profilePhone.trim(),
+          first_name: profileFirstName.trim(),
+          middle_name: profileMiddleName.trim(),
+          last_name: profileLastName.trim(),
+          phone_number: profilePhone === existingPhone ? profilePhone : (normalizePhone(profilePhone) ?? profilePhone.trim()),
           preferred_language: profileLanguage,
           relationship: profileRelationship,
           address: profileAddress.trim(),
@@ -154,38 +168,21 @@ export default function ProfilePage() {
 
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.fullName}</label>
-              <input
-                value={profileName}
-                onChange={(e) => {
-                  setProfileName(e.target.value);
-                  setProfileErrors((prev) => ({ ...prev, full_name: "" }));
-                }}
-                className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
-                  profileErrors.full_name
-                    ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                    : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
-                }`}
-              />
-              {profileErrors.full_name && (
-                <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{profileErrors.full_name}</p>
-              )}
-            </div>
+            <PersonNameFields
+              value={{ first_name: profileFirstName, middle_name: profileMiddleName, last_name: profileLastName }}
+              legacyFullName={profile?.full_name || getUser("PARENT")?.full_name || ""}
+              errors={profileErrors}
+              onChange={(patch) => {
+                if (patch.first_name !== undefined) setProfileFirstName(patch.first_name);
+                if (patch.middle_name !== undefined) setProfileMiddleName(patch.middle_name);
+                if (patch.last_name !== undefined) setProfileLastName(patch.last_name);
+                setProfileErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
+              }}
+              className="sm:col-span-2"
+            />
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.phoneNumber}</label>
-              <input
-                value={profilePhone}
-                onChange={(e) => {
-                  setProfilePhone(e.target.value);
-                  setProfileErrors((prev) => ({ ...prev, phone_number: "" }));
-                }}
-                className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
-                  profileErrors.phone_number
-                    ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                    : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
-                }`}
-              />
+              <EthiopianPhoneField id="parent-phone" label={p.phoneNumber} value={profilePhone} onChange={(value) => { setProfilePhone(value); setProfileErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(profileErrors.phone_number)} />
               {profileErrors.phone_number && (
                 <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{profileErrors.phone_number}</p>
               )}

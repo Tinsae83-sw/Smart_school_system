@@ -327,6 +327,9 @@ async function registerUser(req, res) {
       roleRecord = await prisma.student.create({
         data: {
           user_id: newUser.user_id,
+          first_name: normalizedFirstName,
+          middle_name: normalizedMiddleName,
+          last_name: normalizedLastName,
           student_number: student_number.trim(),
           enrollment_date: new Date(enrollment_date),
           current_class_id: schoolClass.class_id,
@@ -754,19 +757,14 @@ async function updateUser(req, res) {
       return res.status(400).json({ error: 'Use first_name, middle_name, and last_name; full_name is read-only.' });
     }
 
-    const namePartsProvided = [first_name, middle_name, last_name].some(value => value !== undefined);
-    let normalizedNames = null;
-    if (namePartsProvided) {
-      if (![first_name, middle_name, last_name].every(value => value !== undefined) ||
-          !validateSplitName({ first_name, middle_name, last_name })) {
-        return res.status(400).json({ error: 'first_name, middle_name, and last_name must all be provided and valid.' });
-      }
-      normalizedNames = {
-        first_name: normalizeNamePart(first_name),
-        middle_name: normalizeNamePart(middle_name),
-        last_name: normalizeNamePart(last_name)
-      };
+    if (!validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name must all be provided and valid.' });
     }
+    const normalizedNames = {
+      first_name: normalizeNamePart(first_name),
+      middle_name: normalizeNamePart(middle_name),
+      last_name: normalizeNamePart(last_name)
+    };
 
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
@@ -776,23 +774,31 @@ async function updateUser(req, res) {
     if (!existingUser) {
       return res.status(404).json({ error: 'User not found' });
     }
-    if (phone_number !== undefined && phone_number !== existingUser.phone_number && !isValidPhone(phone_number)) {
+    const cleanPhone = phone_number !== undefined ? (typeof phone_number === 'string' ? phone_number.trim() || null : phone_number) : existingUser.phone_number;
+    if (phone_number !== undefined && cleanPhone !== existingUser.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
       return res.status(400).json({ error: 'Phone must match ^\\+251[79][0-9]{8}$.' });
     }
 
     // Update base user data
-    const updatedUser = await prisma.user.update({
-      where: { user_id: parseInt(id) },
-      data: {
-        ...(normalizedNames ? {
+    const updatedUser = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { user_id: parseInt(id) },
+        data: {
           first_name: normalizedNames.first_name,
           middle_name: normalizedNames.middle_name,
           last_name: normalizedNames.last_name,
-          full_name: buildFullName(normalizedNames)
-        } : {}),
-        email: email || existingUser.email,
-        phone_number: phone_number !== undefined ? phone_number : existingUser.phone_number
+          full_name: buildFullName(normalizedNames),
+          email: email || existingUser.email,
+          phone_number: cleanPhone
+        }
+      });
+      if (existingUser.role === 'STUDENT') {
+        await tx.student.update({
+          where: { user_id: parseInt(id) },
+          data: normalizedNames
+        });
       }
+      return user;
     });
 
     // Update role-specific data if provided
@@ -1012,16 +1018,16 @@ async function deleteUser(req, res) {
 
 async function registerFinancialOfficer(req, res) {
   try {
-    const { full_name, email, phone_number, password } = req.body;
+    const { full_name, first_name, middle_name, last_name, email, phone_number, password } = req.body;
 
-    if (typeof full_name !== 'string' || full_name.trim().length < 3) {
-      return res.status(400).json({ error: 'Full name must be at least 3 characters' });
+    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
     }
     if (!email || !isValidEmail(email)) {
       return res.status(400).json({ error: 'Valid email is required' });
     }
-    if (phone_number && !isValidPhone(phone_number)) {
-      return res.status(400).json({ error: 'Phone must be in format: +251XXXXXXXXX' });
+    if (phone_number && !validatePhone(phone_number)) {
+      return res.status(400).json({ error: 'Phone must match +251[79]XXXXXXXX.' });
     }
     if (typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
@@ -1035,7 +1041,10 @@ async function registerFinancialOfficer(req, res) {
 
     const user = await prisma.user.create({
       data: {
-        full_name: full_name.trim(),
+        full_name: buildFullName({ first_name, middle_name, last_name }),
+        first_name: normalizeNamePart(first_name),
+        middle_name: normalizeNamePart(middle_name),
+        last_name: normalizeNamePart(last_name),
         email: normalizedEmail,
         phone_number: phone_number || null,
         password_hash: await bcrypt.hash(password, 10),
@@ -1046,6 +1055,9 @@ async function registerFinancialOfficer(req, res) {
       select: {
         user_id: true,
         full_name: true,
+        first_name: true,
+        middle_name: true,
+        last_name: true,
         email: true,
         phone_number: true,
         role: true,

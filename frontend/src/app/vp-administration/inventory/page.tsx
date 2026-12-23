@@ -5,6 +5,7 @@ import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { translateVpAdministrationOperation } from "@/translations/vp-administration-operations";
 import { v, validateForm, normalizePhone, type ValidationRules } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
 type InventoryItem = {
   inventory_id: number;
@@ -166,7 +167,7 @@ export default function InventoryPage() {
     setEditingTransaction(null);
     setEditingSupplier(null);
     
-    if (item && type === "inventory") {
+    if (item && type === "inventory" && "category" in item) {
       setEditingItem(item as InventoryItem);
       setFormData({
         item_name: item.item_name,
@@ -210,7 +211,7 @@ export default function InventoryPage() {
         business_license: "",
         bank_account: "",
       });
-    } else if (item && type === "transaction") {
+    } else if (item && type === "transaction" && "transaction_type" in item) {
       setEditingTransaction(item as InventoryTransaction);
       setFormData({
         item_name: "",
@@ -254,7 +255,7 @@ export default function InventoryPage() {
         business_license: "",
         bank_account: "",
       });
-    } else if (item && type === "supplier") {
+    } else if (item && type === "supplier" && "supplier_name" in item) {
       setEditingSupplier(item as Supplier);
       setFormData({
         item_name: "",
@@ -399,6 +400,9 @@ export default function InventoryPage() {
         email: [v.email("Email")],
         credit_limit: [v.number({ label: "Credit limit", min: 0 })],
       };
+      if (editingSupplier && formData.phone_number === editingSupplier.phone_number) {
+        delete rules.phone_number;
+      }
     }
     const { isValid, errors } = validateForm(formData, rules);
     if (!isValid) {
@@ -462,7 +466,9 @@ export default function InventoryPage() {
           supplier_name: formData.supplier_name,
           contact_person: formData.contact_person,
           email: formData.email.trim().toLowerCase(),
-          phone_number: normalizePhone(formData.phone_number) || formData.phone_number,
+          phone_number: editingSupplier && formData.phone_number === editingSupplier.phone_number
+            ? formData.phone_number
+            : normalizePhone(formData.phone_number) || formData.phone_number,
           address: formData.address,
           products_services: formData.products_services.split(",").map(s => s.trim()),
           tax_id: formData.tax_id,
@@ -1355,16 +1361,7 @@ export default function InventoryPage() {
                       {tr("Contact Information")}</h3>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Phone Number *")}</label>
-                        <input
-                          type="tel"
-                          name="phone_number"
-                          value={formData.phone_number}
-                          onChange={handleInputChange}
-                          required
-                          placeholder={tr("e.g., +251 911 123 456")}
-                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.phone_number ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
-                        />
+                        <EthiopianPhoneField id="inventory-supplier-phone" label={tr("Phone Number")} value={formData.phone_number} required onChange={(phone_number) => setFormData(prev => ({ ...prev, phone_number }))} error={Boolean(formErrors.phone_number)} />
                         {formErrors.phone_number && <p className="mt-1 text-xs text-red-600">{formErrors.phone_number}</p>}
                       </div>
                       <div>

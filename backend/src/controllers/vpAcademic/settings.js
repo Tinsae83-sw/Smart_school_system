@@ -1,4 +1,4 @@
-const { bcrypt, prisma, logError, parseValidDate, normalizeTrimmedString, validateStaffBase, validatePassword, getVPAcademicId } = require('./shared');
+const { bcrypt, prisma, logError, parseValidDate, normalizeTrimmedString, normalizeNamePart, buildFullName, validatePhone, validateStaffBase, validatePassword, getVPAcademicId } = require('./shared');
 
 
 // ==================== SETTINGS & PREFERENCES ====================
@@ -82,6 +82,9 @@ async function getProfile(req, res) {
         select: {
           user_id: true,
           full_name: true,
+          first_name: true,
+          middle_name: true,
+          last_name: true,
           email: true,
           phone_number: true,
           role: true,
@@ -118,16 +121,20 @@ async function getProfile(req, res) {
 async function updateProfile(req, res) {
   try {
     const vpUserId = await getVPAcademicId(req);
-    const { full_name, email, phone_number, current_password, new_password } = req.body;
+    const { full_name, first_name, middle_name, last_name, email, phone_number, current_password, new_password } = req.body;
 
     const existing = await prisma.user.findUnique({ where: { user_id: vpUserId } });
     if (!existing) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const errors = validateStaffBase({ full_name, email, phone_number, isCreate: false });
+    const errors = validateStaffBase({ full_name, first_name, middle_name, last_name, email, phone_number, isCreate: false });
     if (errors.length > 0) {
       return res.status(400).json({ error: errors[0], errors });
+    }
+    const cleanPhone = phone_number !== undefined ? (normalizeTrimmedString(phone_number) || null) : existing.phone_number;
+    if (phone_number !== undefined && cleanPhone !== existing.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
+      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
     }
 
     const cleanEmail = email !== undefined ? normalizeTrimmedString(email).toLowerCase() : undefined;
@@ -139,9 +146,12 @@ async function updateProfile(req, res) {
     }
 
     const updateData = {};
-    if (full_name !== undefined) updateData.full_name = normalizeTrimmedString(full_name);
+    updateData.first_name = normalizeNamePart(first_name);
+    updateData.middle_name = normalizeNamePart(middle_name);
+    updateData.last_name = normalizeNamePart(last_name);
+    updateData.full_name = buildFullName({ first_name, middle_name, last_name });
     if (cleanEmail !== undefined) updateData.email = cleanEmail;
-    if (phone_number !== undefined) updateData.phone_number = normalizeTrimmedString(phone_number) || null;
+    if (phone_number !== undefined) updateData.phone_number = cleanPhone;
 
     if (new_password) {
       if (!current_password) {
@@ -165,6 +175,9 @@ async function updateProfile(req, res) {
       select: {
         user_id: true,
         full_name: true,
+        first_name: true,
+        middle_name: true,
+        last_name: true,
         email: true,
         phone_number: true,
         role: true,

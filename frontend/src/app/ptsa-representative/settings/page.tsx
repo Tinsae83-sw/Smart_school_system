@@ -5,10 +5,15 @@ import { ptsaFetch } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 type UserProfile = {
   user_id: number;
   full_name: string;
+  first_name: string;
+  middle_name: string;
+  last_name: string;
   email: string;
   phone_number: string | null;
   profile_picture_url?: string;
@@ -60,6 +65,7 @@ export default function SettingsPage() {
   const dateLocale = language === "am" ? "am-ET" : "en-US";
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [originalPhone, setOriginalPhone] = useState("");
   const [ptsaProfile, setPTSAProfile] = useState<PTSAProfile | null>(null);
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
   const [meetingMinutes, setMeetingMinutes] = useState<MeetingMinutes[]>([]);
@@ -91,7 +97,13 @@ export default function SettingsPage() {
         throw new Error(`Account profile request failed (${userRes.status})`);
       }
       const user: UserProfile = await userRes.json();
-      setUserProfile(user);
+      setUserProfile({
+        ...user,
+        first_name: user.first_name || "",
+        middle_name: user.middle_name || "",
+        last_name: user.last_name || "",
+      });
+      setOriginalPhone(user.phone_number || "");
 
       if (ptsaRes.ok) {
         const profile: PTSAProfile = await ptsaRes.json();
@@ -131,10 +143,13 @@ export default function SettingsPage() {
 
   async function saveUserProfile() {
     if (!userProfile) return;
+    const phoneUnchanged = userProfile.phone_number === originalPhone;
     const rules: ValidationRules = {
-      full_name: [v.required("Full name"), v.name("Full name")],
+      first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+      middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+      last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
       email: [v.required("Email"), v.email()],
-      phone_number: [v.phone("Phone number")],
+      phone_number: phoneUnchanged ? [] : [v.phone("Phone number")],
       preferred_language: [v.enum(["en", "am", "or", "ti"], "Preferred language")],
     };
     const { isValid, errors } = validateForm(userProfile, rules);
@@ -153,7 +168,9 @@ export default function SettingsPage() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          full_name: userProfile.full_name.trim(),
+          first_name: userProfile.first_name.trim(),
+          middle_name: userProfile.middle_name.trim(),
+          last_name: userProfile.last_name.trim(),
           email: userProfile.email.trim(),
           phone_number: userProfile.phone_number?.trim() || null,
           preferred_language: userProfile.preferred_language,
@@ -164,6 +181,7 @@ export default function SettingsPage() {
         throw new Error(body.error || `Profile update failed (${response.status})`);
       }
       setUserProfile(body);
+      setOriginalPhone(body.phone_number || "");
       if (body.preferred_language === "en" || body.preferred_language === "am") {
         setLanguage(body.preferred_language);
       }
@@ -326,16 +344,14 @@ export default function SettingsPage() {
             <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.tabPersonalProfile}</h2>
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.fullName}</label>
-                  <input
-                    type="text"
-                    value={userProfile.full_name}
-                    onChange={(e) => setUserProfile({ ...userProfile, full_name: e.target.value })}
-                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none ${profileErrors.full_name ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
-                  />
-                  {profileErrors.full_name && <p className="mt-1 text-xs text-red-600">{profileErrors.full_name}</p>}
-                </div>
+                <PersonNameFields
+                  value={userProfile}
+                  legacyFullName={userProfile.full_name}
+                  errors={profileErrors}
+                  labels={{ first_name: "First name", middle_name: "Middle name", last_name: "Last name" }}
+                  onChange={(patch) => setUserProfile({ ...userProfile, ...patch })}
+                  className="sm:col-span-2"
+                />
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email}</label>
                   <input
@@ -348,12 +364,7 @@ export default function SettingsPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phoneNumber}</label>
-                  <input
-                    type="tel"
-                    value={userProfile.phone_number || ""}
-                    onChange={(e) => setUserProfile({ ...userProfile, phone_number: e.target.value })}
-                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none ${profileErrors.phone_number ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
-                  />
+                  <EthiopianPhoneField id="ptsa-phone" label={t.phoneNumber} value={userProfile.phone_number || ""} onChange={(phone_number) => setUserProfile({ ...userProfile, phone_number })} error={Boolean(profileErrors.phone_number)} />
                   {profileErrors.phone_number && <p className="mt-1 text-xs text-red-600">{profileErrors.phone_number}</p>}
                 </div>
                 <div>

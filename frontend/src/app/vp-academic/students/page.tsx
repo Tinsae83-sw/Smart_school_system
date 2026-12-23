@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
 import { Users, UserRound, Link, Building2 } from "lucide-react";
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
+import PersonNameFields from "@/components/PersonNameFields";
 
 type Student = {
   student_id: number;
@@ -15,6 +16,9 @@ type Student = {
   user: {
     user_id: number;
     full_name: string;
+    first_name: string | null;
+    middle_name: string | null;
+    last_name: string | null;
     email: string;
     phone_number?: string | null;
     is_active: boolean;
@@ -59,7 +63,9 @@ export default function StudentsPage() {
 
   // Shared validators for the edit-student form.
   const editValidators: Record<string, Validator[]> = {
-    full_name: [v.required("Full name"), v.minLength(3, "Full name"), v.name("Full name"), v.noDigits("Full name"), v.maxLength(100, "Full name")],
+    first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+    middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+    last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
     email: [v.required("Email"), v.email("Email")],
     phone_number: [v.phone("Phone number")],
     class_id: [v.number({ label: "Class", integer: true, min: 1 })],
@@ -67,6 +73,7 @@ export default function StudentsPage() {
   };
 
   function handleEditFieldBlur(field: string) {
+    if (field === "phone_number" && editingStudent && editForm.phone_number === (editingStudent.user.phone_number || "")) return;
     const rules = editValidators[field];
     if (!rules) return;
     const message = validateField(editForm[field as keyof typeof editForm], rules, editForm as unknown as Record<string, unknown>);
@@ -77,7 +84,9 @@ export default function StudentsPage() {
   // Edit / Class Assignment Modal
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [editForm, setEditForm] = useState({
-    full_name: "",
+    first_name: "",
+    middle_name: "",
+    last_name: "",
     email: "",
     phone_number: "",
     class_id: "",
@@ -155,6 +164,7 @@ export default function StudentsPage() {
 
     const fieldErrs: Record<string, string> = {};
     for (const [field, rules] of Object.entries(editValidators)) {
+      if (field === "phone_number" && editForm.phone_number === (editingStudent.user.phone_number || "")) continue;
       const msg = validateField(editForm[field as keyof typeof editForm], rules, editForm as unknown as Record<string, unknown>);
       if (msg) fieldErrs[field] = msg;
     }
@@ -167,9 +177,13 @@ export default function StudentsPage() {
     setIsSubmitting(true);
     try {
       const res = await vpAcademicApi.put(`/students/${editingStudent.student_id}`, {
-        full_name: editForm.full_name.trim(),
+        first_name: editForm.first_name.trim(),
+        middle_name: editForm.middle_name.trim(),
+        last_name: editForm.last_name.trim(),
         email: editForm.email.trim().toLowerCase(),
-        phone_number: normalizePhone(editForm.phone_number.trim()) || editForm.phone_number.trim() || null,
+        phone_number: editForm.phone_number === (editingStudent.user.phone_number || "")
+          ? editForm.phone_number || null
+          : normalizePhone(editForm.phone_number.trim()) || editForm.phone_number.trim() || null,
         class_id: editForm.class_id ? parseInt(editForm.class_id) : null,
         gender: editForm.gender,
       });
@@ -438,7 +452,9 @@ export default function StudentsPage() {
                                       setModalError("");
                                       setEditErrors({});
                                       setEditForm({
-                                        full_name: student.user.full_name,
+                                        first_name: student.user.first_name || "",
+                                        middle_name: student.user.middle_name || "",
+                                        last_name: student.user.last_name || "",
                                         email: student.user.email,
                                         phone_number: student.user.phone_number || "",
                                         class_id: student.current_class?.class_id ? String(student.current_class.class_id) : "",
@@ -557,18 +573,15 @@ export default function StudentsPage() {
             </div>
             {modalError && <div className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{modalError}</div>}
             <form onSubmit={handleEditStudent} noValidate className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Full Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={editForm.full_name}
-                  onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })}
-                  onBlur={() => handleEditFieldBlur("full_name")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
-                />
-                {editErrors.full_name && <p className="mt-1 text-xs text-rose-600">{editErrors.full_name}</p>}
-              </div>
+              <PersonNameFields
+                value={editForm}
+                legacyFullName={editingStudent.user.full_name}
+                errors={editErrors}
+                onChange={(patch) => {
+                  setEditForm((prev) => ({ ...prev, ...patch }));
+                  setEditErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
+                }}
+              />
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Email *</label>
                 <input

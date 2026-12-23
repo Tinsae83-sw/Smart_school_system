@@ -7,6 +7,7 @@ import { inputClass, labelClass } from "./shared";
 import DocumentUploadCard, { StagedDocument } from "./DocumentUploadCard";
 import { isAtLeastAgeOnDate, registrationDobMax, toTrimmedString, v, validateForm, type ValidationRules } from "@/lib/validation";
 import { useRegistrarTranslation } from "@/translations/registrar";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
 export type SchoolClass = { class_id: number; class_name: string; academic_year: string };
 export type Guardian = { first_name: string; middle_name: string; last_name: string; legacy_full_name?: string; relationship: string; email: string; phone_number: string };
@@ -223,7 +224,7 @@ export function PersonalStep({ form, set, errors }: { form: FormState; set: (p: 
       <div><label className={labelClass}>{tr("Date of birth *")}</label><input type="date" max={registrationDobMax()} className={fieldClass(errors, "date_of_birth")} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} /><FieldError message={errors?.date_of_birth} /></div>
       <div><label className={labelClass}>{tr("Place of birth")}</label><input className={inputClass} value={form.place_of_birth} onChange={e => set({ place_of_birth: e.target.value })} /></div>
       <div><label className={labelClass}>{tr("Nationality")}</label><input className={inputClass} value={form.nationality} onChange={e => set({ nationality: e.target.value })} /></div>
-      <div><label className={labelClass}>{tr("Student phone")}</label><input className={fieldClass(errors, "student_phone")} value={form.student_phone} onChange={e => set({ student_phone: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.student_phone} /></div>
+      <EthiopianPhoneField id="admission-student-phone" label={tr("Student phone")} value={form.student_phone} onChange={(student_phone) => set({ student_phone })} error={Boolean(errors?.student_phone)} />
       <div className="sm:col-span-2"><label className={labelClass}>{tr("Student email *")}</label><input type="email" className={fieldClass(errors, "student_email")} value={form.student_email} onChange={e => set({ student_email: e.target.value })} /><FieldError message={errors?.student_email} /></div>
       <PhotoField form={form} set={set} />
     </div>
@@ -377,7 +378,7 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
             <FieldError message={errors?.[`guardian_${i}_relationship`]} />
           </div>
           <div><label className={labelClass}>{tr("Email *")}</label><input type="email" className={fieldClass(errors, `guardian_${i}_email`)} value={g.email} onChange={e => setGuardian(i, { email: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_email`]} /></div>
-          <div><label className={labelClass}>{tr("Phone")}</label><input className={fieldClass(errors, `guardian_${i}_phone_number`)} value={g.phone_number} onChange={e => setGuardian(i, { phone_number: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.[`guardian_${i}_phone_number`]} /></div>
+          <EthiopianPhoneField id={`guardian-${i}-phone`} label={tr("Phone")} value={g.phone_number} onChange={(phone_number) => setGuardian(i, { phone_number })} error={Boolean(errors?.[`guardian_${i}_phone_number`])} />
         </div>
       ))}
       <button
@@ -397,7 +398,7 @@ export function ContactStep({ form, set, errors }: { form: FormState; set: (p: P
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2"><label className={labelClass}>{tr("Home address")}</label><input className={inputClass} value={form.home_address} onChange={e => set({ home_address: e.target.value })} /></div>
       <div><label className={labelClass}>{tr("Emergency contact name")}</label><input className={fieldClass(errors, "emergency_contact_name")} value={form.emergency_contact_name} onChange={e => set({ emergency_contact_name: e.target.value })} /><FieldError message={errors?.emergency_contact_name} /></div>
-      <div><label className={labelClass}>{tr("Emergency contact phone")}</label><input className={fieldClass(errors, "emergency_contact_phone")} value={form.emergency_contact_phone} onChange={e => set({ emergency_contact_phone: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.emergency_contact_phone} /></div>
+      <EthiopianPhoneField id="emergency-contact-phone" label={tr("Emergency contact phone")} value={form.emergency_contact_phone} onChange={(emergency_contact_phone) => set({ emergency_contact_phone })} error={Boolean(errors?.emergency_contact_phone)} />
       <div className="sm:col-span-2">
         <p className="text-sm text-slate-500 dark:text-slate-400">
           {tr("A temporary password will be generated and emailed to the student and guardian accounts.")}

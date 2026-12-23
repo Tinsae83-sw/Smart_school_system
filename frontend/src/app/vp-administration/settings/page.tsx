@@ -5,6 +5,7 @@ import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationReportingTranslations } from "@/translations/vp-administration-reporting";
 import { v, validateForm, normalizePhone, type ValidationRules } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
 type Category = {
   category_id: number;
@@ -492,15 +493,7 @@ export default function SettingsPage() {
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-sm font-medium text-slate-700 mb-1">{t.phoneNumber} *</label>
-                      <input
-                        type="tel"
-                        name="phone_number"
-                        value={formData.phone_number}
-                        onChange={handleInputChange}
-                        required
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.phone_number ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
-                      />
+                      <EthiopianPhoneField id="vp-admin-supplier-phone" label={t.phoneNumber} value={formData.phone_number} required onChange={(phone_number) => setFormData(prev => ({ ...prev, phone_number }))} error={Boolean(formErrors.phone_number)} />
                       {formErrors.phone_number && <p className="mt-1 text-xs text-red-600">{formErrors.phone_number}</p>}
                     </div>
                     <div>

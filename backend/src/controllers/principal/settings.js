@@ -1,4 +1,4 @@
-const { prisma, logError, validateEmail, parsePositiveInt, parseValidDate, normalizeTrimmedString, isFlexiblePhoneValid, getPrincipalId, recordAuditLog, buildTwoTermCalendar } = require('./shared');
+const { prisma, logError, validateEmail, validatePhone, parsePositiveInt, parseValidDate, normalizeTrimmedString, getPrincipalId, recordAuditLog, buildTwoTermCalendar } = require('./shared');
 
 
 // ==================== SCHOOL SETTINGS ====================
@@ -112,11 +112,11 @@ async function updateSchoolProfile(req, res) {
     if (cleanEmail !== undefined && cleanEmail !== '' && !validateEmail(cleanEmail)) {
       return res.status(400).json({ error: 'Please provide a valid school email address.' });
     }
-    if (cleanPhone !== undefined && cleanPhone !== '' && !isFlexiblePhoneValid(cleanPhone)) {
-      return res.status(400).json({ error: 'Please provide a valid phone number.' });
-    }
-
     const profile = await prisma.schoolProfile.findFirst();
+    if (cleanPhone !== undefined && cleanPhone !== '' &&
+        ( !profile || cleanPhone !== profile.phone_number) && !validatePhone(cleanPhone)) {
+      return res.status(400).json({ error: 'Please provide a valid phone number in +251[79]XXXXXXXX format.' });
+    }
 
     if (profile) {
       const updated = await prisma.schoolProfile.update({
@@ -196,9 +196,6 @@ async function updateSchoolSettings(req, res) {
     if (cleanEmail !== undefined && cleanEmail !== '' && !validateEmail(cleanEmail)) {
       return res.status(400).json({ error: 'Please provide a valid school email address.' });
     }
-    if (cleanPhone !== undefined && cleanPhone !== '' && !isFlexiblePhoneValid(cleanPhone)) {
-      return res.status(400).json({ error: 'Please provide a valid school phone number.' });
-    }
     if (cleanPrincipal !== undefined && cleanPrincipal !== '' && cleanPrincipal.length < 2) {
       return res.status(400).json({ error: 'Principal name must be at least 2 characters.' });
     }
@@ -223,6 +220,10 @@ async function updateSchoolSettings(req, res) {
     }
 
     const profile = await prisma.schoolProfile.findFirst();
+    if (cleanPhone !== undefined && cleanPhone !== '' &&
+        ( !profile || cleanPhone !== profile.phone_number) && !validatePhone(cleanPhone)) {
+      return res.status(400).json({ error: 'Please provide a valid school phone number in +251[79]XXXXXXXX format.' });
+    }
 
     if (profile) {
       const updated = await prisma.schoolProfile.update({

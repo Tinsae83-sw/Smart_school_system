@@ -266,13 +266,10 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
           <h2 className="text-xl font-semibold text-blue-900 mb-4">Teacher Information</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
             <div>
-              <label className="block text-sm font-bold text-slate-700 mb-2">Teacher Name</label>
-              <input
-                type="text"
-                value={evaluationLink.teacher.user.full_name}
-                readOnly
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50"
-              />
+              <p className="mb-2 text-sm font-bold text-slate-700">Teacher Name</p>
+              <p className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-slate-50">
+                {evaluationLink.teacher.user.full_name}
+              </p>
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">Employee ID</label>

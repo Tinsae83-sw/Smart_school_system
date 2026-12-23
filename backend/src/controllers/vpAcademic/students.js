@@ -1,4 +1,4 @@
-const { bcrypt, prisma, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseValidDate, normalizeTrimmedString, validateEmail, getVPAcademicId } = require('./shared');
+const { bcrypt, prisma, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseValidDate, normalizeTrimmedString, normalizeNamePart, validateSplitName, buildFullName, validatePhone, validateEmail, getVPAcademicId } = require('./shared');
 
 
 // ==================== STUDENT MANAGEMENT ====================
@@ -33,6 +33,9 @@ async function registerStudent(req, res) {
       
       // Guardian/Parent Information
       guardian_name,
+      guardian_first_name,
+      guardian_middle_name,
+      guardian_last_name,
       relationship,
       guardian_phone,
       guardian_email,
@@ -55,18 +58,22 @@ async function registerStudent(req, res) {
       return res.status(400).json({ error: 'Terms and conditions must be agreed to' });
     }
 
-    const cleanFirstName = normalizeTrimmedString(first_name) || normalizeTrimmedString(full_name)?.split(' ')[0] || '';
-    const cleanLastName = normalizeTrimmedString(last_name) || normalizeTrimmedString(full_name)?.split(' ').slice(1).join(' ') || '';
-    const cleanMiddleName = normalizeTrimmedString(middle_name);
+    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
+    }
+    if (guardian_name !== undefined || (guardian_email && !validateSplitName({
+      first_name: guardian_first_name,
+      middle_name: guardian_middle_name,
+      last_name: guardian_last_name
+    }))) {
+      return res.status(400).json({ error: 'Guardian first_name, middle_name, and last_name are required and must be valid.' });
+    }
+    const cleanFirstName = normalizeNamePart(first_name);
+    const cleanMiddleName = normalizeNamePart(middle_name);
+    const cleanLastName = normalizeNamePart(last_name);
     const cleanEmail = normalizeTrimmedString(email)?.toLowerCase();
     const cleanGender = gender ? normalizeTrimmedString(gender).toUpperCase() : null;
 
-    if (!cleanFirstName || cleanFirstName.length < 2) {
-      return res.status(400).json({ error: 'Valid student first name (at least 2 characters) is required' });
-    }
-    if (!cleanLastName || cleanLastName.length < 2) {
-      return res.status(400).json({ error: 'Valid student last name (at least 2 characters) is required' });
-    }
     if (!cleanEmail || !validateEmail(cleanEmail)) {
       return res.status(400).json({ error: 'Valid student email address is required' });
     }
@@ -76,6 +83,11 @@ async function registerStudent(req, res) {
     }
     if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
       return res.status(400).json({ error: 'Gender must be MALE or FEMALE' });
+    }
+    for (const [label, phone] of [['Student phone', phone_number], ['Emergency contact phone', emergency_contact_phone], ['Guardian phone', guardian_phone]]) {
+      if (phone && !validatePhone(normalizeTrimmedString(phone))) {
+        return res.status(400).json({ error: `${label} must use the format +251[79]XXXXXXXX.` });
+      }
     }
     if (guardian_email && !validateEmail(normalizeTrimmedString(guardian_email))) {
       return res.status(400).json({ error: 'Guardian email format is invalid' });
@@ -159,45 +171,51 @@ async function registerStudent(req, res) {
     const password_hash = await bcrypt.hash(defaultPassword, 10);
 
     // Combine name parts for full_name
-    const fullName = [cleanFirstName, cleanMiddleName, cleanLastName].filter(Boolean).join(' ');
+    const fullName = buildFullName({ first_name: cleanFirstName, middle_name: cleanMiddleName, last_name: cleanLastName });
 
-    // Create user
-    const user = await prisma.user.create({
-      data: {
-        full_name: fullName,
-        email: cleanEmail,
-        phone_number: normalizeTrimmedString(phone_number) || null,
-        password_hash,
-        role: 'STUDENT',
-        is_active: true
-      }
-    });
-
-    // Create student record
-    const student = await prisma.student.create({
-      data: {
-        user_id: user.user_id,
-        student_number: normalizeTrimmedString(student_number) || `STU${Date.now()}`,
-        enrollment_date: admission_date ? new Date(admission_date) : new Date(),
-        current_class_id: assignedClassId,
-        department_id: department_id ? parsePositiveInt(department_id) : null,
-        grade_level: grade_level ? parsePositiveInt(grade_level) : null,
-        date_of_birth: date_of_birth ? parseValidDate(date_of_birth) : null,
-        gender: cleanGender,
-        nationality: normalizeTrimmedString(nationality) || null,
-        religion: normalizeTrimmedString(religion) || null,
-        home_address: normalizeTrimmedString(home_address) || null,
-        emergency_contact_name: normalizeTrimmedString(emergency_contact_name) || null,
-        emergency_contact_phone: normalizeTrimmedString(emergency_contact_phone) || null
-      }
+    const { user, student } = await prisma.$transaction(async (tx) => {
+      const createdUser = await tx.user.create({
+        data: {
+          full_name: fullName,
+          first_name: cleanFirstName,
+          middle_name: cleanMiddleName,
+          last_name: cleanLastName,
+          email: cleanEmail,
+          phone_number: normalizeTrimmedString(phone_number) || null,
+          password_hash,
+          role: 'STUDENT',
+          is_active: true
+        }
+      });
+      const createdStudent = await tx.student.create({
+        data: {
+          user_id: createdUser.user_id,
+          first_name: cleanFirstName,
+          middle_name: cleanMiddleName,
+          last_name: cleanLastName,
+          student_number: normalizeTrimmedString(student_number) || `STU${Date.now()}`,
+          enrollment_date: admission_date ? new Date(admission_date) : new Date(),
+          current_class_id: assignedClassId,
+          department_id: department_id ? parsePositiveInt(department_id) : null,
+          grade_level: grade_level ? parsePositiveInt(grade_level) : null,
+          date_of_birth: date_of_birth ? parseValidDate(date_of_birth) : null,
+          gender: cleanGender,
+          nationality: normalizeTrimmedString(nationality) || null,
+          religion: normalizeTrimmedString(religion) || null,
+          home_address: normalizeTrimmedString(home_address) || null,
+          emergency_contact_name: normalizeTrimmedString(emergency_contact_name) || null,
+          emergency_contact_phone: normalizeTrimmedString(emergency_contact_phone) || null
+        }
+      });
+      return { user: createdUser, student: createdStudent };
     });
 
     // Create parent/guardian record if provided
-    if (guardian_name && guardian_email) {
+    if (guardian_email) {
       // Check if parent already exists by email
       const existingParentUser = await prisma.user.findFirst({
         where: {
-          email: guardian_email.toLowerCase(),
+          email: normalizeTrimmedString(guardian_email).toLowerCase(),
           role: 'PARENT'
         }
       });
@@ -222,14 +240,16 @@ async function registerStudent(req, res) {
         }
       } else {
         // Create new parent user account
-        const parentUsername = `${guardian_name.toLowerCase().replace(/\s/g, '.')}@parent`;
         const parentPassword = guardian_password || 'Parent123!';
         const parentPasswordHash = await bcrypt.hash(parentPassword, 10);
 
         const parentUser = await prisma.user.create({
           data: {
-            full_name: guardian_name,
-            email: guardian_email.toLowerCase(),
+            full_name: buildFullName({ first_name: guardian_first_name, middle_name: guardian_middle_name, last_name: guardian_last_name }),
+            first_name: normalizeNamePart(guardian_first_name),
+            middle_name: normalizeNamePart(guardian_middle_name),
+            last_name: normalizeNamePart(guardian_last_name),
+            email: normalizeTrimmedString(guardian_email).toLowerCase(),
             phone_number: guardian_phone,
             password_hash: parentPasswordHash,
             role: 'PARENT',
@@ -356,12 +376,23 @@ async function bulkImportStudents(req, res) {
     const errors = [];
     for (let idx = 0; idx < students.length; idx++) {
       const studentData = students[idx] || {};
-      const cleanName = normalizeTrimmedString(studentData.full_name);
+      if (studentData.full_name !== undefined || !validateSplitName(studentData)) {
+        errors.push(`Row ${idx + 1}: first_name, middle_name, and last_name are required and valid`);
+        continue;
+      }
+      const cleanFirstName = normalizeNamePart(studentData.first_name);
+      const cleanMiddleName = normalizeNamePart(studentData.middle_name);
+      const cleanLastName = normalizeNamePart(studentData.last_name);
+      const cleanName = buildFullName({ first_name: cleanFirstName, middle_name: cleanMiddleName, last_name: cleanLastName });
       const cleanEmail = normalizeTrimmedString(studentData.email)?.toLowerCase();
       const cleanGender = studentData.gender ? normalizeTrimmedString(studentData.gender).toUpperCase() : null;
 
-      if (!cleanName || cleanName.length < 3 || !cleanEmail || !validateEmail(cleanEmail)) {
-        errors.push(`Row ${idx + 1}: valid full_name and email are required`);
+      if (!cleanEmail || !validateEmail(cleanEmail)) {
+        errors.push(`Row ${idx + 1}: a valid email is required`);
+        continue;
+      }
+      if (studentData.phone_number && !validatePhone(normalizeTrimmedString(studentData.phone_number))) {
+        errors.push(`Row ${idx + 1}: phone number must match +251[79]XXXXXXXX`);
         continue;
       }
       if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
@@ -377,27 +408,34 @@ async function bulkImportStudents(req, res) {
       const rawPassword = studentData.password || generateStrongPassword();
       const passwordHash = await bcrypt.hash(rawPassword, 10);
 
-      const user = await prisma.user.create({
-        data: {
-          full_name: cleanName,
-          email: cleanEmail,
-          phone_number: normalizeTrimmedString(studentData.phone_number) || null,
-          password_hash: passwordHash,
-          role: 'STUDENT',
-          is_active: true
-        }
-      });
-
-      const student = await prisma.student.create({
-        data: {
-          user_id: user.user_id,
-          student_number: normalizeTrimmedString(studentData.student_number) || `STU${Date.now()}${idx}`,
-          enrollment_date: new Date(),
-          current_class_id: studentData.class_id ? parsePositiveInt(studentData.class_id) : null,
-          grade_level: studentData.grade_level ? parsePositiveInt(studentData.grade_level) : null,
-          date_of_birth: studentData.date_of_birth ? parseValidDate(studentData.date_of_birth) : null,
-          gender: cleanGender
-        }
+      const student = await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            full_name: cleanName,
+            first_name: cleanFirstName,
+            middle_name: cleanMiddleName,
+            last_name: cleanLastName,
+            email: cleanEmail,
+            phone_number: normalizeTrimmedString(studentData.phone_number) || null,
+            password_hash: passwordHash,
+            role: 'STUDENT',
+            is_active: true
+          }
+        });
+        return tx.student.create({
+          data: {
+            user_id: user.user_id,
+            first_name: cleanFirstName,
+            middle_name: cleanMiddleName,
+            last_name: cleanLastName,
+            student_number: normalizeTrimmedString(studentData.student_number) || `STU${Date.now()}${idx}`,
+            enrollment_date: new Date(),
+            current_class_id: studentData.class_id ? parsePositiveInt(studentData.class_id) : null,
+            grade_level: studentData.grade_level ? parsePositiveInt(studentData.grade_level) : null,
+            date_of_birth: studentData.date_of_birth ? parseValidDate(studentData.date_of_birth) : null,
+            gender: cleanGender
+          }
+        });
       });
 
       createdStudents.push(student);
@@ -581,16 +619,23 @@ async function editStudent(req, res) {
       return res.status(404).json({ error: 'Student not found' });
     }
 
-    const { full_name, email, phone_number, class_id, gender } = req.body;
-    const cleanName = full_name !== undefined ? normalizeTrimmedString(full_name) : existing.user.full_name;
+    const { full_name, first_name, middle_name, last_name, email, phone_number, class_id, gender } = req.body;
+    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
+    }
+    const cleanFirstName = normalizeNamePart(first_name);
+    const cleanMiddleName = normalizeNamePart(middle_name);
+    const cleanLastName = normalizeNamePart(last_name);
+    const cleanName = buildFullName({ first_name: cleanFirstName, middle_name: cleanMiddleName, last_name: cleanLastName });
     const cleanEmail = email !== undefined ? normalizeTrimmedString(email)?.toLowerCase() : existing.user.email;
     const cleanGender = gender !== undefined ? (gender ? normalizeTrimmedString(gender).toUpperCase() : null) : existing.gender;
+    const cleanPhone = phone_number !== undefined ? (normalizeTrimmedString(phone_number) || null) : existing.user.phone_number;
 
-    if (!cleanName || cleanName.length < 3) {
-      return res.status(400).json({ error: 'Full name must be at least 3 characters' });
-    }
     if (!cleanEmail || !validateEmail(cleanEmail)) {
       return res.status(400).json({ error: 'Valid email address is required' });
+    }
+    if (phone_number !== undefined && cleanPhone !== existing.user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
+      return res.status(400).json({ error: 'Phone number must use the format +251[79]XXXXXXXX.' });
     }
     if (cleanEmail !== existing.user.email) {
       const dup = await prisma.user.findUnique({ where: { email: cleanEmail } });
@@ -602,22 +647,29 @@ async function editStudent(req, res) {
       return res.status(400).json({ error: 'Gender must be MALE or FEMALE' });
     }
 
-    await prisma.user.update({
-      where: { user_id: existing.user_id },
-      data: {
-        full_name: cleanName,
-        email: cleanEmail,
-        phone_number: phone_number !== undefined ? (normalizeTrimmedString(phone_number) || null) : existing.user.phone_number
-      }
-    });
-
     const parsedClassId = class_id === undefined ? existing.current_class_id : (class_id ? parsePositiveInt(class_id) : null);
-    const student = await prisma.student.update({
-      where: { student_id: studentId },
-      data: {
-        current_class_id: parsedClassId,
-        gender: cleanGender
-      }
+    const student = await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { user_id: existing.user_id },
+        data: {
+          full_name: cleanName,
+          first_name: cleanFirstName,
+          middle_name: cleanMiddleName,
+          last_name: cleanLastName,
+          email: cleanEmail,
+          phone_number: cleanPhone
+        }
+      });
+      return tx.student.update({
+        where: { student_id: studentId },
+        data: {
+          first_name: cleanFirstName,
+          middle_name: cleanMiddleName,
+          last_name: cleanLastName,
+          current_class_id: parsedClassId,
+          gender: cleanGender
+        }
+      });
     });
 
     return res.json(student);

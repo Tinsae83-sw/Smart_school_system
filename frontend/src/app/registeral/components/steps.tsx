@@ -6,6 +6,7 @@ import { admissionsApi } from "@/lib/api";
 import { inputClass, labelClass } from "./shared";
 import DocumentUploadCard, { StagedDocument } from "./DocumentUploadCard";
 import { isAtLeastAgeOnDate, registrationDobMax, toTrimmedString, v, validateForm, type ValidationRules } from "@/lib/validation";
+import { useRegistrarTranslation } from "@/translations/registrar";
 
 export type SchoolClass = { class_id: number; class_name: string; academic_year: string };
 export type Guardian = { first_name: string; middle_name: string; last_name: string; legacy_full_name?: string; relationship: string; email: string; phone_number: string };
@@ -43,7 +44,7 @@ const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export function validatePhotoFile(file: File): string {
   const ext = file.name.split(".").pop()?.toLowerCase() || "";
   if (!PHOTO_EXTS.includes(ext)) return "Photo must be a JPG, JPEG, PNG, or WEBP image.";
-  if (file.size > PHOTO_MAX_BYTES) return "Photo must be 5 MB or smaller.";
+  if (file.size >= PHOTO_MAX_BYTES) return "Photo must be smaller than 5 MB.";
   return "";
 }
 
@@ -57,8 +58,9 @@ function fieldClass(errors: Record<string, string> | undefined, field: string) {
 }
 
 function FieldError({ message }: { message?: string }) {
+  const tr = useRegistrarTranslation();
   if (!message) return null;
-  return <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{message}</p>;
+  return <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{tr(message)}</p>;
 }
 
 /**
@@ -76,7 +78,7 @@ export function validateStepFields(step: number, form: FormState): Record<string
     rules.gender = [v.required("Gender"), v.enum(GENDERS, "Gender")];
     rules.date_of_birth = [v.required("Date of birth"), v.date("Date of birth")];
     rules.student_phone = [v.phone("Student phone")];
-    rules.student_email = [v.email("Student email")];
+    rules.student_email = [v.required("Student email"), v.email("Student email")];
   } else if (step === 1) {
     rules.grade_level = [v.required("Grade level"), v.number({ label: "Grade level", min: 9, max: 12, integer: true })];
     rules.stream = [v.required("Stream"), v.enum(STREAMS, "Stream")];
@@ -111,7 +113,7 @@ export function validateStepFields(step: number, form: FormState): Record<string
         middle_name: [v.required("Guardian middle name"), v.name("Guardian middle name"), v.noDigits("Guardian middle name")],
         last_name: [v.required("Guardian last name"), v.name("Guardian last name"), v.noDigits("Guardian last name")],
         relationship: [v.required("Relationship"), v.enum(RELATIONSHIPS, "Relationship")],
-        email: [v.email("Guardian email")],
+        email: [v.required("Guardian email"), v.email("Guardian email")],
         phone_number: [v.phone("Guardian phone")],
       };
       const result = validateForm(
@@ -122,12 +124,20 @@ export function validateStepFields(step: number, form: FormState): Record<string
         errors[`guardian_${i}_${key}`] = message;
       }
     });
+    const guardianEmails = form.guardians.map(g => g.email.trim().toLowerCase()).filter(Boolean);
+    if (guardianEmails.includes(String(form.student_email).trim().toLowerCase())) {
+      errors.guardian_student_email = "Student email must be different from guardian emails.";
+    }
+    if (new Set(guardianEmails).size !== guardianEmails.length) {
+      errors.guardian_duplicate_email = "Guardian emails must be unique.";
+    }
   }
 
   return errors;
 }
 
 function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState>) => void }) {
+  const tr = useRegistrarTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string>("");
   const [error, setError] = useState("");
@@ -149,12 +159,12 @@ function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState
 
   return (
     <div className="sm:col-span-2">
-      <label className={labelClass}>Student photo</label>
+      <label className={labelClass}>{tr("Student photo")}</label>
       <div className="flex items-center gap-4">
         <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-700/40">
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="Student photo preview" className="h-full w-full object-cover" />
+            <img src={preview} alt={tr("Student photo preview")} className="h-full w-full object-cover" />
           ) : (
             <UserRound className="h-8 w-8 text-slate-400" />
           )}
@@ -173,7 +183,7 @@ function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState
               onClick={() => inputRef.current?.click()}
               className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             >
-              {form.photo ? "Change photo" : "Choose photo"}
+              {tr(form.photo ? "Change photo" : "Choose photo")}
             </button>
             {form.photo && (
               <button
@@ -181,14 +191,14 @@ function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState
                 onClick={() => { set({ photo: null }); setError(""); }}
                 className="text-sm font-semibold text-rose-500 hover:text-rose-700"
               >
-                Remove
+                {tr("Remove")}
               </button>
             )}
           </div>
           <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-            {form.photo ? form.photo.name : "JPG, PNG or WEBP — max 5 MB. Passport-style photo recommended."}
+            {form.photo ? form.photo.name : tr("JPG, PNG or WEBP — smaller than 5 MB. Passport-style photo recommended.")}
           </p>
-          {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
+          {error && <p className="mt-1 text-xs text-rose-600">{tr(error)}</p>}
         </div>
       </div>
     </div>
@@ -196,64 +206,66 @@ function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState
 }
 
 export function PersonalStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
+  const tr = useRegistrarTranslation();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <div><label className={labelClass}>First name *</label><input className={fieldClass(errors, "first_name")} value={form.first_name} onChange={e => set({ first_name: e.target.value })} /><FieldError message={errors?.first_name} /></div>
-      <div><label className={labelClass}>Middle name</label><input className={fieldClass(errors, "middle_name")} value={form.middle_name} onChange={e => set({ middle_name: e.target.value })} /><FieldError message={errors?.middle_name} /></div>
-      <div><label className={labelClass}>Last name *</label><input className={fieldClass(errors, "last_name")} value={form.last_name} onChange={e => set({ last_name: e.target.value })} /><FieldError message={errors?.last_name} /></div>
+      <div><label className={labelClass}>{tr("First name *")}</label><input className={fieldClass(errors, "first_name")} value={form.first_name} onChange={e => set({ first_name: e.target.value })} /><FieldError message={errors?.first_name} /></div>
+      <div><label className={labelClass}>{tr("Middle name")}</label><input className={fieldClass(errors, "middle_name")} value={form.middle_name} onChange={e => set({ middle_name: e.target.value })} /><FieldError message={errors?.middle_name} /></div>
+      <div><label className={labelClass}>{tr("Last name *")}</label><input className={fieldClass(errors, "last_name")} value={form.last_name} onChange={e => set({ last_name: e.target.value })} /><FieldError message={errors?.last_name} /></div>
       <div>
-        <label className={labelClass}>Gender *</label>
+        <label className={labelClass}>{tr("Gender *")}</label>
         <select className={fieldClass(errors, "gender")} value={form.gender} onChange={e => set({ gender: e.target.value })}>
-          <option value="">Select</option>
-          {GENDERS.map(g => <option key={g} value={g}>{g === "MALE" ? "Male" : "Female"}</option>)}
+          <option value="">{tr("Select")}</option>
+          {GENDERS.map(g => <option key={g} value={g}>{tr(g === "MALE" ? "Male" : "Female")}</option>)}
         </select>
         <FieldError message={errors?.gender} />
       </div>
-      <div><label className={labelClass}>Date of birth *</label><input type="date" max={registrationDobMax()} className={fieldClass(errors, "date_of_birth")} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} /><FieldError message={errors?.date_of_birth} /></div>
-      <div><label className={labelClass}>Place of birth</label><input className={inputClass} value={form.place_of_birth} onChange={e => set({ place_of_birth: e.target.value })} /></div>
-      <div><label className={labelClass}>Nationality</label><input className={inputClass} value={form.nationality} onChange={e => set({ nationality: e.target.value })} /></div>
-      <div><label className={labelClass}>Student phone</label><input className={fieldClass(errors, "student_phone")} value={form.student_phone} onChange={e => set({ student_phone: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.student_phone} /></div>
-      <div className="sm:col-span-2"><label className={labelClass}>Student email</label><input type="email" className={fieldClass(errors, "student_email")} value={form.student_email} onChange={e => set({ student_email: e.target.value })} /><FieldError message={errors?.student_email} /></div>
+      <div><label className={labelClass}>{tr("Date of birth *")}</label><input type="date" max={registrationDobMax()} className={fieldClass(errors, "date_of_birth")} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} /><FieldError message={errors?.date_of_birth} /></div>
+      <div><label className={labelClass}>{tr("Place of birth")}</label><input className={inputClass} value={form.place_of_birth} onChange={e => set({ place_of_birth: e.target.value })} /></div>
+      <div><label className={labelClass}>{tr("Nationality")}</label><input className={inputClass} value={form.nationality} onChange={e => set({ nationality: e.target.value })} /></div>
+      <div><label className={labelClass}>{tr("Student phone")}</label><input className={fieldClass(errors, "student_phone")} value={form.student_phone} onChange={e => set({ student_phone: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.student_phone} /></div>
+      <div className="sm:col-span-2"><label className={labelClass}>{tr("Student email *")}</label><input type="email" className={fieldClass(errors, "student_email")} value={form.student_email} onChange={e => set({ student_email: e.target.value })} /><FieldError message={errors?.student_email} /></div>
       <PhotoField form={form} set={set} />
     </div>
   );
 }
 
 export function AcademicStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
+  const tr = useRegistrarTranslation();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div>
-        <label className={labelClass}>Grade level *</label>
+        <label className={labelClass}>{tr("Grade level *")}</label>
         <select className={fieldClass(errors, "grade_level")} value={form.grade_level} onChange={e => set({ grade_level: e.target.value })}>
-          <option value="">Select grade</option>
-          {[9, 10, 11, 12].map(g => <option key={g} value={g}>Grade {g}</option>)}
+          <option value="">{tr("Select grade")}</option>
+          {[9, 10, 11, 12].map(g => <option key={g} value={g}>{tr("Grade")} {g}</option>)}
         </select>
         <FieldError message={errors?.grade_level} />
       </div>
       <div>
-        <label className={labelClass}>Stream *</label>
+        <label className={labelClass}>{tr("Stream *")}</label>
         <select className={fieldClass(errors, "stream")} value={form.stream} onChange={e => set({ stream: e.target.value })}>
-          <option value="">Select stream</option>
-          <option value="NATURAL_SCIENCE">Natural Science</option>
-          <option value="SOCIAL_SCIENCE">Social Science</option>
+          <option value="">{tr("Select stream")}</option>
+          <option value="NATURAL_SCIENCE">{tr("Natural Science")}</option>
+          <option value="SOCIAL_SCIENCE">{tr("Social Science")}</option>
         </select>
         <FieldError message={errors?.stream} />
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Students are placed in separate Natural / Social Science classes (max 40 per class).</p>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("Students are placed in separate Natural / Social Science classes (max 40 per class).")}</p>
       </div>
       <div>
-        <label className={labelClass}>Admission type *</label>
+        <label className={labelClass}>{tr("Admission type *")}</label>
         <select className={fieldClass(errors, "admission_type")} value={form.admission_type} onChange={e => set({ admission_type: e.target.value })}>
-          {ADMISSION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+          {ADMISSION_TYPES.map(t => <option key={t.value} value={t.value}>{tr(t.label)}</option>)}
         </select>
         <FieldError message={errors?.admission_type} />
       </div>
       {form.admission_type !== "NEW_ADMISSION" && (
         <>
-          <div><label className={labelClass}>Previous school name{form.admission_type === "TRANSFER" ? " *" : ""}</label><input className={fieldClass(errors, "previous_school_name")} value={form.previous_school_name} onChange={e => set({ previous_school_name: e.target.value })} /><FieldError message={errors?.previous_school_name} /></div>
-          <div><label className={labelClass}>Previous grade</label><input className={inputClass} value={form.previous_grade} onChange={e => set({ previous_grade: e.target.value })} /></div>
-          <div><label className={labelClass}>Previous academic year</label><input className={inputClass} value={form.previous_academic_year} onChange={e => set({ previous_academic_year: e.target.value })} placeholder="2024-2025" /></div>
+          <div><label className={labelClass}>{tr("Previous school name")}{form.admission_type === "TRANSFER" ? " *" : ""}</label><input className={fieldClass(errors, "previous_school_name")} value={form.previous_school_name} onChange={e => set({ previous_school_name: e.target.value })} /><FieldError message={errors?.previous_school_name} /></div>
+          <div><label className={labelClass}>{tr("Previous grade")}</label><input className={inputClass} value={form.previous_grade} onChange={e => set({ previous_grade: e.target.value })} /></div>
+          <div><label className={labelClass}>{tr("Previous academic year")}</label><input className={inputClass} value={form.previous_academic_year} onChange={e => set({ previous_academic_year: e.target.value })} placeholder="2024-2025" /></div>
           {form.admission_type === "TRANSFER" && (
-            <div><label className={labelClass}>Transfer date</label><input type="date" className={fieldClass(errors, "transfer_date")} value={form.transfer_date} onChange={e => set({ transfer_date: e.target.value })} /><FieldError message={errors?.transfer_date} /></div>
+            <div><label className={labelClass}>{tr("Transfer date")}</label><input type="date" className={fieldClass(errors, "transfer_date")} value={form.transfer_date} onChange={e => set({ transfer_date: e.target.value })} /><FieldError message={errors?.transfer_date} /></div>
           )}
         </>
       )}
@@ -264,6 +276,7 @@ export function AcademicStep({ form, set, errors }: { form: FormState; set: (p: 
 type ParentMatch = { user_id: number; parent_id?: number; full_name: string; first_name?: string | null; middle_name?: string | null; last_name?: string | null; email: string; phone_number?: string; children_count: number };
 
 export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
+  const tr = useRegistrarTranslation();
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<ParentMatch[]>([]);
   const [searching, setSearching] = useState(false);
@@ -282,7 +295,7 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
     }
   }
 
-  function useExistingParent(index: number, match: ParentMatch) {
+  function applyExistingParent(index: number, match: ParentMatch) {
     const guardians = [...form.guardians];
     guardians[index] = {
       ...guardians[index],
@@ -305,7 +318,7 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
     <div className="space-y-4">
       <div className="rounded-xl border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-900/20 p-3">
         <p className="text-sm text-teal-800 dark:text-teal-200">
-          Search for an existing parent account first — if found, selecting it links this student to the same account (one parent, multiple children). Otherwise a new account is created.
+          {tr("Search for an existing parent account first — if found, selecting it links this student to the same account (one parent, multiple children). Otherwise a new account is created.")}
         </p>
         <div className="mt-2 flex gap-2">
           <div className="relative flex-1">
@@ -314,12 +327,12 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
               value={query}
               onChange={e => setQuery(e.target.value)}
               onKeyDown={e => e.key === "Enter" && (e.preventDefault(), searchParents())}
-              placeholder="Search by name, email, or phone"
+              placeholder={tr("Search by name, email, or phone")}
               className={`${inputClass} !mt-0 pl-9`}
             />
           </div>
           <button type="button" onClick={searchParents} disabled={searching} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
-            {searching ? "..." : "Search"}
+            {searching ? "..." : tr("Search")}
           </button>
         </div>
         {matches.length > 0 && (
@@ -328,12 +341,12 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
               <button
                 key={m.user_id}
                 type="button"
-                onClick={() => useExistingParent(0, m)}
+                onClick={() => applyExistingParent(0, m)}
                 className="block w-full rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-left text-sm hover:border-teal-400"
               >
                 <span className="font-medium text-slate-800 dark:text-slate-200">{m.full_name}</span>
                 <span className="text-slate-500"> · {m.email} {m.phone_number && `· ${m.phone_number}`}</span>
-                <span className="ml-2 text-xs text-teal-600 font-semibold">{m.children_count} child{m.children_count === 1 ? "" : "ren"} — use this account</span>
+                <span className="ml-2 text-xs text-teal-600 font-semibold">{m.children_count} {tr(m.children_count === 1 ? "child" : "children")} — {tr("use this account")}</span>
               </button>
             ))}
           </div>
@@ -343,28 +356,28 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
       {form.guardians.map((g, i) => (
         <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 grid gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2 flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">Guardian {i + 1}{i === 0 ? " (primary)" : ""}</span>
+            <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{tr("Guardian")} {i + 1}{i === 0 ? ` ${tr("(primary)")}` : ""}</span>
             {form.guardians.length > 1 && (
-              <button type="button" onClick={() => set({ guardians: form.guardians.filter((_, idx) => idx !== i) })} className="text-rose-500 text-sm">Remove</button>
+              <button type="button" onClick={() => set({ guardians: form.guardians.filter((_, idx) => idx !== i) })} className="text-rose-500 text-sm">{tr("Remove")}</button>
             )}
           </div>
           {g.legacy_full_name && (
             <div className="sm:col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-              Existing name reference: {g.legacy_full_name}. Fill all three name fields below.
+              {tr("Existing name reference:")} {g.legacy_full_name}. {tr("Fill all three name fields below.")}
             </div>
           )}
-          <div><label className={labelClass}>First name *</label><input className={fieldClass(errors, `guardian_${i}_first_name`)} value={g.first_name} onChange={e => setGuardian(i, { first_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_first_name`]} /></div>
-          <div><label className={labelClass}>Middle name *</label><input className={fieldClass(errors, `guardian_${i}_middle_name`)} value={g.middle_name} onChange={e => setGuardian(i, { middle_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_middle_name`]} /></div>
-          <div><label className={labelClass}>Last name *</label><input className={fieldClass(errors, `guardian_${i}_last_name`)} value={g.last_name} onChange={e => setGuardian(i, { last_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_last_name`]} /></div>
+          <div><label className={labelClass}>{tr("First name *")}</label><input className={fieldClass(errors, `guardian_${i}_first_name`)} value={g.first_name} onChange={e => setGuardian(i, { first_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_first_name`]} /></div>
+          <div><label className={labelClass}>{tr("Middle name *")}</label><input className={fieldClass(errors, `guardian_${i}_middle_name`)} value={g.middle_name} onChange={e => setGuardian(i, { middle_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_middle_name`]} /></div>
+          <div><label className={labelClass}>{tr("Last name *")}</label><input className={fieldClass(errors, `guardian_${i}_last_name`)} value={g.last_name} onChange={e => setGuardian(i, { last_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_last_name`]} /></div>
           <div>
-            <label className={labelClass}>Relationship *</label>
+            <label className={labelClass}>{tr("Relationship *")}</label>
             <select className={fieldClass(errors, `guardian_${i}_relationship`)} value={g.relationship} onChange={e => setGuardian(i, { relationship: e.target.value })}>
-              {RELATIONSHIPS.map(r => <option key={r} value={r}>{r}</option>)}
+              {RELATIONSHIPS.map(r => <option key={r} value={r}>{tr(r)}</option>)}
             </select>
             <FieldError message={errors?.[`guardian_${i}_relationship`]} />
           </div>
-          <div><label className={labelClass}>Email</label><input type="email" className={fieldClass(errors, `guardian_${i}_email`)} value={g.email} onChange={e => setGuardian(i, { email: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_email`]} /></div>
-          <div><label className={labelClass}>Phone</label><input className={fieldClass(errors, `guardian_${i}_phone_number`)} value={g.phone_number} onChange={e => setGuardian(i, { phone_number: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.[`guardian_${i}_phone_number`]} /></div>
+          <div><label className={labelClass}>{tr("Email *")}</label><input type="email" className={fieldClass(errors, `guardian_${i}_email`)} value={g.email} onChange={e => setGuardian(i, { email: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_email`]} /></div>
+          <div><label className={labelClass}>{tr("Phone")}</label><input className={fieldClass(errors, `guardian_${i}_phone_number`)} value={g.phone_number} onChange={e => setGuardian(i, { phone_number: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.[`guardian_${i}_phone_number`]} /></div>
         </div>
       ))}
       <button
@@ -372,21 +385,22 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
         onClick={() => set({ guardians: [...form.guardians, { first_name: "", middle_name: "", last_name: "", relationship: "Guardian", email: "", phone_number: "" }] })}
         className="text-sm font-semibold text-orange-600 hover:text-orange-700"
       >
-        + Add another guardian
+        {tr("+ Add another guardian")}
       </button>
     </div>
   );
 }
 
 export function ContactStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
+  const tr = useRegistrarTranslation();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <div className="sm:col-span-2"><label className={labelClass}>Home address</label><input className={inputClass} value={form.home_address} onChange={e => set({ home_address: e.target.value })} /></div>
-      <div><label className={labelClass}>Emergency contact name</label><input className={fieldClass(errors, "emergency_contact_name")} value={form.emergency_contact_name} onChange={e => set({ emergency_contact_name: e.target.value })} /><FieldError message={errors?.emergency_contact_name} /></div>
-      <div><label className={labelClass}>Emergency contact phone</label><input className={fieldClass(errors, "emergency_contact_phone")} value={form.emergency_contact_phone} onChange={e => set({ emergency_contact_phone: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.emergency_contact_phone} /></div>
+      <div className="sm:col-span-2"><label className={labelClass}>{tr("Home address")}</label><input className={inputClass} value={form.home_address} onChange={e => set({ home_address: e.target.value })} /></div>
+      <div><label className={labelClass}>{tr("Emergency contact name")}</label><input className={fieldClass(errors, "emergency_contact_name")} value={form.emergency_contact_name} onChange={e => set({ emergency_contact_name: e.target.value })} /><FieldError message={errors?.emergency_contact_name} /></div>
+      <div><label className={labelClass}>{tr("Emergency contact phone")}</label><input className={fieldClass(errors, "emergency_contact_phone")} value={form.emergency_contact_phone} onChange={e => set({ emergency_contact_phone: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.emergency_contact_phone} /></div>
       <div className="sm:col-span-2">
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          A temporary password will be generated and emailed to the student and guardian accounts.
+          {tr("A temporary password will be generated and emailed to the student and guardian accounts.")}
         </p>
       </div>
     </div>
@@ -400,10 +414,11 @@ export function DocumentsStep({
   documents: StagedDocument[];
   setDocument: (doc: StagedDocument) => void;
 }) {
+  const tr = useRegistrarTranslation();
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-500 dark:text-slate-400">
-        Documents are uploaded after the application is created. The birth certificate is required; transfer students also need a transfer certificate and previous academic certificate.
+        {tr("Documents are uploaded after the application is created. The birth certificate is required; transfer students also need a transfer certificate and previous academic certificate.")}
       </p>
       {documents.map(doc => (
         <div key={doc.key}>
@@ -411,13 +426,13 @@ export function DocumentsStep({
           {(doc.documentType === "TRANSFER_CERTIFICATE" || doc.documentType === "PREVIOUS_CERTIFICATE") && doc.file && (
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <input
-                placeholder="Previous school name"
+                placeholder={tr("Previous school name")}
                 className={inputClass}
                 value={doc.meta?.previous_school_name || ""}
                 onChange={e => setDocument({ ...doc, meta: { ...doc.meta, previous_school_name: e.target.value } })}
               />
               <input
-                placeholder="Academic year (e.g. 2024-2025)"
+                placeholder={tr("Academic year (e.g. 2024-2025)")}
                 className={inputClass}
                 value={doc.meta?.academic_year || ""}
                 onChange={e => setDocument({ ...doc, meta: { ...doc.meta, academic_year: e.target.value } })}
@@ -431,46 +446,47 @@ export function DocumentsStep({
 }
 
 export function ReviewStep({ form, documents, set }: { form: FormState; documents: StagedDocument[]; set: (p: Partial<FormState>) => void }) {
+  const tr = useRegistrarTranslation();
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="font-semibold text-slate-900 dark:text-white">Student</h3>
+        <h3 className="font-semibold text-slate-900 dark:text-white">{tr("Student")}</h3>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          {form.first_name} {form.middle_name} {form.last_name} · {form.gender === "MALE" ? "Male" : form.gender === "FEMALE" ? "Female" : ""} · {form.date_of_birth}
+          {form.first_name} {form.middle_name} {form.last_name} · {form.gender === "MALE" ? tr("Male") : form.gender === "FEMALE" ? tr("Female") : ""} · {form.date_of_birth}
         </p>
-        <p className="text-xs text-slate-500">{form.student_email || form.student_phone || "No contact info"}</p>
-        {form.photo && <p className="text-xs text-slate-500">Photo: {form.photo.name}</p>}
+        <p className="text-xs text-slate-500">{form.student_email || form.student_phone || tr("No contact info")}</p>
+        {form.photo && <p className="text-xs text-slate-500">{tr("Photo:")} {form.photo.name}</p>}
       </div>
       <div>
-        <h3 className="font-semibold text-slate-900 dark:text-white">Academic</h3>
+        <h3 className="font-semibold text-slate-900 dark:text-white">{tr("Academic")}</h3>
         <p className="text-sm text-slate-600 dark:text-slate-300">
-          Grade {form.grade_level} · {form.stream === "NATURAL_SCIENCE" ? "Natural Science" : form.stream === "SOCIAL_SCIENCE" ? "Social Science" : "—"} · {ADMISSION_TYPES.find(t => t.value === form.admission_type)?.label}
+          {tr("Grade")} {form.grade_level} · {form.stream === "NATURAL_SCIENCE" ? tr("Natural Science") : form.stream === "SOCIAL_SCIENCE" ? tr("Social Science") : "—"} · {tr(ADMISSION_TYPES.find(t => t.value === form.admission_type)?.label || "")}
         </p>
         {form.admission_type !== "NEW_ADMISSION" && (
           <p className="text-xs text-slate-500">
-            Previous: {form.previous_school_name} {form.previous_grade && `· Grade ${form.previous_grade}`} {form.previous_academic_year && `· ${form.previous_academic_year}`}
+            {tr("Previous")}៖ {form.previous_school_name} {form.previous_grade && `· ${tr("Grade")} ${form.previous_grade}`} {form.previous_academic_year && `· ${form.previous_academic_year}`}
           </p>
         )}
       </div>
       <div>
-        <h3 className="font-semibold text-slate-900 dark:text-white">Guardians</h3>
+        <h3 className="font-semibold text-slate-900 dark:text-white">{tr("Guardians")}</h3>
         {form.guardians.map((g, i) => (
-          <p key={i} className="text-sm text-slate-600 dark:text-slate-300">{[g.first_name, g.middle_name, g.last_name].filter(Boolean).join(" ")} ({g.relationship}){g.email && ` · ${g.email}`}{g.phone_number && ` · ${g.phone_number}`}</p>
+          <p key={i} className="text-sm text-slate-600 dark:text-slate-300">{[g.first_name, g.middle_name, g.last_name].filter(Boolean).join(" ")} ({tr(g.relationship)}){g.email && ` · ${g.email}`}{g.phone_number && ` · ${g.phone_number}`}</p>
         ))}
       </div>
       <div>
-        <h3 className="font-semibold text-slate-900 dark:text-white">Documents</h3>
+        <h3 className="font-semibold text-slate-900 dark:text-white">{tr("Documents")}</h3>
         {documents.filter(d => d.file).length === 0 ? (
-          <p className="text-sm text-amber-600">No documents staged — upload them after submission from the application detail.</p>
+          <p className="text-sm text-amber-600">{tr("No documents staged — upload them after submission from the application detail.")}</p>
         ) : (
           documents.filter(d => d.file).map(d => (
-            <p key={d.key} className="text-sm text-slate-600 dark:text-slate-300">{d.label}: {d.file?.name}</p>
+            <p key={d.key} className="text-sm text-slate-600 dark:text-slate-300">{tr(d.label)}: {d.file?.name}</p>
           ))
         )}
       </div>
       <label className="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300 pt-2">
         <input type="checkbox" checked={form.declaration} onChange={e => set({ declaration: e.target.checked })} className="mt-1" />
-        I confirm that the information and documents provided are accurate and belong to the registered student.
+        {tr("I confirm that the information and documents provided are accurate and belong to the registered student.")}
       </label>
     </div>
   );

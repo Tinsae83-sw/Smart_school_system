@@ -72,7 +72,7 @@ const createApplicationValidation = validate({
           date_of_birth: { type: 'date', required: true, custom: validBirthDate, label: 'Date of birth' },
           student_phone: { type: 'phone', maxLength: 30, label: 'Student phone' },
           emergency_contact_phone: { type: 'phone', maxLength: 30, label: 'Emergency contact phone' },
-          student_email: { type: 'email', normalize: 'lower', maxLength: 150, label: 'Student email' },
+          student_email: { type: 'email', required: true, normalize: 'lower', maxLength: 150, label: 'Student email' },
           nationality: { type: 'string', maxLength: 50, label: 'Nationality' },
           religion: { type: 'string', maxLength: 50, label: 'Religion' },
           home_address: { type: 'string', maxLength: 2000, label: 'Home address' },
@@ -115,7 +115,7 @@ const createApplicationValidation = validate({
             middle_name: { type: 'string', required: true, minLength: 1, maxLength: 50, label: 'Guardian middle name' },
             last_name: { type: 'string', required: true, minLength: 1, maxLength: 50, label: 'Guardian last name' },
             relationship: { type: 'string', required: true, values: ['Father', 'Mother', 'Guardian'], label: 'Relationship' },
-            email: { type: 'email', normalize: 'lower', maxLength: 100, label: 'Guardian email' },
+            email: { type: 'email', required: true, normalize: 'lower', maxLength: 100, label: 'Guardian email' },
             phone_number: { type: 'phone', maxLength: 30, label: 'Guardian phone' },
             preferred_language: { type: 'string', maxLength: 20, label: 'Preferred language' }
           }
@@ -218,10 +218,13 @@ const updateStudentValidation = validate({
 router.use(authenticate);
 
 // Applications
+router.get('/registration-status', admissionController.getRegistrationStatus);
 router.post('/applications', createApplicationValidation, admissionController.createApplication);
 router.get('/applications', listApplicationsValidation, admissionController.listApplications);
 router.get('/applications/:id', validate(intParam('id', 'Application ID')), admissionController.getApplication);
 router.get('/by-student/:studentId', validate(intParam('studentId', 'Student ID')), admissionController.getApplicationByStudent);
+router.patch('/applications/:id/submit', validate(intParam('id', 'Application ID')), admissionController.submitApplication);
+router.post('/applications/:id/resend-credentials', ensureJsonBody, validate(intParam('id', 'Application ID')), admissionController.resendApplicationCredentials);
 router.patch('/applications/:id/approve', validate(intParam('id', 'Application ID')), admissionController.approveApplication);
 router.patch('/applications/:id/reject', ensureJsonBody, transitionBodyValidation(true), admissionController.rejectApplication);
 router.patch('/applications/:id/request-information', ensureJsonBody, transitionBodyValidation(true), admissionController.requestApplicationInformation);

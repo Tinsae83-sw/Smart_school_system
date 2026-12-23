@@ -526,6 +526,85 @@ async function getAcademicYears(req, res) {
   }
 }
 
+function parseAddisAbabaDateTime(value) {
+  if (typeof value !== 'string' || !value.trim()) return null;
+  const iso = value.includes('T')
+    ? `${value}${/[zZ]|[+-]\d{2}:?\d{2}$/.test(value) ? '' : '+03:00'}`
+    : `${value}T00:00:00+03:00`;
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+async function getRegistrationWindow(req, res) {
+  try {
+    const window = await prisma.registrationWindow.findFirst({
+      orderBy: { window_id: 'desc' }
+    });
+    const now = Date.now();
+    const isOpen = Boolean(
+      window &&
+      !window.is_closed &&
+      window.opens_at.getTime() <= now &&
+      now <= window.closes_at.getTime()
+    );
+    return res.json({
+      is_open: isOpen,
+      opens_at: window?.opens_at || null,
+      closes_at: window?.closes_at || null,
+      is_closed: window?.is_closed || false,
+      timezone: 'Africa/Addis_Ababa'
+    });
+  } catch (error) {
+    logError('Get registration window error:', error);
+    return res.status(500).json({ error: 'Unable to get registration window.' });
+  }
+}
+
+async function updateRegistrationWindow(req, res) {
+  try {
+    const { opens_at, closes_at, close_now } = req.body || {};
+    let opens = parseAddisAbabaDateTime(opens_at);
+    let closes = parseAddisAbabaDateTime(closes_at);
+    if (close_now) {
+      const now = new Date();
+      opens = opens || new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      closes = now;
+    } else {
+      if (!opens || !closes) {
+        return res.status(400).json({ error: 'opens_at and closes_at must be valid dates.' });
+      }
+      if (closes <= opens) {
+        return res.status(400).json({ error: 'Closing date must be after opening date.' });
+      }
+    }
+
+    const existing = await prisma.registrationWindow.findFirst({
+      orderBy: { window_id: 'desc' }
+    });
+    const data = {
+      opens_at: opens,
+      closes_at: closes,
+      is_closed: Boolean(close_now),
+      updated_by: req.user?.user_id || null
+    };
+    const window = existing
+      ? await prisma.registrationWindow.update({ where: { window_id: existing.window_id }, data })
+      : await prisma.registrationWindow.create({ data });
+
+    const isOpen = !window.is_closed && window.opens_at.getTime() <= Date.now() && Date.now() <= window.closes_at.getTime();
+    return res.json({
+      success: true,
+      is_open: isOpen,
+      opens_at: window.opens_at,
+      closes_at: window.closes_at,
+      is_closed: window.is_closed,
+      timezone: 'Africa/Addis_Ababa'
+    });
+  } catch (error) {
+    logError('Update registration window error:', error);
+    return res.status(500).json({ error: 'Unable to update registration window.' });
+  }
+}
 
 /**
  * Set Grading Scale
@@ -806,6 +885,8 @@ module.exports = {
   updateAcademicCalendar,
   createAcademicYear,
   getAcademicYears,
+  getRegistrationWindow,
+  updateRegistrationWindow,
   createGradingScale,
   getGradingScales,
   createSchoolFee,

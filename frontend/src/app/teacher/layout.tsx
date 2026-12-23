@@ -7,6 +7,7 @@ import { isAuthenticated, getUser, getToken } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
+import NotificationCenter from "@/components/NotificationCenter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
 import { API_BASE } from "./shared";
@@ -312,6 +313,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
           </button>
           <div className="flex-1" />
           <div className="flex items-center gap-3">
+            <NotificationCenter role="TEACHER" />
             <LanguageToggle />
             <ThemeToggle />
             <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>

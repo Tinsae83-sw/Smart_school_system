@@ -3,8 +3,9 @@ const fs = require('fs');
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
-const { sendCredentialsEmail, isEmailConfigured } = require('../config/mailer');
+const { sendCredentialsEmail, sendAdmissionApprovedEmail, isEmailConfigured } = require('../config/mailer');
 const { logError } = require('../utils/safeLog');
+const { emitNewNotifications } = require('../utils/notificationEvents');
 
 const ADMISSION_ROLES = ['ADMIN', 'PRINCIPAL', 'REGISTRAR'];
 const APPROVER_ROLES = ['ADMIN', 'PRINCIPAL'];
@@ -19,7 +20,8 @@ const DOCUMENT_TYPES = [
   'OTHER'
 ];
 const ALLOWED_UPLOAD_TYPES = ['BIRTH_CERTIFICATE', 'PREVIOUS_CERTIFICATE', 'TRANSCRIPT', 'TRANSFER_CERTIFICATE', 'OTHER'];
-const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const MAX_DOCUMENT_FILE_SIZE = 15 * 1024 * 1024;
+const MAX_PHOTO_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_MIME = new Set([
   'application/pdf',
   'image/jpeg',
@@ -32,12 +34,84 @@ if (!fs.existsSync(privateDocsDir)) {
   fs.mkdirSync(privateDocsDir, { recursive: true });
 }
 
+async function notifyAdmissionRoles(req, roles, title, content, applicationId) {
+  try {
+    const recipients = await prisma.user.findMany({
+      where: { role: { in: roles }, is_active: true },
+      select: { user_id: true },
+    });
+    if (recipients.length === 0) return;
+
+    await prisma.notification.createMany({
+      data: recipients.map(({ user_id }) => ({
+        user_id,
+        type: 'SYSTEM',
+        title,
+        content,
+        metadata: { kind: 'ADMISSION', application_id: applicationId },
+      })),
+    });
+    emitNewNotifications(req.app.get('io'), recipients.map(({ user_id }) => user_id));
+  } catch (error) {
+    logError('Admission notification delivery failed:', error);
+  }
+}
+
 function isAdmissionAdmin(req) {
   return ADMISSION_ROLES.includes(req.user?.role);
 }
 
 function canVerifyDocuments(req) {
   return DOCUMENT_ROLES.includes(req.user?.role);
+}
+
+async function getRegistrationWindowStatus() {
+  const window = await prisma.registrationWindow.findFirst({
+    orderBy: { window_id: 'desc' }
+  });
+  const now = Date.now();
+  const isOpen = Boolean(
+    window &&
+    !window.is_closed &&
+    window.opens_at.getTime() <= now &&
+    now <= window.closes_at.getTime()
+  );
+  return {
+    is_open: isOpen,
+    opens_at: window?.opens_at || null,
+    closes_at: window?.closes_at || null,
+    is_closed: window?.is_closed || false,
+    timezone: 'Africa/Addis_Ababa'
+  };
+}
+
+exports.getRegistrationStatus = async (req, res) => {
+  try {
+    if (!isAdmissionAdmin(req)) return res.status(403).json({ error: 'Forbidden.' });
+    return res.json(await getRegistrationWindowStatus());
+  } catch (error) {
+    logError('Get admission registration status error:', error);
+    return res.status(500).json({ error: 'Unable to get registration status.' });
+  }
+};
+
+async function previousAcademicYear() {
+  const current = await prisma.academicYear.findFirst({
+    where: { is_current: true },
+    select: { year_name: true, start_date: true }
+  });
+  if (current?.year_name) {
+    const separator = current.year_name.includes('/') ? '/' : '-';
+    const match = current.year_name.match(/^(\d{4})[/-](\d{4})$/);
+    if (match) {
+      const start = Number(match[1]) - 1;
+      const end = Number(match[2]) - 1;
+      return `${start}${separator}${end}`;
+    }
+  }
+  const now = new Date();
+  const start = now.getMonth() >= 8 ? now.getFullYear() - 1 : now.getFullYear() - 2;
+  return `${start}-${start + 1}`;
 }
 
 function generateTempPassword() {
@@ -79,6 +153,9 @@ async function uniqueStudentNumber() {
 async function findOrCreateParent(guardian, tx) {
   const email = guardian.email ? String(guardian.email).trim().toLowerCase() : null;
   const phone = guardian.phone_number ? String(guardian.phone_number).trim() : null;
+  if (!email) {
+    return { error: 'Each guardian email is required.' };
+  }
   if (guardian.full_name !== undefined) {
     return { error: 'Use guardian first_name, middle_name, and last_name; full_name is read-only.' };
   }
@@ -133,7 +210,7 @@ async function findOrCreateParent(guardian, tx) {
       phone_number: phone,
       password_hash: passwordHash,
       role: 'PARENT',
-      is_active: true,
+      is_active: false,
       must_change_password: true,
       temporary_password_expires_at: new Date(Date.now() + 72 * 60 * 60 * 1000)
     }
@@ -166,6 +243,14 @@ exports.createApplication = async (req, res) => {
     if (!isAdmissionAdmin(req)) {
       return res.status(403).json({ error: 'Only administrators can create admission applications.' });
     }
+    const registrationStatus = await getRegistrationWindowStatus();
+    if (!registrationStatus.is_open) {
+      return res.status(409).json({
+        error: 'Registration is closed. A new application cannot be created until the principal opens registration.',
+        code: 'REGISTRATION_CLOSED',
+        registration_status: registrationStatus
+      });
+    }
 
     const { student, academic, guardians, declaration_accepted } = req.body || {};
 
@@ -174,6 +259,31 @@ exports.createApplication = async (req, res) => {
     }
     if (!student.first_name || !student.last_name || !student.gender || !student.date_of_birth) {
       return res.status(400).json({ error: 'first_name, last_name, gender, and date_of_birth are required.' });
+    }
+    if (!student.student_email) {
+      return res.status(400).json({ error: 'Student email is required.' });
+    }
+    const studentEmail = String(student.student_email).trim().toLowerCase();
+    const guardianEmails = (guardians || []).map(g =>
+      g.email ? String(g.email).trim().toLowerCase() : ''
+    );
+    if (guardianEmails.some(email => !email)) {
+      return res.status(400).json({ error: 'Each guardian email is required.' });
+    }
+    if (guardianEmails.includes(studentEmail)) {
+      return res.status(400).json({ error: 'Student email must be different from guardian emails.' });
+    }
+    if (new Set(guardianEmails).size !== guardianEmails.length) {
+      return res.status(400).json({ error: 'Guardian emails must be unique.' });
+    }
+    const [studentEmailOwner, ...guardianEmailChecks] = await Promise.all([
+      prisma.user.findUnique({ where: { email: studentEmail }, select: { user_id: true } }),
+      ...guardianEmails.map(email =>
+        prisma.user.findUnique({ where: { email }, select: { user_id: true } })
+      )
+    ]);
+    if (studentEmailOwner || guardianEmailChecks.some(Boolean)) {
+      return res.status(409).json({ error: 'Student or guardian email is already registered.' });
     }
     if (!ADMISSION_TYPES.includes(academic.admission_type)) {
       return res.status(400).json({ error: 'Invalid admission_type.' });
@@ -247,6 +357,7 @@ exports.createApplication = async (req, res) => {
     if (academic.admission_type === 'TRANSFER' && !academic.previous_school_name) {
       return res.status(400).json({ error: 'Transfer students require a previous school name.' });
     }
+    const previousYear = await previousAcademicYear();
 
     const dob = new Date(student.date_of_birth);
     if (isNaN(dob.getTime())) {
@@ -282,7 +393,7 @@ exports.createApplication = async (req, res) => {
     const fullName = [student.first_name, student.middle_name, student.last_name]
       .filter(Boolean).join(' ').trim();
 
-    const emailBase = student.student_email || `student-${Date.now()}-${crypto.randomBytes(3).toString('hex')}@pending.smartschool.local`;
+    const emailBase = String(student.student_email).trim().toLowerCase();
 
     const result = await prisma.$transaction(async (tx) => {
       const studentNumber = await uniqueStudentNumber();
@@ -354,10 +465,10 @@ exports.createApplication = async (req, res) => {
           student_id: studentRecord.student_id,
           application_number: applicationNumber,
           admission_type: academic.admission_type,
-          status: 'PENDING_APPROVAL',
+          status: 'INCOMPLETE',
           previous_school_name: academic.previous_school_name || null,
           previous_grade: academic.previous_grade || null,
-          previous_academic_year: academic.previous_academic_year || null,
+          previous_academic_year: previousYear,
           transfer_date: academic.transfer_date ? new Date(academic.transfer_date) : null,
           declaration_accepted: true
         }
@@ -376,29 +487,18 @@ exports.createApplication = async (req, res) => {
       }
 
       return { user, studentRecord, application, parentResults };
-    });
-
-    // Email credentials (non-blocking)
-    for (const pr of result.parentResults) {
-      if (pr.created && pr.credentials?.email && isEmailConfigured()) {
-        sendCredentialsEmail(pr.credentials.email, pr.name, pr.credentials.temporaryPassword, 'PARENT')
-          .catch(err => logError('Parent credentials email failed', err));
-      }
-    }
-    if (student.student_email && isEmailConfigured()) {
-      sendCredentialsEmail(student.student_email, result.user.full_name, studentPassword, 'STUDENT')
-        .catch(err => logError('Student credentials email failed', err));
-    }
+    }, { timeout: 15000 });
 
     res.status(201).json({
       success: true,
-      message: 'Admission application submitted for review.',
+      message: 'Admission draft created. Upload the required documents, then submit for review.',
       data: {
         application_id: result.application.application_id,
         application_number: result.application.application_number,
         student_id: result.studentRecord.student_id,
         student_number: result.studentRecord.student_number,
-        status: result.application.status
+        status: result.application.status,
+        previous_academic_year: previousYear
       }
     });
   } catch (error) {
@@ -562,13 +662,22 @@ exports.uploadDocument = async (req, res) => {
     if (!application) {
       return res.status(404).json({ error: 'Application not found.' });
     }
-    if (['ACTIVE', 'REJECTED'].includes(application.status)) {
-      return res.status(400).json({ error: 'Documents cannot be changed for a finalized application.' });
+    if (!['INCOMPLETE'].includes(application.status)) {
+      return res.status(400).json({ error: 'Documents can only be uploaded or replaced for INCOMPLETE applications.' });
     }
 
     const documentType = String(req.body.document_type || '').toUpperCase();
     if (!ALLOWED_UPLOAD_TYPES.includes(documentType)) {
       return res.status(400).json({ error: `document_type must be one of: ${ALLOWED_UPLOAD_TYPES.join(', ')}` });
+    }
+    if (documentType === 'TRANSCRIPT') {
+      const academicYear = String(req.body.academic_year || '').trim();
+      if (!application.previous_academic_year ||
+          academicYear !== application.previous_academic_year) {
+        return res.status(400).json({
+          error: `Transcript must be for the previous academic year (${application.previous_academic_year || 'not available'}).`
+        });
+      }
     }
     if (!req.file) {
       return res.status(400).json({ error: 'A file is required.' });
@@ -581,9 +690,9 @@ exports.uploadDocument = async (req, res) => {
       fs.unlink(req.file.path, () => {});
       return res.status(400).json({ error: 'Only PDF, JPG, JPEG, and PNG files are allowed.' });
     }
-    if (req.file.size > MAX_FILE_SIZE) {
+    if (req.file.size >= MAX_DOCUMENT_FILE_SIZE) {
       fs.unlink(req.file.path, () => {});
-      return res.status(400).json({ error: 'File size must not exceed 5 MB.' });
+      return res.status(400).json({ error: 'File must be smaller than 15 MB.' });
     }
 
     // Move from multer temp dir into private storage with a generated name
@@ -640,9 +749,9 @@ exports.uploadStudentPhoto = async (req, res) => {
       fs.unlink(req.file.path, () => {});
       return res.status(400).json({ error: 'Only JPG, JPEG, PNG, and WEBP images are allowed.' });
     }
-    if (req.file.size > MAX_FILE_SIZE) {
+    if (req.file.size >= MAX_PHOTO_FILE_SIZE) {
       fs.unlink(req.file.path, () => {});
-      return res.status(400).json({ error: 'Photo must be 5 MB or smaller.' });
+      return res.status(400).json({ error: 'Photo must be smaller than 5 MB.' });
     }
 
     const photoUrl = `/uploads/photos/${req.file.filename}`;
@@ -762,6 +871,307 @@ exports.rejectDocument = (req, res) => setDocumentVerification(req, res, 'REJECT
 exports.requestDocumentCorrection = (req, res) => setDocumentVerification(req, res, 'CORRECTION_REQUIRED');
 
 /**
+ * PATCH /api/admissions/applications/:id/submit
+ * Submits an INCOMPLETE draft after required documents are present.
+ */
+exports.submitApplication = async (req, res) => {
+  try {
+    if (!isAdmissionAdmin(req)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+
+    const applicationId = parseInt(req.params.id, 10);
+    const application = await prisma.admissionApplication.findUnique({
+      where: { application_id: applicationId },
+      include: {
+        documents: true,
+        student: {
+          include: {
+            user: true,
+            student_parents: { include: { parent: { include: { user: true } } } }
+          }
+        }
+      }
+    });
+    if (!application) return res.status(404).json({ error: 'Application not found.' });
+    if (application.status !== 'INCOMPLETE') {
+      return res.status(409).json({
+        error: application.status === 'PENDING_APPROVAL'
+          ? 'Application is already submitted and pending approval.'
+          : `Only INCOMPLETE applications can be submitted (current status: ${application.status}).`
+      });
+    }
+
+    const types = new Set(application.documents.map(d => d.document_type));
+    const missing = [];
+    if (!types.has('BIRTH_CERTIFICATE')) missing.push('Birth certificate');
+    if (!types.has('TRANSCRIPT')) missing.push('Last year transcript');
+    if (application.admission_type === 'TRANSFER') {
+      if (!types.has('TRANSFER_CERTIFICATE')) missing.push('Transfer certificate');
+      if (!types.has('PREVIOUS_CERTIFICATE')) missing.push('Previous academic certificate');
+    }
+    if (missing.length > 0) {
+      return res.status(400).json({
+        error: `Cannot submit: required documents are missing: ${missing.join(', ')}.`,
+        missing
+      });
+    }
+
+    const previousYear = await previousAcademicYear();
+    const transcript = application.documents.find(d => d.document_type === 'TRANSCRIPT');
+    if (transcript?.academic_year && transcript.academic_year !== previousYear) {
+      return res.status(400).json({
+        error: `Transcript must be for the previous academic year (${previousYear}).`,
+        previous_academic_year: previousYear
+      });
+    }
+
+    const studentPassword = generateTempPassword();
+    const studentPasswordHash = await bcrypt.hash(studentPassword, 10);
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+    const parentCredentials = [];
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { user_id: application.student.user_id },
+        data: {
+          password_hash: studentPasswordHash,
+          must_change_password: true,
+          temporary_password_expires_at: expiresAt
+        }
+      });
+
+      for (const relation of application.student.student_parents) {
+        const parentUser = relation.parent.user;
+        const isNewDraftParent = parentUser.must_change_password &&
+          parentUser.temporary_password_expires_at &&
+          parentUser.temporary_password_expires_at.getTime() > Date.now();
+        if (!isNewDraftParent) continue;
+        const parentPassword = generateTempPassword();
+        const parentPasswordHash = await bcrypt.hash(parentPassword, 10);
+        await tx.user.update({
+          where: { user_id: parentUser.user_id },
+          data: {
+            password_hash: parentPasswordHash,
+            must_change_password: true,
+            temporary_password_expires_at: expiresAt
+          }
+        });
+        parentCredentials.push({
+          email: parentUser.email,
+          full_name: parentUser.full_name,
+          password: parentPassword
+        });
+      }
+
+      await tx.admissionApplication.update({
+        where: { application_id: applicationId },
+        data: {
+          status: 'PENDING_APPROVAL',
+          previous_academic_year: previousYear,
+          rejection_reason: null
+        }
+      });
+    }, { timeout: 15000 });
+
+    const credentialDelivery = [];
+    if (!isEmailConfigured()) {
+      credentialDelivery.push({
+        role: 'STUDENT',
+        email: application.student.user.email,
+        status: 'FAILED',
+        reason: 'Email service is not configured.'
+      });
+      for (const credential of parentCredentials) {
+        credentialDelivery.push({
+          role: 'PARENT',
+          email: credential.email,
+          status: 'FAILED',
+          reason: 'Email service is not configured.'
+        });
+      }
+    } else {
+      try {
+        await sendCredentialsEmail(
+          application.student.user.email,
+          application.student.user.full_name,
+          studentPassword,
+          'STUDENT'
+        );
+        credentialDelivery.push({
+          role: 'STUDENT',
+          email: application.student.user.email,
+          status: 'SENT'
+        });
+      } catch (err) {
+        logError('Student credential email failed', err);
+        credentialDelivery.push({
+          role: 'STUDENT',
+          email: application.student.user.email,
+          status: 'FAILED',
+          reason: 'Credential email could not be delivered.'
+        });
+      }
+      for (const credential of parentCredentials) {
+        try {
+          await sendCredentialsEmail(
+            credential.email,
+            credential.full_name,
+            credential.password,
+            'PARENT'
+          );
+          credentialDelivery.push({
+            role: 'PARENT',
+            email: credential.email,
+            status: 'SENT'
+          });
+        } catch (err) {
+          logError('Parent credential email failed', err);
+          credentialDelivery.push({
+            role: 'PARENT',
+            email: credential.email,
+            status: 'FAILED',
+            reason: 'Credential email could not be delivered.'
+          });
+        }
+      }
+    }
+
+    await notifyAdmissionRoles(
+      req,
+      ['PRINCIPAL'],
+      'Admission application awaiting approval',
+      `${application.student.user.full_name}'s application is ready for principal review.`,
+      applicationId
+    );
+
+    return res.json({
+      success: true,
+      message: 'Application submitted for approval.',
+      data: {
+        application_id: applicationId,
+        status: 'PENDING_APPROVAL',
+        credentialDelivery
+      }
+    });
+  } catch (error) {
+    logError('Submit admission application error:', error);
+    return res.status(500).json({ error: 'Unable to submit the admission application.' });
+  }
+};
+
+/**
+ * POST /api/admissions/applications/:id/resend-credentials
+ * Rotates temporary passwords and resends credentials to the student and/or guardians.
+ */
+exports.resendApplicationCredentials = async (req, res) => {
+  try {
+    if (!isAdmissionAdmin(req)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+
+    const applicationId = parseInt(req.params.id, 10);
+    const recipient = String(req.body?.recipient || 'ALL').trim().toUpperCase();
+    if (!['ALL', 'STUDENT', 'PARENT'].includes(recipient)) {
+      return res.status(400).json({ error: 'recipient must be ALL, STUDENT, or PARENT.' });
+    }
+
+    const application = await prisma.admissionApplication.findUnique({
+      where: { application_id: applicationId },
+      include: {
+        student: {
+          include: {
+            user: true,
+            student_parents: { include: { parent: { include: { user: true } } } }
+          }
+        }
+      }
+    });
+    if (!application) return res.status(404).json({ error: 'Application not found.' });
+    if (!['INCOMPLETE', 'PENDING_APPROVAL'].includes(application.status)) {
+      return res.status(409).json({ error: 'Credentials can only be resent for INCOMPLETE or PENDING_APPROVAL applications.' });
+    }
+
+    if (!isEmailConfigured()) {
+      return res.status(503).json({
+        error: 'Email service is not configured. Configure SMTP and retry.',
+        credentialDelivery: [{ role: 'ALL', email: null, status: 'FAILED', reason: 'Email service is not configured.' }]
+      });
+    }
+
+    const expiresAt = new Date(Date.now() + 72 * 60 * 60 * 1000);
+    const deliveries = [];
+
+    if (recipient === 'ALL' || recipient === 'STUDENT') {
+      const password = generateTempPassword();
+      const passwordHash = await bcrypt.hash(password, 10);
+      await prisma.user.update({
+        where: { user_id: application.student.user_id },
+        data: {
+          password_hash: passwordHash,
+          must_change_password: true,
+          temporary_password_expires_at: expiresAt
+        }
+      });
+      try {
+        await sendCredentialsEmail(
+          application.student.user.email,
+          application.student.user.full_name,
+          password,
+          'STUDENT'
+        );
+        deliveries.push({ role: 'STUDENT', email: application.student.user.email, status: 'SENT' });
+      } catch (error) {
+        logError('Student credential resend failed', error);
+        deliveries.push({
+          role: 'STUDENT',
+          email: application.student.user.email,
+          status: 'FAILED',
+          reason: 'Credential email could not be delivered.'
+        });
+      }
+    }
+
+    if (recipient === 'ALL' || recipient === 'PARENT') {
+      for (const relation of application.student.student_parents) {
+        const parentUser = relation.parent.user;
+        const password = generateTempPassword();
+        const passwordHash = await bcrypt.hash(password, 10);
+        await prisma.user.update({
+          where: { user_id: parentUser.user_id },
+          data: {
+            password_hash: passwordHash,
+            must_change_password: true,
+            temporary_password_expires_at: expiresAt
+          }
+        });
+        try {
+          await sendCredentialsEmail(parentUser.email, parentUser.full_name, password, 'PARENT');
+          deliveries.push({ role: 'PARENT', email: parentUser.email, status: 'SENT' });
+        } catch (error) {
+          logError('Parent credential resend failed', error);
+          deliveries.push({
+            role: 'PARENT',
+            email: parentUser.email,
+            status: 'FAILED',
+            reason: 'Credential email could not be delivered.'
+          });
+        }
+      }
+    }
+
+    return res.json({
+      success: true,
+      message: 'Credential resend completed.',
+      data: { application_id: applicationId, credentialDelivery: deliveries }
+    });
+  } catch (error) {
+    logError('Resend admission credentials error:', error);
+    return res.status(500).json({ error: 'Unable to resend credentials.' });
+  }
+};
+
+/**
  * Required verified documents depend on admission type.
  */
 function missingRequiredDocuments(application, documents) {
@@ -770,6 +1180,7 @@ function missingRequiredDocuments(application, documents) {
   );
   const missing = [];
   if (!verified.has('BIRTH_CERTIFICATE')) missing.push('Birth certificate');
+  if (!verified.has('TRANSCRIPT')) missing.push('Last year transcript');
   if (application.admission_type === 'TRANSFER') {
     if (!verified.has('TRANSFER_CERTIFICATE')) missing.push('Transfer certificate');
     if (!verified.has('PREVIOUS_CERTIFICATE')) missing.push('Previous academic certificate');
@@ -792,13 +1203,25 @@ async function transitionApplication(req, res, action) {
 
     const application = await prisma.admissionApplication.findUnique({
       where: { application_id: applicationId },
-      include: { documents: true, student: { select: { user_id: true } } }
+      include: {
+        documents: true,
+        student: {
+          select: {
+            user_id: true,
+            user: { select: { email: true, full_name: true } },
+            student_parents: { include: { parent: { include: { user: true } } } }
+          }
+        }
+      }
     });
     if (!application) {
       return res.status(404).json({ error: 'Application not found.' });
     }
     if (['ACTIVE', 'REJECTED'].includes(application.status)) {
       return res.status(400).json({ error: `Application is already ${application.status.toLowerCase()}.` });
+    }
+    if (action === 'approve' && application.status !== 'PENDING_APPROVAL') {
+      return res.status(409).json({ error: 'Only PENDING_APPROVAL applications can be approved.' });
     }
 
     const reviewerId = req.user.user_id;
@@ -825,8 +1248,44 @@ async function transitionApplication(req, res, action) {
           where: { user_id: application.student.user_id },
           data: { is_active: true }
         });
-      });
+        const parentUserIds = (application.student.student_parents || [])
+          .map(relation => relation.parent?.user?.user_id)
+          .filter(Boolean);
+        if (parentUserIds.length > 0) {
+          await tx.user.updateMany({
+            where: { user_id: { in: parentUserIds } },
+            data: { is_active: true }
+          });
+        }
+      }, { timeout: 15000 });
 
+      if (isEmailConfigured()) {
+        if (application.student.user?.email) {
+          sendAdmissionApprovedEmail(
+            application.student.user.email,
+            application.student.user.full_name,
+            'STUDENT'
+          ).catch(err => logError('Student approval email failed', err));
+        }
+        for (const relation of application.student.student_parents || []) {
+          const parentUser = relation.parent?.user;
+          if (parentUser?.email) {
+            sendAdmissionApprovedEmail(
+              parentUser.email,
+              parentUser.full_name,
+              'PARENT'
+            ).catch(err => logError('Parent approval email failed', err));
+          }
+        }
+      }
+
+      await notifyAdmissionRoles(
+        req,
+        ['REGISTRAR'],
+        'Admission application approved',
+        `${application.student.user.full_name}'s application was approved.`,
+        applicationId
+      );
       return res.json({ success: true, message: 'Application approved and student account activated.' });
     }
 
@@ -843,6 +1302,13 @@ async function transitionApplication(req, res, action) {
           rejection_reason: String(reason)
         }
       });
+      await notifyAdmissionRoles(
+        req,
+        ['REGISTRAR'],
+        'Admission application rejected',
+        `${application.student.user.full_name}'s application was rejected. Reason: ${String(reason).slice(0, 350)}`,
+        applicationId
+      );
       return res.json({ success: true, message: 'Application rejected.' });
     }
 
@@ -859,6 +1325,13 @@ async function transitionApplication(req, res, action) {
         rejection_reason: String(reason)
       }
     });
+    await notifyAdmissionRoles(
+      req,
+      ['REGISTRAR'],
+      'More information requested for an admission application',
+      `${application.student.user.full_name}'s application needs more information. Reason: ${String(reason).slice(0, 350)}`,
+      applicationId
+    );
     return res.json({ success: true, message: 'Additional information requested.' });
   } catch (error) {
     logError(`Application ${action} error:`, error);

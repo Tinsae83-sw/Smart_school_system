@@ -105,11 +105,6 @@ async function login(req, res) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    // Check if user is active
-    if (!user.is_active) {
-      return res.status(403).json({ error: 'Account is disabled. Please contact administrator.' });
-    }
-
     const now = Date.now();
     let blockedUntil = user.login_blocked_until;
     if (blockedUntil && blockedUntil.getTime() <= now) {
@@ -135,6 +130,82 @@ async function login(req, res) {
       return res.status(401).json({
         error: 'Invalid email or password',
         attemptsLeft: failedAttempt.attemptsLeft
+      });
+    }
+
+    if (!user.is_active) {
+      let admissionStatus = null;
+      if (user.role === 'STUDENT') {
+        const student = await prisma.student.findUnique({
+          where: { user_id: user.user_id },
+          select: { admission_application: { select: { status: true, rejection_reason: true } } }
+        });
+        admissionStatus = student?.admission_application?.status || null;
+        const reason = student?.admission_application?.rejection_reason;
+        if (admissionStatus === 'INCOMPLETE' && reason) {
+          return res.status(403).json({
+            code: 'ADMISSION_INFORMATION_REQUIRED',
+            error: `More information is required for your registration. Principal's message: ${reason}`
+          });
+        }
+        if (admissionStatus === 'PENDING_APPROVAL' || admissionStatus === 'INCOMPLETE') {
+          return res.status(403).json({
+            code: 'ADMISSION_PENDING',
+            error: "Your registration is waiting for the principal's approval. You can log in after it is approved."
+          });
+        }
+        if (admissionStatus === 'REJECTED') {
+          return res.status(403).json({
+            code: 'ADMISSION_REJECTED',
+            error: `Your registration was rejected.${reason ? ` Reason: ${reason}` : ''}`
+          });
+        }
+      }
+      if (user.role === 'PARENT') {
+        const parent = await prisma.parent.findUnique({
+          where: { user_id: user.user_id },
+          select: {
+            student_parents: {
+              include: {
+                student: {
+                  include: { admission_application: { select: { status: true, rejection_reason: true } } }
+                }
+              }
+            }
+          }
+        });
+        const applications = (parent?.student_parents || [])
+          .map(relation => relation.student?.admission_application)
+          .filter(Boolean);
+        const rejected = applications.find(app => app.status === 'REJECTED');
+        const informationRequired = applications.find(app =>
+          app.status === 'INCOMPLETE' && app.rejection_reason
+        );
+        const pending = applications.find(app =>
+          ['PENDING_APPROVAL', 'INCOMPLETE'].includes(app.status)
+        );
+        if (rejected) {
+          return res.status(403).json({
+            code: 'ADMISSION_REJECTED',
+            error: `Your registration was rejected.${rejected.rejection_reason ? ` Reason: ${rejected.rejection_reason}` : ''}`
+          });
+        }
+        if (informationRequired) {
+          return res.status(403).json({
+            code: 'ADMISSION_INFORMATION_REQUIRED',
+            error: `More information is required for your registration. Principal's message: ${informationRequired.rejection_reason}`
+          });
+        }
+        if (pending) {
+          return res.status(403).json({
+            code: 'ADMISSION_PENDING',
+            error: "Your registration is waiting for the principal's approval. You can log in after it is approved."
+          });
+        }
+      }
+      return res.status(403).json({
+        code: 'ACCOUNT_DISABLED',
+        error: 'Account is disabled. Please contact administrator.'
       });
     }
 

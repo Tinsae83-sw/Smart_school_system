@@ -1,4 +1,5 @@
 const { prisma, logError, notifyAudience, normalizeTrimmedString, getVPAcademicId } = require('./shared');
+const { emitNewNotifications } = require('../../utils/notificationEvents');
 
 
 // ==================== PARENT-TEACHER COMMUNICATION ====================
@@ -102,6 +103,7 @@ async function sendParentAlert(req, res) {
             metadata: { kind: 'ALERT', alert_type: alert_type || 'ACADEMIC', student_ids: targetStudentIds }
           }))
         });
+        emitNewNotifications(req.app.get('io'), parentUserIds);
         delivered = parentUserIds.length;
       }
     } else {
@@ -112,7 +114,7 @@ async function sendParentAlert(req, res) {
         title: cleanTitle,
         content: cleanMessage,
         refId: null
-      });
+      }, req.app.get('io'));
       delivered = result.delivered;
     }
 
@@ -170,7 +172,7 @@ async function createAnnouncement(req, res) {
       title: cleanTitle,
       content: cleanContent,
       refId: announcement.announcement_id,
-    });
+    }, req.app.get('io'));
 
     return res.status(201).json(announcement);
   } catch (error) {

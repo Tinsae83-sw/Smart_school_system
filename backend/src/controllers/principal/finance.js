@@ -1,4 +1,5 @@
 const { prisma, logError, parsePositiveInt, normalizeTrimmedString, getPrincipalId, recordAuditLog, buildNormalizedAllocations } = require('./shared');
+const { notifyFinanceOfficerOfPurchaseDecision } = require('../../utils/notificationEvents');
 
 
 // ==================== FINANCIAL OVERSIGHT ====================
@@ -348,6 +349,7 @@ async function approveFinancialPurchaseRequest(req, res) {
         approved_at: approval ? new Date() : null
       }
     });
+    await notifyFinanceOfficerOfPurchaseDecision(prisma, req.app.get('io'), updated);
 
     await recordAuditLog(principalId, approval ? 'APPROVE_PURCHASE_REQUEST' : 'REJECT_PURCHASE_REQUEST', {
       request_id: requestId,

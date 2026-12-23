@@ -1,4 +1,5 @@
 const { prisma, logError, getTeacherId } = require('./shared');
+const { emitNewNotification } = require('../../utils/notificationEvents');
 
 
 // ============================================================
@@ -492,7 +493,7 @@ async function saveAttendance(req, res) {
         }) || await prisma.departmentHead.findFirst({ include: { user: true } });
 
         if (deptHead?.user_id) {
-          await prisma.notification.create({
+          const notification = await prisma.notification.create({
             data: {
               user_id: deptHead.user_id,
               type: 'GRADE',
@@ -517,6 +518,7 @@ async function saveAttendance(req, res) {
               }
             }
           });
+          emitNewNotification(req.app.get('io'), notification);
         }
       } catch (deptErr) {
         logError('Failed to notify department head of attendance marks:', deptErr);
@@ -547,6 +549,25 @@ async function saveAttendance(req, res) {
 
         if (studentInfo) {
           const studentName = studentInfo.user?.full_name || `Student #${studentInfo.student_id}`;
+          if (studentInfo.user_id) {
+            const studentNotification = await prisma.notification.create({
+              data: {
+                user_id: studentInfo.user_id,
+                type: 'ATTENDANCE',
+                title: 'Attendance absence notification',
+                content: `You were marked absent for ${subjectTitle} on ${formattedDate}.`,
+                is_read: false,
+                is_sent: false,
+                metadata: {
+                  student_id: studentInfo.student_id,
+                  class_id: classSubject.class_id,
+                  date: formattedDate,
+                  status: 'ABSENT',
+                },
+              },
+            });
+            emitNewNotification(io, studentNotification);
+          }
 
           for (const sp of studentInfo.student_parents) {
             if (sp.parent?.user_id) {
@@ -569,9 +590,7 @@ async function saveAttendance(req, res) {
                 }
               });
 
-              if (io) {
-                io.to(`user_${parentUserId}`).emit('new_notification', notif);
-              }
+              emitNewNotification(io, notif);
             }
           }
         }

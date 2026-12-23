@@ -163,7 +163,12 @@ exports.getAssociatedChildren = async (req, res) => {
     const parentId = await getParentId(req);
 
     const studentParents = await prisma.studentParent.findMany({
-      where: { parent_id: parentId },
+      where: {
+        parent_id: parentId,
+        student: {
+          admission_application: { status: 'ACTIVE' }
+        }
+      },
       include: {
         student: {
           include: {

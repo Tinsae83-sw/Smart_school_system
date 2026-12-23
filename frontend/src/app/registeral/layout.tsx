@@ -7,7 +7,10 @@ import { getAuthenticatedRole, getUser, UserRole } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
 import { admissionsApi } from "@/lib/api";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationCenter from "@/components/NotificationCenter";
 import LanguageToggle from "@/components/LanguageToggle";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useRegistrarTranslation } from "@/translations/registrar";
 
 const ALLOWED_ROLES: UserRole[] = ["ADMIN", "PRINCIPAL", "REGISTRAR"];
 
@@ -47,6 +50,8 @@ const navigation: NavItem[] = [
 ];
 
 export default function RegisteralLayout({ children }: { children: React.ReactNode }) {
+  const { language } = useLanguage();
+  const tr = useRegistrarTranslation();
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -110,7 +115,7 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
             </div>
             <div>
               <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Yekatit 25/67</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Registrar Panel</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{tr("Registrar Panel")}</p>
             </div>
             <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
               <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -137,7 +142,7 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
                   }`}
                 >
                   <span className={isActive ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500"}>{item.icon}</span>
-                  {item.label}
+                  {tr(item.label)}
                 </Link>
               );
             })}
@@ -145,7 +150,7 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
             {classGroups && (
               <div className="mt-4 border-t border-slate-200 dark:border-slate-700 pt-4">
                 <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  Students by Class
+                  {tr("Students by Class")}
                 </p>
                 <div className="space-y-1">
                   {classGroups.classes.map((cls) => {
@@ -173,7 +178,7 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
                   })}
                   {classGroups.unassigned.length > 0 && (
                     <p className="px-3 pt-2 text-xs text-slate-400">
-                      {classGroups.unassigned.length} student(s) not assigned to a class
+                      {tr(`${classGroups.unassigned.length} student(s) not assigned to a class`)}
                     </p>
                   )}
                 </div>
@@ -187,10 +192,10 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
                 {user?.full_name?.charAt(0)?.toUpperCase() || "R"}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{user?.full_name || "Registrar"}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{user?.role || "REGISTRAR"}</p>
+                <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{user?.full_name || tr("Registrar")}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{tr(user?.role || "REGISTRAR")}</p>
               </div>
-              <button onClick={handleLogout} title="Sign out" className="text-slate-400 hover:text-rose-500 transition">
+              <button onClick={handleLogout} title={tr("Sign out")} className="text-slate-400 hover:text-rose-500 transition">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
                 </svg>
@@ -209,10 +214,11 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
           </button>
           <div className="flex-1" />
           <div className="flex items-center gap-3">
+            <NotificationCenter />
             <LanguageToggle />
             <ThemeToggle />
             <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
-              {new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+              {new Date().toLocaleDateString(language === "am" ? "am-ET" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
             </span>
           </div>
         </header>

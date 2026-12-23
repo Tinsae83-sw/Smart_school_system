@@ -4,15 +4,36 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getAuthenticatedRole, UserRole } from "@/lib/auth";
 import AdmissionForm from "../components/AdmissionForm";
+import { admissionsApi } from "@/lib/api";
+import { useRegistrarTranslation } from "@/translations/registrar";
 
 const ALLOWED: UserRole[] = ["ADMIN", "PRINCIPAL", "REGISTRAR"];
 
 export default function RegisterPage() {
+  const tr = useRegistrarTranslation();
   const [authed, setAuthed] = useState<boolean | null>(null);
+  const [registrationOpen, setRegistrationOpen] = useState<boolean | null>(null);
+  const [registrationError, setRegistrationError] = useState("");
 
   useEffect(() => {
     const role = getAuthenticatedRole();
     setAuthed(role !== null && ALLOWED.includes(role));
+    if (role !== null && ALLOWED.includes(role)) {
+      admissionsApi.get("/registration-status")
+        .then(async res => {
+          const data = await res.json().catch(() => null);
+          if (!res.ok) {
+            setRegistrationError(data?.error || "Unable to check registration status.");
+            setRegistrationOpen(false);
+            return;
+          }
+          setRegistrationOpen(Boolean(data?.is_open));
+        })
+        .catch(() => {
+          setRegistrationError("Unable to check registration status.");
+          setRegistrationOpen(false);
+        });
+    }
   }, []);
 
   if (authed === null) {
@@ -22,12 +43,30 @@ export default function RegisterPage() {
   if (!authed) {
     return (
       <div className="max-w-md mx-auto mt-16 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xl p-8 text-center">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Access Restricted</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{tr("Access Restricted")}</h1>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          Student admission registration is restricted to registrar and administrator accounts.
+          {tr("Student admission registration is restricted to registrar and administrator accounts.")}
         </p>
         <Link href="/login" className="mt-6 inline-block rounded-2xl bg-navy-600 px-6 py-3 text-white font-semibold hover:bg-navy-700">
-          Go to sign in
+          {tr("Go to sign in")}
+        </Link>
+      </div>
+    );
+  }
+
+  if (registrationOpen === null) {
+    return <div className="text-center py-20 text-sm text-slate-500">{tr("Checking registration status...")}</div>;
+  }
+
+  if (!registrationOpen) {
+    return (
+      <div className="max-w-md mx-auto mt-16 rounded-3xl border border-rose-200 bg-white p-8 text-center shadow-xl dark:border-rose-800 dark:bg-slate-800">
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{tr("Registration closed")}</h1>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+          {tr(registrationError || "The principal has closed student registration. Existing applications can still be viewed and processed.")}
+        </p>
+        <Link href="/registeral/applications" className="mt-6 inline-block rounded-2xl border border-slate-300 px-6 py-3 font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200">
+          {tr("View existing applications")}
         </Link>
       </div>
     );

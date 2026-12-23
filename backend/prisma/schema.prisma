@@ -1218,6 +1218,17 @@ model AcademicYear {
   @@map("academic_years")
 }
 
+model RegistrationWindow {
+  window_id   Int      @id @default(autoincrement()) @map("window_id")
+  opens_at    DateTime @map("opens_at")
+  closes_at   DateTime @map("closes_at")
+  is_closed   Boolean  @default(false) @map("is_closed")
+  updated_by  Int?     @map("updated_by")
+  updated_at  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("registration_windows")
+}
+
 model GradingScale {
   scale_id         Int      @id @default(autoincrement()) @map("scale_id")
   scale_name       String   @unique @db.VarChar(50)

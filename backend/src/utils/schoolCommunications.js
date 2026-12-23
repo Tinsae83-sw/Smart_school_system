@@ -1,5 +1,6 @@
 const prisma = require('../config/prisma');
 const { logError } = require('./safeLog');
+const { emitNewNotifications } = require('./notificationEvents');
 
 /**
  * Shared helpers for school-wide communications created by the Principal
@@ -42,7 +43,7 @@ function rolesForAudience(targetAudience) {
  * to every user matching the target audience via the Notification table.
  * Never throws — delivery must not break the originating request.
  */
-async function notifyAudience(targetAudience, { kind, title, content, refId = null }) {
+async function notifyAudience(targetAudience, { kind, title, content, refId = null }, io) {
   try {
     const roles = rolesForAudience(targetAudience);
     const users = await prisma.user.findMany({
@@ -69,6 +70,7 @@ async function notifyAudience(targetAudience, { kind, title, content, refId = nu
         },
       })),
     });
+    emitNewNotifications(io, users.map((user) => user.user_id));
 
     return { delivered: users.length };
   } catch (error) {

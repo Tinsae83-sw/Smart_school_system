@@ -1,4 +1,5 @@
 const { prisma, logError, getTeacherId, calculateLetterGrade } = require('./shared');
+const { emitNewNotification } = require('../../utils/notificationEvents');
 
 
 // ============================================================
@@ -340,7 +341,7 @@ async function bulkEnterGrades(req, res) {
           const typeName = grades[0]?.type || 'CA/Exam';
           const className = classSubject.school_class?.class_name || 'Class';
           const subjectName = classSubject.subject?.subject_name || 'Subject';
-          await prisma.notification.create({
+          const notification = await prisma.notification.create({
             data: {
               user_id: deptHead.user_id,
               type: 'GRADE',
@@ -363,6 +364,7 @@ async function bulkEnterGrades(req, res) {
               }
             }
           });
+          emitNewNotification(req.app.get('io'), notification);
         }
       } catch (notifErr) {
         console.warn('Could not dispatch department head notification:', notifErr.message);

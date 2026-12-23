@@ -79,6 +79,14 @@ type SchoolFeeItem = {
   academic_year: string;
 };
 
+type RegistrationWindow = {
+  is_open: boolean;
+  opens_at: string | null;
+  closes_at: string | null;
+  is_closed: boolean;
+  timezone: string;
+};
+
 export default function SchoolSettingsPage() {
   const { language } = useLanguage();
   const t = principalTranslations[language];
@@ -88,8 +96,10 @@ export default function SchoolSettingsPage() {
   const [academicYears, setAcademicYears] = useState<AcademicYearItem[]>([]);
   const [gradingScales, setGradingScales] = useState<GradingScaleItem[]>([]);
   const [schoolFees, setSchoolFees] = useState<SchoolFeeItem[]>([]);
+  const [registrationWindow, setRegistrationWindow] = useState<RegistrationWindow | null>(null);
+  const [registrationForm, setRegistrationForm] = useState({ opens_at: "", closes_at: "" });
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"general" | "academic" | "years" | "grading" | "fees" | "policies">("general");
+  const [activeTab, setActiveTab] = useState<"general" | "academic" | "years" | "grading" | "fees" | "policies" | "registration">("general");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
@@ -177,13 +187,14 @@ export default function SchoolSettingsPage() {
     setLoading(true);
 
     try {
-      const [settingsRes, calendarRes, policiesRes, yearsRes, scalesRes, feesRes] = await Promise.all([
+      const [settingsRes, calendarRes, policiesRes, yearsRes, scalesRes, feesRes, registrationRes] = await Promise.all([
         principalApi.get("/settings"),
         principalApi.get("/academic-calendar"),
         principalApi.get("/settings/policies"),
         principalApi.get("/settings/academic-year"),
         principalApi.get("/settings/grading-scale"),
         principalApi.get("/settings/fees"),
+        principalApi.get("/settings/registration-window"),
       ]);
 
       if (settingsRes.ok) setSettings(await settingsRes.json());
@@ -192,6 +203,14 @@ export default function SchoolSettingsPage() {
       if (yearsRes.ok) setAcademicYears(await yearsRes.json());
       if (scalesRes.ok) setGradingScales(await scalesRes.json());
       if (feesRes.ok) setSchoolFees(await feesRes.json());
+      if (registrationRes.ok) {
+        const window = await registrationRes.json();
+        setRegistrationWindow(window);
+        setRegistrationForm({
+          opens_at: window.opens_at ? String(window.opens_at).slice(0, 16) : "",
+          closes_at: window.closes_at ? String(window.closes_at).slice(0, 16) : "",
+        });
+      }
     } catch (error) {
       console.error(error);
       setStatusMessage({ type: "error", message: language === "am" ? "የትምህርት ቤት ቅንብሮችን መጫን አልተቻለም።" : "Failed to load school settings." });
@@ -702,6 +721,16 @@ export default function SchoolSettingsPage() {
             {t.academicCalendar}
           </button>
           <button
+            onClick={() => setActiveTab("registration")}
+            className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
+              activeTab === "registration"
+                ? "border-b-2 border-orange-600 text-orange-600"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-700"
+            }`}
+          >
+            Registration
+          </button>
+          <button
             onClick={() => setActiveTab("years")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "years"
@@ -882,6 +911,62 @@ export default function SchoolSettingsPage() {
                     </div>
                   ))}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "registration" && (
+            <div className={`${cardClass} max-w-2xl p-6`}>
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Student Registration Window</h2>
+                <p className="mt-1 text-sm text-slate-500">Times use Africa/Addis_Ababa (UTC+3).</p>
+              </div>
+              <div className={`mb-6 rounded-xl px-4 py-3 text-sm font-semibold ${registrationWindow?.is_open ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}`}>
+                {registrationWindow?.is_open ? "Registration is open" : registrationWindow?.is_closed ? "Registration is closed immediately" : "Registration is closed"}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium">Opening date and time</label>
+                  <input type="datetime-local" value={registrationForm.opens_at} onChange={e => setRegistrationForm(v => ({ ...v, opens_at: e.target.value }))} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 dark:border-slate-600 dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium">Closing date and time</label>
+                  <input type="datetime-local" value={registrationForm.closes_at} onChange={e => setRegistrationForm(v => ({ ...v, closes_at: e.target.value }))} className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2.5 dark:border-slate-600 dark:bg-slate-800" />
+                </div>
+              </div>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await principalApi.put("/settings/registration-window", registrationForm);
+                    const data = await res.json().catch(() => null);
+                    if (!res.ok) {
+                      setStatusMessage({ type: "error", message: data?.error || "Failed to update registration window." });
+                      return;
+                    }
+                    setRegistrationWindow(data);
+                    setStatusMessage({ type: "success", message: "Registration window updated." });
+                  }}
+                  className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white"
+                >
+                  Save window
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await principalApi.put("/settings/registration-window", { close_now: true });
+                    const data = await res.json().catch(() => null);
+                    if (!res.ok) {
+                      setStatusMessage({ type: "error", message: data?.error || "Failed to close registration." });
+                      return;
+                    }
+                    setRegistrationWindow(data);
+                    setStatusMessage({ type: "success", message: "Registration closed immediately." });
+                  }}
+                  className="rounded-xl border border-rose-300 px-5 py-2.5 text-sm font-semibold text-rose-700"
+                >
+                  Close immediately
+                </button>
               </div>
             </div>
           )}

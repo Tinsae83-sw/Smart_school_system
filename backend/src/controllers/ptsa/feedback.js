@@ -1,4 +1,5 @@
 const { prisma, logError, normalizeFeedbackStatus, resolvePtsaUserId } = require('./shared');
+const { emitNewNotifications } = require('../../utils/notificationEvents');
 
 
 async function getFeedbackItems(req, res) {
@@ -86,6 +87,7 @@ async function submitFeedbackItem(req, res) {
             content: message.slice(0, 500)
           }))
         });
+        emitNewNotifications(req.app.get('io'), recipients.map(r => r.user_id));
       }
     } catch (notifyErr) {
       logError('Non-fatal error notifying feedback recipient:', notifyErr);

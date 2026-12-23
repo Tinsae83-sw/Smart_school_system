@@ -11,6 +11,7 @@ import {
 } from "@/lib/auth";
 
 import LanguageToggle from "@/components/LanguageToggle";
+import NotificationCenter from "@/components/NotificationCenter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 
@@ -333,6 +334,7 @@ export default function PrincipalLayout({
           </div>
 
           <div className="flex items-center gap-2 sm:gap-4">
+            <NotificationCenter role="PRINCIPAL" />
             <div className="hidden text-right md:block">
               <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
                 Signed in as

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { FileText, Trash2, Upload } from "lucide-react";
+import { useRegistrarTranslation } from "@/translations/registrar";
 
 export type StagedDocument = {
   key: string;
@@ -13,7 +14,7 @@ export type StagedDocument = {
 };
 
 const ACCEPT = ".pdf,.jpg,.jpeg,.png";
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 15 * 1024 * 1024;
 
 export default function DocumentUploadCard({
   doc,
@@ -22,6 +23,7 @@ export default function DocumentUploadCard({
   doc: StagedDocument;
   onChange: (next: StagedDocument) => void;
 }) {
+  const tr = useRegistrarTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -34,8 +36,8 @@ export default function DocumentUploadCard({
       setError("Only PDF, JPG, JPEG, PNG files are allowed.");
       return;
     }
-    if (file.size > MAX_BYTES) {
-      setError("File must be 5 MB or smaller.");
+    if (file.size >= MAX_BYTES) {
+      setError("File must be smaller than 15 MB.");
       return;
     }
     onChange({ ...doc, file });
@@ -59,11 +61,11 @@ export default function DocumentUploadCard({
           <FileText className={`h-5 w-5 shrink-0 ${doc.file ? "text-emerald-600" : "text-slate-400"}`} />
           <div className="min-w-0">
             <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-              {doc.label}
+              {tr(doc.label)}
               {doc.required && <span className="text-rose-500"> *</span>}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              PDF, JPG, PNG — max 5 MB
+              {tr("PDF, JPG, PNG — smaller than 15 MB")}
             </p>
           </div>
         </div>
@@ -72,7 +74,7 @@ export default function DocumentUploadCard({
             type="button"
             onClick={() => { onChange({ ...doc, file: null }); setError(""); }}
             className="text-rose-500 hover:text-rose-700"
-            aria-label="Remove file"
+            aria-label={tr("Remove file")}
           >
             <Trash2 className="h-4 w-4" />
           </button>
@@ -82,7 +84,7 @@ export default function DocumentUploadCard({
             onClick={() => inputRef.current?.click()}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700"
           >
-            <Upload className="h-3.5 w-3.5" /> Choose file
+            <Upload className="h-3.5 w-3.5" /> {tr("Choose file")}
           </button>
         )}
       </div>
@@ -92,7 +94,7 @@ export default function DocumentUploadCard({
           {doc.file.name} ({(doc.file.size / 1024).toFixed(0)} KB)
         </p>
       )}
-      {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
+      {error && <p className="mt-2 text-xs text-rose-600">{tr(error)}</p>}
 
       <input
         ref={inputRef}

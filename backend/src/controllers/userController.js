@@ -1,12 +1,30 @@
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
+const { createNotificationsForUsers } = require('../utils/notificationEvents');
 const {
   validatePhone,
   validateSplitName,
   normalizeNamePart,
   buildFullName
 } = require('../middleware/validators');
+
+async function notifyAdministrators(req, title, content, metadata) {
+  try {
+    const admins = await prisma.user.findMany({
+      where: { role: 'ADMIN', is_active: true },
+      select: { user_id: true },
+    });
+    await createNotificationsForUsers(
+      prisma,
+      req.app.get('io'),
+      admins.map((admin) => admin.user_id),
+      { type: 'SYSTEM', title, content, metadata }
+    );
+  } catch (error) {
+    logError('Administrator notification delivery failed:', error);
+  }
+}
 
 /**
  * Generate a secure random password
@@ -432,6 +450,13 @@ async function registerUser(req, res) {
       responseData.parent_id = roleRecord.parent_id;
       responseData.relationship = roleRecord.relationship;
     }
+
+    await notifyAdministrators(
+      req,
+      'New account created',
+      `${newUser.full_name} was registered with the ${newUser.role} role.`,
+      { kind: 'USER_ACCOUNT', user_id: newUser.user_id, role: newUser.role }
+    );
 
     return res.status(201).json(responseData);
 
@@ -887,6 +912,13 @@ async function toggleUserStatus(req, res) {
       if (io) io.to(`user_${userId}`).disconnectSockets(true);
     }
 
+    await notifyAdministrators(
+      req,
+      `Account ${is_active ? 'enabled' : 'disabled'}`,
+      `${updatedUser.full_name} (${updatedUser.role}) was ${is_active ? 'enabled' : 'disabled'}.`,
+      { kind: 'USER_ACCOUNT', user_id: updatedUser.user_id, is_active: updatedUser.is_active }
+    );
+
     return res.json({
       message: `User ${is_active ? 'enabled' : 'disabled'} successfully`,
       user_id: updatedUser.user_id,
@@ -960,6 +992,13 @@ async function deleteUser(req, res) {
       where: { user_id: parseInt(id) }
     });
 
+    await notifyAdministrators(
+      req,
+      'Account deleted',
+      `${user.full_name} (${user.role}) was deleted.`,
+      { kind: 'USER_ACCOUNT', user_id: user.user_id, role: user.role }
+    );
+
     return res.json({
       message: 'User deleted successfully',
       user_id: parseInt(id)
@@ -1013,6 +1052,13 @@ async function registerFinancialOfficer(req, res) {
         is_active: true,
       },
     });
+
+    await notifyAdministrators(
+      req,
+      'New account created',
+      `${user.full_name} was registered with the ${user.role} role.`,
+      { kind: 'USER_ACCOUNT', user_id: user.user_id, role: user.role }
+    );
 
     return res.status(201).json({ user });
   } catch (error) {

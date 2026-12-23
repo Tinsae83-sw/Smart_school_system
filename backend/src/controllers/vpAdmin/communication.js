@@ -83,7 +83,7 @@ exports.createAnnouncement = async (req, res) => {
       title: announcement.title,
       content: cleanContent,
       refId: announcement.announcement_id,
-    });
+    }, req.app.get('io'));
 
     res.status(201).json(announcement);
   } catch (error) {

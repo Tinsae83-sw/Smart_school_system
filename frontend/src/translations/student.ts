@@ -13,6 +13,7 @@ export const studentTranslations = {
       notifications: "Notifications",
       notes: "Notes & Books",
       profile: "Profile",
+      idCard: "My ID Card",
     },
     common: {
       logout: "Logout",
@@ -69,6 +70,7 @@ export const studentTranslations = {
       notifications: "ማሳወቂያዎች",
       notes: "ማስታወሻዎች እና መጻህፍት",
       profile: "ፕሮፋይል",
+      idCard: "የእኔ መታወቂያ",
     },
     common: {
       logout: "ውጣ",

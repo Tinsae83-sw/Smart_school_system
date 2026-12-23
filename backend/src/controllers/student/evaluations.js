@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { getStudentId } = require('./shared');
+const { emitNewNotification } = require('../../utils/notificationEvents');
 
 
 /**
@@ -377,7 +378,7 @@ async function submitTeacherEvaluation(req, res) {
     });
 
     // Create notification for department head
-    await prisma.notification.create({
+    const notification = await prisma.notification.create({
       data: {
         user_id: evaluationLink.created_by,
         title: 'Teacher Evaluation Submitted',
@@ -386,6 +387,7 @@ async function submitTeacherEvaluation(req, res) {
         is_read: false
       }
     });
+    emitNewNotification(req.app.get('io'), notification);
 
     res.status(201).json({ 
       message: 'Teacher evaluation submitted successfully',

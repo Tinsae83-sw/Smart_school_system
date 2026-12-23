@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
+const { notifyFinanceOfficerOfPurchaseDecision } = require('../utils/notificationEvents');
 
 function isValidDate(value) {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
@@ -174,6 +175,7 @@ async function updatePurchaseRequestStatus(req, res, status) {
     }
 
     const request = await prisma.purchaseRequest.findUnique({ where: { request_id: requestId } });
+    await notifyFinanceOfficerOfPurchaseDecision(prisma, req.app.get('io'), request);
     res.json(request);
   } catch (error) {
     logError(`Update finance purchase request status error:`, error);

@@ -40,9 +40,10 @@ function sendLoginBlocked(res, blockedUntil) {
   const retryAfter = Math.max(1, Math.ceil((blockedUntil.getTime() - Date.now()) / 1000));
   res.set('Retry-After', String(retryAfter));
   return res.status(429).json({
-    error: 'Too many failed login attempts. Please try again in 1 hour.',
+    error: 'Too many failed login attempts. Your account is temporarily locked.',
     code: 'LOGIN_BLOCKED',
-    retryAfter
+    retryAfter,
+    unlockAt: blockedUntil.toISOString()
   });
 }
 
@@ -54,7 +55,10 @@ async function recordFailedLoginAttempt(userId) {
   });
 
   if (updatedUser.login_failed_attempts < MAX_FAILED_LOGIN_ATTEMPTS) {
-    return null;
+    return {
+      blockedUntil: null,
+      attemptsLeft: Math.max(0, MAX_FAILED_LOGIN_ATTEMPTS - updatedUser.login_failed_attempts)
+    };
   }
 
   const blockedUntil = new Date(Date.now() + LOGIN_BLOCK_DURATION_MS);
@@ -62,7 +66,7 @@ async function recordFailedLoginAttempt(userId) {
     where: { user_id: userId },
     data: { login_blocked_until: blockedUntil }
   });
-  return blockedUntil;
+  return { blockedUntil, attemptsLeft: 0 };
 }
 
 /**
@@ -124,11 +128,14 @@ async function login(req, res) {
     const isValidPassword = await bcrypt.compare(password, user.password_hash);
     
     if (!isValidPassword) {
-      const newBlockedUntil = await recordFailedLoginAttempt(user.user_id);
-      if (newBlockedUntil) {
-        return sendLoginBlocked(res, newBlockedUntil);
+      const failedAttempt = await recordFailedLoginAttempt(user.user_id);
+      if (failedAttempt.blockedUntil) {
+        return sendLoginBlocked(res, failedAttempt.blockedUntil);
       }
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({
+        error: 'Invalid email or password',
+        attemptsLeft: failedAttempt.attemptsLeft
+      });
     }
 
     if (
@@ -281,12 +288,17 @@ async function forgotPassword(req, res) {
         email: true,
         password_hash: true,
         is_active: true,
+        login_blocked_until: true,
         must_change_password: true,
         temporary_password_expires_at: true
       }
     });
 
-    if (!user || !user.is_active) {
+    if (
+      !user ||
+      !user.is_active ||
+      (user.login_blocked_until && user.login_blocked_until.getTime() > Date.now())
+    ) {
       return res.json({ success: true, message: genericMessage });
     }
 
@@ -383,12 +395,13 @@ async function resetPassword(req, res) {
 
     const user = await prisma.user.findUnique({
       where: { user_id: decoded.userId },
-      select: { user_id: true, password_hash: true, is_active: true }
+      select: { user_id: true, password_hash: true, is_active: true, login_blocked_until: true }
     });
 
     if (
       !user ||
       !user.is_active ||
+      (user.login_blocked_until && user.login_blocked_until.getTime() > Date.now()) ||
       !decoded.passwordFingerprint ||
       decoded.passwordFingerprint !== passwordFingerprint(user.password_hash)
     ) {

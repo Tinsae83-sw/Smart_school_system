@@ -10,6 +10,9 @@ async function main() {
     where: { email: 'finance@school.edu' },
     update: {
       full_name: 'Finance Officer',
+      first_name: 'Finance',
+      middle_name: 'School',
+      last_name: 'Officer',
       phone_number: '+251911000004',
       password_hash,
       role: 'FINANCIAL_OFFICER',
@@ -18,6 +21,9 @@ async function main() {
     },
     create: {
       full_name: 'Finance Officer',
+      first_name: 'Finance',
+      middle_name: 'School',
+      last_name: 'Officer',
       email: 'finance@school.edu',
       phone_number: '+251911000004',
       password_hash,

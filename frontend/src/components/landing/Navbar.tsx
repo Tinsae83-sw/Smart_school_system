@@ -90,13 +90,6 @@ export default function Navbar({ darkMode, onToggleDarkMode }: { darkMode: boole
             >
               Login
             </Link>
-            <Link
-              href="/registeral/register"
-              className="group px-5 py-2.5 text-sm font-semibold rounded-xl bg-teal-600 text-white hover:bg-teal-700 shadow-lg shadow-teal-900/20 transition-all hover:-translate-y-0.5 flex items-center gap-2"
-            >
-              Get Started
-              <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-            </Link>
           </div>
 
           <button
@@ -141,13 +134,6 @@ export default function Navbar({ darkMode, onToggleDarkMode }: { darkMode: boole
               className="flex-1 text-center px-5 py-3 text-sm font-semibold rounded-xl border border-[var(--color-border)] text-[var(--color-text-strong)]"
             >
               Login
-            </Link>
-            <Link
-              href="/registeral/register"
-              onClick={() => setOpen(false)}
-              className="flex-1 text-center px-5 py-3 text-sm font-semibold rounded-xl bg-teal-600 text-white"
-            >
-              Get Started
             </Link>
           </div>
         </div>

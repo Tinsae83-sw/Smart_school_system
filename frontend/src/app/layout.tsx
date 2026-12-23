@@ -6,6 +6,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ToastContainer } from "@/components/Toast";
 import ApiAuthInterceptor from "@/components/ApiAuthInterceptor";
 import SessionGuard from "@/components/SessionGuard";
+import ResetPasswordOption from "@/components/ResetPasswordOption";
 
 const outfit = Outfit({
   subsets: ["latin"],
@@ -49,6 +50,7 @@ export default function RootLayout({
             <ApiAuthInterceptor />
             <SessionGuard />
             {children}
+            <ResetPasswordOption />
             <ToastContainer />
           </LanguageProvider>
         </ThemeProvider>

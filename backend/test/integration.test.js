@@ -84,3 +84,89 @@ test('unknown API route returns 404', async () => {
   const res = await fetch(`${BASE}/api/definitely-not-a-route`);
   assert.strictEqual(res.status, 404);
 });
+
+test('POST /api/public/register no longer works', async () => {
+  const res = await fetch(`${BASE}/api/public/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  assert.strictEqual(res.status, 404);
+});
+
+test('ADMIN can create account types and created accounts can log in', async () => {
+  const stamp = Date.now();
+  const password = `TestPass1!${stamp}`;
+  const loginAdmin = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'admin@school.edu', password: 'Password123!' }),
+  });
+  assert.strictEqual(loginAdmin.status, 200);
+  const adminBody = await loginAdmin.json();
+
+  const roles = [
+    'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
+    'DEPARTMENT_HEAD', 'TEACHER', 'STUDENT', 'PARENT',
+    'PTSA_REPRESENTATIVE', 'SIC_MEMBER', 'FINANCIAL_OFFICER',
+    'REGISTRAR', 'NON_ACADEMIC_STAFF'
+  ];
+
+  for (const role of roles) {
+    const email = `${role.toLowerCase()}-${stamp}@example.test`;
+    const payload = {
+      first_name: 'Test',
+      middle_name: 'Integration',
+      last_name: role.replaceAll('_', '-'),
+      email,
+      password,
+      role,
+      employee_id: ['ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION', 'DEPARTMENT_HEAD', 'TEACHER', 'NON_ACADEMIC_STAFF'].includes(role)
+        ? `${role.slice(0, 3)}-${stamp}`
+        : undefined,
+      department: role === 'TEACHER' || role === 'DEPARTMENT_HEAD' ? 'Science' : undefined,
+      degree_level: role === 'TEACHER' ? 'BACHELOR' : undefined,
+      grade_levels: role === 'TEACHER' ? [9] : undefined,
+      age: role === 'TEACHER' ? 30 : undefined,
+      experience_years: role === 'TEACHER' ? 5 : undefined,
+      hire_date: role === 'TEACHER' ? '2020-01-01' : undefined,
+      gender: role === 'TEACHER' ? 'MALE' : undefined,
+      student_number: role === 'STUDENT' ? `STU-${String(stamp).slice(-4)}-${String(stamp).slice(-4)}` : undefined,
+      enrollment_date: role === 'STUDENT' ? '2026-01-01' : undefined,
+      current_class_name: role === 'STUDENT' ? 'Grade 9A' : undefined,
+      relationship: role === 'PARENT' ? 'Guardian' : undefined,
+      position: role === 'PTSA_REPRESENTATIVE' ? 'Representative' : undefined,
+      sic_role: role === 'SIC_MEMBER' ? 'Member' : undefined,
+      staff_role: role === 'NON_ACADEMIC_STAFF' ? 'SECRETARY' : undefined,
+    };
+
+    const create = await fetch(`${BASE}/api/admin/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminBody.token}` },
+      body: JSON.stringify(payload),
+    });
+    assert.strictEqual(create.status, 201, `${role} creation failed: ${await create.text()}`);
+
+    const login = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    assert.strictEqual(login.status, 200, `${role} login failed: ${await login.text()}`);
+  }
+});
+
+test('non-admin cannot use the admin account-creation endpoint', async () => {
+  const stamp = Date.now();
+  const res = await fetch(`${BASE}/api/admin/users`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      full_name: 'Unauthorized Test',
+      email: `unauthorized-${stamp}@example.test`,
+      password: 'TestPass1!',
+      role: 'TEACHER',
+    }),
+  });
+  assert.strictEqual(res.status, 401);
+});

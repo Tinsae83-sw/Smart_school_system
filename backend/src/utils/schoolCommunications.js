@@ -8,7 +8,7 @@ const { logError } = require('./safeLog');
  */
 
 // Maps the principal-facing target_audience values to UserRole lists.
-// ALL => every school role (platform SUPER_ADMIN excluded).
+// ALL => every school role (platform ADMIN excluded).
 const AUDIENCE_ROLES = {
   ALL: null,
   STUDENTS: ['STUDENT'],
@@ -46,7 +46,7 @@ async function notifyAudience(targetAudience, { kind, title, content, refId = nu
   try {
     const roles = rolesForAudience(targetAudience);
     const users = await prisma.user.findMany({
-      where: roles ? { role: { in: roles } } : { role: { not: 'SUPER_ADMIN' } },
+      where: roles ? { role: { in: roles } } : { role: { not: 'ADMIN' } },
       select: { user_id: true },
     });
     if (users.length === 0) return { delivered: 0 };

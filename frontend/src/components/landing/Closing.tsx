@@ -12,7 +12,6 @@ const footerLinks = {
   ],
   Access: [
     { label: 'Login', href: '/login' },
-    { label: 'Get Started', href: '/registeral/register' },
     { label: 'Contact', href: '#contact' },
   ],
 };
@@ -50,10 +49,10 @@ export function CTA({ schoolName }: { schoolName: string }) {
               </div>
               <div className="flex flex-col sm:flex-row items-center gap-4 flex-shrink-0">
                 <Link
-                  href="/registeral/register"
+                  href="/login"
                   className="group px-8 py-4 bg-white text-navy-800 font-bold rounded-2xl hover:bg-teal-50 transition-all duration-300 shadow-lg hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2"
                 >
-                  Get Started
+                  Sign in
                   <ArrowUpRight className="w-5 h-5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </Link>
                 <Link

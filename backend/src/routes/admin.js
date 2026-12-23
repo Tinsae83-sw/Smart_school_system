@@ -7,7 +7,7 @@ const { validate, intParams } = require("../middleware/apiValidation");
 const { logError } = require("../utils/safeLog");
 
 const router = express.Router();
-router.use(authenticate, authorizeRoles("ADMIN", "SUPER_ADMIN"));
+router.use(authenticate, authorizeRoles("ADMIN"));
 
 function hashPassword(password) {
   return crypto.createHash("sha256").update(password).digest("hex");

@@ -137,7 +137,7 @@ export default function ApplicationsPage() {
 
   useEffect(() => {
     const role = getAuthenticatedRole();
-    setCanApprove(role === "ADMIN" || role === "SUPER_ADMIN" || role === "PRINCIPAL");
+    setCanApprove(role === "ADMIN" || role === "ADMIN" || role === "PRINCIPAL");
   }, []);
 
   const authHeaders = useCallback((): Record<string, string> => {
@@ -303,7 +303,7 @@ export default function ApplicationsPage() {
         </select>
         <select value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm">
           <option value="">All admission types</option>
-          {Object.entries(ADMISSION_TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {Object.entries(ADMISSION_TYPE_LABELS).filter(([v]) => v !== "RETURNING").map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         <button onClick={loadApplications} className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-300">Refresh</button>
       </div>

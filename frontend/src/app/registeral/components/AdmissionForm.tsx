@@ -31,7 +31,7 @@ function initialForm(): FormState {
     previous_school_name: "", previous_grade: "", previous_academic_year: "", transfer_date: "",
     home_address: "", emergency_contact_name: "", emergency_contact_phone: "",
     photo: null,
-    guardians: [{ full_name: "", relationship: "Father", email: "", phone_number: "" }],
+    guardians: [{ first_name: "", middle_name: "", last_name: "", relationship: "Father", email: "", phone_number: "" }],
     declaration: false,
   };
 }
@@ -131,7 +131,9 @@ export default function AdmissionForm() {
           transfer_date: form.transfer_date || undefined,
         },
         guardians: form.guardians.map(g => ({
-          full_name: g.full_name,
+          first_name: g.first_name,
+          middle_name: g.middle_name,
+          last_name: g.last_name,
           relationship: g.relationship,
           email: g.email.trim().toLowerCase() || undefined,
           phone_number: normalizePhone(g.phone_number) || undefined,

@@ -1,6 +1,15 @@
 const bcrypt = require('bcrypt');
 const prisma = require('./src/config/prisma');
 
+function seedUserName(fullName) {
+  const parts = String(fullName).trim().split(/\s+/);
+  return {
+    first_name: parts[0] || 'Unknown',
+    middle_name: parts.length > 2 ? parts.slice(1, -1).join(' ') : 'N/A',
+    last_name: parts.length > 1 ? parts[parts.length - 1] : 'Unknown'
+  };
+}
+
 async function main() {
   console.log('Seeding sample data...');
 
@@ -11,18 +20,45 @@ async function main() {
     where: { email: 'admin@school.edu' },
     update: {
       full_name: 'Admin User',
+      first_name: 'Admin',
+      middle_name: 'School',
+      last_name: 'User',
       phone_number: '+251911000001',
       password_hash,
-      role: 'SUPER_ADMIN',
+      role: 'ADMIN',
       is_active: true,
       preferred_language: 'en'
     },
     create: {
       full_name: 'Admin User',
+      first_name: 'Admin',
+      middle_name: 'School',
+      last_name: 'User',
       email: 'admin@school.edu',
       phone_number: '+251911000001',
       password_hash,
-      role: 'SUPER_ADMIN',
+      role: 'ADMIN',
+      is_active: true,
+      preferred_language: 'en'
+    }
+  });
+
+  await prisma.user.upsert({
+    where: { email: 'admin1@school.edu' },
+    update: {
+      full_name: 'Admin One',
+      phone_number: '+251911000006',
+      password_hash,
+      role: 'ADMIN',
+      is_active: true,
+      preferred_language: 'en'
+    },
+    create: {
+      full_name: 'Admin One',
+      email: 'admin1@school.edu',
+      phone_number: '+251911000006',
+      password_hash,
+      role: 'ADMIN',
       is_active: true,
       preferred_language: 'en'
     }

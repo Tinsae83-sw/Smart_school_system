@@ -6,7 +6,8 @@ const { validate } = require('../middleware/schemaValidator');
 
 // Enum values mirrored from admissionController.js (kept in sync manually —
 // the controller remains the authority and re-checks them).
-const ADMISSION_TYPE_VALUES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
+const ADMISSION_TYPE_VALUES = ['NEW_ADMISSION', 'TRANSFER'];
+const STORED_ADMISSION_TYPE_VALUES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
 const STREAM_VALUES = ['NATURAL_SCIENCE', 'SOCIAL_SCIENCE'];
 const APPLICATION_STATUS_VALUES = [
   'INCOMPLETE', 'PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SUSPENDED'
@@ -30,6 +31,10 @@ const validBirthDate = (value) => {
   if (Number.isNaN(d.getTime())) return 'must be a valid date';
   if (d.getTime() > Date.now()) return 'must not be in the future';
   if (d.getFullYear() < 1900) return 'must be after 1900';
+  const cutoff = new Date();
+  cutoff.setHours(0, 0, 0, 0);
+  cutoff.setFullYear(cutoff.getFullYear() - 14);
+  if (d.getTime() > cutoff.getTime()) return 'student must be at least 14 years old on the registration date';
   return null;
 };
 
@@ -58,7 +63,7 @@ const createApplicationValidation = validate({
         type: 'object',
         fields: {
           first_name: { type: 'string', required: true, minLength: 1, maxLength: 100, label: 'First name' },
-          middle_name: { type: 'string', maxLength: 100, label: 'Middle name' },
+          middle_name: { type: 'string', required: true, minLength: 1, maxLength: 50, label: 'Middle name' },
           last_name: { type: 'string', required: true, minLength: 1, maxLength: 100, label: 'Last name' },
           gender: {
             type: 'string', required: true, normalize: 'upper', maxLength: 10,
@@ -106,8 +111,10 @@ const createApplicationValidation = validate({
         each: {
           type: 'object',
           fields: {
-            full_name: { type: 'string', required: true, minLength: 1, maxLength: 100, label: 'Guardian name' },
-            relationship: { type: 'string', required: true, minLength: 1, maxLength: 40, label: 'Relationship' },
+            first_name: { type: 'string', required: true, minLength: 1, maxLength: 50, label: 'Guardian first name' },
+            middle_name: { type: 'string', required: true, minLength: 1, maxLength: 50, label: 'Guardian middle name' },
+            last_name: { type: 'string', required: true, minLength: 1, maxLength: 50, label: 'Guardian last name' },
+            relationship: { type: 'string', required: true, values: ['Father', 'Mother', 'Guardian'], label: 'Relationship' },
             email: { type: 'email', normalize: 'lower', maxLength: 100, label: 'Guardian email' },
             phone_number: { type: 'phone', maxLength: 30, label: 'Guardian phone' },
             preferred_language: { type: 'string', maxLength: 20, label: 'Preferred language' }
@@ -131,7 +138,7 @@ const listApplicationsValidation = validate({
       },
       admission_type: {
         type: 'string', normalize: 'upper', label: 'Admission type',
-        custom: upperIn(ADMISSION_TYPE_VALUES)
+        custom: upperIn(STORED_ADMISSION_TYPE_VALUES)
       },
       search: { type: 'string', maxLength: 100, label: 'Search' },
       page: { type: 'integer', min: 1, max: 100000, label: 'Page' },
@@ -193,7 +200,9 @@ const updateStudentValidation = validate({
   params: intParam('studentId', 'Student ID').params,
   body: {
     fields: {
-      full_name: { type: 'string', minLength: 3, maxLength: 100, label: 'Full name' },
+      first_name: { type: 'string', minLength: 1, maxLength: 50, label: 'First name' },
+      middle_name: { type: 'string', minLength: 1, maxLength: 50, label: 'Middle name' },
+      last_name: { type: 'string', minLength: 1, maxLength: 50, label: 'Last name' },
       email: { type: 'email', normalize: 'lower', maxLength: 100, label: 'Email' },
       phone_number: { type: 'phone', maxLength: 30, label: 'Phone number' },
       gender: {

@@ -6,10 +6,11 @@ const prisma = require('../config/prisma');
 const { sendCredentialsEmail, isEmailConfigured } = require('../config/mailer');
 const { logError } = require('../utils/safeLog');
 
-const ADMISSION_ROLES = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'REGISTRAR'];
-const APPROVER_ROLES = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'];
-const DOCUMENT_ROLES = ['ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'VP_ADMINISTRATION', 'REGISTRAR'];
-const ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
+const ADMISSION_ROLES = ['ADMIN', 'PRINCIPAL', 'REGISTRAR'];
+const APPROVER_ROLES = ['ADMIN', 'PRINCIPAL'];
+const DOCUMENT_ROLES = ['ADMIN', 'PRINCIPAL', 'VP_ADMINISTRATION', 'REGISTRAR'];
+const ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER'];
+const STORED_ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
 const DOCUMENT_TYPES = [
   'BIRTH_CERTIFICATE',
   'PREVIOUS_CERTIFICATE',
@@ -78,9 +79,21 @@ async function uniqueStudentNumber() {
 async function findOrCreateParent(guardian, tx) {
   const email = guardian.email ? String(guardian.email).trim().toLowerCase() : null;
   const phone = guardian.phone_number ? String(guardian.phone_number).trim() : null;
+  if (guardian.full_name !== undefined) {
+    return { error: 'Use guardian first_name, middle_name, and last_name; full_name is read-only.' };
+  }
+  if (!guardian.first_name || !guardian.middle_name || !guardian.last_name) {
+    return { error: 'Guardian first_name, middle_name, and last_name are required.' };
+  }
+  if (!['Father', 'Mother', 'Guardian'].includes(guardian.relationship)) {
+    return { error: 'Guardian relationship must be Father, Mother, or Guardian.' };
+  }
+  const guardianFullName = [guardian.first_name, guardian.middle_name, guardian.last_name]
+    .map(value => String(value).trim().replace(/\s+/g, ' '))
+    .join(' ');
   if (email && email.length > 100) return { error: 'Guardian email is too long (max 100 characters).' };
   if (phone && phone.length > 20) return { error: 'Guardian phone number is too long (max 20 characters).' };
-  if (String(guardian.full_name).length > 100) return { error: 'Guardian name is too long (max 100 characters).' };
+  if (guardianFullName.length > 152) return { error: 'Guardian name is too long.' };
 
   let user = null;
   if (email) {
@@ -112,7 +125,10 @@ async function findOrCreateParent(guardian, tx) {
 
   const newUser = await tx.user.create({
     data: {
-      full_name: String(guardian.full_name).trim(),
+      full_name: guardianFullName,
+      first_name: String(guardian.first_name).trim(),
+      middle_name: String(guardian.middle_name).trim(),
+      last_name: String(guardian.last_name).trim(),
       email: placeholderEmail,
       phone_number: phone,
       password_hash: passwordHash,
@@ -134,7 +150,7 @@ async function findOrCreateParent(guardian, tx) {
   return {
     parent,
     created: true,
-    name: String(guardian.full_name).trim(),
+    name: guardianFullName,
     credentials: email
       ? { email, temporaryPassword: tempPassword }
       : { phone, temporaryPassword: tempPassword, placeholderEmail }
@@ -225,8 +241,8 @@ exports.createApplication = async (req, res) => {
     if (declaration_accepted !== true) {
       return res.status(400).json({ error: 'The declaration must be accepted.' });
     }
-    if (!guardians.every(g => g && g.full_name && g.relationship)) {
-      return res.status(400).json({ error: 'Each guardian requires full_name and relationship.' });
+    if (!guardians.every(g => g && g.first_name && g.middle_name && g.last_name && g.relationship)) {
+      return res.status(400).json({ error: 'Each guardian requires first_name, middle_name, last_name, and relationship.' });
     }
     if (academic.admission_type === 'TRANSFER' && !academic.previous_school_name) {
       return res.status(400).json({ error: 'Transfer students require a previous school name.' });
@@ -235,6 +251,12 @@ exports.createApplication = async (req, res) => {
     const dob = new Date(student.date_of_birth);
     if (isNaN(dob.getTime())) {
       return res.status(400).json({ error: 'Invalid date_of_birth.' });
+    }
+    const cutoff = new Date();
+    cutoff.setHours(0, 0, 0, 0);
+    cutoff.setFullYear(cutoff.getFullYear() - 14);
+    if (dob.getTime() > cutoff.getTime()) {
+      return res.status(400).json({ error: 'Student must be at least 14 years old on the registration date.' });
     }
 
     // Enforce schema column lengths (VarChar limits) with clear errors
@@ -269,6 +291,9 @@ exports.createApplication = async (req, res) => {
       const user = await tx.user.create({
         data: {
           full_name: fullName,
+          first_name: String(student.first_name).trim(),
+          middle_name: String(student.middle_name).trim(),
+          last_name: String(student.last_name).trim(),
           email: String(emailBase).toLowerCase().trim(),
           phone_number: student.student_phone || null,
           password_hash: passwordHash,
@@ -941,6 +966,9 @@ exports.searchParents = async (req, res) => {
         user_id: u.user_id,
         parent_id: u.parent?.parent_id,
         full_name: u.full_name,
+        first_name: u.first_name,
+        middle_name: u.middle_name,
+        last_name: u.last_name,
         email: u.email,
         phone_number: u.phone_number,
         children_count: u.parent?.student_parents?.length || 0

@@ -30,7 +30,7 @@ const autoGenerateBody = {
 };
 
 router.get('/',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
   validate(combine(paginationQuery, {
     query: {
       fields: {
@@ -42,27 +42,27 @@ router.get('/',
   classController.getClasses);
 
 router.post('/auto-generate',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
   validate({ body: autoGenerateBody }),
   classController.autoGenerateClasses);
 
 router.get('/:id/roster',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
   validate(intParams('id')),
   classController.getClassRoster);
 
 router.post('/',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
   validate({ body: classBody }),
   classController.createClass);
 
 router.put('/:id',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
   validate(combine(intParams('id'), { body: classBody })),
   classController.updateClass);
 
 router.delete('/:id',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
   validate(intParams('id')),
   classController.deleteClass);
 

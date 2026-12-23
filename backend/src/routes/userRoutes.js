@@ -12,16 +12,21 @@ const { validate } = require('../middleware/schemaValidator');
 // Roles accepted by userController.registerUser (must stay in sync with its
 // validRoles list — the DB UserRole enum contains more, but this endpoint
 // intentionally restricts which roles an admin may create here).
-const REGISTRABLE_ROLES = ['TEACHER', 'STUDENT', 'PARENT', 'ADMIN', 'SUPER_ADMIN', 'REGISTRAR'];
+const REGISTRABLE_ROLES = [
+  'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
+  'DEPARTMENT_HEAD', 'TEACHER', 'STUDENT', 'PARENT',
+  'PTSA_REPRESENTATIVE', 'SIC_MEMBER', 'FINANCIAL_OFFICER',
+  'REGISTRAR', 'NON_ACADEMIC_STAFF'
+];
 // Full DB UserRole enum — used for the GET /?role= filter only.
 const ALL_USER_ROLES = [
-  'SUPER_ADMIN', 'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
+  'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
   'DEPARTMENT_HEAD', 'TEACHER', 'STUDENT', 'PARENT', 'PTSA_REPRESENTATIVE',
   'SIC_MEMBER', 'NON_ACADEMIC_STAFF', 'FINANCIAL_OFFICER', 'REGISTRAR'
 ];
 const GENDERS = ['MALE', 'FEMALE', 'OTHER'];
 const DEGREE_LEVELS = ['BACHELOR', 'MASTER', 'PHD', 'DIPLOMA', 'OTHER'];
-const RELATIONSHIPS = ['Father', 'Mother', 'Guardian', 'Other'];
+const RELATIONSHIPS = ['Father', 'Mother', 'Guardian'];
 
 // Case-insensitive enum check (controllers uppercase before comparing, so the
 // schema must accept any casing). Returns an error string or null.
@@ -49,7 +54,9 @@ const idParam = {
 
 // Shared optional field specs reused by registerUser and updateUser.
 const profileFields = {
-  full_name: { type: 'string', minLength: 3, maxLength: 100, label: 'Full name' },
+  first_name: { type: 'string', required: false, pattern: /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u, maxLength: 50, normalize: 'trim', label: 'First name' },
+  middle_name: { type: 'string', required: false, pattern: /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u, maxLength: 50, normalize: 'trim', label: 'Middle name' },
+  last_name: { type: 'string', required: false, pattern: /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u, maxLength: 50, normalize: 'trim', label: 'Last name' },
   email: { type: 'email', normalize: 'lower', maxLength: 100, label: 'Email' },
   phone_number: { type: 'phone', maxLength: 30, label: 'Phone number' },
   // Teacher fields
@@ -70,14 +77,24 @@ const profileFields = {
   // Parent fields
   relationship: { type: 'string', maxLength: 40, label: 'Relationship' },
   preferred_language: { type: 'string', maxLength: 20, label: 'Preferred language' },
-  address: { type: 'string', maxLength: 1000, label: 'Address' }
+  address: { type: 'string', maxLength: 1000, label: 'Address' },
+  appointment_date: { type: 'date', label: 'Appointment date' },
+  access_level: { type: 'string', maxLength: 20, label: 'Access level' },
+  position: { type: 'string', maxLength: 50, label: 'Position' },
+  sic_role: { type: 'string', maxLength: 100, label: 'SIC role' },
+  term_start: { type: 'date', label: 'Term start' },
+  term_end: { type: 'date', label: 'Term end' },
+  staff_role: { type: 'string', maxLength: 50, label: 'Staff role' },
+  hire_date: { type: 'date', label: 'Hire date' }
 };
 
 const registerUserValidation = validate({
   body: {
     fields: {
       ...profileFields,
-      full_name: { ...profileFields.full_name, required: true },
+      first_name: { ...profileFields.first_name, required: true },
+      middle_name: { ...profileFields.middle_name, required: true },
+      last_name: { ...profileFields.last_name, required: true },
       email: { ...profileFields.email, required: true },
       password: { type: 'password', required: true, maxLength: 128, label: 'Password' },
       role: { type: 'string', required: true, values: REGISTRABLE_ROLES, label: 'Role' },
@@ -177,7 +194,7 @@ const deleteUserValidation = validate({
   params: idParam.params
 });
 
-router.use(authenticate, authorizeRoles('ADMIN', 'SUPER_ADMIN'));
+router.use(authenticate, authorizeRoles('ADMIN'));
 
 // Register new user (Teacher, Student, or Parent)
 // POST /api/admin/users

@@ -5,10 +5,10 @@ import { Search, UserRound } from "lucide-react";
 import { admissionsApi } from "@/lib/api";
 import { inputClass, labelClass } from "./shared";
 import DocumentUploadCard, { StagedDocument } from "./DocumentUploadCard";
-import { toTrimmedString, v, validateForm, type ValidationRules } from "@/lib/validation";
+import { isAtLeastAgeOnDate, registrationDobMax, toTrimmedString, v, validateForm, type ValidationRules } from "@/lib/validation";
 
 export type SchoolClass = { class_id: number; class_name: string; academic_year: string };
-export type Guardian = { full_name: string; relationship: string; email: string; phone_number: string };
+export type Guardian = { first_name: string; middle_name: string; last_name: string; legacy_full_name?: string; relationship: string; email: string; phone_number: string };
 
 export type FormState = {
   // personal
@@ -31,10 +31,9 @@ export type FormState = {
 export const ADMISSION_TYPES = [
   { value: "NEW_ADMISSION", label: "New Admission" },
   { value: "TRANSFER", label: "Transfer Student" },
-  { value: "RETURNING", label: "Returning Student" },
 ];
 
-const RELATIONSHIPS = ["Father", "Mother", "Guardian", "Other"];
+const RELATIONSHIPS = ["Father", "Mother", "Guardian"];
 const GENDERS = ["MALE", "FEMALE"];
 const STREAMS = ["NATURAL_SCIENCE", "SOCIAL_SCIENCE"];
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
@@ -100,6 +99,7 @@ export function validateStepFields(step: number, form: FormState): Record<string
       if (!Number.isNaN(d.getTime())) {
         if (d >= new Date()) errors.date_of_birth = "Date of birth cannot be in the future.";
         else if (d.getFullYear() <= 1900) errors.date_of_birth = "Date of birth year must be after 1900.";
+        else if (!isAtLeastAgeOnDate(dob, new Date(), 14)) errors.date_of_birth = "Student must be at least 14 years old on the registration date.";
       }
     }
   }
@@ -107,13 +107,15 @@ export function validateStepFields(step: number, form: FormState): Record<string
   if (step === 2) {
     form.guardians.forEach((g, i) => {
       const guardianRules: ValidationRules = {
-        full_name: [v.required("Guardian name"), v.name("Guardian name"), v.noDigits("Guardian name")],
+        first_name: [v.required("Guardian first name"), v.name("Guardian first name"), v.noDigits("Guardian first name")],
+        middle_name: [v.required("Guardian middle name"), v.name("Guardian middle name"), v.noDigits("Guardian middle name")],
+        last_name: [v.required("Guardian last name"), v.name("Guardian last name"), v.noDigits("Guardian last name")],
         relationship: [v.required("Relationship"), v.enum(RELATIONSHIPS, "Relationship")],
         email: [v.email("Guardian email")],
         phone_number: [v.phone("Guardian phone")],
       };
       const result = validateForm(
-        { full_name: g.full_name, relationship: g.relationship, email: g.email, phone_number: g.phone_number },
+        { first_name: g.first_name, middle_name: g.middle_name, last_name: g.last_name, relationship: g.relationship, email: g.email, phone_number: g.phone_number },
         guardianRules
       );
       for (const [key, message] of Object.entries(result.errors)) {
@@ -207,7 +209,7 @@ export function PersonalStep({ form, set, errors }: { form: FormState; set: (p: 
         </select>
         <FieldError message={errors?.gender} />
       </div>
-      <div><label className={labelClass}>Date of birth *</label><input type="date" className={fieldClass(errors, "date_of_birth")} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} /><FieldError message={errors?.date_of_birth} /></div>
+      <div><label className={labelClass}>Date of birth *</label><input type="date" max={registrationDobMax()} className={fieldClass(errors, "date_of_birth")} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} /><FieldError message={errors?.date_of_birth} /></div>
       <div><label className={labelClass}>Place of birth</label><input className={inputClass} value={form.place_of_birth} onChange={e => set({ place_of_birth: e.target.value })} /></div>
       <div><label className={labelClass}>Nationality</label><input className={inputClass} value={form.nationality} onChange={e => set({ nationality: e.target.value })} /></div>
       <div><label className={labelClass}>Student phone</label><input className={fieldClass(errors, "student_phone")} value={form.student_phone} onChange={e => set({ student_phone: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.student_phone} /></div>
@@ -259,7 +261,7 @@ export function AcademicStep({ form, set, errors }: { form: FormState; set: (p: 
   );
 }
 
-type ParentMatch = { user_id: number; parent_id?: number; full_name: string; email: string; phone_number?: string; children_count: number };
+type ParentMatch = { user_id: number; parent_id?: number; full_name: string; first_name?: string | null; middle_name?: string | null; last_name?: string | null; email: string; phone_number?: string; children_count: number };
 
 export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
   const [query, setQuery] = useState("");
@@ -284,7 +286,10 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
     const guardians = [...form.guardians];
     guardians[index] = {
       ...guardians[index],
-      full_name: match.full_name,
+      first_name: match.first_name || "",
+      middle_name: match.middle_name || "",
+      last_name: match.last_name || "",
+      legacy_full_name: match.first_name && match.last_name ? undefined : match.full_name,
       email: match.email,
       phone_number: match.phone_number || "",
     };
@@ -343,7 +348,14 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
               <button type="button" onClick={() => set({ guardians: form.guardians.filter((_, idx) => idx !== i) })} className="text-rose-500 text-sm">Remove</button>
             )}
           </div>
-          <div><label className={labelClass}>Full name *</label><input className={fieldClass(errors, `guardian_${i}_full_name`)} value={g.full_name} onChange={e => setGuardian(i, { full_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_full_name`]} /></div>
+          {g.legacy_full_name && (
+            <div className="sm:col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+              Existing name reference: {g.legacy_full_name}. Fill all three name fields below.
+            </div>
+          )}
+          <div><label className={labelClass}>First name *</label><input className={fieldClass(errors, `guardian_${i}_first_name`)} value={g.first_name} onChange={e => setGuardian(i, { first_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_first_name`]} /></div>
+          <div><label className={labelClass}>Middle name *</label><input className={fieldClass(errors, `guardian_${i}_middle_name`)} value={g.middle_name} onChange={e => setGuardian(i, { middle_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_middle_name`]} /></div>
+          <div><label className={labelClass}>Last name *</label><input className={fieldClass(errors, `guardian_${i}_last_name`)} value={g.last_name} onChange={e => setGuardian(i, { last_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_last_name`]} /></div>
           <div>
             <label className={labelClass}>Relationship *</label>
             <select className={fieldClass(errors, `guardian_${i}_relationship`)} value={g.relationship} onChange={e => setGuardian(i, { relationship: e.target.value })}>
@@ -357,7 +369,7 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
       ))}
       <button
         type="button"
-        onClick={() => set({ guardians: [...form.guardians, { full_name: "", relationship: "Guardian", email: "", phone_number: "" }] })}
+        onClick={() => set({ guardians: [...form.guardians, { first_name: "", middle_name: "", last_name: "", relationship: "Guardian", email: "", phone_number: "" }] })}
         className="text-sm font-semibold text-orange-600 hover:text-orange-700"
       >
         + Add another guardian
@@ -443,7 +455,7 @@ export function ReviewStep({ form, documents, set }: { form: FormState; document
       <div>
         <h3 className="font-semibold text-slate-900 dark:text-white">Guardians</h3>
         {form.guardians.map((g, i) => (
-          <p key={i} className="text-sm text-slate-600 dark:text-slate-300">{g.full_name} ({g.relationship}){g.email && ` · ${g.email}`}{g.phone_number && ` · ${g.phone_number}`}</p>
+          <p key={i} className="text-sm text-slate-600 dark:text-slate-300">{[g.first_name, g.middle_name, g.last_name].filter(Boolean).join(" ")} ({g.relationship}){g.email && ` · ${g.email}`}{g.phone_number && ` · ${g.phone_number}`}</p>
         ))}
       </div>
       <div>

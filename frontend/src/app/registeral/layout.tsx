@@ -9,7 +9,7 @@ import { admissionsApi } from "@/lib/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 
-const ALLOWED_ROLES: UserRole[] = ["ADMIN", "SUPER_ADMIN", "PRINCIPAL", "REGISTRAR"];
+const ALLOWED_ROLES: UserRole[] = ["ADMIN", "PRINCIPAL", "REGISTRAR"];
 
 type NavItem = { label: string; href: string; icon: React.ReactNode };
 

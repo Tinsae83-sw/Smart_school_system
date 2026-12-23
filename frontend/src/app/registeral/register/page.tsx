@@ -5,7 +5,7 @@ import Link from "next/link";
 import { getAuthenticatedRole, UserRole } from "@/lib/auth";
 import AdmissionForm from "../components/AdmissionForm";
 
-const ALLOWED: UserRole[] = ["ADMIN", "SUPER_ADMIN", "PRINCIPAL", "REGISTRAR"];
+const ALLOWED: UserRole[] = ["ADMIN", "PRINCIPAL", "REGISTRAR"];
 
 export default function RegisterPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);

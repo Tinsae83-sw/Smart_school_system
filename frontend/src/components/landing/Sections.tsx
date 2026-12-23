@@ -329,10 +329,10 @@ export function Contact({
         </div>
         <Reveal delay={200} className="text-center mt-10">
           <Link
-            href="/registeral/register"
+            href="/login"
             className="inline-flex items-center gap-2 px-8 py-4 rounded-2xl bg-teal-600 text-white font-semibold shadow-lg shadow-teal-900/20 hover:bg-teal-700 hover:-translate-y-0.5 transition-all"
           >
-            Start Your Application
+            Sign in
             <ArrowRight className="w-5 h-5" />
           </Link>
         </Reveal>

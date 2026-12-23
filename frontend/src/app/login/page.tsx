@@ -34,6 +34,20 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [requiresOtp, setRequiresOtp] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [unlockAt, setUnlockAt] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState(0);
+
+  useEffect(() => {
+    if (!unlockAt) return;
+    const update = () => {
+      const remaining = Math.max(0, Math.ceil((new Date(unlockAt).getTime() - Date.now()) / 1000));
+      setCountdown(remaining);
+      if (remaining === 0) setUnlockAt(null);
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [unlockAt]);
 
   function validateOnBlur(field: string, value: string, rules: ValidationRules, values: Record<string, string>) {
     const message = validateField(value, rules[field], values);
@@ -80,7 +94,11 @@ export default function LoginPage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(data.error || "Login failed. Please try again.");
+        if (data.unlockAt) setUnlockAt(data.unlockAt);
+        const attempts = typeof data.attemptsLeft === "number"
+          ? ` ${data.attemptsLeft} attempt${data.attemptsLeft === 1 ? "" : "s"} left.`
+          : "";
+        setError(`${data.error || "Login failed. Please try again."}${attempts}`);
         return;
       }
 
@@ -178,7 +196,16 @@ export default function LoginPage() {
               />
               {fieldErrors.otp ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.otp}</p> : null}
             </div>
-            {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
+            {error ? (
+              <div role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {error}
+                {unlockAt && countdown > 0 ? (
+                  <span className="block mt-1 font-semibold">
+                    Unlocked in {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
             <button
               type="submit"
               className="w-full rounded-2xl bg-navy-600 px-5 py-3 text-white font-semibold transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-slate-400"

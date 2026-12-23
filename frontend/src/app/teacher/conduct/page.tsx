@@ -48,18 +48,18 @@ interface ConductEntry {
 const GRADE_OPTIONS: ("A" | "B" | "C" | "D" | "F")[] = ["A", "B", "C", "D", "F"];
 
 // Per-entry conduct validators matching backend teacherValidators.validateConduct
-function validateConductEntry(entry: ConductEntry): string | null {
+function validateConductEntry(entry: ConductEntry, t: typeof teacherTranslations.en): string | null {
   const gradeError = validateField(entry.grade, [
-    v.required("Conduct grade"),
-    v.enum(GRADE_OPTIONS, "Conduct grade"),
+    v.required(t.conductGradeLabel),
+    v.enum(GRADE_OPTIONS, t.conductGradeLabel),
   ]);
   if (gradeError) return gradeError;
   const ratingError = validateField(entry.rating, [
-    v.number({ label: "Rating", min: 1, max: 5 }),
+    v.number({ label: t.ratingField, min: 1, max: 5 }),
   ]);
   if (ratingError) return ratingError;
   const commentsError = validateField(entry.comments, [
-    v.maxLength(500, "Behavioral comment"),
+    v.maxLength(500, t.behavioralComment),
   ]);
   if (commentsError) return commentsError;
   return null;
@@ -69,6 +69,8 @@ export default function ConductPage() {
   const router = useRouter();
   const { language } = useLanguage();
   const t = teacherTranslations[language];
+  const fmt = (s: string, vars: Record<string, string | number>) =>
+    Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), s);
   const [token, setToken] = useState("");
   const [classes, setClasses] = useState<ClassSubject[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
@@ -110,7 +112,7 @@ export default function ConductPage() {
         setSelectedClassId(firstCid);
       }
     } catch (e: any) {
-      showToast(e.message || "Failed to load classes", "error");
+      showToast(e.message || t.errLoadClasses, "error");
     } finally {
       setLoading(false);
     }
@@ -122,7 +124,7 @@ export default function ConductPage() {
     }
   }, [selectedClassId, term, academicYear, token]);
 
-  async function loadClassStudentsAndConduct(classId: number, t: string, year: string) {
+  async function loadClassStudentsAndConduct(classId: number, termFilter: string, year: string) {
     setStudentsLoading(true);
     try {
       // 1. Load students roster
@@ -132,7 +134,7 @@ export default function ConductPage() {
 
       // 2. Load existing conduct records
       const conductData = await authFetch(
-        `/api/teacher/conduct/${classId}?term=${t}&academic_year=${year}`,
+        `/api/teacher/conduct/${classId}?term=${termFilter}&academic_year=${year}`,
         {},
         token
       );
@@ -161,7 +163,7 @@ export default function ConductPage() {
       });
       setConductMap(newMap);
     } catch (e: any) {
-      showToast(e.message || "Failed to load conduct records", "error");
+      showToast(e.message || t.errLoadConduct, "error");
     } finally {
       setStudentsLoading(false);
     }
@@ -180,13 +182,13 @@ export default function ConductPage() {
   // Save individual student conduct
   async function handleSaveIndividual(studentId: number) {
     const entry = conductMap[studentId];
-    const termError = validateField(term, [v.required("Academic term")]);
-    const yearError = validateField(academicYear, [v.required("Academic year")]);
+    const termError = validateField(term, [v.required(t.academicTermLabel)]);
+    const yearError = validateField(academicYear, [v.required(t.academicYear)]);
     if (termError || yearError) {
-      showToast(termError || yearError || "Please complete the academic term and year.", "error");
+      showToast(termError || yearError || t.errTermYear, "error");
       return;
     }
-    const entryError = validateConductEntry(entry);
+    const entryError = validateConductEntry(entry, t);
     if (entryError) {
       showToast(entryError, "error");
       return;
@@ -218,9 +220,9 @@ export default function ConductPage() {
         },
       }));
 
-      showToast("Conduct grade saved successfully!", "success");
+      showToast(t.conductSaved, "success");
     } catch (e: any) {
-      showToast(e.message || "Failed to save conduct", "error");
+      showToast(e.message || t.errSaveConduct, "error");
     } finally {
       setIndividualSaving((prev) => ({ ...prev, [studentId]: false }));
     }
@@ -229,17 +231,17 @@ export default function ConductPage() {
   // Save all students conduct in bulk
   async function handleSaveAll() {
     // Validation
-    const termError = validateField(term, [v.required("Academic term")]);
-    const yearError = validateField(academicYear, [v.required("Academic year")]);
+    const termError = validateField(term, [v.required(t.academicTermLabel)]);
+    const yearError = validateField(academicYear, [v.required(t.academicYear)]);
     if (termError || yearError) {
-      showToast(termError || yearError || "Please complete the academic term and year.", "error");
+      showToast(termError || yearError || t.errTermYear, "error");
       return;
     }
     const invalidEntry = Object.values(conductMap).find(
-      (entry) => validateConductEntry(entry) !== null
+      (entry) => validateConductEntry(entry, t) !== null
     );
     if (invalidEntry) {
-      showToast("All students must have a grade selected and comments under 500 characters.", "error");
+      showToast(t.errAllConduct, "error");
       return;
     }
 
@@ -266,12 +268,12 @@ export default function ConductPage() {
         token
       );
 
-      showToast("All conduct grades saved successfully!", "success");
+      showToast(t.conductAllSaved, "success");
       if (selectedClassId) {
         loadClassStudentsAndConduct(selectedClassId, term, academicYear);
       }
     } catch (e: any) {
-      showToast(e.message || "Failed to save conduct grades", "error");
+      showToast(e.message || t.errSaveConductGrades, "error");
     } finally {
       setBulkSaving(false);
     }
@@ -280,8 +282,8 @@ export default function ConductPage() {
   // Add behavioral observation note to existing conduct entry
   async function handleAddComment(studentId: number, conductId: number) {
     const commentError = validateField(newCommentText, [
-      v.required("Comment"),
-      v.maxLength(500, "Comment"),
+      v.required(t.commentLabel),
+      v.maxLength(500, t.commentLabel),
     ]);
     if (commentError) {
       showToast(commentError, "error");
@@ -314,9 +316,9 @@ export default function ConductPage() {
 
       setNewCommentText("");
       setAddingCommentFor(null);
-      showToast("Observation comment added!", "success");
+      showToast(t.observationAdded, "success");
     } catch (e: any) {
-      showToast(e.message || "Failed to add comment", "error");
+      showToast(e.message || t.errAddComment, "error");
     }
   }
 
@@ -328,8 +330,8 @@ export default function ConductPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-emerald-200 dark:border-slate-600 border-t-emerald-600 dark:border-t-emerald-400 rounded-full animate-spin" />
-          <p className="text-slate-500 dark:text-slate-400 font-medium">Loading conduct management...</p>
+          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingConduct}</p>
         </div>
       </div>
     );
@@ -354,10 +356,10 @@ export default function ConductPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-            Conduct & Behavioral Evaluation
+            {t.conductEvaluation}
           </h1>
           <p className="text-slate-500 dark:text-slate-400 mt-1">
-            Track student discipline, assign conduct ratings (A–F), and record behavioral notes
+            {t.conductSubtitle}
           </p>
         </div>
 
@@ -365,29 +367,29 @@ export default function ConductPage() {
           type="button"
           disabled={bulkSaving || studentsLoading || students.length === 0}
           onClick={handleSaveAll}
-          className="rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition shadow-md shadow-emerald-600/20 disabled:opacity-50"
+          className="rounded-xl bg-orange-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-none shadow-orange-600/20 disabled:opacity-50"
         >
-          {bulkSaving ? "Saving All..." : "Save All Students"}
+          {bulkSaving ? t.savingAll : t.saveAllStudents}
         </button>
       </div>
 
       {/* Filter / Config Bar */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-none">
         <div className="grid gap-6 sm:grid-cols-3">
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-              Select Class *
+              {t.selectClass} *
             </label>
             <select
               value={selectedClassId || ""}
               onChange={(e) => setSelectedClassId(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
             >
               {classes.map((cls) => {
                 const cid = cls.class_id || cls.school_class?.class_id || cls.class_subject_id;
                 return (
                   <option key={cid} value={cid}>
-                    {cls.school_class?.class_name || "Class"} — {cls.subject?.subject_name || "Subject"}
+                    {cls.school_class?.class_name || t.classLabel} — {cls.subject?.subject_name || t.subjectLabel}
                   </option>
                 );
               })}
@@ -396,28 +398,28 @@ export default function ConductPage() {
 
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-              Academic Term *
+              {t.academicTermLabel} *
             </label>
             <select
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
             >
-              <option value="1">Term 1</option>
-              <option value="2">Term 2</option>
-              <option value="3">Term 3</option>
+              <option value="1">{t.term} 1</option>
+              <option value="2">{t.term} 2</option>
+              <option value="3">{t.term} 3</option>
             </select>
           </div>
 
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-              Academic Year *
+              {t.academicYear} *
             </label>
             <input
               type="text"
               value={academicYear}
               onChange={(e) => setAcademicYear(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
             />
           </div>
         </div>
@@ -427,13 +429,13 @@ export default function ConductPage() {
       {studentsLoading ? (
         <div className="flex items-center justify-center py-20 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
           <div className="flex flex-col items-center gap-3">
-            <div className="w-8 h-8 border-3 border-emerald-200 border-t-emerald-600 rounded-full animate-spin" />
-            <p className="text-sm text-slate-500 dark:text-slate-400">Loading student conduct records...</p>
+            <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin" />
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t.loadingConductRecords}</p>
           </div>
         </div>
       ) : students.length === 0 ? (
         <div className="py-20 text-center bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
-          <p className="text-slate-500 dark:text-slate-400 font-medium">No students enrolled in this class.</p>
+          <p className="text-slate-500 dark:text-slate-400 font-medium">{t.noStudentsEnrolled}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -445,13 +447,13 @@ export default function ConductPage() {
             return (
               <div
                 key={st.student_id}
-                className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm transition hover:shadow-md"
+                className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-none transition"
               >
                 <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
                   {/* Student Basic Info */}
                   <div className="lg:w-1/4">
                     <h3 className="font-bold text-slate-900 dark:text-white text-base">
-                      {st.user?.full_name || st.full_name || "Student"}
+                      {st.user?.full_name || st.full_name || t.student}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">
                       {st.student_number || `STU-${st.student_id}`}
@@ -459,7 +461,7 @@ export default function ConductPage() {
                     <p className="text-xs text-slate-400 mt-0.5">{st.user?.email || ""}</p>
 
                     <div className="mt-4 flex items-center gap-2">
-                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Rating:</span>
+                      <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">{t.ratingLabel}</span>
                       <div className="flex items-center gap-1">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <button
@@ -481,7 +483,7 @@ export default function ConductPage() {
                   <div className="flex-1 space-y-4">
                     <div>
                       <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-                        Conduct Grade (A to F)
+                        {t.conductGradeLabel}
                       </label>
                       <div className="flex items-center gap-2">
                         {GRADE_OPTIONS.map((g) => (
@@ -492,14 +494,14 @@ export default function ConductPage() {
                             className={`w-10 h-10 rounded-xl font-bold text-sm transition border ${
                               entry.grade === g
                                 ? g === "A"
-                                  ? "bg-emerald-600 border-emerald-600 text-white shadow-md shadow-emerald-500/20"
+                                  ? "bg-orange-600 border-orange-600 text-white shadow-none shadow-orange-500/20"
                                   : g === "B"
-                                  ? "bg-blue-600 border-blue-600 text-white shadow-md shadow-blue-500/20"
+                                  ? "bg-blue-600 border-blue-600 text-white shadow-none shadow-blue-500/20"
                                   : g === "C"
-                                  ? "bg-amber-500 border-amber-500 text-white shadow-md shadow-amber-500/20"
+                                  ? "bg-amber-500 border-amber-500 text-white shadow-none shadow-amber-500/20"
                                   : g === "D"
-                                  ? "bg-orange-500 border-orange-500 text-white shadow-md shadow-orange-500/20"
-                                  : "bg-red-600 border-red-600 text-white shadow-md shadow-red-500/20"
+                                  ? "bg-orange-500 border-orange-500 text-white shadow-none shadow-orange-500/20"
+                                  : "bg-red-600 border-red-600 text-white shadow-none shadow-red-500/20"
                                 : "bg-slate-50 dark:bg-slate-700/50 border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-100"
                             }`}
                           >
@@ -512,10 +514,10 @@ export default function ConductPage() {
                     <div>
                       <div className="flex items-center justify-between mb-1">
                         <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                          Behavioral Remarks & Teacher Notes
+                          {t.behavioralRemarks}
                         </label>
                         <span className={`text-xs ${charCount > 500 ? "text-red-500 font-bold" : "text-slate-400"}`}>
-                          {charCount} / 500 characters
+                          {fmt(t.charsLabel, { count: charCount })}
                         </span>
                       </div>
                       <textarea
@@ -523,8 +525,8 @@ export default function ConductPage() {
                         maxLength={500}
                         value={entry.comments || ""}
                         onChange={(e) => handleFieldChange(st.student_id, "comments", e.target.value)}
-                        placeholder="Write behavioral observations, attitude notes, disciplinary remarks..."
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+                        placeholder={t.behavioralPlaceholder}
+                        className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
                       />
                     </div>
 
@@ -532,7 +534,7 @@ export default function ConductPage() {
                     {entry.existingComments && entry.existingComments.length > 0 && (
                       <div className="pt-2">
                         <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-                          Observation History:
+                          {t.observationHistory}
                         </p>
                         <div className="space-y-1.5 max-h-32 overflow-y-auto">
                           {entry.existingComments.map((ec) => (
@@ -541,7 +543,7 @@ export default function ConductPage() {
                               className="rounded-lg bg-slate-50 dark:bg-slate-700/50 p-2.5 text-xs text-slate-700 dark:text-slate-300 border border-slate-100 dark:border-slate-700"
                             >
                               <div className="flex items-center justify-between font-medium text-slate-500 dark:text-slate-400 mb-1">
-                                <span>{ec.teacher?.user?.full_name || "Teacher"}</span>
+                                <span>{ec.teacher?.user?.full_name || t.teacherLabel}</span>
                                 <span>{ec.created_at ? new Date(ec.created_at).toLocaleDateString() : ""}</span>
                               </div>
                               <p>{ec.comment}</p>
@@ -560,7 +562,7 @@ export default function ConductPage() {
                       onClick={() => handleSaveIndividual(st.student_id)}
                       className="w-full rounded-xl bg-slate-900 dark:bg-slate-100 dark:text-slate-900 text-white px-4 py-2 text-xs font-semibold hover:bg-slate-800 transition disabled:opacity-50"
                     >
-                      {isSaving ? "Saving..." : "Save Record"}
+                      {isSaving ? t.saving : t.saveRecord}
                     </button>
 
                     {entry.conduct_id && (
@@ -572,7 +574,7 @@ export default function ConductPage() {
                         }}
                         className="w-full rounded-xl border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 px-4 py-2 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                       >
-                        + Add Observation
+                        + {t.addObservation}
                       </button>
                     )}
                   </div>
@@ -583,7 +585,7 @@ export default function ConductPage() {
                   <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        Append Observation Log
+                        {t.appendObservation}
                       </span>
                       <span className="text-xs text-slate-400">{newCommentText.length} / 500</span>
                     </div>
@@ -592,8 +594,8 @@ export default function ConductPage() {
                       maxLength={500}
                       value={newCommentText}
                       onChange={(e) => setNewCommentText(e.target.value)}
-                      placeholder="Note down specific incident, commendation, or improvement..."
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+                      placeholder={t.observationPlaceholder}
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -601,14 +603,14 @@ export default function ConductPage() {
                         onClick={() => setAddingCommentFor(null)}
                         className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700"
                       >
-                        Cancel
+                        {t.cancel}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleAddComment(st.student_id, entry.conduct_id!)}
-                        className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
+                        className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700"
                       >
-                        Save Observation
+                        {t.saveObservation}
                       </button>
                     </div>
                   </div>

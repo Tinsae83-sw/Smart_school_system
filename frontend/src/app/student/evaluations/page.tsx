@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useStudent } from "../StudentContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { studentTranslations } from "@/translations/student";
 
 type EvaluationLink = {
   link_id: number;
@@ -18,6 +20,8 @@ type EvaluationLink = {
 
 export default function StudentEvaluations() {
   const { authFetch } = useStudent();
+  const { language } = useLanguage();
+  const t = studentTranslations[language === "am" ? "am" : "en"].evaluations;
   const [evaluations, setEvaluations] = useState<EvaluationLink[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -35,21 +39,15 @@ export default function StudentEvaluations() {
     load();
   }, []);
 
-  function getStatus(e: EvaluationLink) {
-    if (e.used) return { label: "Submitted", className: "bg-orange-50 text-orange-700 border-orange-200" };
-    if (new Date(e.expires_at) < new Date()) return { label: "Expired", className: "bg-slate-50 text-slate-600 border-slate-200" };
-    return { label: "Pending", className: "bg-orange-50 text-orange-700 border-orange-200" };
-  }
-
   const pending = evaluations.filter(e => !e.used && new Date(e.expires_at) >= new Date());
   const others = evaluations.filter(e => e.used || new Date(e.expires_at) < new Date());
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Teacher Evaluations</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.title}</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Evaluation forms assigned to you by your department head.
+          {t.subtitle}
         </p>
       </div>
 
@@ -64,14 +62,14 @@ export default function StudentEvaluations() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           </div>
-          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">No evaluations yet</h3>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">When your department head assigns an evaluation, it will appear here.</p>
+          <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{t.emptyTitle}</h3>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{t.emptyText}</p>
         </div>
       ) : (
         <div className="space-y-4">
           {pending.length > 0 && (
             <>
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Pending ({pending.length})</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{t.pending} ({pending.length})</h2>
               {pending.map(e => (
                 <EvaluationCard key={e.link_id} evaluation={e} />
               ))}
@@ -79,7 +77,7 @@ export default function StudentEvaluations() {
           )}
           {others.length > 0 && (
             <>
-              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 pt-2">History ({others.length})</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400 pt-2">{t.history} ({others.length})</h2>
               {others.map(e => (
                 <EvaluationCard key={e.link_id} evaluation={e} />
               ))}
@@ -92,10 +90,12 @@ export default function StudentEvaluations() {
 }
 
 function EvaluationCard({ evaluation: e }: { evaluation: EvaluationLink }) {
+  const { language } = useLanguage();
+  const t = studentTranslations[language === "am" ? "am" : "en"].evaluations;
   const status = (() => {
-    if (e.used) return { label: "Submitted", className: "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800" };
-    if (new Date(e.expires_at) < new Date()) return { label: "Expired", className: "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600" };
-    return { label: "Pending", className: "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800" };
+    if (e.used) return { label: t.statusSubmitted, className: "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800" };
+    if (new Date(e.expires_at) < new Date()) return { label: t.statusExpired, className: "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:border-slate-600" };
+    return { label: t.statusPending, className: "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-900/20 dark:text-orange-400 dark:border-orange-800" };
   })();
 
   const canOpen = !e.used && new Date(e.expires_at) >= new Date();
@@ -115,12 +115,12 @@ function EvaluationCard({ evaluation: e }: { evaluation: EvaluationLink }) {
           </span>
         </div>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-          Teacher: <span className="font-medium">{e.teacher_name}</span>
+          {t.teacherLabel}: <span className="font-medium">{e.teacher_name}</span>
         </p>
         <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
-          Assigned {new Date(e.created_at).toLocaleDateString()}
-          {canOpen && ` · Expires ${new Date(e.expires_at).toLocaleDateString()}`}
-          {e.used && e.used_at && ` · Submitted ${new Date(e.used_at).toLocaleDateString()}`}
+          {t.assigned} {new Date(e.created_at).toLocaleDateString()}
+          {canOpen && ` · ${t.expires} ${new Date(e.expires_at).toLocaleDateString()}`}
+          {e.used && e.used_at && ` · ${t.submittedOn} ${new Date(e.used_at).toLocaleDateString()}`}
         </p>
       </div>
       {canOpen && (
@@ -128,7 +128,7 @@ function EvaluationCard({ evaluation: e }: { evaluation: EvaluationLink }) {
           href={`/student/evaluations/${e.token}`}
           className="inline-flex flex-shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
         >
-          Open Form
+          {t.openForm}
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
           </svg>

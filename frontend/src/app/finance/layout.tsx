@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeDollarSign, ClipboardList, FileText, LogOut, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeDollarSign, ClipboardList, FileText, LogOut, Settings, Wallet } from "lucide-react";
 import LanguageToggle from "@/components/LanguageToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import { getUser, isAuthenticated } from "@/lib/auth";
@@ -30,6 +30,7 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
     { section: "transactions", label: t.allTransactions, icon: ArrowLeftRight, href: "/finance/transactions" },
     { section: "requests", label: t.purchaseRequests, icon: ClipboardList, href: "/finance/requests" },
     { section: "report", label: t.report, icon: FileText, href: "/finance/report" },
+    { section: "settings", label: t.settings, icon: Settings, href: "/finance/settings" },
   ];
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
 
   useEffect(() => {
     const segment = pathname.split("/")[2];
-    setActiveSection(["income", "expenditures", "transactions", "requests", "report"].includes(segment) ? segment : "overview");
+    setActiveSection(["income", "expenditures", "transactions", "requests", "report", "settings"].includes(segment) ? segment : "overview");
   }, [pathname]);
 
   function handleLogout() {

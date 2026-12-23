@@ -92,7 +92,7 @@ export default function OnlineClassPage() {
       const list = Array.isArray(onlineData) ? onlineData : [];
       setOnlineClasses(list);
     } catch (e: any) {
-      showToast(e.message || "Failed to load online classes", "error");
+      showToast(e.message || t.errLoadOnline, "error");
     } finally {
       setLoading(false);
     }
@@ -103,7 +103,7 @@ export default function OnlineClassPage() {
       const data = await authFetch("/api/teacher/online-classes", {}, token);
       setOnlineClasses(Array.isArray(data) ? data : []);
     } catch (e: any) {
-      showToast(e.message || "Failed to reload classes", "error");
+      showToast(e.message || t.errReloadOnline, "error");
     }
   }
 
@@ -137,29 +137,29 @@ export default function OnlineClassPage() {
     e.preventDefault();
     const errors: string[] = [];
 
-    if (!form.title.trim()) errors.push("Class session title is required.");
+    if (!form.title.trim()) errors.push(t.errTitleRequired);
     else {
       const titleError = validateField(form.title, [
-        v.minLength(3, "Class session title"),
-        v.maxLength(200, "Class session title"),
+        v.minLength(3, t.titleField),
+        v.maxLength(200, t.titleField),
       ]);
       if (titleError) errors.push(titleError);
     }
-    if (!form.class_subject_id) errors.push("Please select a class/subject.");
+    if (!form.class_subject_id) errors.push(t.errSelectClassSubject);
 
     const dateError = validateField(form.scheduled_datetime, [
-      v.required("Scheduled date and time"),
-      v.date("Scheduled date and time"),
+      v.required(t.scheduledDateTime),
+      v.date(t.scheduledDateTime),
     ]);
     if (dateError) {
       errors.push(dateError);
     } else if (new Date(form.scheduled_datetime) <= new Date()) {
-      errors.push("Start time must be in the future.");
+      errors.push(t.errFutureTime);
     }
 
     const linkError = validateField(form.meeting_link, [
-      v.required("Meeting link"),
-      v.pattern(/^https?:\/\/.+/i, "Meeting link must be a valid URL (starting with http:// or https://)."),
+      v.required(t.meetingLinkField),
+      v.pattern(/^https?:\/\/.+/i, t.errInvalidMeetingLink),
     ]);
     if (linkError) {
       errors.push(linkError);
@@ -167,12 +167,12 @@ export default function OnlineClassPage() {
       try {
         new URL(form.meeting_link.trim());
       } catch {
-        errors.push("Meeting link must be a valid URL (starting with http:// or https://).");
+        errors.push(t.errInvalidMeetingLink);
       }
     }
 
     const durationError = validateField(form.duration_minutes, [
-      v.number({ label: "Duration", min: 5, max: 360, integer: true }),
+      v.number({ label: t.durationField, min: 5, max: 360, integer: true }),
     ]);
     if (durationError) {
       errors.push(durationError);
@@ -206,11 +206,11 @@ export default function OnlineClassPage() {
         token
       );
 
-      showToast("Online class session scheduled successfully!", "success");
+      showToast(t.onlineScheduled, "success");
       setModalOpen(false);
       await reloadClasses();
     } catch (e: any) {
-      showToast(e.message || "Failed to schedule class", "error");
+      showToast(e.message || t.errScheduleOnline, "error");
     } finally {
       setScheduleLoading(false);
     }
@@ -229,13 +229,13 @@ export default function OnlineClassPage() {
         token
       );
 
-      showToast("Online class is now LIVE!", "success");
+      showToast(t.onlineLive, "success");
       await reloadClasses();
       if (link) {
         window.open(link, "_blank");
       }
     } catch (e: any) {
-      showToast(e.message || "Failed to start online class", "error");
+      showToast(e.message || t.errStartOnline, "error");
     }
   }
 
@@ -251,10 +251,10 @@ export default function OnlineClassPage() {
         token
       );
 
-      showToast("Online class session ended.", "info");
+      showToast(t.onlineEnded, "info");
       await reloadClasses();
     } catch (e: any) {
-      showToast(e.message || "Failed to end class", "error");
+      showToast(e.message || t.errEndOnline, "error");
     }
   }
 
@@ -262,8 +262,8 @@ export default function OnlineClassPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-emerald-200 dark:border-slate-600 border-t-emerald-600 dark:border-t-emerald-400 rounded-full animate-spin" />
-          <p className="text-slate-500 dark:text-slate-400 font-medium">Loading virtual classrooms...</p>
+          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingOnline}</p>
         </div>
       </div>
     );
@@ -288,19 +288,19 @@ export default function OnlineClassPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-            Online Classes
+            {t.onlineClasses}
           </h1>
           <p className="text-slate-500 dark:text-slate-400 mt-1">
-            Schedule virtual lectures, launch live video rooms, and monitor student attendance
+            {t.onlineSubtitle}
           </p>
         </div>
 
         <button
           type="button"
           onClick={openScheduleModal}
-          className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition shadow-md shadow-emerald-600/20"
+          className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-none shadow-orange-600/20"
         >
-          + Schedule Online Class
+          {t.scheduleOnlineClass}
         </button>
       </div>
 
@@ -310,16 +310,16 @@ export default function OnlineClassPage() {
           <svg className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
           </svg>
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white">No Online Classes Scheduled</h3>
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">{t.noOnlineClasses}</h3>
           <p className="text-slate-500 dark:text-slate-400 mt-1 mb-4 text-sm">
-            Host distance learning lectures via Google Meet, Zoom, or Microsoft Teams.
+            {t.noOnlineClassesDesc}
           </p>
           <button
             type="button"
             onClick={openScheduleModal}
-            className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition"
+            className="px-5 py-2.5 rounded-xl bg-orange-600 text-white font-semibold text-sm hover:bg-orange-700 transition"
           >
-            Schedule a Class
+            {t.scheduleAClass}
           </button>
         </div>
       ) : (
@@ -335,30 +335,30 @@ export default function OnlineClassPage() {
             return (
               <div
                 key={cls.online_class_id}
-                className={`bg-white dark:bg-slate-800 rounded-2xl border p-6 shadow-sm flex flex-col justify-between transition ${
+                className={`bg-white dark:bg-slate-800 rounded-2xl border p-6 shadow-none flex flex-col justify-between transition ${
                   isLive
-                    ? "border-emerald-400 dark:border-emerald-600 ring-2 ring-emerald-500/20"
+                    ? "border-orange-400 dark:border-orange-600 ring-2 ring-orange-500/20"
                     : "border-slate-200 dark:border-slate-700"
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
-                      {cls.class_subject?.school_class?.class_name || "Class"} —{" "}
-                      {cls.class_subject?.subject?.subject_name || "Subject"}
+                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
+                      {cls.class_subject?.school_class?.class_name || t.classLabel} —{" "}
+                      {cls.class_subject?.subject?.subject_name || t.subjectLabel}
                     </span>
 
                     <span
                       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
                         isLive
-                          ? "bg-emerald-500 text-white animate-pulse"
+                          ? "bg-orange-500 text-white animate-pulse"
                           : isEnded
                           ? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
                           : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
                       }`}
                     >
                       {isLive && <span className="w-2 h-2 rounded-full bg-white animate-ping" />}
-                      {isLive ? "● LIVE NOW" : isEnded ? "Ended" : "Scheduled"}
+                      {isLive ? t.liveNow : isEnded ? t.ended : t.scheduledStatus}
                     </span>
                   </div>
 
@@ -373,21 +373,21 @@ export default function OnlineClassPage() {
 
                   <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">Start Time:</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">{t.startTimeLabel}</span>
                       <span>{formatDisplayDateTime(cls.scheduled_date || cls.scheduled_time)}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">Duration:</span>
-                      <span>{cls.duration_minutes} minutes</span>
+                      <span className="font-semibold text-slate-700 dark:text-slate-300">{t.durationLabel}</span>
+                      <span>{cls.duration_minutes} {t.minutesSuffix}</span>
                     </div>
                     {resolvedLink && (
                       <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
-                        <span className="font-semibold text-slate-700 dark:text-slate-300">Room Link:</span>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">{t.roomLink}</span>
                         <a
                           href={resolvedLink}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-emerald-600 dark:text-emerald-400 hover:underline overflow-hidden text-ellipsis"
+                          className="text-orange-600 dark:text-orange-400 hover:underline overflow-hidden text-ellipsis"
                         >
                           {resolvedLink}
                         </a>
@@ -402,9 +402,9 @@ export default function OnlineClassPage() {
                     <button
                       type="button"
                       onClick={() => handleStartClass(cls.online_class_id, resolvedLink)}
-                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm"
+                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 transition shadow-none"
                     >
-                      Start Class (Go Live)
+                      {t.startClassGoLive}
                     </button>
                   )}
 
@@ -417,21 +417,21 @@ export default function OnlineClassPage() {
                           rel="noreferrer"
                           className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-100 transition"
                         >
-                          Open Meeting Room ↗
+                          {t.openMeetingRoom}
                         </a>
                       )}
                       <button
                         type="button"
                         onClick={() => handleEndClass(cls.online_class_id)}
-                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition shadow-sm"
+                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition shadow-none"
                       >
-                        End Class
+                        {t.endClass}
                       </button>
                     </>
                   )}
 
                   {isEnded && (
-                    <span className="text-xs text-slate-400 italic">Session concluded</span>
+                    <span className="text-xs text-slate-400 italic">{t.sessionConcluded}</span>
                   )}
                 </div>
               </div>
@@ -446,7 +446,7 @@ export default function OnlineClassPage() {
           <div className="bg-white dark:bg-slate-800 rounded-2xl max-w-xl w-full p-6 md:p-8 shadow-xl border border-slate-200 dark:border-slate-700 space-y-6 my-8">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-4">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                Schedule Online Lecture
+                {t.scheduleLecture}
               </h2>
               <button
                 type="button"
@@ -472,7 +472,7 @@ export default function OnlineClassPage() {
             <form onSubmit={handleScheduleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Session Title *
+                  {t.sessionTitle} *
                 </label>
                 <input
                   type="text"
@@ -480,19 +480,19 @@ export default function OnlineClassPage() {
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   placeholder="e.g., Live Q&A: Thermodynamics and Heat Transfer"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    Class & Subject *
+                    {t.classAndSubject} *
                   </label>
                   <select
                     value={form.class_subject_id}
                     onChange={(e) => setForm({ ...form, class_subject_id: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   >
                     {classes.map((cls) => (
                       <option key={cls.class_subject_id} value={cls.class_subject_id}>
@@ -504,12 +504,12 @@ export default function OnlineClassPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    Video Platform (Mock)
+                    {t.videoPlatform}
                   </label>
                   <select
                     value={form.platform}
                     onChange={(e) => handlePlatformChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   >
                     {PLATFORMS.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -522,7 +522,7 @@ export default function OnlineClassPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Meeting Link *
+                  {t.meetingLink} *
                 </label>
                 <input
                   type="url"
@@ -530,27 +530,27 @@ export default function OnlineClassPage() {
                   value={form.meeting_link}
                   onChange={(e) => setForm({ ...form, meeting_link: e.target.value })}
                   placeholder="https://meet.google.com/xyz-abc-def"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 font-mono"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 font-mono"
                 />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    Date & Start Time *
+                    {t.dateStartTime} *
                   </label>
                   <input
                     type="datetime-local"
                     required
                     value={form.scheduled_datetime}
                     onChange={(e) => setForm({ ...form, scheduled_datetime: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    Duration (Minutes)
+                    {t.durationMinutes}
                   </label>
                   <input
                     type="number"
@@ -558,21 +558,21 @@ export default function OnlineClassPage() {
                     max="240"
                     value={form.duration_minutes}
                     onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Session Description & Agenda
+                  {t.sessionDescription}
                 </label>
                 <textarea
                   rows={3}
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  placeholder="Outline topics covered, prerequisites, or preparation notes..."
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  placeholder={t.sessionDescPlaceholder}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
 
@@ -582,14 +582,14 @@ export default function OnlineClassPage() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={scheduleLoading}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition shadow-md disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition shadow-none disabled:opacity-50"
                 >
-                  {scheduleLoading ? "Scheduling..." : "Schedule Session"}
+                  {scheduleLoading ? t.scheduling : t.scheduleSession}
                 </button>
               </div>
             </form>

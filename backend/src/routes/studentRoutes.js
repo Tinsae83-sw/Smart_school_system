@@ -20,6 +20,7 @@ const {
   getStudentProfile,
   updateStudentProfile,
   updateProfilePicture,
+  uploadProfilePicture,
   changePassword,
   getStudentAssignments,
   submitAssignment,
@@ -83,6 +84,16 @@ router.put('/profile/picture', authenticateStudent, validate({
     }
   }
 }), updateProfilePicture);
+
+// POST /api/student/profile/photo - Upload profile picture file
+router.post('/profile/photo', authenticateStudent, (req, res, next) => {
+  const upload = req.upload;
+  if (!upload) return res.status(500).json({ error: 'Upload middleware not configured' });
+  upload.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    next();
+  });
+}, uploadProfilePicture);
 
 // POST /api/student/change-password - Change password
 // NOTE: 'password' type would enforce the strong-password policy; the

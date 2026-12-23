@@ -253,3 +253,67 @@ exports.getAnnouncements = async (req, res) => {
     res.status(500).json({ error: 'Failed to fetch announcements' });
   }
 };
+
+exports.getProfile = async (req, res) => {
+  try {
+    const user = await prisma.user.findUnique({
+      where: { user_id: req.user.user_id },
+      select: {
+        user_id: true,
+        full_name: true,
+        email: true,
+        phone_number: true,
+        profile_picture_url: true,
+        role: true,
+        preferred_language: true,
+        created_at: true
+      }
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    res.json(user);
+  } catch (error) {
+    logError('Get finance profile error:', error);
+    res.status(500).json({ error: 'Failed to fetch profile' });
+  }
+};
+
+exports.updateProfile = async (req, res) => {
+  try {
+    const { full_name, email, phone_number } = req.body;
+
+    let updated;
+    try {
+      updated = await prisma.user.update({
+        where: { user_id: req.user.user_id },
+        data: {
+          ...(full_name !== undefined && { full_name: full_name.trim() }),
+          ...(email !== undefined && { email: email.trim().toLowerCase() }),
+          ...(phone_number !== undefined && { phone_number: phone_number.trim() || null })
+        },
+        select: {
+          user_id: true,
+          full_name: true,
+          email: true,
+          phone_number: true,
+          profile_picture_url: true,
+          role: true,
+          preferred_language: true
+        }
+      });
+    } catch (err) {
+      if (err?.code === 'P2002') {
+        return res.status(409).json({ error: 'That email or phone number is already in use by another account' });
+      }
+      throw err;
+    }
+
+    res.json(updated);
+  } catch (error) {
+    logError('Update finance profile error:', error);
+    res.status(500).json({ error: 'Failed to update profile' });
+  }
+};

@@ -96,6 +96,8 @@ export default function MessagePage() {
   const router = useRouter();
   const { language } = useLanguage();
   const t = teacherTranslations[language];
+  const fmt = (s: string, vars: Record<string, string | number>) =>
+    Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), s);
   const [token, setToken] = useState("");
   const [currentUserId, setCurrentUserId] = useState<number | null>(null);
 
@@ -168,7 +170,7 @@ export default function MessagePage() {
         setSelectedContact(all[0]);
       }
     } catch (e: any) {
-      showToast(e.message || "Failed to load communication portal", "error");
+      showToast(e.message || t.errLoadMessages, "error");
     } finally {
       setLoading(false);
     }
@@ -242,7 +244,7 @@ export default function MessagePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) {
-      showToast("File size must be under 50MB", "error");
+      showToast(t.errFileSize, "error");
       return;
     }
     setAttachmentFile(file);
@@ -265,17 +267,17 @@ export default function MessagePage() {
   async function handleSendMessage(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedContact) {
-      showToast("Please select a recipient from your contact list.", "error");
+      showToast(t.errSelectRecipient, "error");
       return;
     }
 
     const trimmed = inputContent.trim();
     if (!trimmed && !attachmentFile) {
-      showToast("Message body or attachment is required.", "error");
+      showToast(t.errMessageRequired, "error");
       return;
     }
     const contentError = validateField(trimmed, [
-      v.maxLength(1000, "Message"),
+      v.maxLength(1000, t.message),
     ]);
     if (contentError) {
       showToast(contentError, "error");
@@ -300,7 +302,7 @@ export default function MessagePage() {
         setUploading(false);
         if (!uploadRes.ok) {
           const err = await uploadRes.json();
-          throw new Error(err.error || "File upload failed");
+          throw new Error(err.error || t.errUploadFailed);
         }
         const uploaded: Attachment = await uploadRes.json();
         attachmentUrl = uploaded.url;
@@ -326,7 +328,7 @@ export default function MessagePage() {
       setInputContent("");
       removeAttachment();
     } catch (e: any) {
-      showToast(e.message || "Failed to send message", "error");
+      showToast(e.message || t.errSendMessage, "error");
     } finally {
       setSending(false);
       setUploading(false);
@@ -367,8 +369,8 @@ export default function MessagePage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-emerald-200 dark:border-slate-600 border-t-emerald-600 dark:border-t-emerald-400 rounded-full animate-spin" />
-          <p className="text-slate-500 dark:text-slate-400 font-medium">Connecting to messaging center...</p>
+          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingMessages}</p>
         </div>
       </div>
     );
@@ -392,15 +394,15 @@ export default function MessagePage() {
       {/* Header */}
       <div>
         <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-          Teacher Communication
+          {t.teacherCommunication}
         </h1>
         <p className="text-slate-500 dark:text-slate-400 mt-1">
-          Direct messaging with students and parents across your assigned classes
+          {t.messagesSubtitle}
         </p>
       </div>
 
       {/* 2-Panel Chat Workspace */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden flex flex-col md:flex-row h-[720px]">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none overflow-hidden flex flex-col md:flex-row h-[720px]">
         {/* ── LEFT PANEL: CONTACTS DIRECTORY ──────────────────────────────── */}
         <div className="w-full md:w-80 lg:w-96 border-r border-slate-200 dark:border-slate-700 flex flex-col bg-slate-50/50 dark:bg-slate-800/50">
           {/* Search & Filter Bar */}
@@ -410,8 +412,8 @@ export default function MessagePage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search student or parent..."
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                placeholder={t.searchContactsPlaceholder}
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
               <svg className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -426,11 +428,11 @@ export default function MessagePage() {
                   onClick={() => setContactFilter(tab)}
                   className={`flex-1 py-1.5 rounded-lg transition ${
                     contactFilter === tab
-                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-none"
                       : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
                   }`}
                 >
-                  {tab === "ALL" ? "All" : tab === "STUDENT" ? "Students" : "Parents"}
+                  {tab === "ALL" ? t.all : tab === "STUDENT" ? t.studentsTab : t.parentsTab}
                 </button>
               ))}
             </div>
@@ -440,7 +442,7 @@ export default function MessagePage() {
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
             {filteredContacts.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-400">
-                No contacts found matching your query.
+                {t.noContactsFound}
               </div>
             ) : (
               filteredContacts.map((contact) => {
@@ -456,11 +458,11 @@ export default function MessagePage() {
                     onClick={() => setSelectedContact(contact)}
                     className={`w-full text-left p-4 flex items-start gap-3 transition ${
                       isSelected
-                        ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-l-4 border-emerald-500"
+                        ? "bg-orange-50/70 dark:bg-orange-950/30 border-l-4 border-orange-500"
                         : "hover:bg-slate-100/60 dark:hover:bg-slate-700/50"
                     }`}
                   >
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-sm">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-none">
                       {contact.full_name?.charAt(0) || "U"}
                     </div>
 
@@ -470,7 +472,7 @@ export default function MessagePage() {
                           {contact.full_name}
                         </p>
                         {unreadCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500 text-white">
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white">
                             {unreadCount}
                           </span>
                         )}
@@ -485,7 +487,7 @@ export default function MessagePage() {
                                 : "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
                             }`}
                           >
-                            {contact.type}
+                            {contact.type === "STUDENT" ? t.studentTypeLabel : t.parentTypeLabel}
                           </span>
                           {contact.class_name && (
                             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
@@ -501,14 +503,14 @@ export default function MessagePage() {
 
                         {/* Guardian Relationship Indicators */}
                         {contact.type === "PARENT" && contact.guardian_of && (
-                          <div className="flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md truncate">
-                            <span className="font-bold">Guardian of:</span> {contact.guardian_of}
+                          <div className="flex items-center gap-1 text-[11px] font-medium text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/40 px-2 py-0.5 rounded-md truncate">
+                            <span className="font-bold">{t.guardianOfLabel}</span> {contact.guardian_of}
                           </div>
                         )}
 
                         {contact.type === "STUDENT" && contact.guardian_name && (
                           <div className="flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
-                            <span className="font-semibold text-slate-400">Guardian:</span> {contact.guardian_name}
+                            <span className="font-semibold text-slate-400">{t.guardianLabel}</span> {contact.guardian_name}
                           </div>
                         )}
                       </div>
@@ -527,7 +529,7 @@ export default function MessagePage() {
               {/* Active Contact Header */}
               <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50/30 dark:bg-slate-800/30">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-bold text-sm shadow-sm">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-bold text-sm shadow-none">
                     {selectedContact.full_name?.charAt(0) || "U"}
                   </div>
                   <div>
@@ -536,8 +538,8 @@ export default function MessagePage() {
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
                       {selectedContact.type === "STUDENT"
-                        ? `Student ID: ${selectedContact.student_number || "N/A"} · ${selectedContact.class_name || ""}${selectedContact.guardian_name ? ` · Guardian: ${selectedContact.guardian_name}` : ""}`
-                        : `Parent / Guardian of: ${selectedContact.guardian_of || selectedContact.relationship || "Guardian"}`}
+                        ? `${t.studentIdPrefix} ${selectedContact.student_number || "N/A"} · ${selectedContact.class_name || ""}${selectedContact.guardian_name ? ` · ${t.guardianLabel} ${selectedContact.guardian_name}` : ""}`
+                        : `${t.parentOfLabel} ${selectedContact.guardian_of || selectedContact.relationship || t.guardianFallback}`}
                     </p>
                   </div>
                 </div>
@@ -551,10 +553,10 @@ export default function MessagePage() {
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949C3.752 19.622 1 18.474 1 16.5c0-.376.145-.73.41-1.02C2.428 14.282 3 12.586 3 11V9c0-4.418 4.03-8 9-8s9 3.582 9 8v2c0 1.586.572 3.282 1.59 4.48.265.29.41.644.41 1.02 0 1.974-2.752 3.122-6.745 3.551A9.863 9.863 0 0112 20" />
                     </svg>
                     <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                      No message history with {selectedContact.full_name}
+                      {fmt(t.noHistoryWith, { name: selectedContact.full_name })}
                     </p>
                     <p className="text-xs text-slate-400 mt-1">
-                      Type your message below to start the conversation.
+                      {t.startConversation}
                     </p>
                   </div>
                 ) : (
@@ -567,9 +569,9 @@ export default function MessagePage() {
                         className={`flex flex-col ${isFromMe ? "items-end" : "items-start"}`}
                       >
                         <div
-                          className={`max-w-md rounded-2xl px-4 py-3 text-sm shadow-sm ${
+                          className={`max-w-md rounded-2xl px-4 py-3 text-sm shadow-none ${
                             isFromMe
-                              ? "bg-emerald-600 text-white rounded-br-none"
+                              ? "bg-orange-600 text-white rounded-br-none"
                               : "bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white rounded-bl-none"
                           }`}
                         >
@@ -623,9 +625,9 @@ export default function MessagePage() {
 
                 <form onSubmit={handleSendMessage} className="space-y-2">
                   <div className="flex items-center justify-between text-xs text-slate-400 px-1">
-                    <span>Press Enter to send · Shift+Enter for new line</span>
+                    <span>{t.enterToSend}</span>
                     <span className={inputContent.length > 1000 ? "text-red-500 font-bold" : ""}>
-                      {inputContent.length} / 1000 characters
+                      {fmt(t.msgCharsLabel, { count: inputContent.length })}
                     </span>
                   </div>
 
@@ -642,9 +644,9 @@ export default function MessagePage() {
                     {/* Attachment button */}
                     <button
                       type="button"
-                      title="Attach file"
+                      title={t.attachFile}
                       onClick={() => fileInputRef.current?.click()}
-                      className="shrink-0 p-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 hover:text-emerald-600 dark:hover:text-emerald-400 transition"
+                      className="shrink-0 p-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 hover:text-orange-600 dark:hover:text-orange-400 transition"
                     >
                       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
@@ -662,16 +664,16 @@ export default function MessagePage() {
                           handleSendMessage(e);
                         }
                       }}
-                      placeholder={`Write a message to ${selectedContact.full_name}...`}
-                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition resize-none"
+                      placeholder={fmt(t.writeMessageTo, { name: selectedContact.full_name })}
+                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition resize-none"
                     />
 
                     <button
                       type="submit"
                       disabled={sending || uploading || (!inputContent.trim() && !attachmentFile)}
-                      className="rounded-xl bg-emerald-600 px-5 py-3 text-white text-xs font-semibold hover:bg-emerald-700 transition shadow-md shadow-emerald-600/20 disabled:opacity-50 shrink-0"
+                      className="rounded-xl bg-orange-600 px-5 py-3 text-white text-xs font-semibold hover:bg-orange-700 transition shadow-none shadow-orange-600/20 disabled:opacity-50 shrink-0"
                     >
-                      {uploading ? "Uploading..." : sending ? "..." : "Send"}
+                      {uploading ? t.uploading : sending ? "..." : t.sendLabel}
                     </button>
                   </div>
                 </form>
@@ -679,7 +681,7 @@ export default function MessagePage() {
             </>
           ) : (
             <div className="flex items-center justify-center flex-1 text-slate-400 text-sm">
-              Select a student or parent contact from the left list to view conversation.
+              {t.selectContactToChat}
             </div>
           )}
         </div>

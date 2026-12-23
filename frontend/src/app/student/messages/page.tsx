@@ -3,6 +3,8 @@
 import { useEffect, useState, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useStudent } from "../StudentContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { studentTranslations } from "@/translations/student";
 import { io, Socket } from "socket.io-client";
 import { API_ORIGIN } from "@/lib/api";
 import { v, validateField, validateForm } from "@/lib/validation";
@@ -69,6 +71,8 @@ function AttachmentPreview({ url, isMine }: { url: string; isMine: boolean }) {
 export default function MessagePage() {
   const router = useRouter();
   const { authFetch, token, profile } = useStudent();
+  const { language } = useLanguage();
+  const t = studentTranslations[language === "am" ? "am" : "en"].messages;
   const [contacts, setContacts] = useState<{ teachers: any[], parents: any[] }>({ teachers: [], parents: [] });
   const [loadingContacts, setLoadingContacts] = useState(true);
   const [selectedContact, setSelectedContact] = useState<any>(null);
@@ -104,12 +108,21 @@ export default function MessagePage() {
       const newSocket = io(socketUrl, { auth: { token }, withCredentials: true });
       setSocket(newSocket);
 
-      // Get user ID from token and join room
-      const decodedToken = JSON.parse(atob(token.split('.')[1]));
-      const currentUserId = decodedToken.userId || decodedToken.id;
-      setUserId(currentUserId);
+      // Get user ID from token and join room (token may be a cookie-session
+      // sentinel rather than a JWT, and the server joins the room itself)
+      try {
+        const payload = token.split('.')[1];
+        if (payload) {
+          const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+          const decodedToken = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+          setUserId(decodedToken.userId || decodedToken.id);
+        }
+      } catch {
+        // Not a decodable JWT (e.g. cookie-session sentinel) — socket auth
+        // still works via the httpOnly session cookie.
+      }
 
-      newSocket.emit('join', currentUserId);
+      newSocket.emit('join');
 
       // Listen for new messages
       newSocket.on('new_message', (message) => {
@@ -214,7 +227,7 @@ export default function MessagePage() {
   }, [contacts]);
 
   function getContactName(contact: any) {
-    return contact.full_name || "Unknown";
+    return contact.full_name || t.unknown;
   }
 
   function getContactAvatar(contact: any) {
@@ -224,22 +237,22 @@ export default function MessagePage() {
   function getContactInfo(contact: any) {
     if (contact.type === 'TEACHER') {
       const subject = contact.subject_name ? `${contact.subject_name} • ` : "";
-      return `${subject}${contact.class_name || 'Teacher'}`;
+      return `${subject}${contact.class_name || t.teacher}`;
     }
-    return `${contact.type} - ${contact.relationship}`;
+    return `${t.typeLabels[contact.type as keyof typeof t.typeLabels] || contact.type} - ${contact.relationship}`;
   }
 
   function getLastMessage(contactId: number) {
-    if (!Array.isArray(allMessages)) return "No messages yet";
-    const contactMessages = allMessages.filter((msg: any) => 
+    if (!Array.isArray(allMessages)) return t.noMessagesYet;
+    const contactMessages = allMessages.filter((msg: any) =>
       msg.sender_id === contactId || msg.receiver_id === contactId
     );
-    if (contactMessages.length === 0) return "No messages yet";
+    if (contactMessages.length === 0) return t.noMessagesYet;
     const lastMsg = contactMessages[contactMessages.length - 1];
     const preview = lastMsg.attachment && !lastMsg.content?.trim()
-      ? "📎 Attachment"
+      ? t.attachment
       : lastMsg.content?.substring(0, 30) + (lastMsg.content?.length > 30 ? "..." : "");
-    return preview || "No messages yet";
+    return preview || t.noMessagesYet;
   }
 
   function isUnread(contactId: number) {
@@ -254,7 +267,7 @@ export default function MessagePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 50 * 1024 * 1024) {
-      alert("File size must be under 50MB");
+      alert(t.fileTooLarge);
       return;
     }
     setAttachmentFile(file);
@@ -302,7 +315,7 @@ export default function MessagePage() {
         setUploading(false);
         if (!uploadRes.ok) {
           const err = await uploadRes.json();
-          throw new Error(err.error || "File upload failed");
+          throw new Error(err.error || t.uploadFailed);
         }
         const uploaded: Attachment = await uploadRes.json();
         attachmentUrl = uploaded.url;
@@ -322,7 +335,7 @@ export default function MessagePage() {
       loadAllMessages();
     } catch (e: any) {
       console.error(e);
-      alert(e.message || "Failed to send message");
+      alert(e.message || t.sendFailed);
     } finally {
       setSending(false);
       setUploading(false);
@@ -339,7 +352,7 @@ export default function MessagePage() {
       ],
     });
     if (!isValid) {
-      setMessage(errors.content || errors.receiver_id || "Please complete the message form.");
+      setMessage(errors.content || errors.receiver_id || t.completeForm);
       return;
     }
     try {
@@ -347,12 +360,12 @@ export default function MessagePage() {
         method: "POST",
         body: JSON.stringify(composeForm)
       });
-      setMessage("Message sent successfully!");
+      setMessage(t.messageSent);
       setShowCompose(false);
       setComposeForm({ receiver_id: 0, content: "", attachment: "" });
       loadAllMessages();
     } catch (e) {
-      setMessage("Failed to send message");
+      setMessage(t.sendFailed);
       console.error(e);
     }
   }
@@ -364,7 +377,7 @@ export default function MessagePage() {
         {/* Header */}
         <div className="p-4 border-b border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900">
           <div className="flex items-center justify-between mb-3">
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white">Messages</h1>
+            <h1 className="text-xl font-bold text-slate-900 dark:text-white">{t.title}</h1>
             <button
               onClick={() => setShowCompose(!showCompose)}
               className="p-2 rounded-full hover:bg-slate-200 dark:hover:bg-slate-700 transition"
@@ -376,7 +389,7 @@ export default function MessagePage() {
           </div>
           <input
             type="text"
-            placeholder="Search contacts..."
+            placeholder={t.searchPlaceholder}
             className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm text-slate-900 dark:text-white"
           />
         </div>
@@ -384,14 +397,14 @@ export default function MessagePage() {
         {/* Contact List */}
         <div className="flex-1 overflow-y-auto">
           {loadingContacts ? (
-            <div className="p-4 text-center text-slate-500 dark:text-slate-400">Loading contacts...</div>
+            <div className="p-4 text-center text-slate-500 dark:text-slate-400">{t.loading}</div>
           ) : allContacts.length === 0 ? (
             <div className="p-4 text-center text-slate-500 dark:text-slate-400">
-              <p className="mb-2">No contacts available</p>
+              <p className="mb-2">{t.noContacts}</p>
               <p className="text-xs text-slate-400 dark:text-slate-500">
                 {contacts.teachers.length === 0 && contacts.parents.length === 0
-                  ? "No teachers or parents found."
-                  : "Try refreshing the page"}
+                  ? t.noContactsDetail
+                  : t.tryRefresh}
               </p>
             </div>
           ) : (
@@ -448,7 +461,7 @@ export default function MessagePage() {
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {chatMessages.length === 0 ? (
                 <div className="text-center text-slate-500 dark:text-slate-400 mt-10">
-                  <p>No messages yet. Start the conversation!</p>
+                  <p>{t.startConversation}</p>
                 </div>
               ) : (
                 chatMessages.map((msg: any) => {
@@ -523,7 +536,7 @@ export default function MessagePage() {
                 {/* Attachment button */}
                 <button
                   type="button"
-                  title="Attach file"
+                  title={t.attachFile}
                   onClick={() => fileInputRef.current?.click()}
                   className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-500 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
                 >
@@ -536,7 +549,7 @@ export default function MessagePage() {
                   type="text"
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Type a message..."
+                  placeholder={t.typeMessage}
                   className="flex-1 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-900 dark:text-white"
                 />
                 <button
@@ -544,7 +557,7 @@ export default function MessagePage() {
                   disabled={sending || uploading || (!draft.trim() && !attachmentFile)}
                   className="px-6 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition font-semibold disabled:bg-slate-300 disabled:cursor-not-allowed"
                 >
-                  {uploading ? "Uploading..." : sending ? "Sending..." : "Send"}
+                  {uploading ? t.uploading : sending ? t.sending : t.send}
                 </button>
               </form>
             </div>
@@ -555,7 +568,7 @@ export default function MessagePage() {
               <svg className="w-16 h-16 mx-auto mb-4 text-slate-300 dark:text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
               </svg>
-              <p className="text-lg">Select a contact to start messaging</p>
+              <p className="text-lg">{t.selectContact}</p>
             </div>
           </div>
         )}
@@ -566,7 +579,7 @@ export default function MessagePage() {
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white dark:bg-slate-800 rounded-2xl w-full max-w-md mx-4 p-6">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">New Message</h2>
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t.newMessage}</h2>
               <button
                 onClick={() => setShowCompose(false)}
                 className="p-2 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-full transition"
@@ -578,10 +591,10 @@ export default function MessagePage() {
             </div>
             <form onSubmit={handleComposeMessage} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Recipient</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.recipient}</label>
                 {loadingContacts ? (
                   <div className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 text-slate-500 dark:text-slate-400">
-                    Loading contacts...
+                    {t.loading}
                   </div>
                 ) : (
                   <select
@@ -590,15 +603,15 @@ export default function MessagePage() {
                     required
                     className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-900 dark:text-white"
                   >
-                    <option value="">Select a recipient</option>
-                    <optgroup label="Teachers">
+                    <option value="">{t.selectRecipient}</option>
+                    <optgroup label={t.teachers}>
                       {contacts.teachers.map((teacher: any) => (
                         <option key={teacher.user_id} value={teacher.user_id}>
                           {teacher.full_name} ({teacher.subject_name ? `${teacher.subject_name} • ` : ""}{teacher.class_name})
                         </option>
                       ))}
                     </optgroup>
-                    <optgroup label="Parents">
+                    <optgroup label={t.parents}>
                       {contacts.parents.map((parent: any) => (
                         <option key={parent.user_id} value={parent.user_id}>
                           {parent.full_name} ({parent.relationship})
@@ -609,7 +622,7 @@ export default function MessagePage() {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Message</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.messageLabel}</label>
                 <textarea
                   value={composeForm.content}
                   onChange={(e) => setComposeForm({ ...composeForm, content: e.target.value })}
@@ -622,7 +635,7 @@ export default function MessagePage() {
                 type="submit"
                 className="w-full px-6 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition font-semibold"
               >
-                Send Message
+                {t.sendMessage}
               </button>
             </form>
           </div>

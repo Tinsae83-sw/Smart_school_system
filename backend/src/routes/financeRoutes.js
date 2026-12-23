@@ -8,6 +8,19 @@ const router = express.Router();
 router.use(authenticate, authorizeRoles('FINANCIAL_OFFICER', 'VP_ADMINISTRATION', 'ADMIN', 'SUPER_ADMIN'));
 
 router.get('/announcements', financeController.getAnnouncements);
+
+router.get('/profile', financeController.getProfile);
+router.put('/profile',
+  validate({
+    body: {
+      fields: {
+        full_name: requiredShortText(3, 100),
+        email: { type: 'email', maxLength: 100 },
+        phone_number: { type: 'string', maxLength: 30 }
+      }
+    }
+  }),
+  financeController.updateProfile);
 router.get('/budgets', financeController.getBudgets);
 router.get('/expenditures', financeController.getExpenditures);
 

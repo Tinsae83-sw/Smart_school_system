@@ -2,9 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { studentTranslations } from "@/translations/student";
 
 export default function StudentNotifications() {
   const { authFetch, refreshUnreadCount } = useStudent();
+  const { language } = useLanguage();
+  const t = studentTranslations[language === "am" ? "am" : "en"].notifications;
   const [notifications, setNotifications] = useState<any[]>([]);
   const [filter, setFilter] = useState<"ALL" | "ASSIGNMENT" | "GRADE" | "ATTENDANCE" | "MESSAGE" | "SYSTEM" | "EVALUATION">("ALL");
 
@@ -56,15 +60,15 @@ export default function StudentNotifications() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Notifications</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Stay on top of deadlines and announcements.</p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.title}</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.subtitle}</p>
         </div>
         {unreadCount > 0 && (
           <button
             onClick={handleMarkAllRead}
             className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
           >
-            Mark all read ({unreadCount})
+            {t.markAllRead} ({unreadCount})
           </button>
         )}
       </div>
@@ -81,7 +85,7 @@ export default function StudentNotifications() {
                 : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             }`}
           >
-            {type}
+            {t.types[type as keyof typeof t.types]}
           </button>
         ))}
       </div>
@@ -123,7 +127,7 @@ export default function StudentNotifications() {
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
                         </svg>
-                        Complete Evaluation
+                        {t.completeEvaluation}
                       </a>
                     )}
                   </div>
@@ -134,7 +138,7 @@ export default function StudentNotifications() {
                     onClick={() => handleMarkRead(notification.id)}
                     className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 transition whitespace-nowrap"
                   >
-                    Mark read
+                    {t.markRead}
                   </button>
                 )}
               </div>
@@ -142,7 +146,7 @@ export default function StudentNotifications() {
           ))
         ) : (
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
-            <p className="text-slate-500 dark:text-slate-400">No notifications match the selected filter.</p>
+            <p className="text-slate-500 dark:text-slate-400">{t.empty}</p>
           </div>
         )}
       </div>

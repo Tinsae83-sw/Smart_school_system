@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/auth";
 import { authFetch, Toast } from "../shared";
 import { v, validateField } from "@/lib/validation";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { teacherTranslations } from "@/translations/teacher";
 
 interface ClassSubject {
   class_subject_id: number;
@@ -40,6 +42,10 @@ interface LessonPlan {
 
 export default function LessonPlansPage() {
   const router = useRouter();
+  const { language } = useLanguage();
+  const t = teacherTranslations[language];
+  const fmt = (s: string, vars: Record<string, string | number>) =>
+    Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), s);
   const [token, setToken] = useState("");
   const [classes, setClasses] = useState<ClassSubject[]>([]);
   const [lessonPlans, setLessonPlans] = useState<LessonPlan[]>([]);
@@ -97,7 +103,7 @@ export default function LessonPlansPage() {
       const plansList = Array.isArray(plansData) ? plansData : [];
       setLessonPlans(plansList);
     } catch (e: any) {
-      showToast(e.message || "Failed to load lesson plans", "error");
+      showToast(e.message || t.lpLoadFailed, "error");
     } finally {
       setLoading(false);
     }
@@ -122,7 +128,7 @@ export default function LessonPlansPage() {
 
   function openEditModal(plan: LessonPlan) {
     if (plan.status === "APPROVED") {
-      showToast("Approved lesson plans cannot be edited.", "error");
+      showToast(t.approvedCannotEdit, "error");
       return;
     }
     setEditingPlan(plan);
@@ -171,58 +177,58 @@ export default function LessonPlansPage() {
 
     if (editingPlan) {
       const titleError = validateField(form.title, [
-        v.required("Lesson plan title"),
-        v.minLength(3, "Lesson plan title"),
-        v.maxLength(200, "Lesson plan title"),
+        v.required(t.lessonTitle),
+        v.minLength(3, t.lessonTitle),
+        v.maxLength(200, t.lessonTitle),
       ]);
       if (titleError) errors.push(titleError);
     }
-    if (!form.class_subject_id) errors.push("Please select a class/subject.");
+    if (!form.class_subject_id) errors.push(t.errSelectClassSubject);
 
     if (isCreateWeekly) {
       if (weeklyEntries.length === 0) {
-        errors.push("Add at least one weekly lesson plan.");
+        errors.push(t.errAddWeeklyPlan);
       } else {
         const seenWeeks = new Set<number>();
         weeklyEntries.forEach((entry) => {
           const weekError = validateField(entry.week, [
-            v.number({ label: `Week ${entry.week} number`, min: 1, max: 52, integer: true, required: true }),
+            v.number({ label: `${t.week} ${entry.week}`, min: 1, max: 52, integer: true, required: true }),
           ]);
           if (weekError) {
             errors.push(weekError);
           }
           if (seenWeeks.has(entry.week)) {
-            errors.push(`Week ${entry.week}: duplicate week number.`);
+            errors.push(fmt(t.errDuplicateWeek, { week: entry.week }));
           }
           seenWeeks.add(entry.week);
           const entryTitleError = validateField(entry.title, [
-            v.required(`Week ${entry.week} title`),
-            v.minLength(3, `Week ${entry.week} title`),
-            v.maxLength(200, `Week ${entry.week} title`),
+            v.required(`${t.week} ${entry.week} ${t.lessonTitle}`),
+            v.minLength(3, `${t.week} ${entry.week} ${t.lessonTitle}`),
+            v.maxLength(200, `${t.week} ${entry.week} ${t.lessonTitle}`),
           ]);
           if (entryTitleError) {
             errors.push(entryTitleError);
           }
-          if (!entry.objectives.trim()) errors.push(`Week ${entry.week}: learning objectives are required.`);
-          if (!entry.materials.trim()) errors.push(`Week ${entry.week}: teaching materials are required.`);
-          if (!entry.activities.trim()) errors.push(`Week ${entry.week}: teaching activities are required.`);
-          if (!entry.assessment.trim()) errors.push(`Week ${entry.week}: assessment method is required.`);
+          if (!entry.objectives.trim()) errors.push(fmt(t.errWeekObjectives, { week: entry.week }));
+          if (!entry.materials.trim()) errors.push(fmt(t.errWeekMaterials, { week: entry.week }));
+          if (!entry.activities.trim()) errors.push(fmt(t.errWeekActivities, { week: entry.week }));
+          if (!entry.assessment.trim()) errors.push(fmt(t.errWeekAssessment, { week: entry.week }));
         });
       }
     } else {
-      if (!form.objectives.trim()) errors.push("Learning objectives are required.");
-      if (!form.materials.trim()) errors.push("Teaching materials/resources are required.");
-      if (!form.activities.trim()) errors.push("Teaching activities are required.");
-      if (!form.assessment.trim()) errors.push("Assessment method is required.");
+      if (!form.objectives.trim()) errors.push(t.errObjectivesRequired);
+      if (!form.materials.trim()) errors.push(t.errMaterialsRequired);
+      if (!form.activities.trim()) errors.push(t.errActivitiesRequired);
+      if (!form.assessment.trim()) errors.push(t.errAssessmentRequired);
 
       const single = parseInt(form.week_number);
       const weekError = validateField(form.week_number, [
-        v.number({ label: "Week number", min: 1, max: 52, integer: true, required: true }),
+        v.number({ label: t.weekNumber, min: 1, max: 52, integer: true, required: true }),
       ]);
       if (weekError) {
         errors.push(weekError);
       } else if (isNaN(single) || single < 1 || single > 52) {
-        errors.push("Week number must be between 1 and 52.");
+        errors.push(t.errWeekRange);
       }
     }
 
@@ -249,7 +255,7 @@ export default function LessonPlansPage() {
             assessment: form.assessment.trim(),
           }),
         }, token);
-        showToast("Lesson plan updated successfully!", "success");
+        showToast(t.lpUpdated, "success");
       } else {
         // Create mode: one separate lesson plan per weekly entry
         for (const entry of weeklyEntries) {
@@ -269,8 +275,8 @@ export default function LessonPlansPage() {
         }
         showToast(
           weeklyEntries.length > 1
-            ? `Created ${weeklyEntries.length} separate weekly lesson plans!`
-            : "Lesson plan created successfully!",
+            ? fmt(t.lpCreatedMultiple, { count: weeklyEntries.length })
+            : t.lpCreated,
           "success"
         );
       }
@@ -279,7 +285,7 @@ export default function LessonPlansPage() {
       const updatedList = await authFetch("/api/teacher/lesson-plans", {}, token);
       setLessonPlans(Array.isArray(updatedList) ? updatedList : []);
     } catch (e: any) {
-      showToast(e.message || "Failed to save lesson plan", "error");
+      showToast(e.message || t.lpSaveFailed, "error");
     } finally {
       setFormSubmitting(false);
     }
@@ -290,13 +296,13 @@ export default function LessonPlansPage() {
     setSubmittingApprovalId(planId);
     try {
       await authFetch(`/api/teacher/lesson-plans/${planId}/submit`, { method: "POST" }, token);
-      showToast("Lesson plan submitted to Department Head for review!", "success");
+      showToast(t.lpSubmitSuccess, "success");
 
       setLessonPlans((prev) =>
         prev.map((p) => (p.lesson_plan_id === planId ? { ...p, status: "PENDING" } : p))
       );
     } catch (e: any) {
-      showToast(e.message || "Failed to submit lesson plan", "error");
+      showToast(e.message || t.lpSubmitFailed, "error");
     } finally {
       setSubmittingApprovalId(null);
     }
@@ -307,19 +313,19 @@ export default function LessonPlansPage() {
       case "APPROVED":
         return (
           <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400">
-            ✓ Approved
+            ✓ {t.statusApproved}
           </span>
         );
       case "REJECTED":
         return (
           <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-            ✕ Needs Revision
+            ✕ {t.statusNeedsRevision}
           </span>
         );
       default:
         return (
           <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
-            ◷ Pending Approval
+            ◷ {t.statusPending}
           </span>
         );
     }
@@ -330,7 +336,7 @@ export default function LessonPlansPage() {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
-          <p className="text-slate-500 dark:text-slate-400 font-medium">Loading lesson plans...</p>
+          <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingLessonPlans}</p>
         </div>
       </div>
     );
@@ -352,52 +358,52 @@ export default function LessonPlansPage() {
       )}
 
       {/* Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-600 via-orange-500 to-amber-600 p-6 sm:p-8 text-white">
-        <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-        <div className="absolute right-16 bottom-0 w-24 h-24 rounded-full bg-amber-300/20 blur-xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-none dark:border-slate-700 dark:bg-slate-800 sm:p-8">
+        <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-orange-100/70 blur-2xl pointer-events-none dark:bg-orange-900/20" />
+        <div className="absolute right-16 bottom-0 w-24 h-24 rounded-full bg-amber-100/70 blur-xl pointer-events-none dark:bg-amber-900/20" />
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-[11px] font-semibold uppercase tracking-wider mb-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-orange-200 animate-pulse" />
-              Teacher Portal
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 border border-orange-200 text-orange-700 text-[11px] font-semibold uppercase tracking-wider mb-2 dark:bg-orange-900/30 dark:border-orange-800 dark:text-orange-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
+              {t.teacherPortal}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold">
-              Lesson Plans
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+              {t.lessonPlans}
             </h1>
-            <p className="text-orange-50/90 mt-1 text-sm">
-              Curriculum tracking, pedagogical preparation, and departmental reviews
+            <p className="text-slate-500 dark:text-slate-400 mt-1 text-sm">
+              {t.lessonPlansSubtitle}
             </p>
           </div>
 
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-orange-700 hover:bg-orange-50 transition active:scale-[0.98]"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-orange-600 px-5 py-3 text-sm font-bold text-white shadow-none transition hover:bg-orange-700 active:scale-[0.98]"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
             </svg>
-            Create Lesson Plan
+            {t.createLessonPlan}
           </button>
         </div>
 
         {/* Stats */}
         <div className="relative grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
           {[
-            { label: "Total Plans", value: lessonPlans.length, icon: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" },
-            { label: "Pending", value: lessonPlans.filter((p) => p.status === "PENDING").length, icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" },
-            { label: "Approved", value: lessonPlans.filter((p) => p.status === "APPROVED").length, icon: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" },
-            { label: "Needs Revision", value: lessonPlans.filter((p) => p.status === "REJECTED").length, icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" },
+            { label: t.totalPlans, value: lessonPlans.length, icon: "M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" },
+            { label: t.statusPending, value: lessonPlans.filter((p) => p.status === "PENDING").length, icon: "M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" },
+            { label: t.statusApproved, value: lessonPlans.filter((p) => p.status === "APPROVED").length, icon: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" },
+            { label: t.statusNeedsRevision, value: lessonPlans.filter((p) => p.status === "REJECTED").length, icon: "M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" },
           ].map((s) => (
-            <div key={s.label} className="rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 px-4 py-3 flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+            <div key={s.label} className="rounded-2xl bg-slate-50 border border-slate-200 px-4 py-3 flex items-center gap-3 dark:bg-slate-700/50 dark:border-slate-600">
+              <div className="w-9 h-9 rounded-xl bg-orange-100 flex items-center justify-center shrink-0 dark:bg-orange-900/40">
+                <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                   <path strokeLinecap="round" strokeLinejoin="round" d={s.icon} />
                 </svg>
               </div>
               <div>
-                <p className="text-xl font-bold leading-none">{s.value}</p>
-                <p className="text-[11px] text-orange-50/80 mt-1">{s.label}</p>
+                <p className="text-xl font-bold leading-none text-slate-900 dark:text-white">{s.value}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">{s.label}</p>
               </div>
             </div>
           ))}
@@ -410,16 +416,16 @@ export default function LessonPlansPage() {
           <svg className="w-12 h-12 mx-auto text-slate-300 dark:text-slate-600 mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
           </svg>
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white">No Lesson Plans Submitted</h3>
+          <h3 className="text-lg font-bold text-slate-900 dark:text-white">{t.noLessonPlansTitle}</h3>
           <p className="text-slate-500 dark:text-slate-400 mt-1 mb-4 text-sm">
-            Prepare and submit your weekly lesson plans for Department Head evaluation.
+            {t.noLessonPlansDesc}
           </p>
           <button
             type="button"
             onClick={openCreateModal}
             className="px-5 py-2.5 rounded-xl bg-orange-600 text-white font-semibold text-sm hover:bg-orange-700 transition"
           >
-            Create First Plan
+            {t.createFirstPlan}
           </button>
         </div>
       ) : (
@@ -432,7 +438,7 @@ export default function LessonPlansPage() {
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <span className="px-3 py-1 rounded-full text-xs font-semibold bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
-                    {plan.class_subject?.school_class?.class_name || "Class"} — {plan.class_subject?.subject?.subject_name || "Subject"}
+                    {plan.class_subject?.school_class?.class_name || t.classLabel} — {plan.class_subject?.subject?.subject_name || t.subjectLabel}
                   </span>
                   {getStatusBadge(plan.status)}
                 </div>
@@ -442,17 +448,17 @@ export default function LessonPlansPage() {
                 </h2>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-2">
                   <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 font-semibold text-slate-600 dark:text-slate-300">
-                    Term {plan.term || "1"}
+                    {t.term} {plan.term || "1"}
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-900/30 font-semibold text-orange-700 dark:text-orange-300 border border-orange-100 dark:border-orange-800/50">
-                    Week {plan.week_number || "1"}
+                    {t.week} {plan.week_number || "1"}
                   </span>
                 </div>
 
                 {/* Review comments if rejected */}
                 {plan.status === "REJECTED" && plan.review_comments && (
                   <div className="mt-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-xl p-3 text-xs text-red-700 dark:text-red-300">
-                    <p className="font-semibold mb-1">Department Head Feedback:</p>
+                    <p className="font-semibold mb-1">{t.departmentHeadFeedback}</p>
                     <p>{plan.review_comments}</p>
                   </div>
                 )}
@@ -460,13 +466,13 @@ export default function LessonPlansPage() {
                 {/* Summary previews */}
                 <div className="mt-4 space-y-2 text-xs text-slate-600 dark:text-slate-300">
                   <div>
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">Objectives:</span>{" "}
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">{t.objectivesLabel}:</span>{" "}
                     {Array.isArray(plan.objectives)
                       ? plan.objectives.slice(0, 2).join("; ") + (plan.objectives.length > 2 ? "..." : "")
                       : plan.objectives}
                   </div>
                   <div>
-                    <span className="font-semibold text-slate-700 dark:text-slate-200">Activities:</span>{" "}
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">{t.activitiesLabel}:</span>{" "}
                     {Array.isArray(plan.activities)
                       ? plan.activities.slice(0, 2).join("; ") + (plan.activities.length > 2 ? "..." : "")
                       : plan.activities}
@@ -481,7 +487,7 @@ export default function LessonPlansPage() {
                   onClick={() => setViewingPlan(plan)}
                   className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-orange-600 transition"
                 >
-                  View Details →
+                  {t.viewDetails} →
                 </button>
 
                 <div className="flex items-center gap-2">
@@ -491,7 +497,7 @@ export default function LessonPlansPage() {
                       onClick={() => openEditModal(plan)}
                       className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
                     >
-                      Edit
+                      {t.edit}
                     </button>
                   )}
 
@@ -502,7 +508,7 @@ export default function LessonPlansPage() {
                       onClick={() => handleSubmitForApproval(plan.lesson_plan_id)}
                       className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition"
                     >
-                      Resubmit
+                      {t.resubmit}
                     </button>
                   )}
                 </div>
@@ -518,7 +524,7 @@ export default function LessonPlansPage() {
           <div className="bg-white dark:bg-slate-800 w-full sm:max-w-3xl sm:rounded-3xl rounded-none shadow-2xl border-0 sm:border border-slate-200 dark:border-slate-700 p-5 sm:p-8 space-y-6 my-0 sm:my-8">
             <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-4">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                {editingPlan ? "Edit Lesson Plan" : "Create New Lesson Plan"}
+                {editingPlan ? t.editLessonPlan : t.createNewLessonPlan}
               </h2>
               <button
                 type="button"
@@ -546,7 +552,7 @@ export default function LessonPlansPage() {
               {editingPlan && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    Lesson Title *
+                    {t.lessonTitle} *
                   </label>
                   <input
                     type="text"
@@ -562,7 +568,7 @@ export default function LessonPlansPage() {
               <div className={`grid gap-4 ${editingPlan ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                 <div className="sm:col-span-1">
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    Class & Subject *
+                    {t.classAndSubject} *
                   </label>
                   <select
                     value={form.class_subject_id}
@@ -579,23 +585,23 @@ export default function LessonPlansPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                    Term
+                    {t.term}
                   </label>
                   <select
                     value={form.term}
                     onChange={(e) => setForm({ ...form, term: e.target.value })}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   >
-                    <option value="1">Term 1</option>
-                    <option value="2">Term 2</option>
-                    <option value="3">Term 3</option>
+                    <option value="1">{t.term} 1</option>
+                    <option value="2">{t.term} 2</option>
+                    <option value="3">{t.term} 3</option>
                   </select>
                 </div>
 
                 {editingPlan && (
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                      Week Number
+                      {t.weekNumber}
                     </label>
                     <input
                       type="number"
@@ -613,7 +619,7 @@ export default function LessonPlansPage() {
               <>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Learning Objectives (one per line) *
+                  {t.learningObjectives} *
                 </label>
                 <textarea
                   rows={3}
@@ -626,7 +632,7 @@ export default function LessonPlansPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Materials & Resources (one per line) *
+                  {t.materialsResources} *
                 </label>
                 <textarea
                   rows={2}
@@ -639,7 +645,7 @@ export default function LessonPlansPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Teaching Activities & Procedures *
+                  {t.teachingActivities} *
                 </label>
                 <textarea
                   rows={3}
@@ -652,7 +658,7 @@ export default function LessonPlansPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1">
-                  Assessment & Evaluation Method *
+                  {t.assessmentMethod} *
                 </label>
                 <input
                   type="text"
@@ -671,10 +677,10 @@ export default function LessonPlansPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                        Weekly Lesson Plans ({weeklyEntries.length} separate plan{weeklyEntries.length > 1 ? "s" : ""})
+                        {t.weeklyLessonPlans} ({weeklyEntries.length})
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Each week is created as its own lesson plan — fill in each one separately.
+                        {t.eachWeekDesc}
                       </p>
                     </div>
                     <button
@@ -683,7 +689,7 @@ export default function LessonPlansPage() {
                       disabled={weeklyEntries.length >= 52}
                       className="px-3.5 py-1.5 rounded-xl bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition shadow-none disabled:opacity-50"
                     >
-                      + Add Week
+                      + {t.addWeek}
                     </button>
                   </div>
 
@@ -695,7 +701,7 @@ export default function LessonPlansPage() {
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="inline-flex items-center gap-1.5">
-                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Week</span>
+                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t.week}</span>
                             <input
                               type="number"
                               min="1"
@@ -708,7 +714,7 @@ export default function LessonPlansPage() {
                             />
                           </span>
                           <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-600 text-white">
-                            Plan #{idx + 1}
+                            {t.planNumber} #{idx + 1}
                           </span>
                         </div>
                         {weeklyEntries.length > 1 && (
@@ -717,14 +723,14 @@ export default function LessonPlansPage() {
                             onClick={() => removeWeeklyEntry(entry.week)}
                             className="text-[11px] font-semibold text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 px-2 py-1 rounded-lg transition"
                           >
-                            Remove
+                            {t.remove}
                           </button>
                         )}
                       </div>
 
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
-                          Lesson Title *
+                          {t.lessonTitle} *
                         </label>
                         <input
                           type="text"
@@ -741,7 +747,7 @@ export default function LessonPlansPage() {
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
-                            Learning Objectives *
+                            {t.learningObjectives} *
                           </label>
                           <textarea
                             rows={3}
@@ -756,7 +762,7 @@ export default function LessonPlansPage() {
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
-                            Materials & Resources *
+                            {t.materialsResources} *
                           </label>
                           <textarea
                             rows={3}
@@ -774,7 +780,7 @@ export default function LessonPlansPage() {
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
-                            Teaching Activities *
+                            {t.teachingActivities} *
                           </label>
                           <textarea
                             rows={3}
@@ -789,7 +795,7 @@ export default function LessonPlansPage() {
                         </div>
                         <div>
                           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wider mb-1">
-                            Assessment Method *
+                            {t.assessmentMethod} *
                           </label>
                           <input
                             type="text"
@@ -814,14 +820,14 @@ export default function LessonPlansPage() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
                 >
-                  Cancel
+                  {t.cancel}
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
                   className="px-5 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition disabled:opacity-50"
                 >
-                  {formSubmitting ? "Saving..." : editingPlan ? "Update Plan" : "Create & Submit Plan"}
+                  {formSubmitting ? t.saving : editingPlan ? t.updatePlan : t.createSubmitPlan}
                 </button>
               </div>
             </form>
@@ -837,7 +843,7 @@ export default function LessonPlansPage() {
               <div>
                 <h3 className="text-xl font-bold text-slate-900 dark:text-white">{viewingPlan.title}</h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  {viewingPlan.class_subject?.school_class?.class_name} · Term {viewingPlan.term} · Week {viewingPlan.week_number}
+                  {viewingPlan.class_subject?.school_class?.class_name} · {t.term} {viewingPlan.term} · {t.week} {viewingPlan.week_number}
                 </p>
               </div>
               {getStatusBadge(viewingPlan.status)}
@@ -845,7 +851,7 @@ export default function LessonPlansPage() {
 
             <div className="space-y-3 pt-2 text-xs text-slate-700 dark:text-slate-300">
               <div>
-                <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-1">Objectives</p>
+                <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-1">{t.objectivesLabel}</p>
                 <ul className="list-disc list-inside space-y-1">
                   {(Array.isArray(viewingPlan.objectives) ? viewingPlan.objectives : [viewingPlan.objectives]).map((o, i) => (
                     <li key={i}>{o}</li>
@@ -854,7 +860,7 @@ export default function LessonPlansPage() {
               </div>
 
               <div>
-                <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-1">Resources & Materials</p>
+                <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-1">{t.materialsResources}</p>
                 <ul className="list-disc list-inside space-y-1">
                   {(Array.isArray(viewingPlan.materials) ? viewingPlan.materials : [viewingPlan.materials]).map((m, i) => (
                     <li key={i}>{m}</li>
@@ -863,7 +869,7 @@ export default function LessonPlansPage() {
               </div>
 
               <div>
-                <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-1">Activities & Procedure</p>
+                <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-1">{t.activitiesLabel}</p>
                 <ul className="list-disc list-inside space-y-1">
                   {(Array.isArray(viewingPlan.activities) ? viewingPlan.activities : [viewingPlan.activities]).map((a, i) => (
                     <li key={i}>{a}</li>
@@ -873,7 +879,7 @@ export default function LessonPlansPage() {
 
               {viewingPlan.assessment && (
                 <div>
-                  <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-1">Assessment</p>
+                  <p className="font-bold text-slate-900 dark:text-white uppercase tracking-wider mb-1">{t.assessmentLabel}</p>
                   <p>{viewingPlan.assessment}</p>
                 </div>
               )}
@@ -885,7 +891,7 @@ export default function LessonPlansPage() {
                 onClick={() => setViewingPlan(null)}
                 className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-200"
               >
-                Close
+                {t.close}
               </button>
             </div>
           </div>

@@ -49,6 +49,7 @@ export const parentTranslations = {
       classNotAssigned: "Class not assigned",
     },
     layout: {
+      menu: "Menu",
       schoolName: "Yekatit 25/67",
       noChildSelectedTitle: "No child selected",
     },
@@ -370,6 +371,7 @@ export const parentTranslations = {
       classNotAssigned: "ክፍል አልተመደበም",
     },
     layout: {
+      menu: "ምናሌ",
       schoolName: "የከተማ 25/67",
       noChildSelectedTitle: "ልጅ አልተመረጠም",
     },

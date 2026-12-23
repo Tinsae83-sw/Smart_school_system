@@ -115,21 +115,23 @@ function AssignmentCard({ item, statusLabel }: { item: Assignment; statusLabel: 
     <Card className="overflow-hidden">
       <details className="group">
         <summary className="flex cursor-pointer list-none items-start justify-between gap-3 px-5 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-700/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500 [&::-webkit-details-marker]:hidden">
-          <div className="min-w-0">
-            <h2 className="font-semibold text-slate-900 dark:text-white break-words">{item.title}</h2>
-            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-              {item.subject} &middot; {item.teacher_name}
-            </p>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-              {t.common.due}: {dates.day(item.due_date)}
-              {item.status === "OPEN" && <span className="font-semibold"> ({dates.fromToday(item.due_date)})</span>}
-            </p>
+          <div className="min-w-0 flex-1 sm:flex sm:items-start sm:justify-between sm:gap-3">
+            <div className="min-w-0">
+              <h2 className="font-semibold text-slate-900 dark:text-white break-words">{item.title}</h2>
+              <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+                {item.subject} &middot; {item.teacher_name}
+              </p>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                {t.common.due}: {dates.day(item.due_date)}
+                {item.status === "OPEN" && <span className="font-semibold"> ({dates.fromToday(item.due_date)})</span>}
+              </p>
+            </div>
+            <div className="mt-2 flex flex-shrink-0 gap-2 sm:mt-0">
+              {submission?.percent != null && <Badge tone={toneForPercent(submission.percent)}>{submission.percent}%</Badge>}
+              <Badge tone={STATUS_TONES[item.status]}>{statusLabel}</Badge>
+            </div>
           </div>
-          <div className="flex flex-shrink-0 flex-wrap items-center justify-end gap-2">
-            {submission?.percent != null && <Badge tone={toneForPercent(submission.percent)}>{submission.percent}%</Badge>}
-            <Badge tone={STATUS_TONES[item.status]}>{statusLabel}</Badge>
-            <ChevronDown aria-hidden className="w-5 h-5 text-slate-400 transition-transform group-open:rotate-180" />
-          </div>
+          <ChevronDown aria-hidden className="w-5 h-5 flex-shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
         </summary>
 
         <div className="space-y-4 border-t border-slate-100 dark:border-slate-700 px-5 py-4">

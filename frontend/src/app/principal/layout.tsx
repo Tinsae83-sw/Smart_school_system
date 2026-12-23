@@ -187,7 +187,7 @@ export default function PrincipalLayout({
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-800">
+    <div className="min-h-screen bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-200">
 
       {/* MOBILE BACKDROP */}
       {sidebarOpen && (
@@ -364,10 +364,10 @@ export default function PrincipalLayout({
         </main>
 
         {/* FOOTER */}
-        <footer className="border-t border-slate-200 bg-white px-6 py-4">
+        <footer className="border-t border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-6 py-4">
           <div className="flex flex-col items-center justify-between gap-1 text-xs text-slate-400 sm:flex-row">
             <p>© {new Date().getFullYear()} Yekatit 25/67 Secondary School. All rights reserved.</p>
-            <p className="font-medium text-teal-700/70">Smart School Management System</p>
+            <p className="font-medium text-teal-700/70 dark:text-teal-300/80">Smart School Management System</p>
           </div>
         </footer>
       </div>

@@ -43,7 +43,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${outfit.variable} font-sans bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 selection:bg-teal-200 selection:text-teal-900 overflow-x-hidden`}>
+      <body suppressHydrationWarning className={`${outfit.variable} font-sans bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 selection:bg-teal-200 selection:text-teal-900 overflow-x-hidden`}>
         <ThemeProvider>
           <LanguageProvider>
             <ApiAuthInterceptor />

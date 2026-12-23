@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+const API_PROXY_TARGET = (
+  process.env.API_PROXY_TARGET ||
+  "https://smart-school-system-1-kevh.onrender.com/api"
+).replace(/\/+$/, "");
+
 const privatePageHeaders = [
   { key: "Cache-Control", value: "private, no-store, max-age=0, must-revalidate" },
   { key: "Pragma", value: "no-cache" },
@@ -53,7 +58,15 @@ const nextConfig: NextConfig = {
       { source: "/login", headers: privatePageHeaders },
       { source: "/forgot-password", headers: privatePageHeaders }
     ];
-  }
+  },
+  async rewrites() {
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${API_PROXY_TARGET}/:path*`,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

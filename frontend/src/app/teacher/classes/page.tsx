@@ -104,7 +104,7 @@ export default function ClassesPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-emerald-200 dark:border-slate-600 border-t-emerald-600 dark:border-t-emerald-400 rounded-full animate-spin" />
+          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loading}</p>
         </div>
       </div>
@@ -163,11 +163,11 @@ export default function ClassesPage() {
                 return (
                   <div
                     key={cls.class_subject_id || cls.class_id}
-                    className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm flex flex-col justify-between transition hover:shadow-lg hover:border-emerald-500/50 group"
+                    className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-none flex flex-col justify-between transition hover:border-orange-500/50 group"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                        <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
                           {subjectName}
                         </span>
                         <span className="text-xs text-slate-400 font-medium">
@@ -175,7 +175,7 @@ export default function ClassesPage() {
                         </span>
                       </div>
 
-                      <h2 className="text-2xl font-bold text-slate-900 dark:text-white mt-4 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition">
+                      <h2 className="text-2xl font-bold text-slate-900 dark:text-white mt-4 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition">
                         {className}
                       </h2>
 
@@ -199,7 +199,7 @@ export default function ClassesPage() {
                       <button
                         type="button"
                         onClick={() => handleSelectClass(cls)}
-                        className="w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 transition shadow-sm flex items-center justify-center gap-1.5"
+                        className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-orange-700 transition shadow-none flex items-center justify-center gap-1.5"
                       >
                         <span>View Class Roster</span>
                         <span>→</span>
@@ -218,16 +218,16 @@ export default function ClassesPage() {
             <button
               type="button"
               onClick={() => setSelectedClass(null)}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-orange-600 dark:text-orange-400 hover:underline"
             >
               ← Back to All Classes
             </button>
           </div>
 
           {/* Class Banner Summary */}
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
                 {selectedClass.subject?.subject_name || "Course"}
               </span>
               <h2 className="text-2xl font-bold text-slate-900 dark:text-white mt-2">
@@ -247,7 +247,7 @@ export default function ClassesPage() {
               </Link>
               <Link
                 href="/teacher/grade"
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 transition shadow-none"
               >
                 Enter Marks
               </Link>
@@ -255,11 +255,11 @@ export default function ClassesPage() {
           </div>
 
           {/* Roster Table */}
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none overflow-hidden">
             {rosterLoading ? (
               <div className="flex items-center justify-center py-20">
                 <div className="flex flex-col items-center gap-3">
-                  <div className="w-8 h-8 border-3 border-emerald-200 border-t-emerald-600 rounded-full animate-spin" />
+                  <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin" />
                   <p className="text-sm text-slate-500 dark:text-slate-400">Loading student roster...</p>
                 </div>
               </div>
@@ -291,7 +291,7 @@ export default function ClassesPage() {
                           <td className="px-5 py-4 text-sm text-slate-400 font-medium">{idx + 1}</td>
                           <td className="px-5 py-4">
                             <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-bold text-xs shadow-sm">
+                              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-bold text-xs shadow-none">
                                 {name.charAt(0)}
                               </div>
                               <span className="font-semibold text-sm text-slate-900 dark:text-white">
@@ -336,7 +336,7 @@ export default function ClassesPage() {
                               <Link
                                 href="/teacher/message"
                                 title="Send Direct Message"
-                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition"
+                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-50 text-orange-700 hover:bg-orange-100 transition"
                               >
                                 Chat
                               </Link>

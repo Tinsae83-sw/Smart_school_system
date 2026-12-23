@@ -614,7 +614,9 @@ const principal = {
         full_name: reqStr('Full name', { minLength: 2, maxLength: 120 }),
         email: email({ required: true, label: 'Email', maxLength: 150 }),
         phone_number: phone({ label: 'Phone number' }),
-        password: s({ required: true, label: 'Password', minLength: 8, maxLength: 100 }),
+        // Optional: the controller auto-generates and emails a temporary
+        // password when none is supplied.
+        password: { type: 'password', label: 'Password', minLength: 8, maxLength: 100 },
         role: optStr('Role', { maxLength: 40 }), // role whitelist enforced in controller (PRINCIPAL_STAFF_ROLES)
         department: optStr('Department', { maxLength: 100 }),
         appointment_date: optDate('Appointment date'),
@@ -655,7 +657,9 @@ const principal = {
         full_name: reqStr('Full name', { minLength: 2, maxLength: 120 }),
         email: email({ required: true, label: 'Email', maxLength: 150 }),
         phone_number: phone({ label: 'Phone number' }),
-        password: s({ required: true, label: 'Password', minLength: 8, maxLength: 100 }),
+        // Optional: the controller auto-generates and emails a temporary
+        // password when none is supplied.
+        password: { type: 'password', label: 'Password', minLength: 8, maxLength: 100 },
         department: optStr('Department', { maxLength: 100 }),
         qualification: ciEnum(['BACHELOR', 'MASTER', 'PHD', 'DIPLOMA', 'OTHER'], { label: 'Qualification' }),
         years_of_experience: int({ min: 0, max: 60, label: 'Years of experience' }),
@@ -684,6 +688,8 @@ const principal = {
   deleteTeacherPermanent: validate({
     query: { fields: { permanent: s({ label: 'Permanent flag', maxLength: 10 }) } },
   }),
+
+  staffStatus: validate({ body: { fields: { is_active: bool({ required: true, label: 'Active status' }) }, strict: true } }),
 
   departmentWrite: validate({
     body: {

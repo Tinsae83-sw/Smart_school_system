@@ -55,6 +55,10 @@ router.put('/staff/senior/:id', V.updateSeniorStaff, principalController.updateS
 // DELETE /api/principal/staff/senior/:id
 router.delete('/staff/senior/:id', V.terminateSeniorStaff, principalController.terminateSeniorStaff);
 
+// Update Senior Staff Status (activate/deactivate)
+// PATCH /api/principal/staff/senior/:id/status
+router.patch('/staff/senior/:id/status', V.staffStatus, principalController.updateStaffStatus);
+
 // Get All Teachers
 // GET /api/principal/staff/teachers
 router.get('/staff/teachers', principalController.getTeachers);
@@ -70,6 +74,10 @@ router.put('/staff/teachers/:id', V.updateTeacher, principalController.updateTea
 // Delete Teacher
 // DELETE /api/principal/staff/teachers/:id
 router.delete('/staff/teachers/:id', V.deleteTeacherPermanent, principalController.deleteTeacher);
+
+// Update Teacher Status (activate/deactivate)
+// PATCH /api/principal/staff/teachers/:id/status
+router.patch('/staff/teachers/:id/status', V.staffStatus, principalController.updateStaffStatus);
 
 // View Staff Performance Summaries
 // GET /api/principal/staff/performance

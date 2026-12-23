@@ -3,7 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
-import { PRINCIPAL_API_BASE, principalApi } from "@/lib/api";
+import { API_BASE, PRINCIPAL_API_BASE, principalApi } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { isDateAfter } from "@/lib/principalValidation";
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
@@ -89,7 +89,7 @@ export default function SchoolSettingsPage() {
   const [gradingScales, setGradingScales] = useState<GradingScaleItem[]>([]);
   const [schoolFees, setSchoolFees] = useState<SchoolFeeItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"general" | "academic" | "years" | "grading" | "fees" | "policies">("general");
+  const [activeTab, setActiveTab] = useState<"general" | "academic" | "years" | "grading" | "fees" | "policies" | "security">("general");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [showCalendarModal, setShowCalendarModal] = useState(false);
@@ -109,6 +109,9 @@ export default function SchoolSettingsPage() {
   const [policyErrors, setPolicyErrors] = useState<Record<string, string>>({});
   const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({ current_password: "", new_password: "", confirm_password: "" });
+  const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
+  const [passwordSaving, setPasswordSaving] = useState(false);
 
   // Shared field validators (used for blur checks and merged into submit validation).
   const settingsFieldValidators: Record<string, Validator[]> = {
@@ -147,6 +150,12 @@ export default function SchoolSettingsPage() {
     scale_name: [v.required("Scale name"), v.minLength(2, "Scale name"), v.maxLength(100, "Scale name")],
     grade_level: [v.required("Grade level"), v.number({ label: "Grade level", integer: true, min: 0, max: 12 })],
     min_pass_score: [v.required("Minimum pass score"), v.number({ label: "Minimum pass score", min: 0, max: 100 })],
+  };
+
+  const passwordFieldValidators: Record<string, Validator[]> = {
+    current_password: [v.currentPassword("Current password")],
+    new_password: [v.required("New password"), v.password("New password")],
+    confirm_password: [v.required("Confirm new password"), v.matches("new_password", "Passwords do not match.")],
   };
 
   const feeFieldValidators: Record<string, Validator[]> = {
@@ -625,6 +634,52 @@ export default function SchoolSettingsPage() {
     }
   }
 
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    for (const [field, rules] of Object.entries(passwordFieldValidators)) {
+      const msg = validateField(
+        passwordForm[field as keyof typeof passwordForm],
+        rules,
+        passwordForm as unknown as Record<string, unknown>,
+      );
+      if (msg) errors[field] = msg;
+    }
+    if (passwordForm.new_password && passwordForm.new_password === passwordForm.current_password) {
+      errors.new_password = "New password must be different from the current password.";
+    }
+    setPasswordErrors(errors);
+    if (Object.keys(errors).length > 0 || passwordSaving) return;
+
+    setPasswordSaving(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/change-password`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken('PRINCIPAL')}`,
+        },
+        body: JSON.stringify({
+          currentPassword: passwordForm.current_password,
+          newPassword: passwordForm.new_password,
+          confirmPassword: passwordForm.confirm_password,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: language === "am" ? "የይለፍ ቃልዎ ተቀይሯል።" : "Password changed successfully." });
+        setPasswordForm({ current_password: "", new_password: "", confirm_password: "" });
+        setPasswordErrors({});
+      } else {
+        setStatusMessage({ type: "error", message: data.error || (language === "am" ? "የይለፍ ቃልን መቀየር አልተቻለም።" : "Failed to change password.") });
+      }
+    } catch {
+      setStatusMessage({ type: "error", message: language === "am" ? "የይለፍ ቃልን መቀየር አልተቻለም።" : "Failed to change password." });
+    } finally {
+      setPasswordSaving(false);
+    }
+  }
+
   function getStatusLabel(status: string) {
     if (language === "en") return status;
     return status === "ACTIVE" ? "ንቁ" : status.replaceAll("_", " ");
@@ -740,6 +795,16 @@ export default function SchoolSettingsPage() {
             }`}
           >
             {t.schoolPolicies}
+          </button>
+          <button
+            onClick={() => setActiveTab("security")}
+            className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
+              activeTab === "security"
+                ? "border-b-2 border-orange-600 text-orange-600"
+                : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
+            }`}
+          >
+            {language === "am" ? "ደህንነት" : "Security"}
           </button>
         </nav>
       </div>
@@ -1044,6 +1109,85 @@ export default function SchoolSettingsPage() {
                     ))}
                   </div>
                 )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "security" && (
+            <div className="space-y-6">
+              <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-1">
+                  {language === "am" ? "የይለፍ ቃል ለውጥ" : "Change Password"}
+                </h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+                  {language === "am"
+                    ? "የአካውንትዎን የይለፍ ቃል ለማዘመን የአሁኑን የይለፍ ቃል ያረጋግጡ።"
+                    : "Verify your current password to set a new one. Other active sessions will be signed out."}
+                </p>
+                <form onSubmit={handleChangePassword} noValidate className="max-w-xl space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {language === "am" ? "የአሁኑ የይለፍ ቃል" : "Current Password"}
+                    </label>
+                    <input
+                      type="password"
+                      autoComplete="current-password"
+                      value={passwordForm.current_password}
+                      onChange={(e) => {
+                        setPasswordForm({ ...passwordForm, current_password: e.target.value });
+                        if (passwordErrors.current_password) setPasswordErrors({ ...passwordErrors, current_password: "" });
+                      }}
+                      onBlur={() => blurField(passwordForm, passwordFieldValidators, setPasswordErrors, "current_password")}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-white"
+                    />
+                    {passwordErrors.current_password && <p className="mt-1 text-xs text-rose-600">{passwordErrors.current_password}</p>}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {language === "am" ? "አዲስ የይለፍ ቃል" : "New Password"}
+                    </label>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={passwordForm.new_password}
+                      onChange={(e) => {
+                        setPasswordForm({ ...passwordForm, new_password: e.target.value });
+                        if (passwordErrors.new_password) setPasswordErrors({ ...passwordErrors, new_password: "" });
+                      }}
+                      onBlur={() => blurField(passwordForm, passwordFieldValidators, setPasswordErrors, "new_password")}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-white"
+                    />
+                    {passwordErrors.new_password && <p className="mt-1 text-xs text-rose-600">{passwordErrors.new_password}</p>}
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {language === "am" ? "አዲሱን የይለፍ ቃል ያረጋግጡ" : "Confirm New Password"}
+                    </label>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={passwordForm.confirm_password}
+                      onChange={(e) => {
+                        setPasswordForm({ ...passwordForm, confirm_password: e.target.value });
+                        if (passwordErrors.confirm_password) setPasswordErrors({ ...passwordErrors, confirm_password: "" });
+                      }}
+                      onBlur={() => blurField(passwordForm, passwordFieldValidators, setPasswordErrors, "confirm_password")}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-white"
+                    />
+                    {passwordErrors.confirm_password && <p className="mt-1 text-xs text-rose-600">{passwordErrors.confirm_password}</p>}
+                  </div>
+                  <div className="flex justify-end pt-2">
+                    <button
+                      type="submit"
+                      disabled={passwordSaving}
+                      className="rounded-lg bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50"
+                    >
+                      {passwordSaving
+                        ? (language === "am" ? "በማስቀመጥ ላይ..." : "Saving...")
+                        : (language === "am" ? "የይለፍ ቃል ይቀይሩ" : "Change Password")}
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           )}

@@ -329,7 +329,7 @@ export default function LessonPlansPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-emerald-200 dark:border-slate-600 border-t-emerald-600 dark:border-t-emerald-400 rounded-full animate-spin" />
+          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">Loading lesson plans...</p>
         </div>
       </div>
@@ -352,19 +352,19 @@ export default function LessonPlansPage() {
       )}
 
       {/* Header */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-600 p-6 sm:p-8 text-white shadow-lg shadow-emerald-600/20">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-orange-600 via-orange-500 to-amber-600 p-6 sm:p-8 text-white">
         <div className="absolute -right-10 -top-10 w-40 h-40 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-        <div className="absolute right-16 bottom-0 w-24 h-24 rounded-full bg-teal-300/20 blur-xl pointer-events-none" />
+        <div className="absolute right-16 bottom-0 w-24 h-24 rounded-full bg-amber-300/20 blur-xl pointer-events-none" />
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-[11px] font-semibold uppercase tracking-wider mb-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-200 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-orange-200 animate-pulse" />
               Teacher Portal
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold">
               Lesson Plans
             </h1>
-            <p className="text-emerald-50/90 mt-1 text-sm">
+            <p className="text-orange-50/90 mt-1 text-sm">
               Curriculum tracking, pedagogical preparation, and departmental reviews
             </p>
           </div>
@@ -372,7 +372,7 @@ export default function LessonPlansPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-emerald-700 hover:bg-emerald-50 transition shadow-lg shadow-emerald-900/20 active:scale-[0.98]"
+            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-orange-700 hover:bg-orange-50 transition active:scale-[0.98]"
           >
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -397,7 +397,7 @@ export default function LessonPlansPage() {
               </div>
               <div>
                 <p className="text-xl font-bold leading-none">{s.value}</p>
-                <p className="text-[11px] text-emerald-50/80 mt-1">{s.label}</p>
+                <p className="text-[11px] text-orange-50/80 mt-1">{s.label}</p>
               </div>
             </div>
           ))}
@@ -417,7 +417,7 @@ export default function LessonPlansPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition"
+            className="px-5 py-2.5 rounded-xl bg-orange-600 text-white font-semibold text-sm hover:bg-orange-700 transition"
           >
             Create First Plan
           </button>
@@ -427,11 +427,11 @@ export default function LessonPlansPage() {
           {lessonPlans.map((plan) => (
             <div
               key={plan.lesson_plan_id}
-              className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6 shadow-sm flex flex-col justify-between transition hover:shadow-lg hover:-translate-y-0.5 hover:border-emerald-200 dark:hover:border-emerald-800/60"
+              className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6 shadow-none flex flex-col justify-between transition hover:-translate-y-0.5 hover:border-orange-200 dark:hover:border-orange-800/60"
             >
               <div>
                 <div className="flex items-start justify-between gap-3">
-                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
                     {plan.class_subject?.school_class?.class_name || "Class"} — {plan.class_subject?.subject?.subject_name || "Subject"}
                   </span>
                   {getStatusBadge(plan.status)}
@@ -444,7 +444,7 @@ export default function LessonPlansPage() {
                   <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700 font-semibold text-slate-600 dark:text-slate-300">
                     Term {plan.term || "1"}
                   </span>
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-900/30 font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-800/50">
+                  <span className="px-2 py-0.5 rounded-md bg-orange-50 dark:bg-orange-900/30 font-semibold text-orange-700 dark:text-orange-300 border border-orange-100 dark:border-orange-800/50">
                     Week {plan.week_number || "1"}
                   </span>
                 </div>
@@ -479,7 +479,7 @@ export default function LessonPlansPage() {
                 <button
                   type="button"
                   onClick={() => setViewingPlan(plan)}
-                  className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-emerald-600 transition"
+                  className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-orange-600 transition"
                 >
                   View Details →
                 </button>
@@ -500,7 +500,7 @@ export default function LessonPlansPage() {
                       type="button"
                       disabled={submittingApprovalId === plan.lesson_plan_id}
                       onClick={() => handleSubmitForApproval(plan.lesson_plan_id)}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
+                      className="px-3 py-1.5 rounded-lg bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition"
                     >
                       Resubmit
                     </button>
@@ -554,7 +554,7 @@ export default function LessonPlansPage() {
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
                     placeholder="e.g., Photosynthesis and Cellular Respiration Lab"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   />
                 </div>
               )}
@@ -567,7 +567,7 @@ export default function LessonPlansPage() {
                   <select
                     value={form.class_subject_id}
                     onChange={(e) => setForm({ ...form, class_subject_id: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   >
                     {classes.map((cls) => (
                       <option key={cls.class_subject_id} value={cls.class_subject_id}>
@@ -584,7 +584,7 @@ export default function LessonPlansPage() {
                   <select
                     value={form.term}
                     onChange={(e) => setForm({ ...form, term: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                   >
                     <option value="1">Term 1</option>
                     <option value="2">Term 2</option>
@@ -603,7 +603,7 @@ export default function LessonPlansPage() {
                       max="52"
                       value={form.week_number}
                       onChange={(e) => setForm({ ...form, week_number: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                     />
                   </div>
                 )}
@@ -620,7 +620,7 @@ export default function LessonPlansPage() {
                   value={form.objectives}
                   onChange={(e) => setForm({ ...form, objectives: e.target.value })}
                   placeholder="- Understand the chemical equation of photosynthesis&#10;- Identify the role of chlorophyll"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
 
@@ -633,7 +633,7 @@ export default function LessonPlansPage() {
                   value={form.materials}
                   onChange={(e) => setForm({ ...form, materials: e.target.value })}
                   placeholder="- Biology Textbook Chapter 4&#10;- Microscope slides and leaf samples"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
 
@@ -646,7 +646,7 @@ export default function LessonPlansPage() {
                   value={form.activities}
                   onChange={(e) => setForm({ ...form, activities: e.target.value })}
                   placeholder="1. Introduction lecture (15 mins)&#10;2. Group lab experiment (25 mins)&#10;3. Class discussion & Q&A (10 mins)"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
 
@@ -659,7 +659,7 @@ export default function LessonPlansPage() {
                   value={form.assessment}
                   onChange={(e) => setForm({ ...form, assessment: e.target.value })}
                   placeholder="e.g., Short quiz at end of period and lab worksheet evaluation"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
               </>
@@ -681,7 +681,7 @@ export default function LessonPlansPage() {
                       type="button"
                       onClick={addWeeklyEntry}
                       disabled={weeklyEntries.length >= 52}
-                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition shadow-sm disabled:opacity-50"
+                      className="px-3.5 py-1.5 rounded-xl bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition shadow-none disabled:opacity-50"
                     >
                       + Add Week
                     </button>
@@ -690,7 +690,7 @@ export default function LessonPlansPage() {
                   {weeklyEntries.map((entry, idx) => (
                     <div
                       key={entry.week}
-                      className="rounded-2xl border border-emerald-200/70 dark:border-emerald-800/60 bg-gradient-to-br from-emerald-50/60 to-white dark:from-emerald-950/20 dark:to-slate-800/40 p-4 sm:p-5 space-y-3 shadow-sm"
+                      className="rounded-2xl border border-orange-200/70 dark:border-orange-800/60 bg-gradient-to-br from-orange-50/60 to-white dark:from-orange-950/20 dark:to-slate-800/40 p-4 sm:p-5 space-y-3 shadow-none"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -704,10 +704,10 @@ export default function LessonPlansPage() {
                               onChange={(e) =>
                                 updateWeeklyEntry(entry.week, "week", parseInt(e.target.value) || entry.week)
                               }
-                              className="w-16 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300 text-center focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                              className="w-16 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-2 py-1 text-xs font-bold text-orange-700 dark:text-orange-300 text-center focus:outline-none focus:ring-2 focus:ring-orange-500"
                             />
                           </span>
-                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white">
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-orange-600 text-white">
                             Plan #{idx + 1}
                           </span>
                         </div>
@@ -734,7 +734,7 @@ export default function LessonPlansPage() {
                               prev.map((en) => (en.week === entry.week ? { ...en, title: e.target.value } : en))
                             )
                           }
-                          className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                         />
                       </div>
 
@@ -751,7 +751,7 @@ export default function LessonPlansPage() {
                                 prev.map((en) => (en.week === entry.week ? { ...en, objectives: e.target.value } : en))
                               )
                             }
-                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                           />
                         </div>
                         <div>
@@ -766,7 +766,7 @@ export default function LessonPlansPage() {
                                 prev.map((en) => (en.week === entry.week ? { ...en, materials: e.target.value } : en))
                               )
                             }
-                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                           />
                         </div>
                       </div>
@@ -784,7 +784,7 @@ export default function LessonPlansPage() {
                                 prev.map((en) => (en.week === entry.week ? { ...en, activities: e.target.value } : en))
                               )
                             }
-                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                           />
                         </div>
                         <div>
@@ -799,7 +799,7 @@ export default function LessonPlansPage() {
                                 prev.map((en) => (en.week === entry.week ? { ...en, assessment: e.target.value } : en))
                               )
                             }
-                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
                           />
                         </div>
                       </div>
@@ -819,7 +819,7 @@ export default function LessonPlansPage() {
                 <button
                   type="submit"
                   disabled={formSubmitting}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition shadow-md disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition disabled:opacity-50"
                 >
                   {formSubmitting ? "Saving..." : editingPlan ? "Update Plan" : "Create & Submit Plan"}
                 </button>

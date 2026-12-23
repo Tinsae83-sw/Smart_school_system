@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const departmentHeadController = require('../controllers/departmentHeadController');
 const { authenticateDepartmentHead } = require('../middleware/authMiddleware');
+const { deptHead: V } = require('../middleware/requestSchemas');
+const { validate, intParams } = require('../middleware/apiValidation');
 
 router.use(authenticateDepartmentHead);
 
@@ -13,20 +15,20 @@ router.get('/activity', departmentHeadController.getActivityFeed);
 // ==================== TEACHER MANAGEMENT ====================
 
 router.get('/teachers', departmentHeadController.getDepartmentTeachers);
-router.post('/teachers/ta', departmentHeadController.addTeachingAssistant);
-router.post('/teachers/assign', departmentHeadController.assignTeacherToCourse);
+router.post('/teachers/ta', V.addTA, departmentHeadController.addTeachingAssistant);
+router.post('/teachers/assign', V.assignCourse, departmentHeadController.assignTeacherToCourse);
 router.get('/teachers/:id/performance', departmentHeadController.getTeacherPerformance);
 
 // ==================== LESSON PLAN MANAGEMENT ====================
 
 router.get('/lesson-plans', departmentHeadController.getLessonPlans);
-router.put('/lesson-plans/:id', departmentHeadController.reviewLessonPlan);
+router.put('/lesson-plans/:id', V.reviewLessonPlan, departmentHeadController.reviewLessonPlan);
 
 // ==================== GRADE APPROVAL MANAGEMENT ====================
 
 router.get('/grade-approvals', departmentHeadController.getGradeApprovalSubmissions);
 router.get('/grade-approvals/:id/roster', departmentHeadController.getGradeApprovalRoster);
-router.put('/grade-approvals/:id/review', departmentHeadController.reviewGradeApprovalSubmission);
+router.put('/grade-approvals/:id/review', V.reviewGradeApproval, departmentHeadController.reviewGradeApprovalSubmission);
 
 // ==================== ACADEMIC MONITORING ====================
 
@@ -47,10 +49,10 @@ router.post('/resources', (req, res, next) => {
     }
     next();
   });
-}, departmentHeadController.addResource);
-router.delete('/resources/:id', departmentHeadController.deleteResource);
-router.post('/resources/allocate', departmentHeadController.allocateResource);
-router.post('/resources/request', departmentHeadController.requestResource);
+}, V.addResource, departmentHeadController.addResource);
+router.delete('/resources/:id', validate(intParams('id')), departmentHeadController.deleteResource);
+router.post('/resources/allocate', V.allocateResource, departmentHeadController.allocateResource);
+router.post('/resources/request', V.requestResource, departmentHeadController.requestResource);
 
 // ==================== SUBJECT MANAGEMENT ====================
 
@@ -59,36 +61,36 @@ router.get('/subjects', departmentHeadController.getSubjectsByGrade);
 // ==================== EXAM MANAGEMENT ====================
 
 router.get('/exams', departmentHeadController.getExams);
-router.post('/exams', departmentHeadController.createExam);
-router.put('/exams/:id/approve', departmentHeadController.approveExam);
-router.post('/exams/:id/invigilators', departmentHeadController.assignInvigilator);
+router.post('/exams', V.createExam, departmentHeadController.createExam);
+router.put('/exams/:id/approve', validate(intParams('id')), departmentHeadController.approveExam);
+router.post('/exams/:id/invigilators', V.assignInvigilator, departmentHeadController.assignInvigilator);
 router.get('/exams/:id/results', departmentHeadController.getExamResults);
-router.delete('/exams/:id', departmentHeadController.deleteExam);
-router.put('/exams/:id', departmentHeadController.updateExam);
+router.delete('/exams/:id', validate(intParams('id')), departmentHeadController.deleteExam);
+router.put('/exams/:id', V.updateExam, departmentHeadController.updateExam);
 
 // ==================== PEER EVALUATION ====================
 
 router.get('/evaluations/forms', departmentHeadController.getEvaluationForms);
-router.post('/evaluations/forms', departmentHeadController.createEvaluationForm);
-router.delete('/evaluations/forms/:id', departmentHeadController.deleteEvaluationForm);
+router.post('/evaluations/forms', V.createEvaluationForm, departmentHeadController.createEvaluationForm);
+router.delete('/evaluations/forms/:id', validate(intParams('id')), departmentHeadController.deleteEvaluationForm);
 router.get('/evaluations', departmentHeadController.getPeerEvaluations);
 router.get('/evaluations/direct', departmentHeadController.getDepartmentHeadEvaluations);
-router.post('/evaluations/submit', departmentHeadController.submitEvaluationForm);
-router.post('/evaluations/direct-submit', departmentHeadController.submitDirectEvaluation);
-router.post('/evaluations/send-to-student', departmentHeadController.sendEvaluationToStudent);
+router.post('/evaluations/submit', V.submitEvaluationForm, departmentHeadController.submitEvaluationForm);
+router.post('/evaluations/direct-submit', V.directEvaluation, departmentHeadController.submitDirectEvaluation);
+router.post('/evaluations/send-to-student', V.sendEvaluationToStudent, departmentHeadController.sendEvaluationToStudent);
 
 // ==================== COMMUNICATION ====================
 
 router.get('/meetings', departmentHeadController.getMeetings);
-router.post('/meetings', departmentHeadController.createMeeting);
+router.post('/meetings', V.createMeeting, departmentHeadController.createMeeting);
 router.get('/announcements', departmentHeadController.getAnnouncements);
-router.post('/announcements', departmentHeadController.sendAnnouncement);
+router.post('/announcements', V.sendAnnouncement, departmentHeadController.sendAnnouncement);
 
 // ==================== STUDENT SUPPORT ====================
 
 router.get('/students', departmentHeadController.getStudentsByClass);
 router.get('/students/at-risk', departmentHeadController.getAtRiskStudents);
-router.post('/interventions', departmentHeadController.createIntervention);
+router.post('/interventions', V.createIntervention, departmentHeadController.createIntervention);
 router.get('/interventions', departmentHeadController.getInterventions);
 
 // ==================== REPORTS ====================
@@ -99,12 +101,12 @@ router.get('/reports/generate', departmentHeadController.generateDepartmentRepor
 // ==================== SETTINGS ====================
 
 router.get('/settings', departmentHeadController.getDepartmentSettings);
-router.put('/settings', departmentHeadController.updateDepartmentSettings);
+router.put('/settings', V.updateSettings, departmentHeadController.updateDepartmentSettings);
 
 // ==================== CURRICULUM MANAGEMENT ====================
 
 router.get('/curriculum', departmentHeadController.getCurriculumMaps);
-router.post('/curriculum', departmentHeadController.createCurriculumMap);
+router.post('/curriculum', V.createCurriculumMap, departmentHeadController.createCurriculumMap);
 
 // ==================== AUDIT LOG ====================
 

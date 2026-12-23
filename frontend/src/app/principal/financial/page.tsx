@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { principalApi } from "@/lib/api";
 import { triggerPrincipalNotificationRefresh } from "@/lib/principalValidation";
+import { v, validateField, type Validator } from "@/lib/validation";
 
 type FinancialSummary = {
   budget_id?: number | null;
@@ -195,6 +196,21 @@ export default function FinancialOversightPage() {
     { category: "MAINTENANCE", allocated_amount: "" },
   ]);
   const [budgetError, setBudgetError] = useState("");
+  const [budgetFieldErrors, setBudgetFieldErrors] = useState<Record<string, string>>({});
+
+  const budgetFieldValidators: Record<string, Validator[]> = {
+    budget_name: [v.required("Budget title"), v.maxLength(200, "Budget title")],
+    academic_year: [v.required("Academic year"), v.minLength(4, "Academic year")],
+    total_amount: [v.required("Total budget"), v.positive("Total budget")],
+  };
+
+  function handleBudgetFieldBlur(field: string) {
+    const validators = budgetFieldValidators[field];
+    if (!validators) return;
+    const value = (budgetForm as unknown as Record<string, unknown>)[field];
+    const message = validateField(value, validators, budgetForm as unknown as Record<string, unknown>);
+    setBudgetFieldErrors((prev) => ({ ...prev, [field]: message ?? "" }));
+  }
 
   // Allocation flag/reject modal state
   const [rejectingAllocation, setRejectingAllocation] = useState<BudgetAllocation | null>(null);
@@ -249,6 +265,18 @@ export default function FinancialOversightPage() {
     e.preventDefault();
     setBudgetError("");
 
+    const fieldErrs: Record<string, string> = {};
+    for (const [field, rules] of Object.entries(budgetFieldValidators)) {
+      const msg = validateField(
+        (budgetForm as unknown as Record<string, unknown>)[field],
+        rules,
+        budgetForm as unknown as Record<string, unknown>,
+      );
+      if (msg) fieldErrs[field] = msg;
+    }
+    setBudgetFieldErrors(fieldErrs);
+    if (Object.keys(fieldErrs).length > 0) return;
+
     const year = budgetForm.academic_year.trim();
     const total = Number(budgetForm.total_amount);
     if (!year || year.length < 4) {
@@ -288,6 +316,7 @@ export default function FinancialOversightPage() {
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setShowBudgetModal(false);
+        setBudgetFieldErrors({});
         setStatusMessage({ type: "success", message: data.message || "Yearly budget saved successfully." });
         triggerPrincipalNotificationRefresh();
         await fetchFinancialData();
@@ -530,6 +559,7 @@ export default function FinancialOversightPage() {
             type="button"
             onClick={() => {
               setBudgetError("");
+              setBudgetFieldErrors({});
               setShowBudgetModal(true);
             }}
             className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
@@ -1044,8 +1074,10 @@ export default function FinancialOversightPage() {
                   required
                   value={budgetForm.budget_name}
                   onChange={(e) => setBudgetForm({ ...budgetForm, budget_name: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                  onBlur={() => handleBudgetFieldBlur("budget_name")}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm ${budgetFieldErrors.budget_name ? "border-rose-400" : "border-slate-300 dark:border-slate-600"}`}
                 />
+                {budgetFieldErrors.budget_name && <p className="mt-1 text-xs text-rose-600">{budgetFieldErrors.budget_name}</p>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -1057,8 +1089,10 @@ export default function FinancialOversightPage() {
                     placeholder="2025-2026"
                     value={budgetForm.academic_year}
                     onChange={(e) => setBudgetForm({ ...budgetForm, academic_year: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                    onBlur={() => handleBudgetFieldBlur("academic_year")}
+                    className={`w-full rounded-lg border px-3 py-2 text-sm ${budgetFieldErrors.academic_year ? "border-rose-400" : "border-slate-300 dark:border-slate-600"}`}
                   />
+                  {budgetFieldErrors.academic_year && <p className="mt-1 text-xs text-rose-600">{budgetFieldErrors.academic_year}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Total Budget (ETB) *</label>
@@ -1070,8 +1104,10 @@ export default function FinancialOversightPage() {
                     placeholder="e.g. 2500000"
                     value={budgetForm.total_amount}
                     onChange={(e) => setBudgetForm({ ...budgetForm, total_amount: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                    onBlur={() => handleBudgetFieldBlur("total_amount")}
+                    className={`w-full rounded-lg border px-3 py-2 text-sm ${budgetFieldErrors.total_amount ? "border-rose-400" : "border-slate-300 dark:border-slate-600"}`}
                   />
+                  {budgetFieldErrors.total_amount && <p className="mt-1 text-xs text-rose-600">{budgetFieldErrors.total_amount}</p>}
                 </div>
               </div>
 

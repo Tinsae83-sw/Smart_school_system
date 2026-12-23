@@ -5,6 +5,7 @@ import { ptsaFetch } from "@/lib/api";
 import { toast } from "@/components/Toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type Discussion = {
   discussion_id: number;
@@ -56,6 +57,8 @@ export default function DiscussionsPage() {
     description: "",
     category: "General",
   });
+  const [discussionErrors, setDiscussionErrors] = useState<Record<string, string>>({});
+  const [messageError, setMessageError] = useState("");
 
   const loadDiscussions = useCallback(async () => {
     setLoading(true);
@@ -113,10 +116,18 @@ export default function DiscussionsPage() {
   }, [messages]);
 
   async function createDiscussion() {
-    if (!newDiscussion.title.trim() || !newDiscussion.description.trim()) {
+    const rules: ValidationRules = {
+      title: [v.required("Title"), v.maxLength(200, "Title")],
+      description: [v.required("Description"), v.maxLength(2000, "Description")],
+      category: [v.enum(CATEGORIES, "Category")],
+    };
+    const { isValid, errors } = validateForm(newDiscussion, rules);
+    if (!isValid) {
+      setDiscussionErrors(errors);
       toast.error(t.fillTitleDesc);
       return;
     }
+    setDiscussionErrors({});
 
     setCreating(true);
     try {
@@ -135,6 +146,7 @@ export default function DiscussionsPage() {
         return;
       }
       setNewDiscussion({ title: "", description: "", category: "General" });
+      setDiscussionErrors({});
       setShowCreateForm(false);
       await loadDiscussions();
       toast.success(t.discussionCreated);
@@ -147,7 +159,16 @@ export default function DiscussionsPage() {
   }
 
   async function sendMessage() {
-    if (!newMessage.trim() || !selectedDiscussion || sending) return;
+    if (sending || !selectedDiscussion) return;
+    const messageRules: ValidationRules = {
+      content: [v.required("Message"), v.maxLength(2000, "Message")],
+    };
+    const { isValid, errors } = validateForm({ content: newMessage }, messageRules);
+    if (!isValid) {
+      setMessageError(errors.content ?? "");
+      return;
+    }
+    setMessageError("");
 
     setSending(true);
     try {
@@ -273,9 +294,10 @@ export default function DiscussionsPage() {
                 type="text"
                 value={newDiscussion.title}
                 onChange={(e) => setNewDiscussion({ ...newDiscussion, title: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${discussionErrors.title ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 placeholder={t.discTitlePlaceholder}
               />
+              {discussionErrors.title && <p className="mt-1 text-xs text-red-600">{discussionErrors.title}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.category}</label>
@@ -296,10 +318,11 @@ export default function DiscussionsPage() {
               <textarea
                 value={newDiscussion.description}
                 onChange={(e) => setNewDiscussion({ ...newDiscussion, description: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none resize-none ${discussionErrors.description ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 rows={4}
                 placeholder={t.discDescPlaceholder}
               />
+              {discussionErrors.description && <p className="mt-1 text-xs text-red-600">{discussionErrors.description}</p>}
             </div>
           </div>
           <div className="flex gap-2 mt-4">
@@ -508,27 +531,33 @@ export default function DiscussionsPage() {
               This discussion is closed. Reopen it to post new messages.
             </div>
           ) : (
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    sendMessage();
-                  }
-                }}
-                placeholder={t.messagePlaceholder}
-                className="flex-1 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
-              />
-              <button
-                onClick={sendMessage}
-                disabled={sending || !newMessage.trim()}
-                className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50 transition"
-              >
-                {sending ? "..." : t.send}
-              </button>
+            <div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={newMessage}
+                  onChange={(e) => {
+                    setNewMessage(e.target.value);
+                    if (messageError) setMessageError("");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      sendMessage();
+                    }
+                  }}
+                  placeholder={t.messagePlaceholder}
+                  className={`flex-1 rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${messageError ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
+                />
+                <button
+                  onClick={sendMessage}
+                  disabled={sending || !newMessage.trim()}
+                  className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50 transition"
+                >
+                  {sending ? "..." : t.send}
+                </button>
+              </div>
+              {messageError && <p className="mt-1 text-xs text-red-600">{messageError}</p>}
             </div>
           )}
         </div>

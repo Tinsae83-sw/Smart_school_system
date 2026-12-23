@@ -56,12 +56,19 @@ export default function ApiAuthInterceptor() {
         headers.set("Authorization", `Bearer ${token}`);
       }
 
-      const response = await originalFetch(input, { ...init, headers });
+      // Send the httpOnly session cookie on every backend request. Requests
+      // that explicitly set credentials (e.g. omit) keep their own value.
+      const requestInit: RequestInit = { ...init, headers };
+      if (isBackend && requestInit.credentials === undefined) {
+        requestInit.credentials = "include";
+      }
+
+      const response = await originalFetch(input, requestInit);
 
       if (
         response.status === 401 &&
         isBackend &&
-        (hasAuthorization || Boolean(token)) &&
+        (hasAuthorization || Boolean(token) || Boolean(role)) &&
         !unauthenticatedEndpoint
       ) {
         expireSession();

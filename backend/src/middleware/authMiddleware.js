@@ -1,4 +1,5 @@
 const { verifyAccessToken } = require('../utils/authSession');
+const { getRequestTokens } = require('../utils/authCookies');
 const { logError } = require('../utils/safeLog');
 
 const PASSWORD_CHANGE_EXEMPT_PATHS = new Set([
@@ -18,13 +19,26 @@ function isPasswordChangeExempt(req) {
  */
 async function authenticate(req, res, next) {
   try {
-    const authHeader = req.headers.authorization;
+    const tokens = getRequestTokens(req);
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    if (!tokens.length) {
       return res.status(401).json({ error: 'No token provided' });
     }
 
-    const { user, session } = await verifyAccessToken(authHeader.substring(7));
+    // Try each credential (Bearer header first, then the httpOnly session
+    // cookie). A stale/invalid Bearer token does not block a valid cookie.
+    let user, session, lastError = null;
+    for (const token of tokens) {
+      try {
+        ({ user, session } = await verifyAccessToken(token));
+        lastError = null;
+        break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    if (lastError) throw lastError;
 
     if (user.must_change_password && !isPasswordChangeExempt(req)) {
       return res.status(403).set('Cache-Control', 'no-store').json({

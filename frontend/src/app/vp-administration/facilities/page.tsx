@@ -5,6 +5,7 @@ import Link from "next/link";
 import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { translateVpAdministrationOperation } from "@/translations/vp-administration-operations";
+import { v, validateForm, normalizePhone, type ValidationRules } from "@/lib/validation";
 
 type Facility = {
   facility_id: number;
@@ -81,6 +82,7 @@ export default function FacilitiesPage() {
     responsible_department: "",
     notes: "",
   });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const facilityTypes = ["CLASSROOM", "LAB", "LIBRARY", "HALL", "PLAYGROUND", "TOILET", "OFFICE", "CAFETERIA"];
   const statuses = ["AVAILABLE", "UNDER_MAINTENANCE", "CLOSED"];
@@ -114,10 +116,32 @@ export default function FacilitiesPage() {
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setFormErrors(prev => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const rules: ValidationRules = {
+      facility_name: [v.required("Facility name"), v.name("Facility name"), v.noDigits("Facility name"), v.maxLength(120, "Facility name")],
+      facility_type: [v.required("Facility type"), v.enum(facilityTypes, "Facility type")],
+      capacity: [v.required("Capacity"), v.number({ label: "Capacity", min: 1, integer: true })],
+      area_sqft: [v.number({ label: "Area", min: 0 })],
+      floor: [v.number({ label: "Floor", min: 0, integer: true })],
+      contact_person: [v.name("Contact person")],
+      contact_phone: [v.phone("Contact phone")],
+      status: [v.required("Status"), v.enum(statuses, "Status")],
+    };
+    const { isValid, errors } = validateForm(formData, rules);
+    if (!isValid) {
+      setFormErrors(errors);
+      return;
+    }
+    setFormErrors({});
     try {
       const url = editingFacility 
         ? `/facilities/${editingFacility.facility_id}`
@@ -126,6 +150,7 @@ export default function FacilitiesPage() {
       
       const payload = {
         ...formData,
+        contact_phone: formData.contact_phone ? (normalizePhone(formData.contact_phone) || formData.contact_phone) : formData.contact_phone,
         capacity: parseInt(formData.capacity),
         floor: formData.floor ? parseInt(formData.floor) : null,
         area_sqft: formData.area_sqft ? parseFloat(formData.area_sqft) : null,
@@ -191,6 +216,7 @@ export default function FacilitiesPage() {
   function closeModal() {
     setShowModal(false);
     setEditingFacility(null);
+    setFormErrors({});
     setFormData({
       facility_name: "",
       facility_type: "",
@@ -516,8 +542,9 @@ export default function FacilitiesPage() {
                       onChange={handleInputChange}
                       required
                       placeholder={tr("e.g., Main Conference Hall")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.facility_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500"}`}
                     />
+                    {formErrors.facility_name && <p className="mt-1 text-xs text-red-600">{formErrors.facility_name}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Facility Type *")}</label>
@@ -526,13 +553,14 @@ export default function FacilitiesPage() {
                       value={formData.facility_type}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.facility_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500"}`}
                     >
                       <option value="">{tr("Select type")}</option>
                       {facilityTypes.map(type => (
                         <option key={type} value={type}>{tr(type.replace(/_/g, " "))}</option>
                       ))}
                     </select>
+                    {formErrors.facility_type && <p className="mt-1 text-xs text-red-600">{formErrors.facility_type}</p>}
                   </div>
                 </div>
               </div>
@@ -556,8 +584,9 @@ export default function FacilitiesPage() {
                       required
                       min="1"
                       placeholder="50"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.capacity ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500"}`}
                     />
+                    {formErrors.capacity && <p className="mt-1 text-xs text-red-600">{formErrors.capacity}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Area (sq ft)")}</label>
@@ -568,8 +597,9 @@ export default function FacilitiesPage() {
                       onChange={handleInputChange}
                       step="0.01"
                       placeholder="500"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.area_sqft ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500"}`}
                     />
+                    {formErrors.area_sqft && <p className="mt-1 text-xs text-red-600">{formErrors.area_sqft}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Status *")}</label>
@@ -578,12 +608,13 @@ export default function FacilitiesPage() {
                       value={formData.status}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.status ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500"}`}
                     >
                       {statuses.map(status => (
                         <option key={status} value={status}>{tr(status.replace(/_/g, " "))}</option>
                       ))}
                     </select>
+                    {formErrors.status && <p className="mt-1 text-xs text-red-600">{formErrors.status}</p>}
                   </div>
                 </div>
               </div>
@@ -615,8 +646,9 @@ export default function FacilitiesPage() {
                       value={formData.floor}
                       onChange={handleInputChange}
                       placeholder="1"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.floor ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500"}`}
                     />
+                    {formErrors.floor && <p className="mt-1 text-xs text-red-600">{formErrors.floor}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Location")}</label>
@@ -648,8 +680,9 @@ export default function FacilitiesPage() {
                       value={formData.contact_person}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., John Smith")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.contact_person ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500"}`}
                     />
+                    {formErrors.contact_person && <p className="mt-1 text-xs text-red-600">{formErrors.contact_person}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Contact Phone")}</label>
@@ -659,8 +692,9 @@ export default function FacilitiesPage() {
                       value={formData.contact_phone}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., +251 911 123 456")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.contact_phone ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500"}`}
                     />
+                    {formErrors.contact_phone && <p className="mt-1 text-xs text-red-600">{formErrors.contact_phone}</p>}
                   </div>
                 </div>
               </div>

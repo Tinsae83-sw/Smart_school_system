@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 
-const DEFAULT_BACKEND_URL = "https://smart-school-system-1-kevh.onrender.com";
+const DEFAULT_BACKEND_URL = "http://localhost:5000";
 export const BACKEND_URL = (process.env.NEXT_PUBLIC_API_BASE || DEFAULT_BACKEND_URL)
   .replace(/\/api\/?$/, "")
   .replace(/\/+$/, "");

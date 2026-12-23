@@ -3,10 +3,11 @@
 import { useCallback, useState } from "react";
 import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
 import { admissionsApi } from "@/lib/api";
+import { normalizePhone } from "@/lib/validation";
 import { cardClass } from "./shared";
 import {
   AcademicStep, ContactStep, DocumentsStep, FormState, GuardianStep,
-  PersonalStep, ReviewStep, validatePhotoFile,
+  PersonalStep, ReviewStep, validatePhotoFile, validateStepFields,
 } from "./steps";
 import { StagedDocument } from "./DocumentUploadCard";
 
@@ -40,36 +41,35 @@ export default function AdmissionForm() {
   const [documents, setDocuments] = useState<StagedDocument[]>(initialDocuments);
   const [step, setStep] = useState(0);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState<{ id: number; number: string; uploaded: number; failed: number; photoOk: boolean | null } | null>(null);
 
-  const set = useCallback((patch: Partial<FormState>) => setFormState(f => ({ ...f, ...patch })), []);
+  const set = useCallback((patch: Partial<FormState>) => {
+    setFormState(f => ({ ...f, ...patch }));
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      for (const key of Object.keys(patch)) {
+        delete next[key];
+        if (key === "guardians") {
+          for (const k of Object.keys(next)) if (k.startsWith("guardian_")) delete next[k];
+        }
+      }
+      return next;
+    });
+  }, []);
   const setDocument = useCallback((doc: StagedDocument) => {
     setDocuments(ds => ds.map(d => (d.key === doc.key ? doc : d)));
   }, []);
 
+  /** Non-field (banner-level) checks for the current step. */
   function validateStep(): string {
-    if (step === 0) {
-      if (!form.first_name || !form.last_name || !form.gender || !form.date_of_birth)
-        return "First name, last name, gender, and date of birth are required.";
-      const dob = new Date(form.date_of_birth);
-      if (isNaN(dob.getTime())) return "Enter a valid date of birth.";
-      if (dob > new Date()) return "Date of birth cannot be in the future.";
-      if (form.photo) {
-        const photoErr = validatePhotoFile(form.photo);
-        if (photoErr) return photoErr;
-      }
-    }
-    if (step === 1) {
-      if (!form.grade_level) return "Select a grade level.";
-      if (!form.stream) return "Select a stream (Natural or Social Science).";
-      if (form.admission_type === "TRANSFER" && !form.previous_school_name)
-        return "Previous school name is required for transfer students.";
+    if (step === 0 && form.photo) {
+      const photoErr = validatePhotoFile(form.photo);
+      if (photoErr) return photoErr;
     }
     if (step === 2) {
-      if (form.guardians.some(g => !g.full_name || !g.relationship))
-        return "Each guardian requires a name and relationship.";
       if (form.guardians.every(g => !g.email && !g.phone_number))
         return "At least one guardian needs an email or phone number so their account can be created.";
     }
@@ -92,9 +92,17 @@ export default function AdmissionForm() {
     return "";
   }
 
+  /** Runs field-level validation for the current step plus banner checks. */
+  function validateCurrent(): boolean {
+    const errors = validateStepFields(step, form);
+    setFieldErrors(errors);
+    const banner = validateStep();
+    setError(banner);
+    return Object.keys(errors).length === 0 && !banner;
+  }
+
   async function submit() {
-    const err = validateStep();
-    if (err) { setError(err); return; }
+    if (!validateCurrent()) return;
     setSubmitting(true);
     setError("");
     try {
@@ -107,11 +115,11 @@ export default function AdmissionForm() {
           date_of_birth: form.date_of_birth,
           place_of_birth: form.place_of_birth || undefined,
           nationality: form.nationality || undefined,
-          student_phone: form.student_phone || undefined,
-          student_email: form.student_email || undefined,
+          student_phone: normalizePhone(form.student_phone) || undefined,
+          student_email: form.student_email.trim().toLowerCase() || undefined,
           home_address: form.home_address || undefined,
           emergency_contact_name: form.emergency_contact_name || undefined,
-          emergency_contact_phone: form.emergency_contact_phone || undefined,
+          emergency_contact_phone: normalizePhone(form.emergency_contact_phone) || undefined,
         },
         academic: {
           grade_level: Number(form.grade_level),
@@ -125,8 +133,8 @@ export default function AdmissionForm() {
         guardians: form.guardians.map(g => ({
           full_name: g.full_name,
           relationship: g.relationship,
-          email: g.email || undefined,
-          phone_number: g.phone_number || undefined,
+          email: g.email.trim().toLowerCase() || undefined,
+          phone_number: normalizePhone(g.phone_number) || undefined,
         })),
         declaration_accepted: form.declaration,
       };
@@ -215,10 +223,10 @@ export default function AdmissionForm() {
         </div>
 
         <div className={`${cardClass} p-6`}>
-          {step === 0 && <PersonalStep form={form} set={set} />}
-          {step === 1 && <AcademicStep form={form} set={set} />}
-          {step === 2 && <GuardianStep form={form} set={set} />}
-          {step === 3 && <ContactStep form={form} set={set} />}
+          {step === 0 && <PersonalStep form={form} set={set} errors={fieldErrors} />}
+          {step === 1 && <AcademicStep form={form} set={set} errors={fieldErrors} />}
+          {step === 2 && <GuardianStep form={form} set={set} errors={fieldErrors} />}
+          {step === 3 && <ContactStep form={form} set={set} errors={fieldErrors} />}
           {step === 4 && <DocumentsStep documents={documents} setDocument={setDocument} />}
           {step === 5 && <ReviewStep form={form} documents={documents} set={set} />}
 
@@ -231,7 +239,7 @@ export default function AdmissionForm() {
             <button
               type="button"
               disabled={step === 0 || submitting}
-              onClick={() => { setError(""); setStep(s => Math.max(0, s - 1)); }}
+              onClick={() => { setError(""); setFieldErrors({}); setStep(s => Math.max(0, s - 1)); }}
               className="inline-flex items-center gap-1 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" /> Previous
@@ -240,9 +248,7 @@ export default function AdmissionForm() {
               <button
                 type="button"
                 onClick={() => {
-                  const err = validateStep();
-                  if (err) { setError(err); return; }
-                  setError("");
+                  if (!validateCurrent()) return;
                   setStep(s => s + 1);
                 }}
                 className="inline-flex items-center gap-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"

@@ -7,6 +7,7 @@ import { API_BASE, authFetch, formatDisplayDateTime, Toast } from "../shared";
 import { io, Socket } from "socket.io-client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
+import { v, validateField } from "@/lib/validation";
 
 interface Contact {
   user_id: number;
@@ -178,7 +179,7 @@ export default function MessagePage() {
     if (!token || !currentUserId) return;
 
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
-    const newSocket = io(socketUrl, { auth: { token } });
+    const newSocket = io(socketUrl, { auth: { token }, withCredentials: true });
     setSocket(newSocket);
 
     // Join teacher's personal room based on user_id
@@ -273,8 +274,11 @@ export default function MessagePage() {
       showToast("Message body or attachment is required.", "error");
       return;
     }
-    if (trimmed.length > 1000) {
-      showToast("Message cannot exceed 1000 characters.", "error");
+    const contentError = validateField(trimmed, [
+      v.maxLength(1000, "Message"),
+    ]);
+    if (contentError) {
+      showToast(contentError, "error");
       return;
     }
 

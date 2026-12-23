@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
+import { validateForm, type ValidationRules } from "@/lib/validation";
 
 const STORAGE_TOKEN_KEY = "dept_head_token";
 
@@ -132,6 +133,7 @@ export default function ExamsPage() {
   const [invigilatorFormData, setInvigilatorFormData] = useState({
     selectedInvigilators: [] as number[]
   });
+  const [invigilatorErrors, setInvigilatorErrors] = useState<Record<string, string>>({});
 
   const getAuthToken = (): string | null => {
     if (typeof window === "undefined") return null;
@@ -270,6 +272,19 @@ export default function ExamsPage() {
   const handleUpdateInvigilators = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedExam) return;
+
+    const rules: ValidationRules = {
+      selectedInvigilators: [
+        (value) => (Array.isArray(value) && value.length > 0 ? null : "Select at least one invigilator."),
+      ],
+    };
+    const { isValid, errors } = validateForm(invigilatorFormData, rules);
+    if (!isValid) {
+      setInvigilatorErrors(errors);
+      return;
+    }
+    setInvigilatorErrors({});
+
     try {
       const token = getAuthToken();
       if (!token) {
@@ -290,6 +305,7 @@ export default function ExamsPage() {
       if (res.ok) {
         setShowInvigilatorModal(false);
         setSelectedExam(null);
+        setInvigilatorErrors({});
         setInvigilatorFormData({ selectedInvigilators: [] });
         await fetchExams();
       } else {
@@ -485,6 +501,7 @@ export default function ExamsPage() {
                   )}
                 </div>
                 <p className="mt-1 text-xs text-slate-500">Select teachers from your department to invigilate this exam</p>
+                {invigilatorErrors.selectedInvigilators && <p className="mt-1 text-xs text-red-600">{invigilatorErrors.selectedInvigilators}</p>}
               </div>
               <div className="flex gap-3 pt-4">
                 <button

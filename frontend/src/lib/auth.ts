@@ -32,6 +32,26 @@ export interface PasswordChangeSession {
 
 const PASSWORD_CHANGE_SESSION_KEY = 'password_change_session';
 
+/**
+ * Cookie-session sentinel.
+ *
+ * The durable credential is the httpOnly `sts_session` cookie set by the
+ * backend at login. JavaScript cannot read it, so instead of persisting the
+ * JWT in web storage we keep it in memory for the current tab and return
+ * this sentinel from getToken() when a session hint (stored user data)
+ * exists. The backend treats an unrecognized Bearer token as a signal to
+ * fall back to the session cookie, so `Authorization: Bearer <sentinel>`
+ * headers keep working everywhere without exposing the real JWT.
+ */
+export const COOKIE_SESSION_TOKEN = 'cookie-session';
+
+export function isCookieSessionToken(token: string | null | undefined): boolean {
+  return token === COOKIE_SESSION_TOKEN;
+}
+
+// Real JWT held in memory for the current tab only (never persisted).
+let memoryAuth: { role: UserRole; token: string } | null = null;
+
 export const AUTH_CONFIGS: Record<UserRole, AuthConfig> = {
   STUDENT: {
     tokenKey: 'student_token',
@@ -220,15 +240,34 @@ export function isTokenExpired(token: string): boolean {
  */
 export function getToken(role: UserRole): string | null {
   const config = AUTH_CONFIGS[role];
-  const token = getStorageValue(config.tokenKey);
-  if (!token) return null;
 
-  if (isTokenExpired(token)) {
-    clearAuth(role);
-    return null;
+  if (memoryAuth?.role === role) {
+    if (isTokenExpired(memoryAuth.token)) {
+      memoryAuth = null;
+    } else {
+      return memoryAuth.token;
+    }
   }
 
-  return token;
+  // Legacy sessions may still have a JWT in web storage; honour it until
+  // it expires, but new logins no longer write it there.
+  const stored = getStorageValue(config.tokenKey);
+  if (stored) {
+    if (isTokenExpired(stored)) {
+      clearAuth(role);
+      return null;
+    }
+    return stored;
+  }
+
+  // No readable token: if user data exists for this role, the httpOnly
+  // session cookie is the credential. Return the sentinel so callers that
+  // build `Bearer` headers or check truthiness keep working.
+  if (getStorageValue(config.userKey)) {
+    return COOKIE_SESSION_TOKEN;
+  }
+
+  return null;
 }
 
 /**
@@ -271,6 +310,7 @@ export function getAuthenticatedRole(): UserRole | null {
 export function clearAuth(role: UserRole): void {
   if (typeof window === 'undefined') return;
   const config = AUTH_CONFIGS[role];
+  if (memoryAuth?.role === role) memoryAuth = null;
   removeStorageValue(config.tokenKey);
   removeStorageValue(config.userKey);
 }
@@ -285,7 +325,7 @@ export function setAuth(role: UserRole, token: string, user: any): void {
   clearAllAuth();
   
   const config = AUTH_CONFIGS[role];
-  setStorageValue(config.tokenKey, token);
+  memoryAuth = { role, token };
   if (typeof user === 'object') {
     setStorageValue(config.userKey, JSON.stringify(user));
   } else {
@@ -300,6 +340,7 @@ export function setAuth(role: UserRole, token: string, user: any): void {
  */
 export function clearAllAuth(): void {
   if (typeof window === 'undefined') return;
+  memoryAuth = null;
   Object.values(AUTH_CONFIGS).forEach(config => {
     removeStorageValue(config.tokenKey);
     removeStorageValue(config.userKey);

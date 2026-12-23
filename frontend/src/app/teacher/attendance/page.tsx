@@ -7,6 +7,7 @@ import { API_BASE, authFetch, formatDate, formatDisplayDate, Toast } from "../sh
 import { io, Socket } from "socket.io-client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
+import { v, validateField } from "@/lib/validation";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 interface ClassSubject {
@@ -210,7 +211,7 @@ export default function AttendancePage() {
     if (!classId) return;
 
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
-    const socket: Socket = io(socketUrl, { auth: { token } });
+    const socket: Socket = io(socketUrl, { auth: { token }, withCredentials: true });
 
     socket.on(`attendance_submitted_${classId}`, (submission: any) => {
       // If student marked attendance for current viewed date, update live
@@ -378,31 +379,50 @@ export default function AttendancePage() {
     }
   }
 
+  const ATTENDANCE_STATUSES = ["PRESENT", "ABSENT", "LATE", "EXCUSED"] as const;
+
   // ── Validation ───────────────────────────────────────────────────────────
   function validate(): boolean {
     const errors: string[] = [];
     if (!selectedClassSubject) errors.push("Please select a class.");
-    if (!selectedDate) errors.push("Please select a date.");
 
-    // Future date check
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    if (new Date(selectedDate) > today) {
-      errors.push("Cannot mark attendance for a future date.");
+    const dateError = validateField(selectedDate, [
+      v.required("Date"),
+      v.date("Date"),
+    ]);
+    if (dateError) {
+      errors.push(dateError);
+    } else {
+      // Future date check
+      const today = new Date();
+      today.setHours(23, 59, 59, 999);
+      if (new Date(selectedDate) > today) {
+        errors.push("Cannot mark attendance for a future date.");
+      }
     }
 
     if (attendance.length === 0) {
       errors.push("No students loaded. Please select a valid class first.");
-    }
-
-    const hasUnsetStatus = attendance.some((a) => !a.status);
-    if (hasUnsetStatus) {
-      errors.push("Some students do not have an attendance status assigned.");
+    } else {
+      // Validate each record's student id and status enum (matches backend rules)
+      attendance.forEach((a) => {
+        const idError = validateField(a.student_id, [
+          v.number({ label: "Student ID", integer: true, min: 1, required: true }),
+        ]);
+        if (idError) errors.push(`${a.student_name}: ${idError}`);
+        const statusError = validateField(a.status, [
+          v.enum(ATTENDANCE_STATUSES, "Status"),
+        ]);
+        if (statusError) errors.push(`${a.student_name}: ${statusError}`);
+      });
     }
 
     if (giveMark) {
-      if (isNaN(markValue) || markValue < 1 || markValue > 100) {
-        errors.push("Total mark points must be between 1 and 100.");
+      const markError = validateField(markValue, [
+        v.number({ label: "Total mark points", min: 1, max: 100 }),
+      ]);
+      if (markError) {
+        errors.push(markError);
       }
     }
 

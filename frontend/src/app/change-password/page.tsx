@@ -15,6 +15,20 @@ import {
   setAuth,
   type PasswordChangeSession
 } from "@/lib/auth";
+import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
+
+const RULES: ValidationRules = {
+  currentPassword: [v.required("Current password")],
+  newPassword: [v.required("New password"), v.password()],
+  confirmPassword: [v.required("Confirm new password"), v.matches("newPassword", "Passwords do not match.")],
+};
+
+const INPUT_BASE =
+  "mt-2 w-full rounded-2xl border bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500";
+
+function inputClass(invalid: boolean) {
+  return `${INPUT_BASE} ${invalid ? "border-rose-500 dark:border-rose-500" : "border-slate-300 dark:border-slate-600"}`;
+}
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -25,6 +39,17 @@ export default function ChangePasswordPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function validateOnBlur(field: "currentPassword" | "newPassword" | "confirmPassword", value: string) {
+    const message = validateField(value, RULES[field], { currentPassword, newPassword, confirmPassword });
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
 
   useEffect(() => {
     const pendingSession = getPasswordChangeSession();
@@ -53,8 +78,11 @@ export default function ChangePasswordPage() {
       setError("Your password change session is missing or expired. Please sign in again.");
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setError("Passwords do not match.");
+    const { isValid, errors } = validateForm({ currentPassword, newPassword, confirmPassword }, RULES);
+    setFieldErrors(errors);
+    if (!isValid) return;
+    if (newPassword === currentPassword) {
+      setFieldErrors({ newPassword: "New password must be different from your current password." });
       return;
     }
 
@@ -121,10 +149,12 @@ export default function ChangePasswordPage() {
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
-                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                onBlur={() => validateOnBlur("currentPassword", currentPassword)}
+                className={inputClass(Boolean(fieldErrors.currentPassword))}
                 placeholder="Temporary password"
                 required
               />
+              {fieldErrors.currentPassword ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.currentPassword}</p> : null}
             </div>
             <div>
               <label htmlFor="newPassword" className="block text-sm font-medium text-slate-700 dark:text-slate-300">New password</label>
@@ -134,11 +164,13 @@ export default function ChangePasswordPage() {
                 autoComplete="new-password"
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
-                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                onBlur={() => validateOnBlur("newPassword", newPassword)}
+                className={inputClass(Boolean(fieldErrors.newPassword))}
                 placeholder="NewPassword123!"
                 minLength={8}
                 required
               />
+              {fieldErrors.newPassword ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.newPassword}</p> : null}
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">At least 8 characters with uppercase, lowercase, a number, and a special character (!@#$%^&amp;*).</p>
             </div>
             <div>
@@ -149,11 +181,13 @@ export default function ChangePasswordPage() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                onBlur={() => validateOnBlur("confirmPassword", confirmPassword)}
+                className={inputClass(Boolean(fieldErrors.confirmPassword))}
                 placeholder="Re-enter your new password"
                 minLength={8}
                 required
               />
+              {fieldErrors.confirmPassword ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.confirmPassword}</p> : null}
             </div>
             {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
             <button

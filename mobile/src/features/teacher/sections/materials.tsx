@@ -16,6 +16,7 @@ import {
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { asArray, formatDisplayDate, type Row, type TeacherClass } from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
@@ -118,6 +119,7 @@ export function MaterialsSection({ ctx }: SectionProps) {
     category: 'NOTES',
     file_type: 'PDF',
   });
+  const [uploadErrors, setUploadErrors] = useState<Record<string, string>>({});
 
   // Mirror the web page: default to the first class once classes load.
   useEffect(() => {
@@ -214,13 +216,23 @@ export function MaterialsSection({ ctx }: SectionProps) {
     });
   }
 
+  const uploadRules: ValidationRules = {
+    title: [v.required('Material title'), v.minLength(3, 'Material title'), v.maxLength(200, 'Material title')],
+    description: [v.maxLength(2000, 'Description')],
+  };
+
   function submitUpload() {
     if (!ctx.fileAsset) {
       ctx.notify('Please select a file to upload', 'error');
       return;
     }
-    if (!form.title.trim()) {
-      ctx.notify('Please enter a material title', 'error');
+    const { isValid, errors } = validateForm(
+      { title: form.title, description: form.description },
+      uploadRules,
+    );
+    setUploadErrors(errors);
+    if (!isValid) {
+      ctx.notify(Object.values(errors)[0], 'error');
       return;
     }
     const ids = selectedClasses ?? [];
@@ -243,6 +255,7 @@ export function MaterialsSection({ ctx }: SectionProps) {
       );
       setShowForm(false);
       setForm({ title: '', description: '', category: 'NOTES', file_type: 'PDF' });
+      setUploadErrors({});
       ctx.setFileAsset(null);
       setVersion((value) => value + 1);
     }, `Material uploaded successfully across ${ids.length} class(es)!`);
@@ -373,8 +386,18 @@ export function MaterialsSection({ ctx }: SectionProps) {
           <Field
             label="Title"
             value={form.title}
-            onChangeText={(value) => setForm((current) => ({ ...current, title: value }))}
+            onChangeText={(value) => {
+              setForm((current) => ({ ...current, title: value }));
+              setUploadErrors((current) => {
+                if (!current.title) return current;
+                const next = { ...current };
+                delete next.title;
+                return next;
+              });
+            }}
             placeholder="Enter material title"
+            maxLength={200}
+            error={uploadErrors.title}
           />
 
           <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Category</TText>
@@ -392,9 +415,19 @@ export function MaterialsSection({ ctx }: SectionProps) {
           <Field
             label="Description"
             value={form.description}
-            onChangeText={(value) => setForm((current) => ({ ...current, description: value }))}
+            onChangeText={(value) => {
+              setForm((current) => ({ ...current, description: value }));
+              setUploadErrors((current) => {
+                if (!current.description) return current;
+                const next = { ...current };
+                delete next.description;
+                return next;
+              });
+            }}
             placeholder="Add a description for this material"
             multiline
+            maxLength={2000}
+            error={uploadErrors.description}
           />
 
           <Button

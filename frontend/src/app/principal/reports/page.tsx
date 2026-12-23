@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { v, validateField } from "@/lib/validation";
 
 type AcademicReport = {
   report_id: number;
@@ -236,8 +237,9 @@ export default function ReportsPage() {
   async function handleGenerateAnnualReport(e: React.FormEvent) {
     e.preventDefault();
     const cleanYear = annualYearInput.trim();
-    if (!/^\d{4}(-\d{4})?$/.test(cleanYear)) {
-      setAnnualYearError("Enter a valid academic year (e.g. 2025-2026).");
+    const sharedYearErr = validateField(cleanYear, [v.required("Academic year"), v.pattern(/^\d{4}(-\d{4})?$/, "Enter a valid academic year (e.g. 2025-2026).")]);
+    if (sharedYearErr) {
+      setAnnualYearError(sharedYearErr);
       return;
     }
     setAnnualYearError("");
@@ -632,6 +634,10 @@ export default function ReportsPage() {
                       onChange={(e) => {
                         setAnnualYearInput(e.target.value);
                         if (annualYearError) setAnnualYearError("");
+                      }}
+                      onBlur={() => {
+                        const msg = validateField(annualYearInput, [v.required("Academic year"), v.pattern(/^\d{4}(-\d{4})?$/, "Enter a valid academic year (e.g. 2025-2026).")]);
+                        if (msg) setAnnualYearError(msg);
                       }}
                       placeholder="e.g. 2025-2026"
                       className="rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm w-36"

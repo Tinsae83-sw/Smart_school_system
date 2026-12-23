@@ -6,6 +6,7 @@ import {
   AuthButton,
   AuthError,
   AuthField,
+  AuthFieldError,
   AuthInput,
   AuthLabel,
   AuthLink,
@@ -15,6 +16,7 @@ import {
 import { useParentAuth } from '@/contexts/parent-auth';
 import { useStudentAuth } from '@/contexts/student-auth';
 import { useTeacherAuth } from '@/contexts/teacher-auth';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { API_BASE } from '@/lib/teacher-api';
 import { setPasswordChangeSession } from '@/lib/password-change-session';
 
@@ -40,6 +42,7 @@ export default function LoginScreen() {
   const [requiresOtp, setRequiresOtp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [dismissedReason, setDismissedReason] = useState<string | null>(null);
   const reason = Array.isArray(params.reason) ? params.reason[0] : params.reason;
   const notice =
@@ -83,8 +86,29 @@ export default function LoginScreen() {
     }
   };
 
+  const signInRules: ValidationRules = {
+    email: [v.required('Email'), v.email('Email')],
+    password: [v.required('Password')],
+  };
+
+  const otpRules: ValidationRules = {
+    otp: [v.required('Verification code'), v.pattern(/^\d{6}$/, 'Enter the 6-digit verification code.')],
+  };
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleSignIn = async () => {
     if (busy) return;
+    const { isValid, errors } = validateForm({ email, password }, signInRules);
+    setFieldErrors(errors);
+    if (!isValid) return;
     setBusy(true);
     setError('');
     setDismissedReason(reason ?? '');
@@ -131,6 +155,9 @@ export default function LoginScreen() {
 
   const handleVerifyOtp = async () => {
     if (busy) return;
+    const { isValid, errors } = validateForm({ otp }, otpRules);
+    setFieldErrors(errors);
+    if (!isValid) return;
     setBusy(true);
     setError('');
     try {
@@ -166,13 +193,17 @@ export default function LoginScreen() {
               autoCorrect={false}
               editable={!busy}
               keyboardType="email-address"
-              onChangeText={setEmail}
+              onChangeText={(value) => {
+                setEmail(value);
+                clearFieldError('email');
+              }}
               onSubmitEditing={() => void handleSignIn()}
               placeholder="your@email.com"
               returnKeyType="next"
               textContentType="emailAddress"
               value={email}
             />
+            {fieldErrors.email ? <AuthFieldError>{fieldErrors.email}</AuthFieldError> : null}
           </AuthField>
           <AuthField>
             <View style={styles.passwordHeader}>
@@ -184,7 +215,10 @@ export default function LoginScreen() {
               autoComplete="current-password"
               autoCorrect={false}
               editable={!busy}
-              onChangeText={setPassword}
+              onChangeText={(value) => {
+                setPassword(value);
+                clearFieldError('password');
+              }}
               onSubmitEditing={() => void handleSignIn()}
               placeholder="Password123!"
               returnKeyType="go"
@@ -192,6 +226,7 @@ export default function LoginScreen() {
               textContentType="password"
               value={password}
             />
+            {fieldErrors.password ? <AuthFieldError>{fieldErrors.password}</AuthFieldError> : null}
           </AuthField>
         </>
       ) : (
@@ -203,13 +238,17 @@ export default function LoginScreen() {
             autoCorrect={false}
             editable={!busy}
             keyboardType="number-pad"
-            onChangeText={setOtp}
+            onChangeText={(value) => {
+              setOtp(value);
+              clearFieldError('otp');
+            }}
             onSubmitEditing={() => void handleVerifyOtp()}
             placeholder="6-digit code"
             returnKeyType="go"
             textContentType="oneTimeCode"
             value={otp}
           />
+          {fieldErrors.otp ? <AuthFieldError>{fieldErrors.otp}</AuthFieldError> : null}
         </AuthField>
       )}
       {error ? <AuthError>{error}</AuthError> : null}

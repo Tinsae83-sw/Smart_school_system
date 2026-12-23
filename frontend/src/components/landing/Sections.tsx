@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Users,
   GraduationCap,
@@ -11,11 +12,15 @@ import {
   MessageSquare,
   Building2,
   Wallet,
+  Fingerprint,
+  Bell,
+  Lightbulb,
   CheckCircle2,
   ArrowRight,
   UserRound,
   HeartHandshake,
   Landmark,
+  ShieldCheck,
   type LucideIcon,
 } from 'lucide-react';
 import { Reveal, SectionHeader } from './Reveal';
@@ -59,9 +64,12 @@ export function About({ schoolName, mission, vision }: { schoolName: string; mis
             <div className="relative">
               <div className="absolute -inset-4 bg-gradient-to-br from-teal-500/20 to-gold-500/20 blur-2xl rounded-3xl" />
               <div className="relative rounded-3xl overflow-hidden border border-[var(--color-border)] shadow-[var(--shadow-lift)] sss-image-frame">
-                <img
+                <Image
                   src="/school-group-2.png"
                   alt={`${schoolName} students learning together`}
+                  width={516}
+                  height={398}
+                  sizes="(max-width: 1024px) 100vw, 46vw"
                   className="w-full h-[380px] md:h-[460px] object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-navy-900/60 via-transparent to-transparent" />
@@ -131,14 +139,17 @@ const features: Feature[] = [
   { icon: HeartHandshake, title: 'Parent Portal', description: 'Parents monitor grades, attendance, fees, conduct, and school updates from any device.', tint: 'from-gold-500 to-gold-700' },
   { icon: GraduationCap, title: 'Teacher Portal', description: 'Tools for lesson planning, grading, evaluations, attendance, and classroom communication.', tint: 'from-navy-500 to-navy-700' },
   { icon: ClipboardList, title: 'Attendance Management', description: 'Digital attendance registers with summaries, trends, and alerts for every class.', tint: 'from-teal-600 to-navy-600' },
+  { icon: Fingerprint, title: 'Face Recognition Attendance', description: 'A faster, convenient attendance experience supported by face recognition.', tint: 'from-teal-700 to-navy-600' },
   { icon: Calendar, title: 'Timetable & Scheduling', description: 'Class timetables, academic calendar, exam schedules, and event planning.', tint: 'from-navy-600 to-teal-600' },
   { icon: BarChart3, title: 'Performance Tracking', description: 'Grades, transcripts, report cards, and progress analytics for every student.', tint: 'from-teal-500 to-navy-500' },
   { icon: BookOpenCheck, title: 'Assignments & Exams', description: 'Create, distribute, and grade assignments and examinations with file submissions.', tint: 'from-gold-600 to-orange-600' },
   { icon: BookOpen, title: 'Lesson Plans & Resources', description: 'Structured lesson plans, teaching materials, and a digital library for students.', tint: 'from-teal-700 to-teal-500' },
   { icon: Video, title: 'Online Classes', description: 'Schedule and run live online classes with attendance and session tracking.', tint: 'from-navy-700 to-teal-600' },
-  { icon: MessageSquare, title: 'Messaging & Notifications', description: 'Secure messaging, announcements, and instant alerts across the school.', tint: 'from-teal-800 to-navy-600' },
+  { icon: MessageSquare, title: 'Real-Time Communication', description: 'Secure conversations and school-wide announcements that keep everyone in sync.', tint: 'from-teal-800 to-navy-600' },
+  { icon: Bell, title: 'Notifications & Alerts', description: 'Timely updates about attendance, assignments, results, and important school news.', tint: 'from-gold-500 to-teal-600' },
   { icon: Building2, title: 'School Administration', description: 'Departments, staff, admissions, academic programs, and settings managed centrally.', tint: 'from-teal-600 to-teal-800' },
   { icon: Wallet, title: 'Finance & Fee Management', description: 'Fee structures, payment records, receipts, budgets, and expense tracking.', tint: 'from-gold-500 to-teal-600' },
+  { icon: Lightbulb, title: 'AI-Powered Recommendations', description: 'Surface helpful learning and progress insights to support more informed decisions.', tint: 'from-navy-600 to-teal-500' },
 ];
 
 export function Features() {
@@ -148,7 +159,7 @@ export function Features() {
         <SectionHeader
           eyebrow="Platform Features"
           title="Everything a modern school needs"
-          subtitle="Twelve integrated modules working together — no spreadsheets, no paperwork, no communication gaps."
+          subtitle="Integrated modules that work together — fewer spreadsheets, less paperwork, and no communication gaps."
         />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {features.map((f, i) => (
@@ -242,11 +253,15 @@ export function HowItWorks() {
 /* ---------------- Roles ---------------- */
 
 const roles: { icon: LucideIcon; name: string; description: string; accent: string }[] = [
-  { icon: Landmark, name: 'School Administrator', description: 'Day-to-day school operations, admissions, departments, and staff management.', accent: 'bg-teal-700' },
-  { icon: UserRound, name: 'Teachers & Heads', description: 'Lesson plans, grading, evaluations, attendance, and student communication.', accent: 'bg-teal-600' },
-  { icon: GraduationCap, name: 'Students', description: 'Learning materials, assignments, exams, grades, and conduct records.', accent: 'bg-gold-600' },
-  { icon: HeartHandshake, name: 'Parents', description: 'Progress monitoring, fee tracking & receipts, attendance alerts, and messaging.', accent: 'bg-navy-600' },
-  { icon: Wallet, name: 'Finance & PTSA', description: 'Financial oversight, budgets, income, expenditures, and governance.', accent: 'bg-teal-800' },
+  { icon: ShieldCheck, name: 'Super Administrator', description: 'Platform-wide oversight, school onboarding, and system administration.', accent: 'bg-navy-700' },
+  { icon: Landmark, name: 'School Administrators', description: 'Principals, administrators, and registrars coordinate school operations and admissions.', accent: 'bg-teal-700' },
+  { icon: Building2, name: 'Vice Principals', description: 'Academic and administrative leadership with oversight across school programs.', accent: 'bg-teal-600' },
+  { icon: UserRound, name: 'Department Heads', description: 'Department coordination, academic reviews, and support for teaching teams.', accent: 'bg-teal-800' },
+  { icon: GraduationCap, name: 'Teachers', description: 'Lesson plans, grading, evaluations, attendance, and student communication.', accent: 'bg-navy-600' },
+  { icon: BookOpen, name: 'Students', description: 'Learning materials, assignments, exams, grades, and conduct records.', accent: 'bg-gold-600' },
+  { icon: HeartHandshake, name: 'Parents', description: 'Progress monitoring, fee tracking and receipts, attendance alerts, and messaging.', accent: 'bg-teal-700' },
+  { icon: Wallet, name: 'Financial Officers', description: 'Financial oversight, budgets, income, expenditures, and fee management.', accent: 'bg-navy-600' },
+  { icon: Users, name: 'PTSA & SIC Members', description: 'School-community collaboration, governance, and transparent communication.', accent: 'bg-teal-800' },
 ];
 
 export function Roles() {

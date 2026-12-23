@@ -15,6 +15,7 @@ import {
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { v } from '@/lib/validation';
 import { assessmentTypes, asArray, computeLetterGrade, studentName, type Row } from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
@@ -81,6 +82,9 @@ export function GradesSection({ ctx }: SectionProps) {
     });
     if (hasEmpty) errors.push('All student scores must be entered before saving.');
     if (hasOutOfRange) errors.push(`Scores must be between 0 and the maximum score of ${maxScore}.`);
+
+    const maxScoreError = v.number({ label: 'Maximum score', min: 1, max: 1000, required: true })(ctx.gradeMax, {});
+    if (maxScoreError) errors.push(maxScoreError);
 
     setValidationErrors(errors);
     return errors.length === 0;
@@ -161,7 +165,10 @@ export function GradesSection({ ctx }: SectionProps) {
             </TText>
             <TTextInput
               value={ctx.gradeMax}
-              onChangeText={ctx.setGradeMax}
+              onChangeText={(value) => {
+                ctx.setGradeMax(value);
+                setValidationErrors((current) => current.filter((e) => !e.startsWith('Maximum score')));
+              }}
               keyboardType="decimal-pad"
               placeholder="20"
               placeholderTextColor={colors.faint}

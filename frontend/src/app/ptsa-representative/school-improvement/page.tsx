@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PTSA_API_BASE as API_BASE } from "@/lib/api";
 import { getAuthenticatedRole, getToken } from "@/lib/auth";
 import { toast } from "@/components/Toast";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
   const role = getAuthenticatedRole();
@@ -104,6 +105,7 @@ export default function SchoolImprovementPage() {
   const [error, setError] = useState<string | null>(null);
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
   const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackError, setFeedbackError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -138,7 +140,16 @@ export default function SchoolImprovementPage() {
   }
 
   async function submitFeedback() {
-    if (!feedbackText.trim() || submitting) return;
+    if (submitting) return;
+    const rules: ValidationRules = {
+      feedback: [v.required("Feedback"), v.maxLength(2000, "Feedback")],
+    };
+    const { isValid, errors } = validateForm({ feedback: feedbackText }, rules);
+    if (!isValid) {
+      setFeedbackError(errors.feedback ?? "");
+      return;
+    }
+    setFeedbackError("");
 
     setSubmitting(true);
     try {
@@ -153,6 +164,7 @@ export default function SchoolImprovementPage() {
       }
 
       setFeedbackText("");
+      setFeedbackError("");
       setShowFeedbackForm(false);
       toast.success("Feedback submitted successfully!");
     } catch (err) {
@@ -182,11 +194,15 @@ export default function SchoolImprovementPage() {
           <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">Submit Feedback on School Improvement Plan</h2>
           <textarea
             value={feedbackText}
-            onChange={(e) => setFeedbackText(e.target.value)}
+            onChange={(e) => {
+              setFeedbackText(e.target.value);
+              if (feedbackError) setFeedbackError("");
+            }}
             placeholder="Provide your feedback or suggestions on the school improvement plan..."
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-4 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+            className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none resize-none ${feedbackError ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
             rows={4}
           />
+          {feedbackError && <p className="mt-1 text-xs text-red-600">{feedbackError}</p>}
           <div className="flex gap-2 mt-4">
             <button
               onClick={submitFeedback}

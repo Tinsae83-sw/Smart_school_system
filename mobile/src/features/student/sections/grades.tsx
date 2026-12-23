@@ -18,6 +18,7 @@ import { useStudentTheme } from '@/components/student/theme';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { v } from '@/lib/validation';
 import { asArray, formatDisplayDate, letterGradeTone, type Row } from '../shared';
 
 type TabType = 'grades' | 'performance' | 'transcript' | 'simulator';
@@ -83,6 +84,7 @@ export function GradesSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
   const [activeTab, setActiveTab] = useState<TabType>('grades');
   const [targetGpa, setTargetGpa] = useState('3.80');
+  const [targetGpaError, setTargetGpaError] = useState('');
   const [simCourses, setSimCourses] = useState<SimCourse[]>([
     { id: '1', name: 'Mathematics', credits: 4, grade: 'A' },
     { id: '2', name: 'English Language', credits: 3, grade: 'A' },
@@ -155,6 +157,7 @@ export function GradesSection({ ctx }: SectionProps) {
       ? ((currentPoints + totalSimPoints) / projectedTotalCredits).toFixed(2)
       : simSemesterGpa;
   const target = parseFloat(targetGpa) || 3.8;
+  const targetGpaValidator = v.number({ label: 'Target GPA', min: 0, max: 4 });
   const requiredPoints = target * projectedTotalCredits - currentPoints;
   const requiredAvg = totalSimCredits > 0 ? (requiredPoints / totalSimCredits).toFixed(2) : 'N/A';
   const projectedGpaNum = Number(projectedCumulativeGpa);
@@ -552,10 +555,18 @@ export function GradesSection({ ctx }: SectionProps) {
                 <TText style={styles.bannerLabel}>Target Goal GPA</TText>
                 <TTextInput
                   value={targetGpa}
-                  onChangeText={setTargetGpa}
+                  onChangeText={(value) => {
+                    // Allow only digits and a single decimal point while typing.
+                    const sanitized = value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+                    setTargetGpa(sanitized);
+                    setTargetGpaError(targetGpaValidator(sanitized, {}) ?? '');
+                  }}
                   keyboardType="decimal-pad"
-                  style={[styles.targetInput, { color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.15)' }]}
+                  style={[styles.targetInput, { color: '#FFFFFF', borderColor: targetGpaError ? '#FCA5A5' : 'rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.15)' }]}
                 />
+                {targetGpaError ? (
+                  <TText style={{ color: '#FECACA', fontSize: 9.5, marginTop: 3 }}>{targetGpaError}</TText>
+                ) : null}
                 <TText style={styles.bannerSub}>
                   Req. Term Avg: <TText style={{ color: '#FFFFFF', fontWeight: '800' }}>{requiredAvg}</TText>
                 </TText>
@@ -593,6 +604,7 @@ export function GradesSection({ ctx }: SectionProps) {
                   onChangeText={(value) => updateCourse(course.id, 'name', value)}
                   placeholder="Course name"
                   placeholderTextColor={colors.faint}
+                  maxLength={100}
                   style={[styles.simNameInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
                 />
                 <View style={styles.simControls}>
@@ -600,8 +612,12 @@ export function GradesSection({ ctx }: SectionProps) {
                     <TText style={{ color: colors.faint, fontSize: 10, fontWeight: '700', marginBottom: 4 }}>CREDITS</TText>
                     <TTextInput
                       value={String(course.credits)}
-                      onChangeText={(value) => updateCourse(course.id, 'credits', parseInt(value, 10) || 1)}
+                      onChangeText={(value) => {
+                        const parsed = parseInt(value, 10);
+                        updateCourse(course.id, 'credits', Number.isNaN(parsed) ? 1 : Math.min(20, Math.max(1, parsed)));
+                      }}
                       keyboardType="numeric"
+                      maxLength={2}
                       style={[styles.simSmallInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surfaceAlt }]}
                     />
                   </View>

@@ -4,10 +4,60 @@ import React, { useCallback, useEffect, useMemo, useState, useRef } from "react"
 import { vpAcademicApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
+import { v, validateForm, validateField, type Validator } from "@/lib/validation";
 
 // ==================== CONSTANTS ====================
 const EXAM_TYPES = ["MIDTERM", "FINAL", "UNIT_TEST", "PRACTICAL"] as const;
 const EXAM_STATUSES = ["APPROVED", "PENDING_APPROVAL", "COMPLETED", "DRAFT"] as const;
+
+const examCreateValidators: Record<string, Validator[]> = {
+  title: [v.required("Exam title"), v.minLength(3, "Exam title"), v.maxLength(200, "Exam title")],
+  exam_date: [v.required("Exam date"), v.date("Exam date")],
+  duration_minutes: [v.number({ label: "Duration", min: 15, max: 360, integer: true, required: true })],
+  total_marks: [v.number({ label: "Total marks", min: 1, max: 500, integer: true, required: true })],
+  selected_class_subjects: [
+    (value) => (Array.isArray(value) && value.length > 0 ? null : "Select at least one class subject."),
+  ],
+};
+
+const examEditValidators: Record<string, Validator[]> = {
+  title: examCreateValidators.title,
+  exam_date: examCreateValidators.exam_date,
+  duration_minutes: examCreateValidators.duration_minutes,
+  total_marks: examCreateValidators.total_marks,
+};
+
+const autoScheduleValidators: Record<string, Validator[]> = {
+  start_date: [v.required("Start date"), v.date("Start date")],
+  end_date: [
+    v.required("End date"),
+    v.date("End date"),
+    v.dateAfter("start_date", "End date", "End date must be on or after the start date."),
+  ],
+  duration_minutes: [v.number({ label: "Duration", min: 15, max: 360, integer: true, required: true })],
+  total_marks: [v.number({ label: "Total marks", min: 1, max: 500, integer: true, required: true })],
+  rooms: [v.required("Rooms"), v.minLength(2, "Rooms")],
+};
+
+const nationalExamValidators: Record<string, Validator[]> = {
+  exam_name: [v.required("Exam name"), v.minLength(2, "Exam name"), v.maxLength(150, "Exam name")],
+  academic_year: [
+    v.required("Academic year"),
+    v.pattern(/^\d{4}-\d{4}$/, "Academic year must be in YYYY-YYYY format."),
+  ],
+  total_candidates: [v.number({ label: "Total candidates", min: 1, integer: true, required: true })],
+  passed_count: [
+    v.number({ label: "Passed count", min: 0, integer: true, required: true }),
+    (value, values) => {
+      const passed = Number(value);
+      const total = Number(values.total_candidates);
+      if (!Number.isNaN(passed) && !Number.isNaN(total) && passed > total) {
+        return "Passed count cannot exceed total candidates.";
+      }
+      return null;
+    },
+  ],
+};
 
 // Subject to department mapping for subjects without department data
 const SUBJECT_DEPARTMENT_MAP: Record<string, string> = {
@@ -170,6 +220,9 @@ export default function ExamsPage() {
   const [nationalComparison, setNationalComparison] = useState<any[]>([]);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [modalError, setModalError] = useState("");
+  const [examErrors, setExamErrors] = useState<Record<string, string>>({});
+  const [autoErrors, setAutoErrors] = useState<Record<string, string>>({});
+  const [nationalErrors, setNationalErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -307,34 +360,52 @@ export default function ExamsPage() {
       invigilators: "",
       coordinator: ""
     });
+    setExamErrors({});
   }, []);
+
+  const handleExamBlur = useCallback((field: string) => {
+    const rules = showEditModal ? examEditValidators : examCreateValidators;
+    const message = validateField(formData[field as keyof typeof formData], rules[field], formData as unknown as Record<string, unknown>);
+    setExamErrors(prev => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }, [formData, showEditModal]);
+
+  const handleAutoBlur = useCallback((field: string) => {
+    const message = validateField(autoForm[field as keyof typeof autoForm], autoScheduleValidators[field], autoForm as unknown as Record<string, unknown>);
+    setAutoErrors(prev => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }, [autoForm]);
+
+  const handleNationalBlur = useCallback((field: string) => {
+    const message = validateField(nationalForm[field as keyof typeof nationalForm], nationalExamValidators[field], nationalForm as unknown as Record<string, unknown>);
+    setNationalErrors(prev => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }, [nationalForm]);
 
   const handleCreateExam = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError("");
     if (isSubmitting) return;
-    if (!formData.title.trim() || formData.title.trim().length < 3) {
-      setModalError("Exam title must be at least 3 characters.");
-      return;
-    }
-    if (!formData.exam_date) {
-      setModalError("Exam date is required.");
+    const validation = validateForm(formData as unknown as Record<string, unknown>, examCreateValidators);
+    setExamErrors(validation.errors);
+    if (!validation.isValid) {
+      setModalError(Object.values(validation.errors)[0] || t.selectAtLeastOne);
       return;
     }
     const dur = parseInt(formData.duration_minutes);
     const marks = parseInt(formData.total_marks);
-    if (!Number.isInteger(dur) || dur < 15 || dur > 360) {
-      setModalError("Duration must be between 15 and 360 minutes.");
-      return;
-    }
-    if (!Number.isInteger(marks) || marks < 1 || marks > 500) {
-      setModalError("Total marks must be between 1 and 500.");
-      return;
-    }
-    if (formData.selected_class_subjects.length === 0) {
-      setModalError(t.selectAtLeastOne);
-      return;
-    }
 
     setIsSubmitting(true);
     try {
@@ -359,6 +430,7 @@ export default function ExamsPage() {
 
       setShowCreateModal(false);
       resetFormData();
+      setExamErrors({});
       setStatusMessage({ type: "success", message: "Manual exam schedule created successfully." });
       await fetchExams();
     } catch (err) {
@@ -372,20 +444,14 @@ export default function ExamsPage() {
   const handleAutoSchedule = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError("");
-    if (!autoForm.start_date || !autoForm.end_date || autoForm.end_date < autoForm.start_date) {
-      setModalError("Valid start and end dates (end date >= start date) are required.");
+    const validation = validateForm(autoForm as unknown as Record<string, unknown>, autoScheduleValidators);
+    setAutoErrors(validation.errors);
+    if (!validation.isValid) {
+      setModalError(Object.values(validation.errors)[0]);
       return;
     }
     const dur = parseInt(autoForm.duration_minutes);
     const marks = parseInt(autoForm.total_marks);
-    if (!Number.isInteger(dur) || dur < 15 || dur > 360) {
-      setModalError("Duration must be between 15 and 360 minutes.");
-      return;
-    }
-    if (!Number.isInteger(marks) || marks < 1 || marks > 500) {
-      setModalError("Total marks must be between 1 and 500.");
-      return;
-    }
     const roomList = autoForm.rooms.split(',').map(r => r.trim()).filter(Boolean);
     if (roomList.length === 0) {
       setModalError("Provide at least one exam room (comma-separated).");
@@ -414,6 +480,7 @@ export default function ExamsPage() {
         return;
       }
       setShowAutoModal(false);
+      setAutoErrors({});
       setStatusMessage({ type: "success", message: data.message || `Scheduled ${data.scheduled_count || 0} exam(s).` });
       await fetchExams();
     } catch {
@@ -445,7 +512,11 @@ export default function ExamsPage() {
 
   const handleAssignInvigilators = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedExam || selectedInvigilatorIds.length === 0 || isSubmitting) return;
+    if (!selectedExam || isSubmitting) return;
+    if (selectedInvigilatorIds.length === 0) {
+      setModalError("Select at least one invigilator.");
+      return;
+    }
     setIsSubmitting(true);
     setModalError("");
     try {
@@ -508,16 +579,14 @@ export default function ExamsPage() {
   const handleRecordNationalExam = useCallback(async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError("");
+    const validation = validateForm(nationalForm as unknown as Record<string, unknown>, nationalExamValidators);
+    setNationalErrors(validation.errors);
+    if (!validation.isValid) {
+      setModalError(Object.values(validation.errors)[0]);
+      return;
+    }
     const total = Number(nationalForm.total_candidates);
     const passed = Number(nationalForm.passed_count);
-    if (!nationalForm.exam_name.trim() || !nationalForm.academic_year.trim()) {
-      setModalError("Exam name and academic year are required.");
-      return;
-    }
-    if (!Number.isInteger(total) || total <= 0 || !Number.isInteger(passed) || passed < 0 || passed > total) {
-      setModalError("Passed count must be a non-negative integer not exceeding total candidates.");
-      return;
-    }
     setIsSubmitting(true);
     try {
       const res = await vpAcademicApi.post('/exams/national-results', {
@@ -571,6 +640,7 @@ export default function ExamsPage() {
   const handleEditExam = useCallback((exam: Exam) => {
     setSelectedExam(exam);
     setModalError("");
+    setExamErrors({});
     setFormData({
       title: exam.title,
       exam_type: exam.type,
@@ -591,24 +661,15 @@ export default function ExamsPage() {
     if (!selectedExam || isSubmitting) return;
     setModalError("");
 
+    const validation = validateForm(formData as unknown as Record<string, unknown>, examEditValidators);
+    setExamErrors(validation.errors);
+    if (!validation.isValid) {
+      setModalError(Object.values(validation.errors)[0]);
+      return;
+    }
+
     const durationNum = Number(formData.duration_minutes);
     const marksNum = Number(formData.total_marks);
-    if (formData.title.trim().length < 3) {
-      setModalError("Exam title must be at least 3 characters.");
-      return;
-    }
-    if (!formData.exam_date) {
-      setModalError("Exam date is required.");
-      return;
-    }
-    if (!Number.isInteger(durationNum) || durationNum < 15 || durationNum > 360) {
-      setModalError("Duration must be between 15 and 360 minutes.");
-      return;
-    }
-    if (!Number.isFinite(marksNum) || marksNum <= 0 || marksNum > 500) {
-      setModalError("Total marks must be between 1 and 500.");
-      return;
-    }
 
     setIsSubmitting(true);
     try {
@@ -627,6 +688,7 @@ export default function ExamsPage() {
 
       setShowEditModal(false);
       setSelectedExam(null);
+      setExamErrors({});
       setStatusMessage({ type: "success", message: "Exam schedule updated successfully." });
       await fetchExams();
     } catch (err) {
@@ -735,14 +797,14 @@ export default function ExamsPage() {
           </button>
           <button
             type="button"
-            onClick={() => { setModalError(""); setShowAutoModal(true); }}
+            onClick={() => { setModalError(""); setAutoErrors({}); setShowAutoModal(true); }}
             className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
           >
             ⚡ Auto-Schedule Exams
           </button>
           <button
             type="button"
-            onClick={() => { setModalError(""); setShowCreateModal(true); }}
+            onClick={() => { setModalError(""); setExamErrors({}); setShowCreateModal(true); }}
             className="rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-900/20 px-4 py-2 text-xs font-semibold hover:bg-teal-100"
           >
             + {t.createExam}
@@ -795,12 +857,14 @@ export default function ExamsPage() {
             )}
             <div>
               <label className="block text-xs font-semibold mb-1">Exam Name *</label>
-              <input type="text" value={nationalForm.exam_name} onChange={e => setNationalForm({ ...nationalForm, exam_name: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+              <input type="text" value={nationalForm.exam_name} onChange={e => setNationalForm({ ...nationalForm, exam_name: e.target.value })} onBlur={() => handleNationalBlur("exam_name")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+              {nationalErrors.exam_name && <p className="mt-1 text-xs text-rose-600">{nationalErrors.exam_name}</p>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold mb-1">Academic Year *</label>
-                <input type="text" value={nationalForm.academic_year} onChange={e => setNationalForm({ ...nationalForm, academic_year: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                <input type="text" value={nationalForm.academic_year} onChange={e => setNationalForm({ ...nationalForm, academic_year: e.target.value })} onBlur={() => handleNationalBlur("academic_year")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                {nationalErrors.academic_year && <p className="mt-1 text-xs text-rose-600">{nationalErrors.academic_year}</p>}
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Grade Level</label>
@@ -811,11 +875,13 @@ export default function ExamsPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Total Candidates *</label>
-                <input type="number" min={1} value={nationalForm.total_candidates} onChange={e => setNationalForm({ ...nationalForm, total_candidates: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                <input type="number" min={1} value={nationalForm.total_candidates} onChange={e => setNationalForm({ ...nationalForm, total_candidates: e.target.value })} onBlur={() => handleNationalBlur("total_candidates")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                {nationalErrors.total_candidates && <p className="mt-1 text-xs text-rose-600">{nationalErrors.total_candidates}</p>}
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Passed Count *</label>
-                <input type="number" min={0} value={nationalForm.passed_count} onChange={e => setNationalForm({ ...nationalForm, passed_count: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                <input type="number" min={0} value={nationalForm.passed_count} onChange={e => setNationalForm({ ...nationalForm, passed_count: e.target.value })} onBlur={() => handleNationalBlur("passed_count")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                {nationalErrors.passed_count && <p className="mt-1 text-xs text-rose-600">{nationalErrors.passed_count}</p>}
               </div>
             </div>
             <button type="submit" disabled={isSubmitting} className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
@@ -1091,10 +1157,12 @@ export default function ExamsPage() {
                     type="text"
                     value={formData.title}
                     onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                    onBlur={() => handleExamBlur("title")}
                     required
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                     placeholder={t.examTitle}
                   />
+                  {examErrors.title && <p className="mt-1 text-xs text-rose-600">{examErrors.title}</p>}
                 </div>
                 <div>
                   <label htmlFor="exam-date" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.examDate} *</label>
@@ -1103,9 +1171,11 @@ export default function ExamsPage() {
                     type="date"
                     value={formData.exam_date}
                     onChange={(e) => setFormData(prev => ({ ...prev, exam_date: e.target.value }))}
+                    onBlur={() => handleExamBlur("exam_date")}
                     required
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                   />
+                  {examErrors.exam_date && <p className="mt-1 text-xs text-rose-600">{examErrors.exam_date}</p>}
                 </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
@@ -1127,11 +1197,13 @@ export default function ExamsPage() {
                     type="number"
                     value={formData.duration_minutes}
                     onChange={(e) => setFormData(prev => ({ ...prev, duration_minutes: e.target.value }))}
+                    onBlur={() => handleExamBlur("duration_minutes")}
                     required
                     min="1"
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                     placeholder="60"
                   />
+                  {examErrors.duration_minutes && <p className="mt-1 text-xs text-rose-600">{examErrors.duration_minutes}</p>}
                 </div>
                 <div>
                   <label htmlFor="exam-room" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.room} *</label>
@@ -1154,11 +1226,13 @@ export default function ExamsPage() {
                     type="number"
                     value={formData.total_marks}
                     onChange={(e) => setFormData(prev => ({ ...prev, total_marks: e.target.value }))}
+                    onBlur={() => handleExamBlur("total_marks")}
                     required
                     min="1"
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                     placeholder="100"
                   />
+                  {examErrors.total_marks && <p className="mt-1 text-xs text-rose-600">{examErrors.total_marks}</p>}
                 </div>
                 <div>
                   <label htmlFor="exam-coordinator" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.coordinator}</label>
@@ -1278,6 +1352,9 @@ export default function ExamsPage() {
                     })()}
                   </div>
                 </div>
+                {examErrors.selected_class_subjects && (
+                  <p className="mt-1 text-xs text-rose-600">{examErrors.selected_class_subjects}</p>
+                )}
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   {formData.selected_class_subjects.length} {t.students} {t.selectClassSubjects}
                 </p>
@@ -1310,7 +1387,7 @@ export default function ExamsPage() {
             <div className="mb-6 flex items-center justify-between">
               <h2 id="edit-modal-title" className="text-xl font-bold text-slate-900 dark:text-white">{t.edit} {t.examinations}</h2>
               <button
-                onClick={() => { setShowEditModal(false); setSelectedExam(null); }}
+                onClick={() => { setShowEditModal(false); setSelectedExam(null); setExamErrors({}); }}
                 className="rounded-lg p-2 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-300"
               >
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -1331,10 +1408,12 @@ export default function ExamsPage() {
                   type="text"
                   value={formData.title}
                   onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+                  onBlur={() => handleExamBlur("title")}
                   required
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                   placeholder={t.examTitle}
                 />
+                {examErrors.title && <p className="mt-1 text-xs text-rose-600">{examErrors.title}</p>}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -1344,9 +1423,11 @@ export default function ExamsPage() {
                     type="date"
                     value={formData.exam_date}
                     onChange={(e) => setFormData(prev => ({ ...prev, exam_date: e.target.value }))}
+                    onBlur={() => handleExamBlur("exam_date")}
                     required
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                   />
+                  {examErrors.exam_date && <p className="mt-1 text-xs text-rose-600">{examErrors.exam_date}</p>}
                 </div>
                 <div>
                   <label htmlFor="edit-exam-duration" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.durationMinutes} *</label>
@@ -1355,11 +1436,13 @@ export default function ExamsPage() {
                     type="number"
                     value={formData.duration_minutes}
                     onChange={(e) => setFormData(prev => ({ ...prev, duration_minutes: e.target.value }))}
+                    onBlur={() => handleExamBlur("duration_minutes")}
                     required
                     min="1"
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                     placeholder="60"
                   />
+                  {examErrors.duration_minutes && <p className="mt-1 text-xs text-rose-600">{examErrors.duration_minutes}</p>}
                 </div>
               </div>
               <div>
@@ -1369,16 +1452,18 @@ export default function ExamsPage() {
                   type="number"
                   value={formData.total_marks}
                   onChange={(e) => setFormData(prev => ({ ...prev, total_marks: e.target.value }))}
+                  onBlur={() => handleExamBlur("total_marks")}
                   required
                   min="1"
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                   placeholder="100"
                 />
+                {examErrors.total_marks && <p className="mt-1 text-xs text-rose-600">{examErrors.total_marks}</p>}
               </div>
               <div className="flex gap-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => { setShowEditModal(false); setSelectedExam(null); }}
+                  onClick={() => { setShowEditModal(false); setSelectedExam(null); setExamErrors({}); }}
                   className="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                 >
                   {t.cancel}
@@ -1512,11 +1597,13 @@ export default function ExamsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Window Start Date *</label>
-                  <input type="date" required value={autoForm.start_date} onChange={e => setAutoForm({ ...autoForm, start_date: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="date" required value={autoForm.start_date} onChange={e => setAutoForm({ ...autoForm, start_date: e.target.value })} onBlur={() => handleAutoBlur("start_date")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {autoErrors.start_date && <p className="mt-1 text-xs text-rose-600">{autoErrors.start_date}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Window End Date *</label>
-                  <input type="date" required value={autoForm.end_date} onChange={e => setAutoForm({ ...autoForm, end_date: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="date" required value={autoForm.end_date} onChange={e => setAutoForm({ ...autoForm, end_date: e.target.value })} onBlur={() => handleAutoBlur("end_date")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {autoErrors.end_date && <p className="mt-1 text-xs text-rose-600">{autoErrors.end_date}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Slots Per Day</label>
@@ -1527,7 +1614,8 @@ export default function ExamsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Duration (Minutes) *</label>
-                  <input type="number" min={15} max={360} value={autoForm.duration_minutes} onChange={e => setAutoForm({ ...autoForm, duration_minutes: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="number" min={15} max={360} value={autoForm.duration_minutes} onChange={e => setAutoForm({ ...autoForm, duration_minutes: e.target.value })} onBlur={() => handleAutoBlur("duration_minutes")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {autoErrors.duration_minutes && <p className="mt-1 text-xs text-rose-600">{autoErrors.duration_minutes}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Morning Slot Time</label>
@@ -1535,12 +1623,14 @@ export default function ExamsPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Total Marks *</label>
-                  <input type="number" min={1} max={500} value={autoForm.total_marks} onChange={e => setAutoForm({ ...autoForm, total_marks: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="number" min={1} max={500} value={autoForm.total_marks} onChange={e => setAutoForm({ ...autoForm, total_marks: e.target.value })} onBlur={() => handleAutoBlur("total_marks")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {autoErrors.total_marks && <p className="mt-1 text-xs text-rose-600">{autoErrors.total_marks}</p>}
                 </div>
               </div>
               <div>
                 <label className="block text-xs font-semibold mb-1">Available Rooms (comma-separated) *</label>
-                <input type="text" value={autoForm.rooms} onChange={e => setAutoForm({ ...autoForm, rooms: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                <input type="text" value={autoForm.rooms} onChange={e => setAutoForm({ ...autoForm, rooms: e.target.value })} onBlur={() => handleAutoBlur("rooms")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                {autoErrors.rooms && <p className="mt-1 text-xs text-rose-600">{autoErrors.rooms}</p>}
               </div>
               <div className="flex flex-wrap gap-4 text-xs">
                 <label className="flex items-center gap-2 cursor-pointer">
@@ -1553,7 +1643,7 @@ export default function ExamsPage() {
                 </label>
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowAutoModal(false)} className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold">Cancel</button>
+                <button type="button" onClick={() => { setShowAutoModal(false); setAutoErrors({}); }} className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-xs font-semibold">Cancel</button>
                 <button type="submit" disabled={isSubmitting} className="rounded-lg bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
                   {isSubmitting ? "Scheduling..." : "Generate Exam Schedule"}
                 </button>

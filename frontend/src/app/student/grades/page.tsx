@@ -3,6 +3,7 @@
 import { useContext, useEffect, useState } from "react";
 import { StudentContext } from "../StudentContext";
 import { expireSession } from "@/lib/session";
+import { v, validateField } from "@/lib/validation";
 import {
   BarChart3,
   Award,
@@ -114,6 +115,7 @@ export default function StudentGrades() {
     { id: "4", name: "Biology / Social Studies", credits: 3, grade: "A" },
   ]);
   const [targetGpa, setTargetGpa] = useState<string>("3.80");
+  const [targetGpaError, setTargetGpaError] = useState("");
 
   useEffect(() => {
     loadAll();
@@ -731,7 +733,11 @@ export default function StudentGrades() {
             ? ((currentPoints + totalSimPoints) / projectedTotalCredits).toFixed(2)
             : simSemesterGpa;
 
-        const target = parseFloat(targetGpa) || 3.8;
+        const parsedTarget = parseFloat(targetGpa);
+        const target =
+          !isNaN(parsedTarget) && parsedTarget >= 0 && parsedTarget <= 4
+            ? parsedTarget
+            : 3.8;
         const requiredPoints = target * projectedTotalCredits - currentPoints;
         const requiredAvg = totalSimCredits > 0 ? (requiredPoints / totalSimCredits).toFixed(2) : "N/A";
 
@@ -789,9 +795,21 @@ export default function StudentGrades() {
                       min="0.0"
                       max="4.0"
                       value={targetGpa}
-                      onChange={(e) => setTargetGpa(e.target.value)}
-                      className="w-20 px-2 py-1 rounded-lg bg-white/20 text-white font-bold text-xl border border-white/30 focus:outline-none"
+                      onChange={(e) => {
+                        setTargetGpa(e.target.value);
+                        setTargetGpaError(
+                          validateField(e.target.value, [
+                            v.number({ label: "Target GPA", min: 0, max: 4 }),
+                          ]) || ""
+                        );
+                      }}
+                      className={`w-20 px-2 py-1 rounded-lg bg-white/20 text-white font-bold text-xl border focus:outline-none ${
+                        targetGpaError ? "border-red-400" : "border-white/30"
+                      }`}
                     />
+                    {targetGpaError && (
+                      <p className="text-red-200 text-[10px] mt-0.5">{targetGpaError}</p>
+                    )}
                   </div>
                   <p className="text-orange-200 text-xs mt-1">
                     Req. Term Avg: <span className="font-bold text-white">{requiredAvg}</span>

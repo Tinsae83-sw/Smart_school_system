@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { sicFetch } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { sicMemberTranslations } from "@/translations/sic-member";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type Recommendation = {
   recommendation_id: number;
@@ -52,6 +53,8 @@ export default function CommunicationPage() {
     announcement_type: "GENERAL",
     target_audience: "ALL"
   });
+  const [recErrors, setRecErrors] = useState<Record<string, string>>({});
+  const [annErrors, setAnnErrors] = useState<Record<string, string>>({});
 
   async function fetchData() {
     setLoading(true);
@@ -83,6 +86,18 @@ export default function CommunicationPage() {
 
   async function submitRecommendation(e: React.FormEvent) {
     e.preventDefault();
+    const rules: ValidationRules = {
+      title: [v.required("Title"), v.maxLength(200, "Title")],
+      description: [v.required("Description"), v.maxLength(2000, "Description")],
+      category: [v.enum(["ACADEMIC", "INFRASTRUCTURE", "FINANCIAL", "STAFF", "POLICY", "OTHER"], "Category")],
+      priority: [v.enum(["LOW", "MEDIUM", "HIGH"], "Priority")],
+    };
+    const { isValid, errors } = validateForm(newRecommendation, rules);
+    if (!isValid) {
+      setRecErrors(errors);
+      return;
+    }
+    setRecErrors({});
     try {
       const res = await sicFetch(`/recommendations`, {
         method: "POST",
@@ -91,6 +106,7 @@ export default function CommunicationPage() {
       });
       if (res.ok) {
         setShowRecForm(false);
+        setRecErrors({});
         setNewRecommendation({
           title: "",
           description: "",
@@ -106,6 +122,18 @@ export default function CommunicationPage() {
 
   async function postAnnouncement(e: React.FormEvent) {
     e.preventDefault();
+    const rules: ValidationRules = {
+      title: [v.required("Title"), v.maxLength(200, "Title")],
+      content: [v.required("Content"), v.maxLength(2000, "Content")],
+      announcement_type: [v.enum(["GENERAL", "URGENT", "EVENT", "POLICY"], "Type")],
+      target_audience: [v.enum(["ALL", "STAFF", "STUDENTS", "PARENTS"], "Target audience")],
+    };
+    const { isValid, errors } = validateForm(newAnnouncement, rules);
+    if (!isValid) {
+      setAnnErrors(errors);
+      return;
+    }
+    setAnnErrors({});
     try {
       const res = await sicFetch(`/announcements`, {
         method: "POST",
@@ -114,6 +142,7 @@ export default function CommunicationPage() {
       });
       if (res.ok) {
         setShowAnnForm(false);
+        setAnnErrors({});
         setNewAnnouncement({
           title: "",
           content: "",
@@ -192,20 +221,22 @@ export default function CommunicationPage() {
                       type="text"
                       value={newRecommendation.title}
                       onChange={(e) => setNewRecommendation(prev => ({ ...prev, title: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${recErrors.title ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                       required
                     />
+                    {recErrors.title && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{recErrors.title}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.description}</label>
                     <textarea
                       value={newRecommendation.description}
                       onChange={(e) => setNewRecommendation(prev => ({ ...prev, description: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
                       rows={4}
                       placeholder={c.descriptionPlaceholder}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${recErrors.description ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                       required
                     />
+                    {recErrors.description && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{recErrors.description}</p>}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
@@ -314,20 +345,22 @@ export default function CommunicationPage() {
                       type="text"
                       value={newAnnouncement.title}
                       onChange={(e) => setNewAnnouncement(prev => ({ ...prev, title: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${annErrors.title ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                       required
                     />
+                    {annErrors.title && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{annErrors.title}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{c.announcementContent}</label>
                     <textarea
                       value={newAnnouncement.content}
                       onChange={(e) => setNewAnnouncement(prev => ({ ...prev, content: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${annErrors.content ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                       rows={4}
                       placeholder={c.announcementContentPlaceholder}
                       required
                     />
+                    {annErrors.content && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{annErrors.content}</p>}
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>

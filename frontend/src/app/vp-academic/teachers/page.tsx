@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { vpAcademicApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
+import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
 
 type Teacher = {
   teacher_id: number;
@@ -65,7 +66,28 @@ export default function TeachersPage() {
   const [gradeFilter, setGradeFilter] = useState("");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [modalError, setModalError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const fetchDataRef = useRef<{ isFetching: boolean }>({ isFetching: false });
+
+  // Shared validators for the teacher form (blur + submit).
+  const teacherValidators: Record<string, Validator[]> = {
+    full_name: [v.required("Full name"), v.minLength(3, "Full name"), v.name("Full name"), v.noDigits("Full name"), v.maxLength(100, "Full name")],
+    email: [v.required("Email"), v.email("Email")],
+    phone_number: [v.phone("Phone number")],
+    employee_id: [v.required("Employee ID"), v.maxLength(50, "Employee ID")],
+    department: [v.required("Department")],
+    degree_level: [v.enum(["BACHELOR", "MASTER", "PHD", "DIPLOMA", "OTHER"], "Degree")],
+    gender: [v.required("Gender"), v.enum(["MALE", "FEMALE"], "Gender")],
+    age: [v.number({ label: "Age", integer: true, min: 21, max: 100 })],
+    experience_years: [v.number({ label: "Experience years", integer: true, min: 0, max: 60 })],
+  };
+
+  function handleFieldBlur(field: string) {
+    const rules = teacherValidators[field];
+    if (!rules) return;
+    const message = validateField(formData[field as keyof typeof formData], rules, formData as unknown as Record<string, unknown>);
+    setFieldErrors((prev) => ({ ...prev, [field]: message ?? "" }));
+  }
 
   const [formData, setFormData] = useState({ ...EMPTY_FORM });
 
@@ -154,6 +176,7 @@ export default function TeachersPage() {
   function handleEdit(teacher: Teacher) {
     setEditingTeacher(teacher);
     setModalError("");
+    setFieldErrors({});
     setFormData({
       full_name: teacher.user.full_name,
       email: teacher.user.email,
@@ -175,35 +198,24 @@ export default function TeachersPage() {
     if (isSubmitting) return;
     setModalError("");
 
+    // Validate with shared rules; employee_id is only required when editing.
+    const errs: Record<string, string> = {};
+    for (const [field, rules] of Object.entries(teacherValidators)) {
+      if (field === "employee_id" && !editingTeacher) continue;
+      const msg = validateField(formData[field as keyof typeof formData], rules, formData as unknown as Record<string, unknown>);
+      if (msg) errs[field] = msg;
+    }
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) {
+      setModalError(Object.values(errs)[0]);
+      return;
+    }
+
     const cleanName = formData.full_name.trim();
-    const cleanEmail = formData.email.trim();
+    const cleanEmail = formData.email.trim().toLowerCase();
     const ageNum = formData.age ? Number(formData.age) : null;
     const expNum = formData.experience_years ? Number(formData.experience_years) : null;
 
-    if (cleanName.length < 3) {
-      setModalError("Full name must be at least 3 characters.");
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setModalError("Please provide a valid email address.");
-      return;
-    }
-    if (!formData.department) {
-      setModalError("Please select a department.");
-      return;
-    }
-    if (formData.gender !== "MALE" && formData.gender !== "FEMALE") {
-      setModalError("Gender must be MALE or FEMALE.");
-      return;
-    }
-    if (ageNum !== null && (!Number.isInteger(ageNum) || ageNum <= 20 || ageNum > 100)) {
-      setModalError("Age must be greater than 20 (between 21 and 100).");
-      return;
-    }
-    if (expNum !== null && (!Number.isInteger(expNum) || expNum < 0 || expNum > 60)) {
-      setModalError("Experience years must be 0 or greater.");
-      return;
-    }
     if (editingTeacher && !formData.employee_id.trim()) {
       setModalError("Employee ID is required.");
       return;
@@ -215,6 +227,7 @@ export default function TeachersPage() {
         ...formData,
         full_name: cleanName,
         email: cleanEmail,
+        phone_number: normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
         age: ageNum,
         experience_years: expNum,
       };
@@ -232,6 +245,7 @@ export default function TeachersPage() {
       setShowModal(false);
       setEditingTeacher(null);
       setFormData({ ...EMPTY_FORM });
+      setFieldErrors({});
       setStatusMessage({
         type: "success",
         text: editingTeacher
@@ -582,6 +596,7 @@ export default function TeachersPage() {
                   setShowModal(false);
                   setEditingTeacher(null);
                   setModalError("");
+                  setFieldErrors({});
                 }}
                 className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700"
               >
@@ -604,8 +619,10 @@ export default function TeachersPage() {
                     required
                     value={formData.full_name}
                     onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+                    onBlur={() => handleFieldBlur("full_name")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
                   />
+                  {fieldErrors.full_name && <p className="mt-1 text-xs text-rose-600">{fieldErrors.full_name}</p>}
                 </div>
 
                 {editingTeacher ? (
@@ -616,8 +633,10 @@ export default function TeachersPage() {
                       required
                       value={formData.employee_id}
                       onChange={(e) => setFormData({ ...formData, employee_id: e.target.value })}
+                      onBlur={() => handleFieldBlur("employee_id")}
                       className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
                     />
+                    {fieldErrors.employee_id && <p className="mt-1 text-xs text-rose-600">{fieldErrors.employee_id}</p>}
                   </div>
                 ) : (
                   <div>
@@ -638,8 +657,10 @@ export default function TeachersPage() {
                     required
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    onBlur={() => handleFieldBlur("email")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
                   />
+                  {fieldErrors.email && <p className="mt-1 text-xs text-rose-600">{fieldErrors.email}</p>}
                 </div>
 
                 <div>
@@ -648,8 +669,10 @@ export default function TeachersPage() {
                     type="text"
                     value={formData.phone_number}
                     onChange={(e) => setFormData({ ...formData, phone_number: e.target.value })}
+                    onBlur={() => handleFieldBlur("phone_number")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
                   />
+                  {fieldErrors.phone_number && <p className="mt-1 text-xs text-rose-600">{fieldErrors.phone_number}</p>}
                 </div>
 
                 <div>
@@ -658,6 +681,7 @@ export default function TeachersPage() {
                     required
                     value={formData.department}
                     onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    onBlur={() => handleFieldBlur("department")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
                   >
                     <option value="">Select department</option>
@@ -667,6 +691,7 @@ export default function TeachersPage() {
                       </option>
                     ))}
                   </select>
+                  {fieldErrors.department && <p className="mt-1 text-xs text-rose-600">{fieldErrors.department}</p>}
                 </div>
 
                 <div>
@@ -674,6 +699,7 @@ export default function TeachersPage() {
                   <select
                     value={formData.degree_level}
                     onChange={(e) => setFormData({ ...formData, degree_level: e.target.value })}
+                    onBlur={() => handleFieldBlur("degree_level")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
                   >
                     {degreeLevels.map((level) => (
@@ -682,6 +708,7 @@ export default function TeachersPage() {
                       </option>
                     ))}
                   </select>
+                  {fieldErrors.degree_level && <p className="mt-1 text-xs text-rose-600">{fieldErrors.degree_level}</p>}
                 </div>
 
                 <div>
@@ -689,6 +716,7 @@ export default function TeachersPage() {
                   <select
                     value={formData.gender}
                     onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                    onBlur={() => handleFieldBlur("gender")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
                   >
                     {genders.map((gender) => (
@@ -697,6 +725,7 @@ export default function TeachersPage() {
                       </option>
                     ))}
                   </select>
+                  {fieldErrors.gender && <p className="mt-1 text-xs text-rose-600">{fieldErrors.gender}</p>}
                 </div>
 
                 <div>
@@ -707,8 +736,10 @@ export default function TeachersPage() {
                     max="100"
                     value={formData.age}
                     onChange={(e) => setFormData({ ...formData, age: e.target.value })}
+                    onBlur={() => handleFieldBlur("age")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
                   />
+                  {fieldErrors.age && <p className="mt-1 text-xs text-rose-600">{fieldErrors.age}</p>}
                 </div>
 
                 <div>
@@ -718,8 +749,10 @@ export default function TeachersPage() {
                     min="0"
                     value={formData.experience_years}
                     onChange={(e) => setFormData({ ...formData, experience_years: e.target.value })}
+                    onBlur={() => handleFieldBlur("experience_years")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
                   />
+                  {fieldErrors.experience_years && <p className="mt-1 text-xs text-rose-600">{fieldErrors.experience_years}</p>}
                 </div>
               </div>
 
@@ -769,6 +802,7 @@ export default function TeachersPage() {
                   onClick={() => {
                     setShowModal(false);
                     setEditingTeacher(null);
+                    setFieldErrors({});
                   }}
                   className="w-full sm:w-auto rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
                 >

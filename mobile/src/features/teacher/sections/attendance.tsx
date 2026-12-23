@@ -16,6 +16,7 @@ import {
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { v } from '@/lib/validation';
 import {
   asArray,
   attendanceStatuses,
@@ -326,9 +327,12 @@ export function AttendanceSection({ ctx }: SectionProps) {
     if (records.some((record) => !record.status)) {
       errors.push('Some students do not have an attendance status assigned.');
     }
-    const mark = Number(attendanceMarkValue);
-    if (giveAttendanceMark && (Number.isNaN(mark) || mark < 1 || mark > 100)) {
-      errors.push('Total mark points must be between 1 and 100.');
+    if (giveAttendanceMark) {
+      const markError = v.number({ label: 'Total mark points', min: 1, max: 100, required: true })(
+        attendanceMarkValue,
+        {},
+      );
+      if (markError) errors.push(markError);
     }
     setValidationErrors(errors);
     return errors.length === 0;
@@ -522,6 +526,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
               onChangeText={setDateDraft}
               placeholder="YYYY-MM-DD"
               keyboardType="default"
+              error={dateDraft && !validDate(dateDraft) ? 'Enter a valid date in YYYY-MM-DD format.' : undefined}
             />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: -8, marginBottom: 14 }}>
               <Button
@@ -619,6 +624,11 @@ export function AttendanceSection({ ctx }: SectionProps) {
                       }}
                       placeholder="1-100"
                       keyboardType="numeric"
+                      error={
+                        giveAttendanceMark && attendanceMarkValue === ''
+                          ? 'Total mark points is required.'
+                          : undefined
+                      }
                     />
                     <TText style={{ color: colors.muted, fontSize: 11, marginTop: -8 }}>
                       Max 1-100 pts · Present: {markValueNumber || 0} pts · Late: {((markValueNumber || 0) * 0.5).toFixed(1)} pts · Absent: 0 pts
@@ -732,6 +742,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
                       onChangeText={(value) => updateRecord(studentId, { remarks: value })}
                       placeholder={attendanceLocked ? 'No remarks' : 'Optional remarks...'}
                       placeholderTextColor={colors.faint}
+                      maxLength={500}
                       style={{
                         marginTop: 9,
                         marginLeft: 28,
@@ -795,6 +806,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
               value={historyDate}
               onChangeText={setHistoryDate}
               placeholder="YYYY-MM-DD"
+              error={historyDate && !validDate(historyDate) ? 'Enter a valid date in YYYY-MM-DD format.' : undefined}
             />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: -8 }}>
               <Button

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { translateVpAdministrationOperation } from "@/translations/vp-administration-operations";
 import { VP_ADMINISTRATION_API_BASE } from "@/lib/api";
+import { v, validateForm, normalizePhone, type ValidationRules } from "@/lib/validation";
 
 const API_BASE = VP_ADMINISTRATION_API_BASE;
 
@@ -87,6 +88,7 @@ export default function SecurityPage() {
     camera_type: "DOME",
     ip_address: "",
   });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const visitorTypes = ["PARENT", "CONTRACTOR", "OFFICIAL", "DELIVERY", "OTHER"];
   const idTypes = ["NATIONAL_ID", "PASSPORT", "DRIVING_LICENSE"];
@@ -124,6 +126,12 @@ export default function SecurityPage() {
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setFormErrors(prev => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   }
 
   function openModal(type: "visitor" | "equipment" | "cctv") {
@@ -146,11 +154,44 @@ export default function SecurityPage() {
       camera_type: "DOME",
       ip_address: "",
     });
+    setFormErrors({});
     setShowModal(true);
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    let rules: ValidationRules;
+    if (modalType === "visitor") {
+      rules = {
+        visitor_name: [v.required("Visitor name"), v.name("Visitor name"), v.noDigits("Visitor name"), v.maxLength(120, "Visitor name")],
+        visitor_type: [v.required("Visitor type"), v.enum(visitorTypes, "Visitor type")],
+        purpose: [v.required("Purpose"), v.maxLength(500, "Purpose")],
+        person_to_visit: [v.required("Person to visit"), v.maxLength(120, "Person to visit")],
+        id_type: [v.enum(idTypes, "ID type")],
+        phone_number: [v.phone("Phone number")],
+      };
+    } else if (modalType === "equipment") {
+      rules = {
+        equipment_type: [v.required("Equipment type"), v.enum(equipmentTypes, "Equipment type")],
+        equipment_name: [v.required("Equipment name"), v.maxLength(120, "Equipment name")],
+        location: [v.required("Location"), v.maxLength(120, "Location")],
+        status: [v.required("Status"), v.enum(equipmentStatuses, "Status")],
+      };
+    } else {
+      rules = {
+        camera_name: [v.required("Camera name"), v.maxLength(120, "Camera name")],
+        location: [v.required("Location"), v.maxLength(120, "Location")],
+        camera_type: [v.required("Camera type"), v.enum(cameraTypes, "Camera type")],
+        ip_address: [v.pattern(/^(\d{1,3}\.){3}\d{1,3}$/, "IP address must be a valid IPv4 address.")],
+        status: [v.required("Status"), v.enum(cameraStatuses, "Status")],
+      };
+    }
+    const { isValid, errors } = validateForm(formData, rules);
+    if (!isValid) {
+      setFormErrors(errors);
+      return;
+    }
+    setFormErrors({});
     try {
       let url = "";
       let payload = {};
@@ -164,7 +205,7 @@ export default function SecurityPage() {
           person_to_visit: formData.person_to_visit,
           id_type: formData.id_type || null,
           id_number: formData.id_number || null,
-          phone_number: formData.phone_number || null,
+          phone_number: formData.phone_number ? (normalizePhone(formData.phone_number) || formData.phone_number) : null,
           vehicle_plate: formData.vehicle_plate || null,
           notes: formData.notes || null,
         };
@@ -197,6 +238,7 @@ export default function SecurityPage() {
 
       if (res.ok) {
         setShowModal(false);
+        setFormErrors({});
         fetchData();
       }
     } catch (error) {
@@ -508,8 +550,9 @@ export default function SecurityPage() {
                       value={formData.visitor_name}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.visitor_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                     />
+                    {formErrors.visitor_name && <p className="mt-1 text-xs text-red-600">{formErrors.visitor_name}</p>}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -519,12 +562,13 @@ export default function SecurityPage() {
                         value={formData.visitor_type}
                         onChange={handleInputChange}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.visitor_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                       >
                         {visitorTypes.map(type => (
                           <option key={type} value={type}>{tr(type)}</option>
                         ))}
                       </select>
+                      {formErrors.visitor_type && <p className="mt-1 text-xs text-red-600">{formErrors.visitor_type}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Person to Visit *")}</label>
@@ -534,8 +578,9 @@ export default function SecurityPage() {
                         value={formData.person_to_visit}
                         onChange={handleInputChange}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.person_to_visit ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                       />
+                      {formErrors.person_to_visit && <p className="mt-1 text-xs text-red-600">{formErrors.person_to_visit}</p>}
                     </div>
                   </div>
                   <div>
@@ -546,8 +591,9 @@ export default function SecurityPage() {
                       onChange={handleInputChange}
                       required
                       rows={2}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.purpose ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                     />
+                    {formErrors.purpose && <p className="mt-1 text-xs text-red-600">{formErrors.purpose}</p>}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -583,8 +629,9 @@ export default function SecurityPage() {
                         name="phone_number"
                         value={formData.phone_number}
                         onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.phone_number ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                       />
+                      {formErrors.phone_number && <p className="mt-1 text-xs text-red-600">{formErrors.phone_number}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Vehicle Plate")}</label>
@@ -610,12 +657,13 @@ export default function SecurityPage() {
                         value={formData.equipment_type}
                         onChange={handleInputChange}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.equipment_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                       >
                         {equipmentTypes.map(type => (
                           <option key={type} value={type}>{tr(type.replace(/_/g, " "))}</option>
                         ))}
                       </select>
+                      {formErrors.equipment_type && <p className="mt-1 text-xs text-red-600">{formErrors.equipment_type}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Equipment Name *")}</label>
@@ -625,8 +673,9 @@ export default function SecurityPage() {
                         value={formData.equipment_name}
                         onChange={handleInputChange}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.equipment_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                       />
+                      {formErrors.equipment_name && <p className="mt-1 text-xs text-red-600">{formErrors.equipment_name}</p>}
                     </div>
                   </div>
                   <div>
@@ -637,8 +686,9 @@ export default function SecurityPage() {
                       value={formData.location}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.location ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                     />
+                    {formErrors.location && <p className="mt-1 text-xs text-red-600">{formErrors.location}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Status *")}</label>
@@ -647,12 +697,13 @@ export default function SecurityPage() {
                       value={formData.status}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.status ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                     >
                       {equipmentStatuses.map(status => (
                         <option key={status} value={status}>{tr(status.replace(/_/g, " "))}</option>
                       ))}
                     </select>
+                      {formErrors.status && <p className="mt-1 text-xs text-red-600">{formErrors.status}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Notes")}</label>
@@ -677,8 +728,9 @@ export default function SecurityPage() {
                       value={formData.camera_name}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.camera_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                     />
+                    {formErrors.camera_name && <p className="mt-1 text-xs text-red-600">{formErrors.camera_name}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Location *")}</label>
@@ -688,8 +740,9 @@ export default function SecurityPage() {
                       value={formData.location}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.location ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                     />
+                    {formErrors.location && <p className="mt-1 text-xs text-red-600">{formErrors.location}</p>}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -699,12 +752,13 @@ export default function SecurityPage() {
                         value={formData.camera_type}
                         onChange={handleInputChange}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.camera_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                       >
                         {cameraTypes.map(type => (
                           <option key={type} value={type}>{tr(type)}</option>
                         ))}
                       </select>
+                      {formErrors.camera_type && <p className="mt-1 text-xs text-red-600">{formErrors.camera_type}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{tr("IP Address")}</label>
@@ -713,8 +767,9 @@ export default function SecurityPage() {
                         name="ip_address"
                         value={formData.ip_address}
                         onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.ip_address ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                       />
+                      {formErrors.ip_address && <p className="mt-1 text-xs text-red-600">{formErrors.ip_address}</p>}
                     </div>
                   </div>
                   <div>
@@ -724,12 +779,13 @@ export default function SecurityPage() {
                       value={formData.status}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.status ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
                     >
                       {cameraStatuses.map(status => (
                         <option key={status} value={status}>{tr(status)}</option>
                       ))}
                     </select>
+                      {formErrors.status && <p className="mt-1 text-xs text-red-600">{formErrors.status}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Notes")}</label>

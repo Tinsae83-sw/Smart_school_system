@@ -11,6 +11,7 @@ const {
   revokeSession
 } = require('../utils/authSession');
 const { logError } = require('../utils/safeLog');
+const { setSessionCookie, clearSessionCookie, getRequestTokens } = require('../utils/authCookies');
 
 const configuredTemporaryPasswordTtl = Number(process.env.TEMPORARY_PASSWORD_EXPIRES_MINUTES || 30);
 const TEMPORARY_PASSWORD_TTL_MINUTES = Number.isFinite(configuredTemporaryPasswordTtl) && configuredTemporaryPasswordTtl > 0
@@ -142,6 +143,11 @@ async function login(req, res) {
     const token = generateToken(user);
     await createLoginSession(user, token, req);
 
+    // httpOnly cookie lets browser clients authenticate without exposing
+    // the JWT to JavaScript. The token is still returned in the body for
+    // non-browser clients (mobile app, scripts).
+    setSessionCookie(res, token);
+
     // Return user data and token
     res.json({
       token,
@@ -176,12 +182,23 @@ function verifyOtp(req, res) {
  */
 async function verifyToken(req, res) {
   try {
-    const authHeader = req.headers.authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
+    const tokens = getRequestTokens(req);
+    if (!tokens.length) {
       return res.status(401).json({ error: 'No token provided' });
     }
 
-    const { user } = await verifyAccessToken(authHeader.substring(7));
+    let user = null;
+    let lastError = null;
+    for (const token of tokens) {
+      try {
+        ({ user } = await verifyAccessToken(token));
+        lastError = null;
+        break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (lastError) throw lastError;
 
     res.json({
       valid: true,
@@ -217,6 +234,7 @@ async function verifyToken(req, res) {
 async function logout(req, res) {
   try {
     await revokeSession(req.authSession.session_id);
+    clearSessionCookie(res);
 
     const io = req.app.get('io');
     if (io) {

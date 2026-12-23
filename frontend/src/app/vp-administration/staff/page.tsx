@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, useRef } from "react";
 import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
+import { v, validateForm, validateField, normalizePhone, type Validator } from "@/lib/validation";
 
 type StaffMember = {
   staff_id: number;
@@ -66,6 +67,34 @@ export default function StaffPage() {
   const leaveTypes = ["ANNUAL", "SICK", "EMERGENCY", "MATERNITY", "PATERNITY"];
   const attendanceStatuses = ["PRESENT", "ABSENT", "LATE", "HALF_DAY"];
   const leaveStatuses = ["PENDING", "APPROVED", "REJECTED", "CANCELLED"];
+
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState("");
+
+  function staffValidators(): Record<string, Validator[]> {
+    return {
+      full_name: [v.required("Full name"), v.name("Full name"), v.minLength(3, "Full name"), v.maxLength(120, "Full name")],
+      email: [v.required("Email"), v.email("Email"), v.maxLength(150, "Email")],
+      phone_number: [v.phone("Phone number")],
+      role: [v.required("Role"), v.enum(roles, "Role")],
+      hire_date: [v.date("Hire date")],
+      password: editingStaff
+        ? [v.password("Password")]
+        : [v.required("Password"), v.password("Password")],
+    };
+  }
+
+  function handleFieldBlur(name: string) {
+    const validators = staffValidators()[name];
+    if (!validators) return;
+    const message = validateField(formData[name as keyof typeof formData], validators, formData as unknown as Record<string, unknown>);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
+  }
 
   function getStatusLabel(status: string | null | undefined) {
     if (typeof status !== "string" || status.length === 0) return "-";
@@ -163,11 +192,24 @@ export default function StaffPage() {
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setFieldErrors(prev => {
+      if (!(name in prev)) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (isSubmitting) return;
+    setFormError("");
+    const validation = validateForm(formData as unknown as Record<string, unknown>, staffValidators());
+    setFieldErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -178,6 +220,10 @@ export default function StaffPage() {
       
       const payload = {
         ...formData,
+        full_name: formData.full_name.trim(),
+        email: formData.email.trim().toLowerCase(),
+        phone_number: normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
+        hire_date: formData.hire_date || null,
       };
 
       const res = await vpAdminApi[method](url, payload);
@@ -185,9 +231,13 @@ export default function StaffPage() {
       if (res.ok) {
         closeModal();
         await fetchData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setFormError(err.error || "Failed to save staff member.");
       }
     } catch (error) {
       console.error("Failed to save staff:", error);
+      setFormError("Failed to save staff member. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -217,6 +267,8 @@ export default function StaffPage() {
 
   function openEditModal(staffMember: StaffMember) {
     setEditingStaff(staffMember);
+    setFieldErrors({});
+    setFormError("");
     setFormData({
       full_name: staffMember.full_name,
       email: staffMember.email,
@@ -231,6 +283,8 @@ export default function StaffPage() {
   function closeModal() {
     setShowModal(false);
     setEditingStaff(null);
+    setFieldErrors({});
+    setFormError("");
     setFormData({
       full_name: "",
       email: "",
@@ -269,7 +323,7 @@ export default function StaffPage() {
         </div>
         {activeTab === "staff" && (
           <button
-            onClick={() => setShowModal(true)}
+            onClick={() => { setFieldErrors({}); setFormError(""); setShowModal(true); }}
             className="rounded-xl bg-orange-600 px-6 py-3 text-sm font-semibold text-white hover:bg-orange-700 transition w-full sm:w-auto shadow-lg shadow-orange-200"
           >
             {t.addStaffMember}
@@ -685,7 +739,17 @@ export default function StaffPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form
+              onSubmit={handleSubmit}
+              onBlur={(e) => {
+                const name = (e.target as unknown as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).name;
+                if (name) handleFieldBlur(name);
+              }}
+              className="space-y-4"
+            >
+              {formError && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
+              )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.fullName} *</label>
@@ -697,6 +761,7 @@ export default function StaffPage() {
                     required
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
                   />
+                  {fieldErrors.full_name && <p className="mt-1 text-xs text-rose-600">{fieldErrors.full_name}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email} *</label>
@@ -708,6 +773,7 @@ export default function StaffPage() {
                     required
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
                   />
+                  {fieldErrors.email && <p className="mt-1 text-xs text-rose-600">{fieldErrors.email}</p>}
                 </div>
               </div>
 
@@ -721,6 +787,7 @@ export default function StaffPage() {
                     onChange={handleInputChange}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
                   />
+                  {fieldErrors.phone_number && <p className="mt-1 text-xs text-rose-600">{fieldErrors.phone_number}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.role} *</label>
@@ -736,6 +803,7 @@ export default function StaffPage() {
                       <option key={role} value={role}>{getRoleLabel(role)}</option>
                     ))}
                   </select>
+                  {fieldErrors.role && <p className="mt-1 text-xs text-rose-600">{fieldErrors.role}</p>}
                 </div>
               </div>
 
@@ -748,6 +816,7 @@ export default function StaffPage() {
                   onChange={handleInputChange}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
                 />
+                {fieldErrors.hire_date && <p className="mt-1 text-xs text-rose-600">{fieldErrors.hire_date}</p>}
               </div>
 
               {!editingStaff && (
@@ -761,6 +830,7 @@ export default function StaffPage() {
                     required
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
                   />
+                  {fieldErrors.password && <p className="mt-1 text-xs text-rose-600">{fieldErrors.password}</p>}
                 </div>
               )}
 

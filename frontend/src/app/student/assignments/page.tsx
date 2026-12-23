@@ -1,7 +1,8 @@
 "use client";
 
 import { ChangeEvent, useEffect, useState } from "react";
-import { useStudent, BACKEND_URL } from "../StudentContext";
+import { useStudent } from "../StudentContext";
+import { resolveFileUrl } from "@/lib/api";
 
 const allowedExtensions = ["pdf", "docx", "doc", "jpg", "jpeg", "png"];
 
@@ -193,15 +194,11 @@ export default function StudentAssignments() {
                   <div className="mt-4 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 p-4">
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Submission</p>
                     <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
-                      <p>File: {assignment.submission.file_url?.startsWith("http") ? (
-                        <a href={assignment.submission.file_url} target="_blank" rel="noreferrer" className="font-medium text-orange-600 dark:text-orange-400 hover:underline">
-                          {assignment.submission.file_url.split("/").pop()}
+                      <p>File: {assignment.submission.file_url ? (
+                        <a href={resolveFileUrl(assignment.submission.file_url) || '#'} target="_blank" rel="noreferrer" className="font-medium text-orange-600 dark:text-orange-400 hover:underline">
+                          {assignment.submission.file_url.split("/").pop() || assignment.submission.file_url}
                         </a>
-                      ) : (
-                        <a href={`${BACKEND_URL}${assignment.submission.file_url}`} target="_blank" rel="noreferrer" className="font-medium text-orange-600 dark:text-orange-400 hover:underline">
-                          {assignment.submission.file_url?.split("/").pop() || assignment.submission.file_url}
-                        </a>
-                      )}</p>
+                      ) : '—'}</p>
                       <p>Submitted: {new Date(assignment.submission.submitted_at).toLocaleString()}</p>
                       <p>Status: <span className="font-medium">{assignment.submission.is_late ? "Late" : "On time"}</span></p>
                     </div>

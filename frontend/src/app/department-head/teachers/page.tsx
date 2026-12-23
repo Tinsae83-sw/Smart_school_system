@@ -3,6 +3,7 @@
 import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { ADMIN_API_BASE, DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type Teacher = {
   teacher_id: number;
@@ -44,6 +45,16 @@ export default function TeachersPage() {
   const [selectedClasses, setSelectedClasses] = useState<number[]>([]);
   const [selectedSubject, setSelectedSubject] = useState<number | null>(null);
   const [expandedTeacherId, setExpandedTeacherId] = useState<number | null>(null);
+  const [assignErrors, setAssignErrors] = useState<Record<string, string>>({});
+  const [taForm, setTaForm] = useState({
+    full_name: "",
+    email: "",
+    phone_number: "",
+    password: "",
+    subjects: "",
+    grade_levels: "",
+  });
+  const [taErrors, setTaErrors] = useState<Record<string, string>>({});
 
   async function fetchTeachers() {
     setLoading(true);
@@ -100,13 +111,53 @@ export default function TeachersPage() {
     fetchSubjects();
   }, []);
 
-  async function handleAssignCourse(e: React.FormEvent) {
+  function handleTaInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
+    const { name, value } = e.target;
+    setTaForm(prev => ({ ...prev, [name]: value }));
+    setTaErrors(prev => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  }
+
+  function handleAddTaSubmit(e: React.FormEvent) {
     e.preventDefault();
-    
-    if (!selectedTeacher || selectedClasses.length === 0 || !selectedSubject) {
-      alert("Please select at least one class and a subject");
+    const rules: ValidationRules = {
+      full_name: [v.required("Full name"), v.name("Full name"), v.noDigits("Full name"), v.maxLength(120, "Full name")],
+      email: [v.required("Email"), v.email("Email")],
+      phone_number: [v.phone("Phone number")],
+      password: [v.required("Password"), v.password("Password")],
+    };
+    const { isValid, errors } = validateForm(taForm, rules);
+    if (!isValid) {
+      setTaErrors(errors);
       return;
     }
+    setTaErrors({});
+    // No backend endpoint is wired for TA registration yet; keep values intact.
+  }
+
+  async function handleAssignCourse(e: React.FormEvent) {
+    e.preventDefault();
+
+    const rules: ValidationRules = {
+      selectedClasses: [
+        (value) => (Array.isArray(value) && value.length > 0 ? null : "Select at least one class."),
+      ],
+      selectedSubject: [v.required("Subject")],
+    };
+    const { isValid, errors } = validateForm(
+      { selectedClasses, selectedSubject },
+      rules
+    );
+    if (!isValid) {
+      setAssignErrors(errors);
+      return;
+    }
+    setAssignErrors({});
+    if (!selectedTeacher) return;
 
     try {
       const token = localStorage.getItem("dept_head_token");
@@ -136,6 +187,7 @@ export default function TeachersPage() {
       setSelectedTeacher(null);
       setSelectedClasses([]);
       setSelectedSubject(null);
+      setAssignErrors({});
       fetchTeachers();
     } catch (error) {
       console.error("Error assigning course:", error);
@@ -292,30 +344,76 @@ export default function TeachersPage() {
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-slate-900">Add Teaching Assistant</h2>
             <p className="mt-1 text-sm text-slate-500">Register a new teaching assistant for your department</p>
-            <form className="mt-6 space-y-4">
+            <form onSubmit={handleAddTaSubmit} className="mt-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700">Full Name</label>
-                <input type="text" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" placeholder="Enter full name" />
+                <input
+                  type="text"
+                  name="full_name"
+                  value={taForm.full_name}
+                  onChange={handleTaInputChange}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.full_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  placeholder="Enter full name"
+                />
+                {taErrors.full_name && <p className="mt-1 text-xs text-red-600">{taErrors.full_name}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Email</label>
-                <input type="email" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" placeholder="Enter email" />
+                <input
+                  type="email"
+                  name="email"
+                  value={taForm.email}
+                  onChange={handleTaInputChange}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.email ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  placeholder="Enter email"
+                />
+                {taErrors.email && <p className="mt-1 text-xs text-red-600">{taErrors.email}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Phone Number</label>
-                <input type="tel" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" placeholder="+251XXXXXXXXX" />
+                <input
+                  type="tel"
+                  name="phone_number"
+                  value={taForm.phone_number}
+                  onChange={handleTaInputChange}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.phone_number ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  placeholder="+251XXXXXXXXX"
+                />
+                {taErrors.phone_number && <p className="mt-1 text-xs text-red-600">{taErrors.phone_number}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Password</label>
-                <input type="password" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" placeholder="Enter password" />
+                <input
+                  type="password"
+                  name="password"
+                  value={taForm.password}
+                  onChange={handleTaInputChange}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.password ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  placeholder="Enter password"
+                />
+                {taErrors.password && <p className="mt-1 text-xs text-red-600">{taErrors.password}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Subjects (comma-separated)</label>
-                <input type="text" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" placeholder="Math, Physics" />
+                <input
+                  type="text"
+                  name="subjects"
+                  value={taForm.subjects}
+                  onChange={handleTaInputChange}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  placeholder="Math, Physics"
+                />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Grade Levels (comma-separated)</label>
-                <input type="text" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" placeholder="9, 10, 11, 12" />
+                <input
+                  type="text"
+                  name="grade_levels"
+                  value={taForm.grade_levels}
+                  onChange={handleTaInputChange}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  placeholder="9, 10, 11, 12"
+                />
               </div>
               <div className="flex gap-3 pt-4">
                 <button
@@ -371,13 +469,14 @@ export default function TeachersPage() {
                     ))
                   )}
                 </div>
+                {assignErrors.selectedClasses && <p className="mt-1 text-xs text-red-600">{assignErrors.selectedClasses}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Subject</label>
-                <select 
+                <select
                   value={selectedSubject || ""}
                   onChange={(e) => setSelectedSubject(e.target.value ? Number(e.target.value) : null)}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${assignErrors.selectedSubject ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
                 >
                   <option value="">Select subject</option>
                   {subjects.map((subject) => (
@@ -386,6 +485,7 @@ export default function TeachersPage() {
                     </option>
                   ))}
                 </select>
+                {assignErrors.selectedSubject && <p className="mt-1 text-xs text-red-600">{assignErrors.selectedSubject}</p>}
               </div>
               <div className="flex gap-3 pt-4">
                 <button

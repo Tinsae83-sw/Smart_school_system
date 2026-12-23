@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { v, validateField, type Validator } from "@/lib/validation";
 
 type Department = {
   department_id: number;
@@ -152,6 +153,20 @@ export default function DepartmentsPage() {
     }
   }
 
+  // Shared validators for blur + submit integration.
+  const fieldValidators: Record<string, Validator[]> = {
+    name: [v.required("Department name"), v.name("Department name"), v.noDigits("Department name")],
+    code: [v.pattern(/^[A-Za-z0-9_-]{2,20}$/, "Code must be 2–20 alphanumeric characters (dashes/underscores allowed).")],
+    description: [v.maxLength(500, "Description")],
+  };
+
+  function handleFieldBlur(field: string) {
+    const validators = fieldValidators[field];
+    if (!validators) return;
+    const message = validateField(formData[field as keyof typeof formData], validators, formData as unknown as Record<string, unknown>);
+    setFormErrors((prev) => ({ ...prev, [field]: message ?? "" }));
+  }
+
   function validateDepartmentForm(): boolean {
     const errors: Record<string, string> = {};
     const name = formData.name.trim();
@@ -160,6 +175,9 @@ export default function DepartmentsPage() {
 
     if (name.length < 2 || name.length > 100) {
       errors.name = "Department name must be between 2 and 100 characters.";
+    } else {
+      const sharedErr = validateField(name, fieldValidators.name);
+      if (sharedErr) errors.name = sharedErr;
     }
     if (code && !/^[A-Za-z0-9_-]{2,20}$/.test(code)) {
       errors.code = "Code must be 2–20 alphanumeric characters (dashes/underscores allowed).";
@@ -412,6 +430,7 @@ export default function DepartmentsPage() {
                     setFormData({ ...formData, name: e.target.value });
                     if (formErrors.name) setFormErrors({ ...formErrors, name: "" });
                   }}
+                  onBlur={() => handleFieldBlur("name")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
                 {formErrors.name && <p className="mt-1 text-xs text-rose-600">{formErrors.name}</p>}
@@ -426,6 +445,7 @@ export default function DepartmentsPage() {
                     setFormData({ ...formData, code: e.target.value });
                     if (formErrors.code) setFormErrors({ ...formErrors, code: "" });
                   }}
+                  onBlur={() => handleFieldBlur("code")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
                 {formErrors.code && <p className="mt-1 text-xs text-rose-600">{formErrors.code}</p>}
@@ -439,6 +459,7 @@ export default function DepartmentsPage() {
                     setFormData({ ...formData, description: e.target.value });
                     if (formErrors.description) setFormErrors({ ...formErrors, description: "" });
                   }}
+                  onBlur={() => handleFieldBlur("description")}
                   rows={3}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />

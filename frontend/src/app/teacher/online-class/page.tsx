@@ -6,6 +6,7 @@ import { getToken } from "@/lib/auth";
 import { authFetch, formatDisplayDateTime, Toast } from "../shared";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
+import { v, validateField } from "@/lib/validation";
 
 interface ClassSubject {
   class_subject_id: number;
@@ -137,21 +138,44 @@ export default function OnlineClassPage() {
     const errors: string[] = [];
 
     if (!form.title.trim()) errors.push("Class session title is required.");
+    else {
+      const titleError = validateField(form.title, [
+        v.minLength(3, "Class session title"),
+        v.maxLength(200, "Class session title"),
+      ]);
+      if (titleError) errors.push(titleError);
+    }
     if (!form.class_subject_id) errors.push("Please select a class/subject.");
-    if (!form.scheduled_datetime) {
-      errors.push("Scheduled date and time is required.");
+
+    const dateError = validateField(form.scheduled_datetime, [
+      v.required("Scheduled date and time"),
+      v.date("Scheduled date and time"),
+    ]);
+    if (dateError) {
+      errors.push(dateError);
     } else if (new Date(form.scheduled_datetime) <= new Date()) {
       errors.push("Start time must be in the future.");
     }
 
-    if (!form.meeting_link.trim()) {
-      errors.push("Meeting link is required.");
+    const linkError = validateField(form.meeting_link, [
+      v.required("Meeting link"),
+      v.pattern(/^https?:\/\/.+/i, "Meeting link must be a valid URL (starting with http:// or https://)."),
+    ]);
+    if (linkError) {
+      errors.push(linkError);
     } else {
       try {
         new URL(form.meeting_link.trim());
       } catch {
         errors.push("Meeting link must be a valid URL (starting with http:// or https://).");
       }
+    }
+
+    const durationError = validateField(form.duration_minutes, [
+      v.number({ label: "Duration", min: 5, max: 360, integer: true }),
+    ]);
+    if (durationError) {
+      errors.push(durationError);
     }
 
     if (errors.length > 0) {

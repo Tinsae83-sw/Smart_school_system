@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { API_BASE } from '@/lib/student-api';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import {
   Button,
   Card,
@@ -82,6 +83,7 @@ export function NotesSection({ ctx }: SectionProps) {
 
   const [noteTitle, setNoteTitle] = useState('');
   const [noteContent, setNoteContent] = useState('');
+  const [noteErrors, setNoteErrors] = useState<Record<string, string>>({});
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
   const [noteSearch, setNoteSearch] = useState('');
 
@@ -109,13 +111,18 @@ export function NotesSection({ ctx }: SectionProps) {
     setEditingNoteId(null);
     setNoteTitle('');
     setNoteContent('');
+    setNoteErrors({});
+  };
+
+  const noteRules: ValidationRules = {
+    title: [v.required('Title'), v.maxLength(200, 'Title')],
+    content: [v.required('Content'), v.maxLength(5000, 'Content')],
   };
 
   const saveNote = () => {
-    if (!noteTitle.trim() || !noteContent.trim()) {
-      ctx.notify('Title and content are required.', 'error');
-      return;
-    }
+    const { isValid, errors } = validateForm({ title: noteTitle, content: noteContent }, noteRules);
+    setNoteErrors(errors);
+    if (!isValid) return;
     void ctx.saveAction(async () => {
       if (editingNoteId) {
         await ctx.request(`/student/notes/${editingNoteId}`, 'PUT', {
@@ -136,6 +143,7 @@ export function NotesSection({ ctx }: SectionProps) {
     setEditingNoteId(Number(note.note_id));
     setNoteTitle(String(note.title || ''));
     setNoteContent(String(note.content || ''));
+    setNoteErrors({});
   };
 
   const deleteNote = (noteId: number) => {
@@ -171,6 +179,14 @@ export function NotesSection({ ctx }: SectionProps) {
   const askAI = async (customQuery?: string) => {
     const q = (customQuery || aiQuery).trim();
     if (!q || !selectedBookForAI) return;
+    const { isValid, errors } = validateForm(
+      { query: q },
+      { query: [v.maxLength(2000, 'Question')] },
+    );
+    if (!isValid) {
+      ctx.notify(errors.query ?? 'Invalid question.', 'error');
+      return;
+    }
     setAiLoading(true);
     try {
       const res = (await ctx.request(`/student/books/${selectedBookForAI.book_id}/ai-query`, 'POST', {
@@ -282,8 +298,17 @@ export function NotesSection({ ctx }: SectionProps) {
             <Field
               label="Title"
               value={noteTitle}
-              onChangeText={setNoteTitle}
+              onChangeText={(value) => {
+                setNoteTitle(value);
+                setNoteErrors((current) => {
+                  if (!current.title) return current;
+                  const next = { ...current };
+                  delete next.title;
+                  return next;
+                });
+              }}
               placeholder="Note title (e.g. Physics Chapter 3 Formulas)..."
+              error={noteErrors.title}
             />
             <View style={{ marginBottom: 14 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
@@ -294,7 +319,15 @@ export function NotesSection({ ctx }: SectionProps) {
               </View>
               <TTextInput
                 value={noteContent}
-                onChangeText={setNoteContent}
+                onChangeText={(value) => {
+                  setNoteContent(value);
+                  setNoteErrors((current) => {
+                    if (!current.content) return current;
+                    const next = { ...current };
+                    delete next.content;
+                    return next;
+                  });
+                }}
                 placeholder="Write your study notes, formulas, and observations..."
                 placeholderTextColor={colors.faint}
                 multiline
@@ -303,7 +336,7 @@ export function NotesSection({ ctx }: SectionProps) {
                   minHeight: 140,
                   borderRadius: 14,
                   borderWidth: 1,
-                  borderColor: colors.border,
+                  borderColor: noteErrors.content ? colors.dangerBorder : colors.border,
                   backgroundColor: colors.surfaceAlt,
                   paddingHorizontal: 14,
                   paddingVertical: 12,
@@ -311,6 +344,11 @@ export function NotesSection({ ctx }: SectionProps) {
                   fontSize: 14,
                 }}
               />
+              {noteErrors.content ? (
+                <TText style={{ color: colors.danger, fontSize: 11.5, lineHeight: 16, marginTop: 5 }}>
+                  {noteErrors.content}
+                </TText>
+              ) : null}
             </View>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <Button
@@ -568,6 +606,7 @@ export function NotesSection({ ctx }: SectionProps) {
                 onSubmitEditing={() => void askAI()}
                 placeholder={`Ask a question about ${String(selectedBookForAI?.title || 'this book')}...`}
                 placeholderTextColor={colors.faint}
+                maxLength={2000}
                 style={[styles.aiInput, { backgroundColor: colors.surfaceAlt, borderColor: colors.border, color: colors.text }]}
               />
               <Pressable

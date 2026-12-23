@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const principalController = require('../controllers/principalController');
 const { authenticatePrincipal } = require('../middleware/principalAuth');
+const { principal: V } = require('../middleware/requestSchemas');
+const { validate, intParams } = require('../middleware/apiValidation');
 
 /**
  * PRINCIPAL ROUTES
@@ -35,11 +37,11 @@ router.get('/notifications/summary', principalController.getNotificationSummary)
 
 // Register Senior Staff (VP Academic, VP Admin, Department Head)
 // POST /api/principal/staff/register
-router.post('/staff/register', principalController.registerSeniorStaff);
+router.post('/staff/register', V.registerSeniorStaff, principalController.registerSeniorStaff);
 
 // Create Senior Staff (alternative endpoint for frontend compatibility)
 // POST /api/principal/staff/senior
-router.post('/staff/senior', principalController.registerSeniorStaff);
+router.post('/staff/senior', V.registerSeniorStaff, principalController.registerSeniorStaff);
 
 // Get All Senior Staff
 // GET /api/principal/staff/senior
@@ -47,11 +49,11 @@ router.get('/staff/senior', principalController.getSeniorStaff);
 
 // Update Senior Staff Details
 // PUT /api/principal/staff/senior/:id
-router.put('/staff/senior/:id', principalController.updateSeniorStaff);
+router.put('/staff/senior/:id', V.updateSeniorStaff, principalController.updateSeniorStaff);
 
 // Terminate/Transfer Senior Staff
 // DELETE /api/principal/staff/senior/:id
-router.delete('/staff/senior/:id', principalController.terminateSeniorStaff);
+router.delete('/staff/senior/:id', V.terminateSeniorStaff, principalController.terminateSeniorStaff);
 
 // Get All Teachers
 // GET /api/principal/staff/teachers
@@ -59,15 +61,15 @@ router.get('/staff/teachers', principalController.getTeachers);
 
 // Create Teacher
 // POST /api/principal/staff/teachers
-router.post('/staff/teachers', principalController.createTeacher);
+router.post('/staff/teachers', V.createTeacher, principalController.createTeacher);
 
 // Update Teacher Details
 // PUT /api/principal/staff/teachers/:id
-router.put('/staff/teachers/:id', principalController.updateTeacher);
+router.put('/staff/teachers/:id', V.updateTeacher, principalController.updateTeacher);
 
 // Delete Teacher
 // DELETE /api/principal/staff/teachers/:id
-router.delete('/staff/teachers/:id', principalController.deleteTeacher);
+router.delete('/staff/teachers/:id', V.deleteTeacherPermanent, principalController.deleteTeacher);
 
 // View Staff Performance Summaries
 // GET /api/principal/staff/performance
@@ -79,15 +81,15 @@ router.get('/departments', principalController.getDepartments);
 
 // Create Department
 // POST /api/principal/departments
-router.post('/departments', principalController.createDepartment);
+router.post('/departments', V.departmentWrite, principalController.createDepartment);
 
 // Update Department
 // PUT /api/principal/departments/:id
-router.put('/departments/:id', principalController.updateDepartment);
+router.put('/departments/:id', V.departmentUpdate, principalController.updateDepartment);
 
 // Delete Department
 // DELETE /api/principal/departments/:id
-router.delete('/departments/:id', principalController.deleteDepartment);
+router.delete('/departments/:id', validate(intParams('id')), principalController.deleteDepartment);
 
 // ==================== SCHOOL SETTINGS ====================
 
@@ -101,11 +103,11 @@ router.get('/settings/profile', principalController.getSchoolProfile);
 
 // Update School Profile
 // PUT /api/principal/settings/profile
-router.put('/settings/profile', principalController.updateSchoolProfile);
+router.put('/settings/profile', V.schoolProfile, principalController.updateSchoolProfile);
 
 // Update School Settings (general endpoint for frontend)
 // PUT /api/principal/settings
-router.put('/settings', principalController.updateSchoolSettings);
+router.put('/settings', V.schoolSettings, principalController.updateSchoolSettings);
 
 // Get Academic Calendar
 // GET /api/principal/academic-calendar
@@ -113,11 +115,11 @@ router.get('/academic-calendar', principalController.getAcademicCalendar);
 
 // Update Academic Calendar
 // PUT /api/principal/academic-calendar
-router.put('/academic-calendar', principalController.updateAcademicCalendar);
+router.put('/academic-calendar', V.academicCalendar, principalController.updateAcademicCalendar);
 
 // Create Academic Year
 // POST /api/principal/settings/academic-year
-router.post('/settings/academic-year', principalController.createAcademicYear);
+router.post('/settings/academic-year', V.academicYear, principalController.createAcademicYear);
 
 // Get Academic Years
 // GET /api/principal/settings/academic-year
@@ -125,7 +127,7 @@ router.get('/settings/academic-year', principalController.getAcademicYears);
 
 // Create Grading Scale
 // POST /api/principal/settings/grading-scale
-router.post('/settings/grading-scale', principalController.createGradingScale);
+router.post('/settings/grading-scale', V.gradingScale, principalController.createGradingScale);
 
 // Get Grading Scales
 // GET /api/principal/settings/grading-scale
@@ -133,7 +135,7 @@ router.get('/settings/grading-scale', principalController.getGradingScales);
 
 // Create School Fee
 // POST /api/principal/settings/fees
-router.post('/settings/fees', principalController.createSchoolFee);
+router.post('/settings/fees', V.schoolFee, principalController.createSchoolFee);
 
 // Get School Fees
 // GET /api/principal/settings/fees
@@ -150,7 +152,7 @@ router.post('/settings/policies', (req, res, next) => {
     }
     next();
   });
-}, principalController.createAcademicPolicy);
+}, V.academicPolicy, principalController.createAcademicPolicy);
 
 // Get Academic Policies
 // GET /api/principal/settings/policies
@@ -167,11 +169,11 @@ router.put('/settings/policies/:id', (req, res, next) => {
     }
     next();
   });
-}, principalController.updateAcademicPolicy);
+}, V.academicPolicyUpdate, principalController.updateAcademicPolicy);
 
 // Delete Academic Policy
 // DELETE /api/principal/settings/policies/:id
-router.delete('/settings/policies/:id', principalController.deleteAcademicPolicy);
+router.delete('/settings/policies/:id', validate(intParams('id')), principalController.deleteAcademicPolicy);
 
 // ==================== FINANCIAL OVERSIGHT ====================
 
@@ -197,15 +199,15 @@ router.get('/financial/budget', principalController.getBudgetSummary);
 
 // Create or Update Yearly School Budget
 // POST /api/principal/financial/budget
-router.post('/financial/budget', principalController.createOrUpdateBudget);
+router.post('/financial/budget', V.budget, principalController.createOrUpdateBudget);
 
 // Approve or Reject Budget Allocation
 // PUT /api/principal/financial/allocations/:id/approve
-router.put('/financial/allocations/:id/approve', principalController.approveBudgetAllocation);
+router.put('/financial/allocations/:id/approve', V.budgetAllocationApproval, principalController.approveBudgetAllocation);
 
 // Approve Expenditure
 // PUT /api/principal/financial/expenditures/:id/approve
-router.put('/financial/expenditures/:id/approve', principalController.approveExpenditure);
+router.put('/financial/expenditures/:id/approve', V.expenditureApproval, principalController.approveExpenditure);
 
 // Purchase Requests Oversight
 // GET /api/principal/financial/purchase-requests
@@ -213,7 +215,7 @@ router.get('/financial/purchase-requests', principalController.getFinancialPurch
 
 // Approve or Reject Purchase Request
 // PUT /api/principal/financial/purchase-requests/:id/approve
-router.put('/financial/purchase-requests/:id/approve', principalController.approveFinancialPurchaseRequest);
+router.put('/financial/purchase-requests/:id/approve', V.purchaseRequestApproval, principalController.approveFinancialPurchaseRequest);
 
 // Structured Finance Report
 // GET /api/principal/financial/report
@@ -229,7 +231,7 @@ router.get('/financial/facilities', principalController.getFacilityBookings);
 
 // Approve Facility Booking
 // PUT /api/principal/financial/facilities/:id/approve
-router.put('/financial/facilities/:id/approve', principalController.approveFacilityBooking);
+router.put('/financial/facilities/:id/approve', V.facilityApproval, principalController.approveFacilityBooking);
 
 // ==================== GOVERNANCE & COMPLIANCE ====================
 
@@ -243,7 +245,7 @@ router.get('/governance/sip', principalController.getSIPs);
 
 // Approve SIP
 // PUT /api/principal/governance/sip/:id/approve
-router.put('/governance/sip/:id/approve', principalController.approveSIP);
+router.put('/governance/sip/:id/approve', validate(intParams('id')), principalController.approveSIP);
 
 // Get PTSA Executives
 // GET /api/principal/governance/ptsa/executive
@@ -255,7 +257,7 @@ router.get('/governance/ptsa/candidates', principalController.getPTSACandidates)
 
 // Recognize PTSA Executive
 // POST /api/principal/governance/ptsa/executive
-router.post('/governance/ptsa/executive', principalController.recognizePTSAExecutive);
+router.post('/governance/ptsa/executive', V.recognizePTSAExecutive, principalController.recognizePTSAExecutive);
 
 // Get PTSA Feedback
 // GET /api/principal/governance/ptsa/feedback
@@ -263,7 +265,7 @@ router.get('/governance/ptsa/feedback', principalController.getPTSAFeedback);
 
 // Respond to PTSA Feedback
 // PUT /api/principal/governance/ptsa/feedback/:id/respond
-router.put('/governance/ptsa/feedback/:id/respond', principalController.respondPTSAFeedback);
+router.put('/governance/ptsa/feedback/:id/respond', V.respondPTSAFeedback, principalController.respondPTSAFeedback);
 
 // ==================== GRIEVANCES & DISCIPLINE ====================
 
@@ -273,7 +275,7 @@ router.get('/grievances', principalController.getGrievances);
 
 // Resolve Grievance
 // PUT /api/principal/grievances/:id/resolve
-router.put('/grievances/:id/resolve', principalController.resolveGrievance);
+router.put('/grievances/:id/resolve', V.resolveGrievance, principalController.resolveGrievance);
 
 // Get Discipline Records
 // GET /api/principal/discipline
@@ -281,11 +283,11 @@ router.get('/discipline', principalController.getDisciplineRecords);
 
 // Escalate Grievance to Woreda
 // PUT /api/principal/grievances/:id/escalate
-router.put('/grievances/:id/escalate', principalController.escalateGrievance);
+router.put('/grievances/:id/escalate', validate(intParams('id')), principalController.escalateGrievance);
 
 // Approve Disciplinary Action
 // PUT /api/principal/discipline/:id/approve
-router.put('/discipline/:id/approve', principalController.approveDisciplinaryAction);
+router.put('/discipline/:id/approve', V.disciplinaryApproval, principalController.approveDisciplinaryAction);
 
 // ==================== STAFF WELFARE ====================
 
@@ -295,7 +297,7 @@ router.get('/staff/leave', principalController.getStaffLeaveRequests);
 
 // Approve Senior Staff Leave
 // PUT /api/principal/staff/leave/:id/approve
-router.put('/staff/leave/:id/approve', principalController.approveStaffLeave);
+router.put('/staff/leave/:id/approve', V.approveStaffLeave, principalController.approveStaffLeave);
 
 // Get Staff Transfers
 // GET /api/principal/staff/transfers
@@ -303,13 +305,13 @@ router.get('/staff/transfers', principalController.getStaffTransfers);
 
 // Approve Staff Transfer
 // PUT /api/principal/staff/transfers/:id/approve
-router.put('/staff/transfers/:id/approve', principalController.approveStaffTransfer);
+router.put('/staff/transfers/:id/approve', V.approveStaffTransfer, principalController.approveStaffTransfer);
 
 // ==================== COMMUNICATION ====================
 
 // Create School Announcement
 // POST /api/principal/communications/announcements
-router.post('/communications/announcements', principalController.createAnnouncement);
+router.post('/communications/announcements', V.createAnnouncement, principalController.createAnnouncement);
 
 // Get School Announcements
 // GET /api/principal/communications/announcements
@@ -317,11 +319,11 @@ router.get('/communications/announcements', principalController.getAnnouncements
 
 // Delete Announcement
 // DELETE /api/principal/communications/announcements/:id
-router.delete('/communications/announcements/:id', principalController.deleteAnnouncement);
+router.delete('/communications/announcements/:id', validate(intParams('id')), principalController.deleteAnnouncement);
 
 // Send Urgent Alert
 // POST /api/principal/communications/alerts
-router.post('/communications/alerts', principalController.sendUrgentAlert);
+router.post('/communications/alerts', V.sendUrgentAlert, principalController.sendUrgentAlert);
 
 // Get Urgent Alerts
 // GET /api/principal/communications/alerts
@@ -339,15 +341,15 @@ router.get('/reports/academic', principalController.getAcademicReports);
 
 // Get Audit Logs
 // GET /api/principal/reports/audit-logs
-router.get('/reports/audit-logs', principalController.getAuditLogs);
+router.get('/reports/audit-logs', V.auditLogQuery, principalController.getAuditLogs);
 
 // Generate Report
 // POST /api/principal/reports/generate
-router.post('/reports/generate', principalController.generateReport);
+router.post('/reports/generate', V.generateReport, principalController.generateReport);
 
 // Generate Annual School Report
 // POST /api/principal/reports/annual
-router.post('/reports/annual', principalController.generateAnnualReport);
+router.post('/reports/annual', V.generateAnnualReport, principalController.generateAnnualReport);
 
 // Get Annual Reports
 // GET /api/principal/reports/annual
@@ -355,7 +357,7 @@ router.get('/reports/annual', principalController.getAnnualReports);
 
 // Submit Report to Woreda
 // PUT /api/principal/reports/annual/:id/submit
-router.put('/reports/annual/:id/submit', principalController.submitReportToWoreda);
+router.put('/reports/annual/:id/submit', V.submitReportToWoreda, principalController.submitReportToWoreda);
 
 // Get Compliance Reports
 // GET /api/principal/reports/compliance
@@ -369,13 +371,13 @@ router.get('/reports/national-exams', principalController.getNationalExamReports
 
 // Get Full Audit Log
 // GET /api/principal/audit-log
-router.get('/audit-log', principalController.getAuditLog);
+router.get('/audit-log', V.auditLogQuery, principalController.getAuditLog);
 
 // ==================== EXTERNAL RELATIONS ====================
 
 // Create School Event
 // POST /api/principal/events
-router.post('/events', principalController.createSchoolEvent);
+router.post('/events', V.createSchoolEvent, principalController.createSchoolEvent);
 
 // Get School Events
 // GET /api/principal/events
@@ -383,7 +385,7 @@ router.get('/events', principalController.getSchoolEvents);
 
 // Create School Partnership
 // POST /api/principal/partnerships
-router.post('/partnerships', principalController.createSchoolPartnership);
+router.post('/partnerships', V.createPartnership, principalController.createSchoolPartnership);
 
 // Get School Partnerships
 // GET /api/principal/partnerships

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Text, View } from 'react-native';
 
 import { Avatar, Button, Card, EmptyState, Field, Icon, SectionHeader } from '@/components/student/ui';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -21,10 +22,36 @@ export function ProfileSection({ ctx }: SectionProps) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
+  const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
 
   const formValue = (key: string) => ctx.form[key] || '';
 
+  const clearError = (setter: Dispatch<SetStateAction<Record<string, string>>>, key: string) => {
+    setter((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
+
   const saveProfile = () => {
+    const rules: ValidationRules = {
+      name: [v.required('Full name'), v.name('Full name'), v.maxLength(120, 'Full name')],
+      phone: [v.phone('Phone number')],
+      address: [v.maxLength(300, 'Address')],
+    };
+    const { isValid, errors } = validateForm(
+      {
+        name: formValue('profile_name'),
+        phone: formValue('profile_phone'),
+        address: formValue('profile_address'),
+      },
+      rules
+    );
+    setProfileErrors(errors);
+    if (!isValid) return;
     void ctx.saveAction(async () => {
       await ctx.request('/parent/profile', 'PUT', {
         full_name: formValue('profile_name'),
@@ -37,14 +64,17 @@ export function ProfileSection({ ctx }: SectionProps) {
   };
 
   const changePassword = () => {
-    if (newPassword !== confirmPassword) {
-      ctx.notify(p.passwordsDontMatch, 'error');
-      return;
-    }
-    if (newPassword.length < 6) {
-      ctx.notify(p.passwordTooShort, 'error');
-      return;
-    }
+    const rules: ValidationRules = {
+      current: [v.currentPassword('Current password')],
+      next: [v.required('New password'), v.minLength(6, 'New password'), v.maxLength(100, 'New password')],
+      confirm: [v.required('Confirm new password'), v.matches('next', 'New passwords do not match.')],
+    };
+    const { isValid, errors } = validateForm(
+      { current: currentPassword, next: newPassword, confirm: confirmPassword },
+      rules
+    );
+    setPasswordErrors(errors);
+    if (!isValid) return;
     void ctx.saveAction(async () => {
       await ctx.request('/parent/change-password', 'POST', {
         currentPassword,
@@ -53,6 +83,7 @@ export function ProfileSection({ ctx }: SectionProps) {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPasswordErrors({});
     }, p.passwordChanged);
   };
 
@@ -87,13 +118,21 @@ export function ProfileSection({ ctx }: SectionProps) {
         <Field
           label={p.fullName}
           value={formValue('profile_name')}
-          onChangeText={(value) => ctx.setField('profile_name', value)}
+          onChangeText={(value) => {
+            ctx.setField('profile_name', value);
+            clearError(setProfileErrors, 'name');
+          }}
+          error={profileErrors.name}
         />
         <Field
           label={p.phoneNumber}
           value={formValue('profile_phone')}
-          onChangeText={(value) => ctx.setField('profile_phone', value)}
+          onChangeText={(value) => {
+            ctx.setField('profile_phone', value);
+            clearError(setProfileErrors, 'phone');
+          }}
           keyboardType="phone-pad"
+          error={profileErrors.phone}
         />
         <View style={{ marginBottom: 14 }}>
           <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>
@@ -128,9 +167,13 @@ export function ProfileSection({ ctx }: SectionProps) {
         <Field
           label={p.address}
           value={formValue('profile_address')}
-          onChangeText={(value) => ctx.setField('profile_address', value)}
+          onChangeText={(value) => {
+            ctx.setField('profile_address', value);
+            clearError(setProfileErrors, 'address');
+          }}
           placeholder={p.addressPlaceholder}
           multiline
+          error={profileErrors.address}
         />
         {email ? (
           <View style={{ marginBottom: 14 }}>
@@ -207,15 +250,33 @@ export function ProfileSection({ ctx }: SectionProps) {
         <Field
           label={p.currentPassword}
           value={currentPassword}
-          onChangeText={setCurrentPassword}
+          onChangeText={(value) => {
+            setCurrentPassword(value);
+            clearError(setPasswordErrors, 'current');
+          }}
           secureTextEntry
+          error={passwordErrors.current}
         />
-        <Field label={p.newPassword} value={newPassword} onChangeText={setNewPassword} secureTextEntry />
+        <Field
+          label={p.newPassword}
+          value={newPassword}
+          onChangeText={(value) => {
+            setNewPassword(value);
+            clearError(setPasswordErrors, 'next');
+            clearError(setPasswordErrors, 'confirm');
+          }}
+          secureTextEntry
+          error={passwordErrors.next}
+        />
         <Field
           label={p.confirmNewPassword}
           value={confirmPassword}
-          onChangeText={setConfirmPassword}
+          onChangeText={(value) => {
+            setConfirmPassword(value);
+            clearError(setPasswordErrors, 'confirm');
+          }}
           secureTextEntry
+          error={passwordErrors.confirm}
         />
         <Button label={p.updatePassword} variant="secondary" onPress={changePassword} disabled={ctx.saving || !currentPassword || !newPassword || !confirmPassword} loading={ctx.saving} />
       </Card>

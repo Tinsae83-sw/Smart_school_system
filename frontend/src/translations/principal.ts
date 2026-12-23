@@ -32,8 +32,6 @@ export const principalTranslations = {
     averageDailyAttendance: "Average daily attendance",
     staffCount: "Staff Count",
     teacherStudentRatio: "Teacher-Student Ratio",
-    budgetUtilization: "Budget Utilization",
-    spent: "spent",
     
     // National Exam Performance
     nationalExamPerformance: "National Exam Performance",
@@ -148,8 +146,6 @@ export const principalTranslations = {
     yearsExperience: "Years of Experience",
     gender: "Gender",
     selectGender: "Select Gender",
-    male: "Male",
-    female: "Female",
     other: "Other",
     age: "Age",
     addStaff: "Add Staff Member",
@@ -415,8 +411,6 @@ export const principalTranslations = {
     averageDailyAttendance: "የቀን መገኘት አማካኝ",
     staffCount: "የሰራተኞች ቁጥር",
     teacherStudentRatio: "አስተማሪ-ተማሪ መጠን",
-    budgetUtilization: "በጀት አጠቃቀም",
-    spent: "ተፈጻሚ",
     
     // National Exam Performance
     nationalExamPerformance: "ብሔራዊ ፈተና ውጤቶች",
@@ -530,8 +524,6 @@ export const principalTranslations = {
     yearsExperience: "የልምድ ዓመታት",
     gender: "ጾታ",
     selectGender: "ጾታ ይምረጡ",
-    male: "ወንድ",
-    female: "ሴት",
     other: "ሌላ",
     age: "ዕድሜ",
     addStaff: "ሰራተኛ ጨምር",

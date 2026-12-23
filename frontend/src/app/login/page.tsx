@@ -6,6 +6,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AUTH_CONFIGS, setAuth, setPasswordChangeSession } from "@/lib/auth";
 import { API_BASE } from "@/lib/api";
+import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
+
+const LOGIN_RULES: ValidationRules = {
+  email: [v.required("Email"), v.email()],
+  password: [v.required("Password")],
+};
+
+const OTP_RULES: ValidationRules = {
+  otp: [v.required("Verification code"), v.pattern(/^\d{6}$/, "Verification code must be the 6-digit code we sent you.")],
+};
+
+const INPUT_BASE =
+  "mt-2 w-full rounded-2xl border bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500";
+
+function inputClass(invalid: boolean) {
+  return `${INPUT_BASE} ${invalid ? "border-rose-500 dark:border-rose-500" : "border-slate-300 dark:border-slate-600"}`;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,6 +33,17 @@ export default function LoginPage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [requiresOtp, setRequiresOtp] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function validateOnBlur(field: string, value: string, rules: ValidationRules, values: Record<string, string>) {
+    const message = validateField(value, rules[field], values);
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
 
   useEffect(() => {
     const reason = new URLSearchParams(window.location.search).get("reason");
@@ -36,6 +64,9 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const { isValid, errors } = validateForm({ email, password }, LOGIN_RULES);
+    setFieldErrors(errors);
+    if (!isValid) return;
     setLoading(true);
     setError("");
     setNotice("");
@@ -80,6 +111,9 @@ export default function LoginPage() {
 
   async function handleOtpSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const { isValid, errors } = validateForm({ otp }, OTP_RULES);
+    setFieldErrors(errors);
+    if (!isValid) return;
     setLoading(true);
     setError("");
 
@@ -137,10 +171,12 @@ export default function LoginPage() {
                 autoComplete="one-time-code"
                 value={otp}
                 onChange={(event) => setOtp(event.target.value)}
-                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                onBlur={() => validateOnBlur("otp", otp, OTP_RULES, { otp })}
+                className={inputClass(Boolean(fieldErrors.otp))}
                 placeholder="6-digit code"
                 required
               />
+              {fieldErrors.otp ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.otp}</p> : null}
             </div>
             {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
             <button
@@ -150,7 +186,7 @@ export default function LoginPage() {
             >
               {loading ? "Verifying..." : "Verify code"}
             </button>
-            <button type="button" onClick={() => { setRequiresOtp(false); setError(""); }} className="w-full text-sm text-teal-700 hover:underline dark:text-teal-300">
+            <button type="button" onClick={() => { setRequiresOtp(false); setError(""); setFieldErrors({}); }} className="w-full text-sm text-teal-700 hover:underline dark:text-teal-300">
               Back to sign in
             </button>
           </form>
@@ -164,10 +200,12 @@ export default function LoginPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                onBlur={() => validateOnBlur("email", email, LOGIN_RULES, { email, password })}
+                className={inputClass(Boolean(fieldErrors.email))}
                 placeholder="your@email.com"
                 required
               />
+              {fieldErrors.email ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.email}</p> : null}
             </div>
             <div>
               <div className="flex items-center justify-between gap-4">
@@ -180,10 +218,12 @@ export default function LoginPage() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                onBlur={() => validateOnBlur("password", password, LOGIN_RULES, { email, password })}
+                className={inputClass(Boolean(fieldErrors.password))}
                 placeholder="Password123!"
                 required
               />
+              {fieldErrors.password ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.password}</p> : null}
             </div>
             {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
             <button

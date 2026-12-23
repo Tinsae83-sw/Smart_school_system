@@ -4,15 +4,27 @@ import { FormEvent, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { API_BASE } from "@/lib/api";
+import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
+
+const RULES: ValidationRules = {
+  email: [v.required("Email"), v.email()],
+};
+
+const INPUT_BASE =
+  "mt-2 w-full rounded-2xl border bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const { isValid, errors } = validateForm({ email }, RULES);
+    setFieldErrors(errors);
+    if (!isValid) return;
     setLoading(true);
     setError("");
     setMessage("");
@@ -59,10 +71,20 @@ export default function ForgotPasswordPage() {
               autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              onBlur={() => {
+                const msg = validateField(email, RULES.email, { email });
+                setFieldErrors((prev) => {
+                  const next = { ...prev };
+                  if (msg) next.email = msg;
+                  else delete next.email;
+                  return next;
+                });
+              }}
+              className={`${INPUT_BASE} ${fieldErrors.email ? "border-rose-500 dark:border-rose-500" : "border-slate-300 dark:border-slate-600"}`}
               placeholder="your@email.com"
               required
             />
+            {fieldErrors.email ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.email}</p> : null}
           </div>
 
           {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}

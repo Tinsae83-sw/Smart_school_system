@@ -5,6 +5,7 @@ import Link from "next/link";
 import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { translateVpAdministrationOperation } from "@/translations/vp-administration-operations";
+import { v, validateForm, validateField, type Validator } from "@/lib/validation";
 
 type Asset = {
   asset_id: number;
@@ -61,6 +62,32 @@ export default function AssetsPage() {
   const conditions = ["NEW", "GOOD", "FAIR", "DAMAGED"];
   const statuses = ["AVAILABLE", "IN_USE", "MAINTENANCE", "RETIRED"];
 
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState("");
+
+  const assetValidators: Record<string, Validator[]> = {
+    asset_name: [v.required("Asset name"), v.minLength(2, "Asset name"), v.maxLength(120, "Asset name")],
+    asset_code: [v.required("Asset code"), v.minLength(2, "Asset code"), v.maxLength(30, "Asset code")],
+    category: [v.required("Category"), v.enum(categories, "Category")],
+    quantity: [v.number({ label: "Quantity", min: 1, integer: true, required: true })],
+    unit_cost: [v.number({ label: "Unit cost", min: 0 })],
+    purchase_date: [v.date("Purchase date")],
+    warranty_expiry: [v.date("Warranty expiry")],
+    condition: [v.enum(conditions, "Condition")],
+    status: [v.enum(statuses, "Status")],
+    description: [v.maxLength(1000, "Description")],
+    notes: [v.maxLength(1000, "Notes")],
+  };
+
+  const assignmentValidators: Record<string, Validator[]> = {
+    assigned_to: [v.required("Assign to"), v.minLength(2, "Assign to"), v.maxLength(120, "Assign to")],
+  };
+
+  const maintenanceValidators: Record<string, Validator[]> = {
+    purchase_date: [v.date("Scheduled date")],
+    description: [v.maxLength(1000, "Description")],
+  };
+
   async function fetchAssets() {
     setLoading(true);
     try {
@@ -83,10 +110,46 @@ export default function AssetsPage() {
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setFieldErrors(prev => {
+      if (!(name in prev)) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  }
+
+  function currentValidators(): Record<string, Validator[]> {
+    if (showAssignmentModal) return assignmentValidators;
+    if (showMaintenanceModal) return maintenanceValidators;
+    return assetValidators;
+  }
+
+  function handleFieldBlur(name: string) {
+    const validators = currentValidators()[name];
+    if (!validators) return;
+    const message = validateField(formData[name as keyof typeof formData], validators, formData as unknown as Record<string, unknown>);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
+  }
+
+  function handleFormBlur(e: React.FocusEvent<HTMLFormElement>) {
+    const name = (e.target as unknown as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).name;
+    if (name) handleFieldBlur(name);
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setFormError("");
+    const validation = validateForm(formData as unknown as Record<string, unknown>, assetValidators);
+    setFieldErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
+      return;
+    }
     try {
       const url = editingAsset 
         ? `/assets/${editingAsset.asset_id}`
@@ -104,6 +167,8 @@ export default function AssetsPage() {
       if (res.ok) {
         setShowModal(false);
         setEditingAsset(null);
+        setFieldErrors({});
+        setFormError("");
         setFormData({
           asset_name: "",
           asset_code: "",
@@ -149,6 +214,8 @@ export default function AssetsPage() {
 
   function openEditModal(asset: Asset) {
     setEditingAsset(asset);
+    setFieldErrors({});
+    setFormError("");
     setFormData({
       asset_name: asset.asset_name,
       asset_code: asset.asset_code,
@@ -193,25 +260,39 @@ export default function AssetsPage() {
       description: "",
       notes: "",
     });
+    setFieldErrors({});
+    setFormError("");
   }
 
   function openAssignmentModal(asset: Asset) {
     setSelectedAsset(asset);
+    setFieldErrors({});
+    setFormError("");
     setShowAssignmentModal(true);
   }
 
   function openMaintenanceModal(asset: Asset) {
     setSelectedAsset(asset);
+    setFieldErrors({});
+    setFormError("");
     setShowMaintenanceModal(true);
   }
 
   async function handleAssignment(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedAsset) return;
+    setFormError("");
+    const validation = validateForm({ assigned_to: formData.assigned_to }, assignmentValidators);
+    setFieldErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
+      return;
+    }
     try {
       const res = await vpAdminApi.post(`/assets/${selectedAsset.asset_id}/assign`, { assigned_to: formData.assigned_to });
       if (res.ok) {
         setShowAssignmentModal(false);
+        setFieldErrors({});
         fetchAssets();
       } else {
         const errorData = await res.json();
@@ -227,6 +308,16 @@ export default function AssetsPage() {
   async function handleMaintenance(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedAsset) return;
+    setFormError("");
+    const validation = validateForm(
+      { purchase_date: formData.purchase_date, description: formData.description } as unknown as Record<string, unknown>,
+      maintenanceValidators
+    );
+    setFieldErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
+      return;
+    }
     try {
       const res = await vpAdminApi.post(`/assets/${selectedAsset.asset_id}/maintenance`, { 
         maintenance_type: "ROUTINE",
@@ -235,6 +326,7 @@ export default function AssetsPage() {
       });
       if (res.ok) {
         setShowMaintenanceModal(false);
+        setFieldErrors({});
         fetchAssets();
       } else {
         const errorData = await res.json();
@@ -275,7 +367,7 @@ export default function AssetsPage() {
           <p className="mt-1 text-sm text-slate-500">{tr("Manage school assets and equipment")}</p>
         </div>
         <button
-          onClick={() => setShowModal(true)}
+          onClick={() => { setFieldErrors({}); setFormError(""); setShowModal(true); }}
           className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 transition w-full sm:w-auto"
         >
           {tr("Add New Asset")}</button>
@@ -390,8 +482,11 @@ export default function AssetsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            <form onSubmit={handleSubmit} onBlur={handleFormBlur} className="flex min-h-0 flex-1 flex-col">
               <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+              {formError && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
+              )}
               {/* Basic Information Section */}
               <div>
                 <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
@@ -411,6 +506,7 @@ export default function AssetsPage() {
                       placeholder={tr("e.g., Dell Latitude Laptop")}
                       className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
+                    {fieldErrors.asset_name && <p className="mt-1 text-xs text-rose-600">{fieldErrors.asset_name}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Asset Code *")}</label>
@@ -423,6 +519,7 @@ export default function AssetsPage() {
                       placeholder={tr("e.g., AST-2024-001")}
                       className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
+                    {fieldErrors.asset_code && <p className="mt-1 text-xs text-rose-600">{fieldErrors.asset_code}</p>}
                   </div>
                 </div>
               </div>
@@ -449,6 +546,7 @@ export default function AssetsPage() {
                         <option key={cat} value={cat}>{tr(cat.replace(/_/g, " "))}</option>
                       ))}
                     </select>
+                    {fieldErrors.category && <p className="mt-1 text-xs text-rose-600">{fieldErrors.category}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Quantity *")}</label>
@@ -462,6 +560,7 @@ export default function AssetsPage() {
                       placeholder="1"
                       className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
+                    {fieldErrors.quantity && <p className="mt-1 text-xs text-rose-600">{fieldErrors.quantity}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Condition *")}</label>
@@ -499,6 +598,7 @@ export default function AssetsPage() {
                       placeholder="0.00"
                       className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
+                    {fieldErrors.unit_cost && <p className="mt-1 text-xs text-rose-600">{fieldErrors.unit_cost}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Purchase Date")}</label>
@@ -509,6 +609,7 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
+                    {fieldErrors.purchase_date && <p className="mt-1 text-xs text-rose-600">{fieldErrors.purchase_date}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Supplier/Vendor")}</label>
@@ -574,6 +675,7 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                     />
+                    {fieldErrors.warranty_expiry && <p className="mt-1 text-xs text-rose-600">{fieldErrors.warranty_expiry}</p>}
                   </div>
                 </div>
               </div>
@@ -699,7 +801,10 @@ export default function AssetsPage() {
               <p className="text-sm text-slate-600"><strong>{tr("Code:")}</strong> {selectedAsset.asset_code}</p>
             </div>
 
-            <form onSubmit={handleAssignment} className="space-y-4">
+            <form onSubmit={handleAssignment} onBlur={handleFormBlur} className="space-y-4">
+              {formError && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
+              )}
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Assign To *")}</label>
                 <input
@@ -711,6 +816,7 @@ export default function AssetsPage() {
                   placeholder={tr("Enter staff name or department")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
                 />
+                {fieldErrors.assigned_to && <p className="mt-1 text-xs text-rose-600">{fieldErrors.assigned_to}</p>}
               </div>
 
               <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4">
@@ -752,7 +858,10 @@ export default function AssetsPage() {
               <p className="text-sm text-slate-600"><strong>{tr("Current Condition:")}</strong> {tr(selectedAsset.condition)}</p>
             </div>
 
-            <form onSubmit={handleMaintenance} className="space-y-4">
+            <form onSubmit={handleMaintenance} onBlur={handleFormBlur} className="space-y-4">
+              {formError && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
+              )}
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Description")}</label>
                 <textarea
@@ -763,6 +872,7 @@ export default function AssetsPage() {
                   placeholder={tr("Describe the maintenance needed")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
                 />
+                {fieldErrors.description && <p className="mt-1 text-xs text-rose-600">{fieldErrors.description}</p>}
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 mb-1">{tr("Scheduled Date")}</label>
@@ -773,6 +883,7 @@ export default function AssetsPage() {
                   onChange={handleInputChange}
                   className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
                 />
+                {fieldErrors.purchase_date && <p className="mt-1 text-xs text-rose-600">{fieldErrors.purchase_date}</p>}
               </div>
 
               <div className="flex flex-col sm:flex-row justify-end gap-3 pt-4">

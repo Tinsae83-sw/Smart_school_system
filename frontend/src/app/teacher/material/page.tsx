@@ -20,6 +20,9 @@ import {
 } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
+import { v, validateForm } from "@/lib/validation";
+
+const MATERIAL_CATEGORIES = ["NOTES", "TEXTBOOK", "REFERENCE", "ASSIGNMENT", "EXAM"] as const;
 
 export default function MaterialPage() {
   const router = useRouter();
@@ -42,6 +45,7 @@ export default function MaterialPage() {
     file_type: "PDF"
   });
   const [message, setMessage] = useState({ text: "", type: "" });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     const savedToken = getToken("TEACHER");
@@ -172,10 +176,42 @@ export default function MaterialPage() {
 
   async function handleUploadMaterial(e: React.FormEvent) {
     e.preventDefault();
-    if (!selectedFile) {
-      setMessage({ text: "Please select a file to upload", type: "error" });
+
+    // Client-side validation (matches backend validateCourseMaterial rules)
+    const { isValid, errors } = validateForm(
+      {
+        title: formData.title,
+        description: formData.description,
+        category: formData.category,
+      },
+      {
+        title: [
+          v.required("Material title"),
+          v.minLength(3, "Material title"),
+          v.maxLength(200, "Material title"),
+        ],
+        description: [v.maxLength(2000, "Description")],
+        category: [v.enum(MATERIAL_CATEGORIES, "Category")],
+      }
+    );
+
+    const nextErrors: Record<string, string> = { ...errors };
+    if (!selectedFile) nextErrors.file = "Please select a file to upload.";
+    if (selectedClasses.length === 0) nextErrors.classes = "Please select at least one target class.";
+    setFieldErrors(nextErrors);
+
+    if (!isValid || !selectedFile || selectedClasses.length === 0) {
+      const firstError =
+        nextErrors.title ||
+        nextErrors.description ||
+        nextErrors.category ||
+        nextErrors.file ||
+        nextErrors.classes ||
+        "Please correct the highlighted fields.";
+      setMessage({ text: firstError, type: "error" });
       return;
     }
+    setMessage({ text: "", type: "" });
 
     setIsUploading(true);
     setUploadProgress(0);
@@ -209,6 +245,7 @@ export default function MaterialPage() {
       setShowUploadForm(false);
       setSelectedFile(null);
       setFormData({ title: "", description: "", category: "NOTES", file_type: "PDF" });
+      setFieldErrors({});
       loadMaterials();
     } catch (e) {
       setMessage({ text: "Failed to upload material", type: "error" });
@@ -302,6 +339,9 @@ export default function MaterialPage() {
               );
             })}
           </div>
+          {fieldErrors.classes && (
+            <p className="mt-3 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.classes}</p>
+          )}
         </div>
 
         {/* Upload Material Button */}
@@ -385,11 +425,21 @@ export default function MaterialPage() {
                   <input
                     type="text"
                     value={formData.title}
-                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, title: e.target.value });
+                      setFieldErrors((prev) => ({ ...prev, title: "" }));
+                    }}
                     required
                     placeholder="Enter material title"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                    className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent transition ${
+                      fieldErrors.title
+                        ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                        : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                    }`}
                   />
+                  {fieldErrors.title && (
+                    <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.title}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Category</label>
@@ -411,13 +461,26 @@ export default function MaterialPage() {
                 <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Description</label>
                 <textarea
                   value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, description: e.target.value });
+                    setFieldErrors((prev) => ({ ...prev, description: "" }));
+                  }}
                   rows={3}
                   placeholder="Add a description for this material"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition resize-none"
+                  className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent transition resize-none ${
+                    fieldErrors.description
+                      ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                      : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                  }`}
                 />
+                {fieldErrors.description && (
+                  <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{fieldErrors.description}</p>
+                )}
               </div>
 
+              {fieldErrors.file && (
+                <p className="text-xs font-medium text-red-600 dark:text-red-400 -mt-2">{fieldErrors.file}</p>
+              )}
               {isUploading && (
                 <div className="bg-slate-100 dark:bg-slate-700 rounded-xl p-4">
                   <div className="flex items-center justify-between mb-2">

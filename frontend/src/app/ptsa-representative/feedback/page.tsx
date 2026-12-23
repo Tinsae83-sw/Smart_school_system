@@ -5,6 +5,7 @@ import { ptsaFetch } from "@/lib/api";
 import { toast } from "@/components/Toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type FeedbackItem = {
   feedback_id: number;
@@ -57,6 +58,8 @@ export default function FeedbackPage() {
     message: "",
     target_audience: "ALL",
   });
+  const [feedbackErrors, setFeedbackErrors] = useState<Record<string, string>>({});
+  const [announcementErrors, setAnnouncementErrors] = useState<Record<string, string>>({});
 
   const loadCommunicationData = useCallback(async () => {
     setLoading(true);
@@ -108,14 +111,25 @@ export default function FeedbackPage() {
   function closeFeedbackForm() {
     setShowFeedbackForm(false);
     setEditingFeedbackId(null);
+    setFeedbackErrors({});
     setNewFeedback({ recipient: "principal", recipient_role: "Principal", subject: "", message: "", category: "General" });
   }
 
   async function submitFeedback() {
-    if (!newFeedback.subject.trim() || !newFeedback.message.trim()) {
+    const rules: ValidationRules = {
+      recipient: [v.enum(["principal", "vp_academic", "vp_admin"], "Recipient")],
+      recipient_role: [v.required("Recipient role")],
+      subject: [v.required("Subject"), v.maxLength(200, "Subject")],
+      message: [v.required("Message"), v.maxLength(2000, "Message")],
+      category: [v.enum(["General", "Academic", "Financial", "Facility", "Policy"], "Category")],
+    };
+    const { isValid, errors } = validateForm(newFeedback, rules);
+    if (!isValid) {
+      setFeedbackErrors(errors);
       toast.error(t.fillTitleMessage);
       return;
     }
+    setFeedbackErrors({});
 
     setSavingFeedback(true);
     try {
@@ -170,14 +184,23 @@ export default function FeedbackPage() {
   function closeAnnouncementForm() {
     setShowAnnouncementForm(false);
     setEditingAnnouncementId(null);
+    setAnnouncementErrors({});
     setNewAnnouncement({ title: "", message: "", target_audience: "ALL" });
   }
 
   async function postAnnouncement() {
-    if (!newAnnouncement.title.trim() || !newAnnouncement.message.trim()) {
+    const rules: ValidationRules = {
+      title: [v.required("Title"), v.maxLength(200, "Title")],
+      message: [v.required("Message"), v.maxLength(2000, "Message")],
+      target_audience: [v.enum(["ALL", "PTSA", "GRADE_9_10", "GRADE_11_12"], "Target audience")],
+    };
+    const { isValid, errors } = validateForm(newAnnouncement, rules);
+    if (!isValid) {
+      setAnnouncementErrors(errors);
       toast.error(t.fillTitleMessage);
       return;
     }
+    setAnnouncementErrors({});
 
     setSavingAnnouncement(true);
     try {
@@ -334,19 +357,21 @@ export default function FeedbackPage() {
                 type="text"
                 value={newFeedback.subject}
                 onChange={(e) => setNewFeedback({ ...newFeedback, subject: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${feedbackErrors.subject ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 placeholder={t.subjectPlaceholder}
               />
+              {feedbackErrors.subject && <p className="mt-1 text-xs text-red-600">{feedbackErrors.subject}</p>}
             </div>
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.messageRequired}</label>
               <textarea
                 value={newFeedback.message}
                 onChange={(e) => setNewFeedback({ ...newFeedback, message: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none resize-none ${feedbackErrors.message ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 rows={4}
                 placeholder={t.feedbackMessagePlaceholder}
               />
+              {feedbackErrors.message && <p className="mt-1 text-xs text-red-600">{feedbackErrors.message}</p>}
             </div>
           </div>
           <div className="flex gap-2 mt-4">
@@ -380,9 +405,10 @@ export default function FeedbackPage() {
                 type="text"
                 value={newAnnouncement.title}
                 onChange={(e) => setNewAnnouncement({ ...newAnnouncement, title: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${announcementErrors.title ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 placeholder={t.announcementTitlePlaceholder}
               />
+              {announcementErrors.title && <p className="mt-1 text-xs text-red-600">{announcementErrors.title}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.targetAudience}</label>
@@ -402,10 +428,11 @@ export default function FeedbackPage() {
               <textarea
                 value={newAnnouncement.message}
                 onChange={(e) => setNewAnnouncement({ ...newAnnouncement, message: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none resize-none ${announcementErrors.message ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 rows={4}
                 placeholder={t.announcementMessagePlaceholder}
               />
+              {announcementErrors.message && <p className="mt-1 text-xs text-red-600">{announcementErrors.message}</p>}
             </div>
           </div>
           <div className="flex gap-2 mt-4">

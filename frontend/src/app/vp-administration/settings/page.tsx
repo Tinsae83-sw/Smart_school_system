@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationReportingTranslations } from "@/translations/vp-administration-reporting";
+import { v, validateForm, normalizePhone, type ValidationRules } from "@/lib/validation";
 
 type Category = {
   category_id: number;
@@ -46,6 +47,7 @@ export default function SettingsPage() {
     phone_number: "",
     address: "",
   });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const categoryTypes = ["ASSET", "FACILITY", "EXPENDITURE", "INVENTORY"];
 
@@ -75,6 +77,12 @@ export default function SettingsPage() {
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setFormErrors(prev => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   }
 
   function openModal(type: "category" | "supplier") {
@@ -88,11 +96,32 @@ export default function SettingsPage() {
       phone_number: "",
       address: "",
     });
+    setFormErrors({});
     setShowModal(true);
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    let rules: ValidationRules;
+    if (modalType === "category") {
+      rules = {
+        name: [v.required("Category name"), v.maxLength(120, "Category name")],
+        type: [v.required("Category type"), v.enum(categoryTypes, "Category type")],
+      };
+    } else {
+      rules = {
+        supplier_name: [v.required("Supplier name"), v.maxLength(120, "Supplier name")],
+        contact_person: [v.required("Contact person"), v.name("Contact person"), v.noDigits("Contact person")],
+        phone_number: [v.required("Phone number"), v.phone("Phone number")],
+        email: [v.email("Email")],
+      };
+    }
+    const { isValid, errors } = validateForm(formData, rules);
+    if (!isValid) {
+      setFormErrors(errors);
+      return;
+    }
+    setFormErrors({});
     try {
       let url = "";
       let payload = {};
@@ -108,8 +137,8 @@ export default function SettingsPage() {
         payload = {
           supplier_name: formData.supplier_name,
           contact_person: formData.contact_person,
-          email: formData.email,
-          phone_number: formData.phone_number,
+          email: formData.email.trim().toLowerCase(),
+          phone_number: normalizePhone(formData.phone_number) || formData.phone_number,
           address: formData.address,
         };
       }
@@ -118,6 +147,7 @@ export default function SettingsPage() {
 
       if (res.ok) {
         setShowModal(false);
+        setFormErrors({});
         fetchData();
       }
     } catch (error) {
@@ -410,8 +440,9 @@ export default function SettingsPage() {
                       value={formData.name}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
                     />
+                    {formErrors.name && <p className="mt-1 text-xs text-red-600">{formErrors.name}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{t.categoryType} *</label>
@@ -420,12 +451,13 @@ export default function SettingsPage() {
                       value={formData.type}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
                     >
                       {categoryTypes.map(type => (
                         <option key={type} value={type}>{type === "ASSET" ? t.assetCategory : type === "FACILITY" ? t.facilityCategory : type === "EXPENDITURE" ? t.expenditureCategory : t.inventoryCategory}</option>
                       ))}
                     </select>
+                    {formErrors.type && <p className="mt-1 text-xs text-red-600">{formErrors.type}</p>}
                   </div>
                 </>
               )}
@@ -441,8 +473,9 @@ export default function SettingsPage() {
                         value={formData.supplier_name}
                         onChange={handleInputChange}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.supplier_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
                       />
+                      {formErrors.supplier_name && <p className="mt-1 text-xs text-red-600">{formErrors.supplier_name}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t.contactPerson} *</label>
@@ -452,8 +485,9 @@ export default function SettingsPage() {
                         value={formData.contact_person}
                         onChange={handleInputChange}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.contact_person ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
                       />
+                      {formErrors.contact_person && <p className="mt-1 text-xs text-red-600">{formErrors.contact_person}</p>}
                     </div>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -465,8 +499,9 @@ export default function SettingsPage() {
                         value={formData.phone_number}
                         onChange={handleInputChange}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.phone_number ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
                       />
+                      {formErrors.phone_number && <p className="mt-1 text-xs text-red-600">{formErrors.phone_number}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t.email}</label>
@@ -475,8 +510,9 @@ export default function SettingsPage() {
                         name="email"
                         value={formData.email}
                         onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.email ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
                       />
+                      {formErrors.email && <p className="mt-1 text-xs text-red-600">{formErrors.email}</p>}
                     </div>
                   </div>
                   <div>

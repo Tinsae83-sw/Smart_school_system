@@ -2,17 +2,220 @@ const express = require('express');
 const router = express.Router();
 const admissionController = require('../controllers/admissionController');
 const { authenticate } = require('../middleware/authMiddleware');
+const { validate } = require('../middleware/schemaValidator');
+
+// Enum values mirrored from admissionController.js (kept in sync manually —
+// the controller remains the authority and re-checks them).
+const ADMISSION_TYPE_VALUES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
+const STREAM_VALUES = ['NATURAL_SCIENCE', 'SOCIAL_SCIENCE'];
+const APPLICATION_STATUS_VALUES = [
+  'INCOMPLETE', 'PENDING_APPROVAL', 'ACTIVE', 'REJECTED', 'SUSPENDED'
+];
+const DOCUMENT_TYPE_VALUES = [
+  'BIRTH_CERTIFICATE', 'PREVIOUS_CERTIFICATE', 'TRANSCRIPT',
+  'TRANSFER_CERTIFICATE', 'OTHER'
+];
+const GENDERS = ['MALE', 'FEMALE'];
+
+// Case-insensitive enum check (the controller uppercases gender before
+// comparing). Returns an error string or null.
+const upperIn = (list) => (value) =>
+  list.includes(String(value).toUpperCase())
+    ? null
+    : `must be one of: ${list.join(', ')}`;
+
+// Reasonable date-of-birth bounds: valid date, not in the future, not before 1900.
+const validBirthDate = (value) => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return 'must be a valid date';
+  if (d.getTime() > Date.now()) return 'must not be in the future';
+  if (d.getFullYear() < 1900) return 'must be after 1900';
+  return null;
+};
+
+// Ensure req.body is at least an object so optional-body PATCH/PUT requests
+// (e.g. a bare PATCH with no JSON content-type) don't fail validation with
+// "body is required" when every field is optional.
+const ensureJsonBody = (req, res, next) => {
+  if (req.body == null || typeof req.body !== 'object' || Array.isArray(req.body)) {
+    req.body = {};
+  }
+  next();
+};
+
+const intParam = (name, label) => ({
+  params: {
+    fields: {
+      [name]: { type: 'integer', required: true, min: 1, label }
+    }
+  }
+});
+
+const createApplicationValidation = validate({
+  body: {
+    fields: {
+      student: {
+        type: 'object',
+        fields: {
+          first_name: { type: 'string', required: true, minLength: 1, maxLength: 100, label: 'First name' },
+          middle_name: { type: 'string', maxLength: 100, label: 'Middle name' },
+          last_name: { type: 'string', required: true, minLength: 1, maxLength: 100, label: 'Last name' },
+          gender: {
+            type: 'string', required: true, normalize: 'upper', maxLength: 10,
+            custom: upperIn(GENDERS), label: 'Gender'
+          },
+          date_of_birth: { type: 'date', required: true, custom: validBirthDate, label: 'Date of birth' },
+          student_phone: { type: 'phone', maxLength: 30, label: 'Student phone' },
+          emergency_contact_phone: { type: 'phone', maxLength: 30, label: 'Emergency contact phone' },
+          student_email: { type: 'email', normalize: 'lower', maxLength: 150, label: 'Student email' },
+          nationality: { type: 'string', maxLength: 50, label: 'Nationality' },
+          religion: { type: 'string', maxLength: 50, label: 'Religion' },
+          home_address: { type: 'string', maxLength: 2000, label: 'Home address' },
+          emergency_contact_name: { type: 'string', maxLength: 100, label: 'Emergency contact name' },
+          place_of_birth: { type: 'string', maxLength: 100, label: 'Place of birth' },
+          photo_url: { type: 'string', maxLength: 500, label: 'Photo URL' }
+        }
+      },
+      academic: {
+        type: 'object',
+        fields: {
+          admission_type: { type: 'string', required: true, values: ADMISSION_TYPE_VALUES, label: 'Admission type' },
+          current_class_id: { type: 'integer', min: 1, label: 'Class ID' },
+          grade_level: { type: 'integer', min: 1, max: 20, label: 'Grade level' },
+          stream: { type: 'string', values: STREAM_VALUES, maxLength: 30, label: 'Stream' },
+          previous_school_name: { type: 'string', maxLength: 200, label: 'Previous school name' },
+          previous_grade: { type: 'string', maxLength: 50, label: 'Previous grade' },
+          previous_academic_year: { type: 'string', maxLength: 20, label: 'Previous academic year' },
+          transfer_date: { type: 'date', label: 'Transfer date' },
+          records: {
+            type: 'array', maxLength: 50,
+            each: {
+              type: 'object',
+              fields: {
+                school_name: { type: 'string', maxLength: 200, label: 'School name' },
+                grade: { type: 'string', maxLength: 50, label: 'Grade' },
+                academic_year: { type: 'string', maxLength: 20, label: 'Academic year' }
+              }
+            },
+            label: 'Academic records'
+          }
+        }
+      },
+      guardians: {
+        type: 'array', required: true, minLength: 1, maxLength: 10,
+        each: {
+          type: 'object',
+          fields: {
+            full_name: { type: 'string', required: true, minLength: 1, maxLength: 100, label: 'Guardian name' },
+            relationship: { type: 'string', required: true, minLength: 1, maxLength: 40, label: 'Relationship' },
+            email: { type: 'email', normalize: 'lower', maxLength: 100, label: 'Guardian email' },
+            phone_number: { type: 'phone', maxLength: 30, label: 'Guardian phone' },
+            preferred_language: { type: 'string', maxLength: 20, label: 'Preferred language' }
+          }
+        },
+        label: 'Guardians'
+      },
+      declaration_accepted: { type: 'boolean', required: true, label: 'Declaration accepted' }
+    }
+    // Not strict: the controller reads explicit nested fields only, but extra
+    // keys are ignored rather than rejected to preserve the API contract.
+  }
+});
+
+const listApplicationsValidation = validate({
+  query: {
+    fields: {
+      status: {
+        type: 'string', normalize: 'upper', label: 'Status',
+        custom: upperIn(APPLICATION_STATUS_VALUES)
+      },
+      admission_type: {
+        type: 'string', normalize: 'upper', label: 'Admission type',
+        custom: upperIn(ADMISSION_TYPE_VALUES)
+      },
+      search: { type: 'string', maxLength: 100, label: 'Search' },
+      page: { type: 'integer', min: 1, max: 100000, label: 'Page' },
+      limit: { type: 'integer', min: 1, max: 100, label: 'Limit' }
+    }
+  }
+});
+
+const searchParentsValidation = validate({
+  query: {
+    fields: {
+      q: { type: 'string', required: true, minLength: 2, maxLength: 100, label: 'Search query' }
+    }
+  }
+});
+
+const transitionBodyValidation = (requiredReason) => validate({
+  params: intParam('id', 'Application ID').params,
+  body: {
+    fields: {
+      reason: {
+        type: 'string',
+        required: requiredReason,
+        minLength: requiredReason ? 1 : undefined,
+        maxLength: 1000,
+        label: 'Reason'
+      }
+    }
+  }
+});
+
+const documentVerificationValidation = validate({
+  params: intParam('documentId', 'Document ID').params,
+  body: {
+    fields: {
+      comment: { type: 'string', maxLength: 1000, label: 'Comment' }
+    }
+  }
+});
+
+const uploadDocumentValidation = validate({
+  params: intParam('id', 'Application ID').params,
+  body: {
+    fields: {
+      document_type: {
+        type: 'string', required: true, maxLength: 50,
+        custom: (v) => DOCUMENT_TYPE_VALUES.includes(String(v).toUpperCase())
+          ? null
+          : `must be one of: ${DOCUMENT_TYPE_VALUES.join(', ')}`,
+        label: 'Document type'
+      },
+      academic_year: { type: 'string', maxLength: 20, label: 'Academic year' },
+      previous_school_name: { type: 'string', maxLength: 200, label: 'Previous school name' }
+    }
+  }
+});
+
+const updateStudentValidation = validate({
+  params: intParam('studentId', 'Student ID').params,
+  body: {
+    fields: {
+      full_name: { type: 'string', minLength: 3, maxLength: 100, label: 'Full name' },
+      email: { type: 'email', normalize: 'lower', maxLength: 100, label: 'Email' },
+      phone_number: { type: 'phone', maxLength: 30, label: 'Phone number' },
+      gender: {
+        type: 'string', normalize: 'upper', maxLength: 10,
+        custom: upperIn(['MALE', 'FEMALE', 'OTHER']), label: 'Gender'
+      },
+      grade_level: { type: 'integer', min: 1, max: 20, label: 'Grade level' },
+      student_number: { type: 'string', maxLength: 20, label: 'Student number' }
+    }
+  }
+});
 
 router.use(authenticate);
 
 // Applications
-router.post('/applications', admissionController.createApplication);
-router.get('/applications', admissionController.listApplications);
-router.get('/applications/:id', admissionController.getApplication);
-router.get('/by-student/:studentId', admissionController.getApplicationByStudent);
-router.patch('/applications/:id/approve', admissionController.approveApplication);
-router.patch('/applications/:id/reject', admissionController.rejectApplication);
-router.patch('/applications/:id/request-information', admissionController.requestApplicationInformation);
+router.post('/applications', createApplicationValidation, admissionController.createApplication);
+router.get('/applications', listApplicationsValidation, admissionController.listApplications);
+router.get('/applications/:id', validate(intParam('id', 'Application ID')), admissionController.getApplication);
+router.get('/by-student/:studentId', validate(intParam('studentId', 'Student ID')), admissionController.getApplicationByStudent);
+router.patch('/applications/:id/approve', validate(intParam('id', 'Application ID')), admissionController.approveApplication);
+router.patch('/applications/:id/reject', ensureJsonBody, transitionBodyValidation(true), admissionController.rejectApplication);
+router.patch('/applications/:id/request-information', ensureJsonBody, transitionBodyValidation(true), admissionController.requestApplicationInformation);
 
 // Documents (upload uses the global multer instance from server.js)
 router.post('/applications/:id/photo', (req, res, next) => {
@@ -22,7 +225,7 @@ router.post('/applications/:id/photo', (req, res, next) => {
     }
     next();
   });
-}, admissionController.uploadStudentPhoto);
+}, validate(intParam('id', 'Application ID')), admissionController.uploadStudentPhoto);
 router.post('/applications/:id/documents', (req, res, next) => {
   req.upload.single('file')(req, res, (err) => {
     if (err) {
@@ -30,20 +233,20 @@ router.post('/applications/:id/documents', (req, res, next) => {
     }
     next();
   });
-}, admissionController.uploadDocument);
-router.get('/applications/:id/documents', admissionController.listApplicationDocuments);
-router.get('/documents/:documentId/download', admissionController.downloadDocument);
-router.patch('/documents/:documentId/verify', admissionController.verifyDocument);
-router.patch('/documents/:documentId/reject', admissionController.rejectDocument);
-router.patch('/documents/:documentId/request-correction', admissionController.requestDocumentCorrection);
+}, uploadDocumentValidation, admissionController.uploadDocument);
+router.get('/applications/:id/documents', validate(intParam('id', 'Application ID')), admissionController.listApplicationDocuments);
+router.get('/documents/:documentId/download', validate(intParam('documentId', 'Document ID')), admissionController.downloadDocument);
+router.patch('/documents/:documentId/verify', ensureJsonBody, documentVerificationValidation, admissionController.verifyDocument);
+router.patch('/documents/:documentId/reject', ensureJsonBody, documentVerificationValidation, admissionController.rejectDocument);
+router.patch('/documents/:documentId/request-correction', ensureJsonBody, documentVerificationValidation, admissionController.requestDocumentCorrection);
 
 // Students grouped by class (sidebar listing)
 router.get('/students-by-class', admissionController.getStudentsByClass);
-router.get('/classes/:classId/students', admissionController.getClassStudents);
-router.put('/students/:studentId', admissionController.updateStudent);
-router.delete('/students/:studentId', admissionController.deleteStudent);
+router.get('/classes/:classId/students', validate(intParam('classId', 'Class ID')), admissionController.getClassStudents);
+router.put('/students/:studentId', ensureJsonBody, updateStudentValidation, admissionController.updateStudent);
+router.delete('/students/:studentId', validate(intParam('studentId', 'Student ID')), admissionController.deleteStudent);
 
 // Parent search (for linking existing accounts)
-router.get('/parents/search', admissionController.searchParents);
+router.get('/parents/search', searchParentsValidation, admissionController.searchParents);
 
 module.exports = router;

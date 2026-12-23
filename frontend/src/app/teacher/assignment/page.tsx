@@ -4,15 +4,16 @@ import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/auth";
 import {
-  API_BASE,
   authFetch,
   computeLetterGrade,
   formatDisplayDate,
   formatDisplayDateTime,
+  resolveFileUrl,
   Toast,
 } from "../shared";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
+import { v, validateField } from "@/lib/validation";
 
 interface ClassSubject {
   class_subject_id: number;
@@ -283,6 +284,8 @@ export default function AssignmentPage() {
         draftList.forEach((d) => {
           if (!d.title || d.title.trim().length < 3) {
             errors[`student_${d.student_id}_title`] = `Title for ${d.student_name} must be at least 3 characters.`;
+          } else if (d.title.trim().length > 200) {
+            errors[`student_${d.student_id}_title`] = `Title for ${d.student_name} cannot exceed 200 characters.`;
           }
           if (d.max_score) {
             const score = parseFloat(d.max_score);
@@ -312,12 +315,37 @@ export default function AssignmentPage() {
       errors.max_score = "Maximum score must be a number between 1 and 100.";
     }
 
+    // Common description length (backend limit: 2000 chars)
+    const descriptionError = validateField(createForm.description, [
+      v.maxLength(2000, "Description"),
+    ]);
+    if (descriptionError) {
+      errors.description = descriptionError;
+    }
+
     // Resubmission deadline check
     if (createForm.allow_resubmission && createForm.resubmission_deadline) {
-      const resubDate = new Date(createForm.resubmission_deadline);
-      const dueDateObj = new Date(createForm.due_date);
-      if (!isNaN(resubDate.getTime()) && !isNaN(dueDateObj.getTime()) && resubDate <= dueDateObj) {
-        errors.resubmission = "Resubmission deadline must be after the original due date.";
+      const resubErr = validateField(createForm.resubmission_deadline, [
+        v.date("Resubmission deadline"),
+      ]);
+      if (resubErr) {
+        errors.resubmission = resubErr;
+      } else {
+        const resubDate = new Date(createForm.resubmission_deadline);
+        const dueDateObj = new Date(createForm.due_date);
+        if (!isNaN(resubDate.getTime()) && !isNaN(dueDateObj.getTime()) && resubDate <= dueDateObj) {
+          errors.resubmission = "Resubmission deadline must be after the original due date.";
+        }
+      }
+    }
+
+    // Max resubmissions (backend: integer between 1 and 10)
+    if (createForm.allow_resubmission && createForm.max_resubmissions !== "") {
+      const maxResubError = validateField(createForm.max_resubmissions, [
+        v.number({ label: "Maximum resubmissions", min: 1, max: 10, integer: true }),
+      ]);
+      if (maxResubError) {
+        errors.max_resubmissions = maxResubError;
       }
     }
 
@@ -493,6 +521,22 @@ export default function AssignmentPage() {
     const scoreNum = parseFloat(gState.score);
     if (isNaN(scoreNum) || scoreNum < 0 || scoreNum > selectedAssignment.max_score) {
       showToast(`Score must be a number between 0 and ${selectedAssignment.max_score}.`, "error");
+      return;
+    }
+
+    const scoreError = validateField(gState.score, [
+      v.number({ label: "Score", min: 0, max: selectedAssignment.max_score }),
+    ]);
+    if (scoreError) {
+      showToast(scoreError, "error");
+      return;
+    }
+
+    const feedbackError = validateField(gState.feedback, [
+      v.maxLength(1000, "Feedback"),
+    ]);
+    if (feedbackError) {
+      showToast(feedbackError, "error");
       return;
     }
 
@@ -779,7 +823,7 @@ export default function AssignmentPage() {
                             return (
                               <a
                                 key={i}
-                                href={`${API_BASE}${url}`}
+                                href={resolveFileUrl(url) || '#'}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 hover:text-emerald-700 dark:hover:text-emerald-300 transition truncate max-w-[180px]"
@@ -1274,8 +1318,21 @@ export default function AssignmentPage() {
                   placeholder="Specify requirements, submission format, and grading criteria..."
                   className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
                 />
-                <div className="flex justify-end text-xs text-slate-400 mt-1 font-mono">
-                  {createForm.description.length}/2000
+                <div className="flex items-center justify-between text-xs mt-1">
+                  {validationErrors.description ? (
+                    <span className="text-red-600 dark:text-red-400 font-medium">
+                      {validationErrors.description}
+                    </span>
+                  ) : (
+                    <span className="text-slate-400">Instructions for students and graders</span>
+                  )}
+                  <span
+                    className={`font-mono ${
+                      createForm.description.length > 2000 ? "text-red-500 font-bold" : "text-slate-400"
+                    }`}
+                  >
+                    {createForm.description.length}/2000
+                  </span>
                 </div>
               </div>
 
@@ -1402,13 +1459,20 @@ export default function AssignmentPage() {
                       <input
                         type="number"
                         min="1"
-                        max="5"
+                        max="10"
                         value={createForm.max_resubmissions}
                         onChange={(e) =>
                           setCreateForm({ ...createForm, max_resubmissions: e.target.value })
                         }
-                        className="w-full rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white"
+                        className={`w-full rounded-lg border px-3 py-2 text-xs text-slate-900 dark:text-white ${
+                          validationErrors.max_resubmissions
+                            ? "border-red-500 focus:ring-red-500 bg-red-50/30"
+                            : "border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800"
+                        }`}
                       />
+                      {validationErrors.max_resubmissions && (
+                        <p className="text-xs text-red-500 mt-1">{validationErrors.max_resubmissions}</p>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1559,7 +1623,7 @@ export default function AssignmentPage() {
 
                           {sub.file_url && (
                             <a
-                              href={sub.file_url.startsWith("http") ? sub.file_url : `${API_BASE}${sub.file_url}`}
+                              href={resolveFileUrl(sub.file_url) || '#'}
                               target="_blank"
                               rel="noreferrer"
                               className="inline-flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"

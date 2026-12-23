@@ -2,6 +2,34 @@
 
 import React, { useEffect, useState } from "react";
 import { vpAcademicApi } from "@/lib/api";
+import { v, validateForm, validateField, type Validator } from "@/lib/validation";
+
+const announcementValidators: Record<string, Validator[]> = {
+  title: [v.required("Title"), v.minLength(3, "Title"), v.maxLength(150, "Title")],
+  content: [v.required("Content"), v.minLength(5, "Content"), v.maxLength(2000, "Content")],
+  target_audience: [v.enum(["ALL", "TEACHERS", "STUDENTS", "PARENTS"], "Audience")],
+};
+
+const conferenceValidators: Record<string, Validator[]> = {
+  title: [v.required("Conference title"), v.minLength(2, "Conference title"), v.maxLength(150, "Conference title")],
+  scheduled_date: [v.required("Scheduled date"), v.date("Scheduled date")],
+  start_time: [v.pattern(/^\d{2}:\d{2}$/, "Start time must be in HH:MM format.")],
+  location: [v.maxLength(150, "Location")],
+  description: [v.maxLength(1000, "Description")],
+};
+
+const alertValidators: Record<string, Validator[]> = {
+  title: [v.required("Alert title"), v.minLength(2, "Alert title"), v.maxLength(150, "Alert title")],
+  message: [v.required("Message"), v.minLength(3, "Message"), v.maxLength(1000, "Message")],
+  student_id: [v.number({ label: "Student ID", min: 1, integer: true })],
+};
+
+const evaluationValidators: Record<string, Validator[]> = {
+  teacher_id: [v.required("Teacher")],
+  rating: [v.number({ label: "Rating", min: 1, max: 5, integer: true, required: true })],
+  comments: [v.required("Evaluation comments"), v.minLength(3, "Evaluation comments"), v.maxLength(2000, "Evaluation comments")],
+  term: [v.enum(["Term 1", "Term 2"], "Term")],
+};
 
 type LessonPlan = {
   lesson_plan_id: number;
@@ -26,6 +54,10 @@ export default function VPAcademicSupervisionPage() {
   const [loading, setLoading] = useState(true);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [formError, setFormError] = useState("");
+  const [annErrors, setAnnErrors] = useState<Record<string, string>>({});
+  const [confErrors, setConfErrors] = useState<Record<string, string>>({});
+  const [alertErrors, setAlertErrors] = useState<Record<string, string>>({});
+  const [evalErrors, setEvalErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
 
   const [reviewComments, setReviewComments] = useState<Record<number, string>>({});
@@ -88,11 +120,34 @@ export default function VPAcademicSupervisionPage() {
     }
   }
 
+  function makeBlurHandler<T extends Record<string, unknown>>(
+    values: T,
+    rules: Record<string, Validator[]>,
+    setErrors: React.Dispatch<React.SetStateAction<Record<string, string>>>
+  ) {
+    return (field: string) => {
+      const message = validateField(values[field], rules[field], values as unknown as Record<string, unknown>);
+      setErrors((prev) => {
+        const next = { ...prev };
+        if (message) next[field] = message;
+        else delete next[field];
+        return next;
+      });
+    };
+  }
+
+  const handleAnnBlur = makeBlurHandler(annForm, announcementValidators, setAnnErrors);
+  const handleConfBlur = makeBlurHandler(confForm, conferenceValidators, setConfErrors);
+  const handleAlertBlur = makeBlurHandler(alertForm, alertValidators, setAlertErrors);
+  const handleEvalBlur = makeBlurHandler(evalForm, evaluationValidators, setEvalErrors);
+
   async function handlePostAnnouncement(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
-    if (annForm.title.trim().length < 3 || annForm.content.trim().length < 5) {
-      setFormError("Announcement title (>=3 chars) and content (>=5 chars) are required.");
+    const validation = validateForm(annForm as unknown as Record<string, unknown>, announcementValidators);
+    setAnnErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
       return;
     }
     setSubmitting(true);
@@ -100,6 +155,7 @@ export default function VPAcademicSupervisionPage() {
       const res = await vpAcademicApi.post("/announcements", annForm);
       if (res.ok) {
         setAnnForm({ title: "", content: "", target_audience: "TEACHERS", is_urgent: false });
+        setAnnErrors({});
         setStatusMessage({ type: "success", message: "Announcement published." });
         await fetchAll();
       } else {
@@ -114,8 +170,10 @@ export default function VPAcademicSupervisionPage() {
   async function handleScheduleConference(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
-    if (!confForm.title.trim() || !confForm.scheduled_date) {
-      setFormError("Conference title and scheduled date are required.");
+    const validation = validateForm(confForm as unknown as Record<string, unknown>, conferenceValidators);
+    setConfErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
       return;
     }
     setSubmitting(true);
@@ -123,6 +181,7 @@ export default function VPAcademicSupervisionPage() {
       const res = await vpAcademicApi.post("/conferences", confForm);
       if (res.ok) {
         setConfForm({ title: "", scheduled_date: "", start_time: "09:00", location: "", description: "" });
+        setConfErrors({});
         setStatusMessage({ type: "success", message: "Parent-teacher conference scheduled." });
       } else {
         const d = await res.json().catch(() => ({}));
@@ -136,8 +195,10 @@ export default function VPAcademicSupervisionPage() {
   async function handleSendParentAlert(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
-    if (!alertForm.title.trim() || !alertForm.message.trim()) {
-      setFormError("Alert title and message are required.");
+    const validation = validateForm(alertForm as unknown as Record<string, unknown>, alertValidators);
+    setAlertErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
       return;
     }
     setSubmitting(true);
@@ -145,6 +206,7 @@ export default function VPAcademicSupervisionPage() {
       const res = await vpAcademicApi.post("/parent-alerts", alertForm);
       if (res.ok) {
         setAlertForm({ title: "", message: "", student_id: "" });
+        setAlertErrors({});
         setStatusMessage({ type: "success", message: "Academic alert sent to parents." });
       } else {
         const d = await res.json().catch(() => ({}));
@@ -158,8 +220,10 @@ export default function VPAcademicSupervisionPage() {
   async function handleTeacherEvaluation(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
-    if (!evalForm.teacher_id || !evalForm.comments.trim()) {
-      setFormError("Select a teacher and enter evaluation comments.");
+    const validation = validateForm(evalForm as unknown as Record<string, unknown>, evaluationValidators);
+    setEvalErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
       return;
     }
     setSubmitting(true);
@@ -172,6 +236,7 @@ export default function VPAcademicSupervisionPage() {
       });
       if (res.ok) {
         setEvalForm({ teacher_id: "", rating: "5", comments: "", term: "Term 1" });
+        setEvalErrors({});
         setStatusMessage({ type: "success", message: "Teacher evaluation submitted." });
       } else {
         const d = await res.json().catch(() => ({}));
@@ -308,29 +373,33 @@ export default function VPAcademicSupervisionPage() {
                 {formError && <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>}
                 <div>
                   <label className="block text-xs font-semibold mb-1">Teacher *</label>
-                  <select value={evalForm.teacher_id} onChange={e => setEvalForm({ ...evalForm, teacher_id: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
+                  <select value={evalForm.teacher_id} onChange={e => setEvalForm({ ...evalForm, teacher_id: e.target.value })} onBlur={() => handleEvalBlur("teacher_id")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
                     <option value="">Select Teacher</option>
                     {teachers.map((tc: any) => (
                       <option key={tc.teacher_id} value={tc.teacher_id}>{tc.user?.full_name || tc.full_name}</option>
                     ))}
                   </select>
+                  {evalErrors.teacher_id && <p className="mt-1 text-xs text-rose-600">{evalErrors.teacher_id}</p>}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold mb-1">Rating (1-5)</label>
-                    <input type="number" min={1} max={5} value={evalForm.rating} onChange={e => setEvalForm({ ...evalForm, rating: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                    <input type="number" min={1} max={5} value={evalForm.rating} onChange={e => setEvalForm({ ...evalForm, rating: e.target.value })} onBlur={() => handleEvalBlur("rating")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                    {evalErrors.rating && <p className="mt-1 text-xs text-rose-600">{evalErrors.rating}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1">Term</label>
-                    <select value={evalForm.term} onChange={e => setEvalForm({ ...evalForm, term: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
+                    <select value={evalForm.term} onChange={e => setEvalForm({ ...evalForm, term: e.target.value })} onBlur={() => handleEvalBlur("term")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
                       <option value="Term 1">Term 1</option>
                       <option value="Term 2">Term 2</option>
                     </select>
+                    {evalErrors.term && <p className="mt-1 text-xs text-rose-600">{evalErrors.term}</p>}
                   </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Evaluation Comments *</label>
-                  <textarea rows={3} value={evalForm.comments} onChange={e => setEvalForm({ ...evalForm, comments: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <textarea rows={3} value={evalForm.comments} onChange={e => setEvalForm({ ...evalForm, comments: e.target.value })} onBlur={() => handleEvalBlur("comments")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {evalErrors.comments && <p className="mt-1 text-xs text-rose-600">{evalErrors.comments}</p>}
                 </div>
                 <button type="submit" disabled={submitting} className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 disabled:opacity-50">
                   Submit Evaluation
@@ -346,21 +415,25 @@ export default function VPAcademicSupervisionPage() {
                 {formError && <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>}
                 <div>
                   <label className="block text-xs font-semibold mb-1">Conference Title *</label>
-                  <input type="text" value={confForm.title} onChange={e => setConfForm({ ...confForm, title: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="text" value={confForm.title} onChange={e => setConfForm({ ...confForm, title: e.target.value })} onBlur={() => handleConfBlur("title")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {confErrors.title && <p className="mt-1 text-xs text-rose-600">{confErrors.title}</p>}
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold mb-1">Date *</label>
-                    <input type="date" value={confForm.scheduled_date} onChange={e => setConfForm({ ...confForm, scheduled_date: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                    <input type="date" value={confForm.scheduled_date} onChange={e => setConfForm({ ...confForm, scheduled_date: e.target.value })} onBlur={() => handleConfBlur("scheduled_date")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                    {confErrors.scheduled_date && <p className="mt-1 text-xs text-rose-600">{confErrors.scheduled_date}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1">Start Time</label>
-                    <input type="time" value={confForm.start_time} onChange={e => setConfForm({ ...confForm, start_time: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                    <input type="time" value={confForm.start_time} onChange={e => setConfForm({ ...confForm, start_time: e.target.value })} onBlur={() => handleConfBlur("start_time")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                    {confErrors.start_time && <p className="mt-1 text-xs text-rose-600">{confErrors.start_time}</p>}
                   </div>
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Location</label>
-                  <input type="text" value={confForm.location} onChange={e => setConfForm({ ...confForm, location: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="text" value={confForm.location} onChange={e => setConfForm({ ...confForm, location: e.target.value })} onBlur={() => handleConfBlur("location")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {confErrors.location && <p className="mt-1 text-xs text-rose-600">{confErrors.location}</p>}
                 </div>
                 <button type="submit" disabled={submitting} className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white">Schedule Conference</button>
               </form>
@@ -369,11 +442,13 @@ export default function VPAcademicSupervisionPage() {
                 <h2 className="text-slate-900 dark:text-white">Send Academic Alert to Parents</h2>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Alert Title *</label>
-                  <input type="text" value={alertForm.title} onChange={e => setAlertForm({ ...alertForm, title: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="text" value={alertForm.title} onChange={e => setAlertForm({ ...alertForm, title: e.target.value })} onBlur={() => handleAlertBlur("title")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {alertErrors.title && <p className="mt-1 text-xs text-rose-600">{alertErrors.title}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Message *</label>
-                  <textarea rows={3} value={alertForm.message} onChange={e => setAlertForm({ ...alertForm, message: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <textarea rows={3} value={alertForm.message} onChange={e => setAlertForm({ ...alertForm, message: e.target.value })} onBlur={() => handleAlertBlur("message")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {alertErrors.message && <p className="mt-1 text-xs text-rose-600">{alertErrors.message}</p>}
                 </div>
                 <button type="submit" disabled={submitting} className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white">Send Parent Alert</button>
               </form>
@@ -387,20 +462,23 @@ export default function VPAcademicSupervisionPage() {
                 {formError && <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>}
                 <div>
                   <label className="block text-xs font-semibold mb-1">Title *</label>
-                  <input type="text" value={annForm.title} onChange={e => setAnnForm({ ...annForm, title: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="text" value={annForm.title} onChange={e => setAnnForm({ ...annForm, title: e.target.value })} onBlur={() => handleAnnBlur("title")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {annErrors.title && <p className="mt-1 text-xs text-rose-600">{annErrors.title}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Audience</label>
-                  <select value={annForm.target_audience} onChange={e => setAnnForm({ ...annForm, target_audience: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
+                  <select value={annForm.target_audience} onChange={e => setAnnForm({ ...annForm, target_audience: e.target.value })} onBlur={() => handleAnnBlur("target_audience")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
                     <option value="ALL">All</option>
                     <option value="TEACHERS">Teachers</option>
                     <option value="STUDENTS">Students</option>
                     <option value="PARENTS">Parents</option>
                   </select>
+                  {annErrors.target_audience && <p className="mt-1 text-xs text-rose-600">{annErrors.target_audience}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">Content *</label>
-                  <textarea rows={3} value={annForm.content} onChange={e => setAnnForm({ ...annForm, content: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <textarea rows={3} value={annForm.content} onChange={e => setAnnForm({ ...annForm, content: e.target.value })} onBlur={() => handleAnnBlur("content")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {annErrors.content && <p className="mt-1 text-xs text-rose-600">{annErrors.content}</p>}
                 </div>
                 <button type="submit" disabled={submitting} className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white">Publish Announcement</button>
               </form>

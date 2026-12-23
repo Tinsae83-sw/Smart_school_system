@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { sicFetch } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { sicMemberTranslations } from "@/translations/sic-member";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type Profile = {
   sic_member_id: number;
@@ -58,6 +59,7 @@ export default function SettingsPage() {
     phone_number: "",
     profile_picture_url: ""
   });
+  const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
 
   async function fetchData() {
     setLoading(true);
@@ -100,6 +102,26 @@ export default function SettingsPage() {
 
   async function updateProfile(e: React.FormEvent) {
     e.preventDefault();
+    const rules: ValidationRules = {
+      full_name: [v.required("Full name"), v.name("Full name")],
+      phone_number: [v.phone("Phone number")],
+      profile_picture_url: [v.maxLength(500, "Profile picture URL"), (value) => {
+        const s = typeof value === "string" ? value.trim() : "";
+        if (!s) return null;
+        try {
+          new URL(s);
+          return null;
+        } catch {
+          return "Enter a valid URL.";
+        }
+      }],
+    };
+    const { isValid, errors } = validateForm(editProfile, rules);
+    if (!isValid) {
+      setProfileErrors(errors);
+      return;
+    }
+    setProfileErrors({});
     try {
       const res = await sicFetch(`/profile`, {
         method: "PUT",
@@ -108,6 +130,7 @@ export default function SettingsPage() {
       });
       if (res.ok) {
         setShowEditForm(false);
+        setProfileErrors({});
         fetchData();
       }
     } catch (error) {
@@ -190,9 +213,10 @@ export default function SettingsPage() {
                       type="text"
                       value={editProfile.full_name}
                       onChange={(e) => setEditProfile(prev => ({ ...prev, full_name: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${profileErrors.full_name ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                       required
                     />
+                    {profileErrors.full_name && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{profileErrors.full_name}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{st.phoneNumber}</label>
@@ -200,8 +224,9 @@ export default function SettingsPage() {
                       type="tel"
                       value={editProfile.phone_number}
                       onChange={(e) => setEditProfile(prev => ({ ...prev, phone_number: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${profileErrors.phone_number ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                     />
+                    {profileErrors.phone_number && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{profileErrors.phone_number}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{st.profilePictureUrl}</label>
@@ -209,8 +234,9 @@ export default function SettingsPage() {
                       type="url"
                       value={editProfile.profile_picture_url}
                       onChange={(e) => setEditProfile(prev => ({ ...prev, profile_picture_url: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${profileErrors.profile_picture_url ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                     />
+                    {profileErrors.profile_picture_url && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{profileErrors.profile_picture_url}</p>}
                   </div>
                   <div className="flex gap-2">
                     <button type="submit" className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition">

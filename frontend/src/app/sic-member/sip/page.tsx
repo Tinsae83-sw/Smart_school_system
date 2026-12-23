@@ -5,6 +5,7 @@ import Link from "next/link";
 import { sicFetch } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { sicMemberTranslations } from "@/translations/sic-member";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type SIPItem = {
   sip_id: number;
@@ -57,6 +58,8 @@ export default function SIPManagementPage() {
     amendment_description: "",
     priority: "MEDIUM"
   });
+  const [feedbackErrors, setFeedbackErrors] = useState<Record<string, string>>({});
+  const [amendmentErrors, setAmendmentErrors] = useState<Record<string, string>>({});
 
   async function fetchSIP() {
     setLoading(true);
@@ -98,6 +101,18 @@ export default function SIPManagementPage() {
 
   async function submitFeedback(e: React.FormEvent) {
     e.preventDefault();
+    const rules: ValidationRules = {
+      sip_id: [
+        (value) => (typeof value === "number" && value > 0 ? null : "No active SIP found."),
+      ],
+      feedback: [v.required("Feedback"), v.maxLength(2000, "Feedback")],
+    };
+    const { isValid, errors } = validateForm(newFeedback, rules);
+    if (!isValid) {
+      setFeedbackErrors(errors);
+      return;
+    }
+    setFeedbackErrors({});
     try {
       const res = await sicFetch(`/sip/feedback`, {
         method: "POST",
@@ -106,6 +121,7 @@ export default function SIPManagementPage() {
       });
       if (res.ok) {
         setShowFeedbackForm(false);
+        setFeedbackErrors({});
         setNewFeedback(prev => ({ ...prev, feedback: "" }));
         fetchSIP();
       }
@@ -116,6 +132,20 @@ export default function SIPManagementPage() {
 
   async function proposeAmendment(e: React.FormEvent) {
     e.preventDefault();
+    const rules: ValidationRules = {
+      sip_id: [
+        (value) => (typeof value === "number" && value > 0 ? null : "No active SIP found."),
+      ],
+      amendment_title: [v.required("Title"), v.maxLength(200, "Title")],
+      amendment_description: [v.required("Description"), v.maxLength(2000, "Description")],
+      priority: [v.enum(["LOW", "MEDIUM", "HIGH"], "Priority")],
+    };
+    const { isValid, errors } = validateForm(newAmendment, rules);
+    if (!isValid) {
+      setAmendmentErrors(errors);
+      return;
+    }
+    setAmendmentErrors({});
     try {
       const res = await sicFetch(`/sip/amendments`, {
         method: "POST",
@@ -124,6 +154,7 @@ export default function SIPManagementPage() {
       });
       if (res.ok) {
         setShowAmendmentForm(false);
+        setAmendmentErrors({});
         setNewAmendment({
           sip_id: sip?.sip_id || 0,
           amendment_title: "",
@@ -221,19 +252,21 @@ export default function SIPManagementPage() {
                       type="text"
                       value={newAmendment.amendment_title}
                       onChange={(e) => setNewAmendment(prev => ({ ...prev, amendment_title: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${amendmentErrors.amendment_title ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                       required
                     />
+                    {amendmentErrors.amendment_title && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{amendmentErrors.amendment_title}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.description}</label>
                     <textarea
                       value={newAmendment.amendment_description}
                       onChange={(e) => setNewAmendment(prev => ({ ...prev, amendment_description: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${amendmentErrors.amendment_description ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                       rows={3}
                       required
                     />
+                    {amendmentErrors.amendment_description && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{amendmentErrors.amendment_description}</p>}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.priority}</label>
@@ -328,11 +361,12 @@ export default function SIPManagementPage() {
                     <textarea
                       value={newFeedback.feedback}
                       onChange={(e) => setNewFeedback(prev => ({ ...prev, feedback: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${feedbackErrors.feedback ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                       rows={4}
                       placeholder={s.feedbackPlaceholder}
                       required
                     />
+                    {feedbackErrors.feedback && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{feedbackErrors.feedback}</p>}
                   </div>
                   <div className="flex gap-2">
                     <button type="submit" className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition">

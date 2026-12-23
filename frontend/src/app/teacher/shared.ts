@@ -1,7 +1,8 @@
 import { expireSession } from "@/lib/session";
-import { API_ORIGIN } from "@/lib/api";
+import { API_ORIGIN, resolveFileUrl } from "@/lib/api";
 
 export const API_BASE = API_ORIGIN;
+export { resolveFileUrl };
 
 export class ApiError extends Error {
   status: number;

@@ -5,6 +5,7 @@ import { Badge, Button, EmptyState, Field, Icon, SectionHeader, TText } from '@/
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { v, validateForm as validateFormValues, type ValidationRules } from '@/lib/validation';
 import { asArray, classTitle, type Row } from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
@@ -37,6 +38,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
   const [editingPlan, setEditingPlan] = useState<Row | null>(null);
   const [viewingPlan, setViewingPlan] = useState<Row | null>(null);
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submittingApprovalId, setSubmittingApprovalId] = useState<number | null>(null);
 
   const plans = asArray<Row>(ctx.records);
@@ -55,6 +57,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
       assessment: '',
     });
     setFormErrors([]);
+    setFieldErrors({});
     setFormOpen(true);
   }
 
@@ -76,6 +79,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
       assessment: String(plan.assessment || ''),
     });
     setFormErrors([]);
+    setFieldErrors({});
     setFormOpen(true);
   }
 
@@ -85,17 +89,30 @@ export function LessonPlansSection({ ctx }: SectionProps) {
     ctx.setEditingLessonPlanId(null);
   }
 
+  const clearFieldError = (key: string) =>
+    setFieldErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+
+  const lessonPlanRules: ValidationRules = {
+    title: [v.required('Lesson plan title'), v.minLength(3, 'Lesson plan title'), v.maxLength(200, 'Lesson plan title')],
+    class_subject_id: [v.required('Class/subject')],
+    term: [v.enum(['1', '2', '3'], 'Term')],
+    week_number: [v.number({ label: 'Week number', min: 1, max: 52, integer: true })],
+    objectives: [v.required('Learning objectives'), v.maxLength(5000, 'Learning objectives')],
+    materials: [v.required('Teaching materials/resources'), v.maxLength(5000, 'Teaching materials/resources')],
+    activities: [v.required('Teaching activities'), v.maxLength(5000, 'Teaching activities')],
+    assessment: [v.required('Assessment method'), v.maxLength(2000, 'Assessment method')],
+  };
+
   function validateForm() {
-    const form = ctx.form;
-    const errors: string[] = [];
-    if (!String(form.title || '').trim()) errors.push('Lesson plan title is required.');
-    if (!form.class_subject_id) errors.push('Please select a class/subject.');
-    if (!String(form.objectives || '').trim()) errors.push('Learning objectives are required.');
-    if (!String(form.materials || '').trim()) errors.push('Teaching materials/resources are required.');
-    if (!String(form.activities || '').trim()) errors.push('Teaching activities are required.');
-    if (!String(form.assessment || '').trim()) errors.push('Assessment method is required.');
-    setFormErrors(errors);
-    return errors.length === 0;
+    const { isValid, errors } = validateFormValues(ctx.form, lessonPlanRules);
+    setFieldErrors(errors);
+    setFormErrors(Object.values(errors));
+    return isValid;
   }
 
   async function handleSave() {
@@ -298,8 +315,13 @@ export function LessonPlansSection({ ctx }: SectionProps) {
               <Field
                 label="Lesson Title *"
                 value={ctx.form.title || ''}
-                onChangeText={(value) => ctx.setField('title', value)}
+                onChangeText={(value) => {
+                  ctx.setField('title', value);
+                  clearFieldError('title');
+                }}
                 placeholder="e.g., Photosynthesis and Cellular Respiration Lab"
+                maxLength={200}
+                error={fieldErrors.title}
               />
 
               <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Class & Subject *</TText>
@@ -312,11 +334,19 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                     key={cls.class_subject_id}
                     label={classTitle(cls)}
                     selected={String(ctx.form.class_subject_id || '') === String(cls.class_subject_id)}
-                    onPress={() => ctx.setField('class_subject_id', String(cls.class_subject_id))}
+                    onPress={() => {
+                      ctx.setField('class_subject_id', String(cls.class_subject_id));
+                      clearFieldError('class_subject_id');
+                    }}
                     icon={commonIcons.gradCap}
                   />
                 ))}
               </ScrollView>
+              {fieldErrors.class_subject_id ? (
+                <TText style={{ color: colors.danger, fontSize: 11.5, marginTop: -6, marginBottom: 10 }}>
+                  {fieldErrors.class_subject_id}
+                </TText>
+              ) : null}
 
               <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Term</TText>
               <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
@@ -325,7 +355,10 @@ export function LessonPlansSection({ ctx }: SectionProps) {
                     key={term}
                     label={`Term ${term}`}
                     selected={(ctx.form.term || '1') === term}
-                    onPress={() => ctx.setField('term', term)}
+                    onPress={() => {
+                      ctx.setField('term', term);
+                      clearFieldError('term');
+                    }}
                   />
                 ))}
               </View>
@@ -333,37 +366,61 @@ export function LessonPlansSection({ ctx }: SectionProps) {
               <Field
                 label="Week Number"
                 value={ctx.form.week_number || ''}
-                onChangeText={(value) => ctx.setField('week_number', value)}
+                onChangeText={(value) => {
+                  ctx.setField('week_number', value);
+                  clearFieldError('week_number');
+                }}
                 placeholder="1"
                 keyboardType="numeric"
+                error={fieldErrors.week_number}
               />
 
               <Field
                 label="Learning Objectives (one per line) *"
                 value={ctx.form.objectives || ''}
-                onChangeText={(value) => ctx.setField('objectives', value)}
+                onChangeText={(value) => {
+                  ctx.setField('objectives', value);
+                  clearFieldError('objectives');
+                }}
                 placeholder={'- Understand the chemical equation of photosynthesis\n- Identify the role of chlorophyll'}
                 multiline
+                maxLength={5000}
+                error={fieldErrors.objectives}
               />
               <Field
                 label="Materials & Resources (one per line) *"
                 value={ctx.form.materials || ''}
-                onChangeText={(value) => ctx.setField('materials', value)}
+                onChangeText={(value) => {
+                  ctx.setField('materials', value);
+                  clearFieldError('materials');
+                }}
                 placeholder={'- Biology Textbook Chapter 4\n- Microscope slides and leaf samples'}
                 multiline
+                maxLength={5000}
+                error={fieldErrors.materials}
               />
               <Field
                 label="Teaching Activities & Procedures *"
                 value={ctx.form.activities || ''}
-                onChangeText={(value) => ctx.setField('activities', value)}
+                onChangeText={(value) => {
+                  ctx.setField('activities', value);
+                  clearFieldError('activities');
+                }}
                 placeholder={'1. Introduction lecture (15 mins)\n2. Group lab experiment (25 mins)\n3. Class discussion & Q&A (10 mins)'}
                 multiline
+                maxLength={5000}
+                error={fieldErrors.activities}
               />
               <Field
                 label="Assessment & Evaluation Method *"
                 value={ctx.form.assessment || ''}
-                onChangeText={(value) => ctx.setField('assessment', value)}
+                onChangeText={(value) => {
+                  ctx.setField('assessment', value);
+                  clearFieldError('assessment');
+                }}
                 placeholder="e.g., Short quiz at end of period and lab worksheet evaluation"
+                maxLength={2000}
+                error={fieldErrors.assessment}
               />
             </ScrollView>
 

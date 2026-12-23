@@ -6,6 +6,7 @@ import { getAuthenticatedRole, getToken } from "@/lib/auth";
 import { toast } from "@/components/Toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
   const role = getAuthenticatedRole();
@@ -169,6 +170,7 @@ export default function FinancialOversightPage() {
   const [loading, setLoading] = useState(true);
   const [showAdvisoryForm, setShowAdvisoryForm] = useState(false);
   const [advisoryText, setAdvisoryText] = useState("");
+  const [advisoryError, setAdvisoryError] = useState("");
 
   useEffect(() => {
     loadFinancialData();
@@ -191,7 +193,15 @@ export default function FinancialOversightPage() {
   }
 
   async function submitAdvisory() {
-    if (!advisoryText.trim()) return;
+    const rules: ValidationRules = {
+      advisory: [v.required("Advisory"), v.maxLength(2000, "Advisory")],
+    };
+    const { isValid, errors } = validateForm({ advisory: advisoryText }, rules);
+    if (!isValid) {
+      setAdvisoryError(errors.advisory ?? "");
+      return;
+    }
+    setAdvisoryError("");
 
     try {
       const res = await ptsaFetch("/financial/budget-advisory", {
@@ -203,6 +213,7 @@ export default function FinancialOversightPage() {
         return;
       }
       setAdvisoryText("");
+      setAdvisoryError("");
       setShowAdvisoryForm(false);
       toast.success(t.advisorySuccess);
       loadFinancialData();
@@ -238,11 +249,15 @@ export default function FinancialOversightPage() {
           <h2 className="text-lg font-bold text-slate-900 mb-4">{t.submitBudgetAdvisory}</h2>
           <textarea
             value={advisoryText}
-            onChange={(e) => setAdvisoryText(e.target.value)}
+            onChange={(e) => {
+              setAdvisoryText(e.target.value);
+              if (advisoryError) setAdvisoryError("");
+            }}
             placeholder={t.advisoryPlaceholder}
-            className="w-full rounded-xl border border-slate-200 p-4 text-sm text-slate-900 focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+            className={`w-full rounded-xl border p-4 text-sm text-slate-900 focus:ring-2 focus:ring-teal-200 outline-none resize-none ${advisoryError ? "border-red-400 focus:border-red-500" : "border-slate-200 focus:border-teal-500"}`}
             rows={4}
           />
+          {advisoryError && <p className="mt-1 text-xs text-red-600">{advisoryError}</p>}
           <div className="flex gap-2 mt-4">
             <button
               onClick={submitAdvisory}

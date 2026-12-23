@@ -4,6 +4,17 @@ import React, { useEffect, useState, useMemo, useCallback, useRef } from "react"
 import { vpAcademicApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
+import { v, validateForm, validateField, type Validator } from "@/lib/validation";
+
+const subjectValidators: Record<string, Validator[]> = {
+  subject_name: [v.required("Subject name"), v.minLength(2, "Subject name"), v.maxLength(100, "Subject name")],
+  subject_code: [v.required("Subject code"), v.minLength(2, "Subject code"), v.maxLength(20, "Subject code")],
+  credit_hour: [v.number({ label: "Credit hours", min: 1, max: 12, integer: true, required: true })],
+};
+
+const objectivesValidators: Record<string, Validator[]> = {
+  learning_objectives: [v.required("Learning objectives"), v.minLength(5, "Learning objectives"), v.maxLength(2000, "Learning objectives")],
+};
 
 // Subject to department mapping for subjects without department data
 const SUBJECT_DEPARTMENT_MAP: Record<string, string> = {
@@ -87,6 +98,8 @@ export default function CoursesPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [modalError, setModalError] = useState("");
+  const [subjectErrors, setSubjectErrors] = useState<Record<string, string>>({});
+  const [objectiveErrors, setObjectiveErrors] = useState<Record<string, string>>({});
   const [complianceModal, setComplianceModal] = useState<any>(null);
   const [objectivesSubject, setObjectivesSubject] = useState<Subject | null>(null);
   const [objectivesForm, setObjectivesForm] = useState({
@@ -189,23 +202,45 @@ export default function CoursesPage() {
     fetchData();
   }, [fetchData]);
 
+  function handleSubjectBlur(field: string) {
+    const message = validateField(
+      subjectFormData[field as keyof typeof subjectFormData],
+      subjectValidators[field],
+      subjectFormData as unknown as Record<string, unknown>
+    );
+    setSubjectErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
+
+  function handleObjectiveBlur(field: string) {
+    const message = validateField(
+      objectivesForm[field as keyof typeof objectivesForm],
+      objectivesValidators[field],
+      objectivesForm as unknown as Record<string, unknown>
+    );
+    setObjectiveErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
+
   async function handleSubjectSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (isSubmitting) return;
     setModalError("");
+    const validation = validateForm(subjectFormData as unknown as Record<string, unknown>, subjectValidators);
+    setSubjectErrors(validation.errors);
+    if (!validation.isValid) {
+      setModalError(Object.values(validation.errors)[0]);
+      return;
+    }
     const credit = parseInt(subjectFormData.credit_hour);
-    if (subjectFormData.subject_name.trim().length < 2) {
-      setModalError("Subject name must be at least 2 characters.");
-      return;
-    }
-    if (subjectFormData.subject_code.trim().length < 2) {
-      setModalError("Subject code must be at least 2 characters.");
-      return;
-    }
-    if (!Number.isInteger(credit) || credit < 1 || credit > 12) {
-      setModalError("Credit hours must be between 1 and 12.");
-      return;
-    }
     setIsSubmitting(true);
     try {
       const res = await vpAcademicApi.post(`/../admin/subjects`, {
@@ -222,6 +257,7 @@ export default function CoursesPage() {
       }
       setShowSubjectModal(false);
       setSubjectFormData({ subject_name: "", subject_code: "", credit_hour: "3", department: "", grade_levels: [] });
+      setSubjectErrors({});
       setStatusMessage({ type: "success", text: "Subject registered successfully." });
       await fetchData();
     } catch (error) {
@@ -260,12 +296,10 @@ export default function CoursesPage() {
     if (!selectedSubject || isSubmitting) return;
     setModalError("");
     const credit = parseInt(subjectFormData.credit_hour);
-    if (subjectFormData.subject_name.trim().length < 2 || subjectFormData.subject_code.trim().length < 2) {
-      setModalError("Valid subject name and code are required.");
-      return;
-    }
-    if (!Number.isInteger(credit) || credit < 1 || credit > 12) {
-      setModalError("Credit hours must be between 1 and 12.");
+    const validation = validateForm(subjectFormData as unknown as Record<string, unknown>, subjectValidators);
+    setSubjectErrors(validation.errors);
+    if (!validation.isValid) {
+      setModalError(Object.values(validation.errors)[0] || "Valid subject name and code are required.");
       return;
     }
     setIsSubmitting(true);
@@ -285,6 +319,7 @@ export default function CoursesPage() {
       setShowEditSubjectModal(false);
       setSelectedSubject(null);
       setSubjectFormData({ subject_name: "", subject_code: "", credit_hour: "3", department: "", grade_levels: [] });
+      setSubjectErrors({});
       setStatusMessage({ type: "success", text: "Subject updated." });
       await fetchData();
     } catch (error) {
@@ -343,8 +378,10 @@ export default function CoursesPage() {
     e.preventDefault();
     if (!objectivesSubject || isSubmitting) return;
     setModalError("");
-    if (objectivesForm.learning_objectives.trim().length < 5) {
-      setModalError("Enter clear learning objectives (at least 5 characters).");
+    const validation = validateForm(objectivesForm as unknown as Record<string, unknown>, objectivesValidators);
+    setObjectiveErrors(validation.errors);
+    if (!validation.isValid) {
+      setModalError(Object.values(validation.errors)[0]);
       return;
     }
     setIsSubmitting(true);
@@ -460,6 +497,7 @@ export default function CoursesPage() {
         <button
           onClick={() => {
             setModalError("");
+            setSubjectErrors({});
             setSubjectFormData({ subject_name: "", subject_code: "", credit_hour: "3", department: "", grade_levels: [] });
             setShowSubjectModal(true);
           }}
@@ -548,6 +586,7 @@ export default function CoursesPage() {
                                   onClick={() => {
                                     setObjectivesSubject(subject);
                                     setModalError("");
+                                    setObjectiveErrors({});
                                     setObjectivesForm({
                                       grade_level: String(subject.grade_levels?.[0] || 9),
                                       term: "Term 1",
@@ -564,6 +603,7 @@ export default function CoursesPage() {
                                   onClick={() => {
                                     setSelectedSubject(subject);
                                     setModalError("");
+                                    setSubjectErrors({});
                                     setSubjectFormData({
                                       subject_name: subject.subject_name,
                                       subject_code: subject.subject_code,
@@ -625,9 +665,11 @@ export default function CoursesPage() {
                   minLength={2}
                   value={subjectFormData.subject_name}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, subject_name: e.target.value })}
+                  onBlur={() => handleSubjectBlur("subject_name")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
                   placeholder={t.subjectName}
                 />
+                {subjectErrors.subject_name && <p className="mt-1 text-xs text-rose-600">{subjectErrors.subject_name}</p>}
               </div>
 
               <div>
@@ -638,9 +680,11 @@ export default function CoursesPage() {
                   minLength={2}
                   value={subjectFormData.subject_code}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, subject_code: e.target.value.toUpperCase() })}
+                  onBlur={() => handleSubjectBlur("subject_code")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
                   placeholder={t.subjectCode}
                 />
+                {subjectErrors.subject_code && <p className="mt-1 text-xs text-rose-600">{subjectErrors.subject_code}</p>}
               </div>
 
               <div>
@@ -652,8 +696,10 @@ export default function CoursesPage() {
                   max="10"
                   value={subjectFormData.credit_hour}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, credit_hour: e.target.value })}
+                  onBlur={() => handleSubjectBlur("credit_hour")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
                 />
+                {subjectErrors.credit_hour && <p className="mt-1 text-xs text-rose-600">{subjectErrors.credit_hour}</p>}
               </div>
 
               <div>
@@ -704,7 +750,7 @@ export default function CoursesPage() {
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
                 <button
                   type="button"
-                  onClick={() => setShowSubjectModal(false)}
+                  onClick={() => { setShowSubjectModal(false); setSubjectErrors({}); }}
                   className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                 >
                   {t.cancel}
@@ -732,6 +778,7 @@ export default function CoursesPage() {
                 onClick={() => {
                   setShowEditSubjectModal(false);
                   setSelectedSubject(null);
+                  setSubjectErrors({});
                 }}
                 className="rounded-lg p-2 text-slate-400 dark:text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-300"
               >
@@ -741,7 +788,7 @@ export default function CoursesPage() {
               </button>
             </div>
 
-            <form onSubmit={handleEditSubjectSubmit} className="space-y-4">
+            <form onSubmit={handleEditSubjectSubmit} noValidate className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.subjectName} *</label>
                 <input
@@ -750,9 +797,11 @@ export default function CoursesPage() {
                   minLength={2}
                   value={subjectFormData.subject_name}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, subject_name: e.target.value })}
+                  onBlur={() => handleSubjectBlur("subject_name")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
                   placeholder={t.subjectName}
                 />
+                {subjectErrors.subject_name && <p className="mt-1 text-xs text-rose-600">{subjectErrors.subject_name}</p>}
               </div>
 
               <div>
@@ -763,9 +812,11 @@ export default function CoursesPage() {
                   minLength={2}
                   value={subjectFormData.subject_code}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, subject_code: e.target.value.toUpperCase() })}
+                  onBlur={() => handleSubjectBlur("subject_code")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
                   placeholder={t.subjectCode}
                 />
+                {subjectErrors.subject_code && <p className="mt-1 text-xs text-rose-600">{subjectErrors.subject_code}</p>}
               </div>
 
               <div>
@@ -777,8 +828,10 @@ export default function CoursesPage() {
                   max="10"
                   value={subjectFormData.credit_hour}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, credit_hour: e.target.value })}
+                  onBlur={() => handleSubjectBlur("credit_hour")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
                 />
+                {subjectErrors.credit_hour && <p className="mt-1 text-xs text-rose-600">{subjectErrors.credit_hour}</p>}
               </div>
 
               <div>
@@ -832,6 +885,7 @@ export default function CoursesPage() {
                   onClick={() => {
                     setShowEditSubjectModal(false);
                     setSelectedSubject(null);
+                    setSubjectErrors({});
                   }}
                   className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
                 >
@@ -927,7 +981,7 @@ export default function CoursesPage() {
               <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                 Curriculum Objectives: {objectivesSubject.subject_name}
               </h2>
-              <button onClick={() => setObjectivesSubject(null)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <button onClick={() => { setObjectivesSubject(null); setObjectiveErrors({}); }} className="text-slate-400 hover:text-slate-600">✕</button>
             </div>
             {modalError && (
               <div className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{modalError}</div>
@@ -964,9 +1018,11 @@ export default function CoursesPage() {
                   rows={3}
                   value={objectivesForm.learning_objectives}
                   onChange={(e) => setObjectivesForm({ ...objectivesForm, learning_objectives: e.target.value })}
+                  onBlur={() => handleObjectiveBlur("learning_objectives")}
                   placeholder="Describe measurable learning outcomes for this term..."
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
                 />
+                {objectiveErrors.learning_objectives && <p className="mt-1 text-xs text-rose-600">{objectiveErrors.learning_objectives}</p>}
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Topics (comma separated)</label>
@@ -991,7 +1047,7 @@ export default function CoursesPage() {
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setObjectivesSubject(null)}
+                  onClick={() => { setObjectivesSubject(null); setObjectiveErrors({}); }}
                   className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-600 dark:text-slate-300"
                 >
                   Cancel

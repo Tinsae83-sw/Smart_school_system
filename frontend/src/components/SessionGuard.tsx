@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { API_BASE } from "@/lib/api";
-import { getAuthenticatedRole, getToken, getTokenExpiry } from "@/lib/auth";
+import { getAuthenticatedRole, getToken, getTokenExpiry, isCookieSessionToken } from "@/lib/auth";
 import { expireSession, isProtectedPath, isSessionPath, logout } from "@/lib/session";
 
 const SERVER_CHECK_INTERVAL_MS = 60_000;
@@ -19,12 +19,20 @@ export default function SessionGuard() {
     }
 
     const role = getAuthenticatedRole();
-    const token = role ? getToken(role) : null;
-    const expiry = token ? getTokenExpiry(token) : null;
-
-    if (!token || expiry === null || expiry <= Date.now()) {
+    if (!role) {
       expireSession();
       return;
+    }
+    const token = getToken(role);
+
+    // Cookie sessions have no client-readable token; the server verifies
+    // the httpOnly cookie instead. Real JWTs still get a local expiry check.
+    if (token && !isCookieSessionToken(token)) {
+      const expiry = getTokenExpiry(token);
+      if (expiry === null || expiry <= Date.now()) {
+        expireSession();
+        return;
+      }
     }
 
     if (!verifyWithServer || verificationInFlight.current) return;
@@ -33,7 +41,7 @@ export default function SessionGuard() {
     try {
       const response = await fetch(`${API_BASE}/auth/verify`, {
         method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
         cache: "no-store",
         credentials: "include"
       });

@@ -73,6 +73,7 @@ export function LessonPlansSection({ ctx }: SectionProps) {
             onChangeText={setSearchQuery}
             placeholder="Search topics, objectives, teachers..."
             placeholderTextColor={colors.faint}
+            maxLength={200}
             style={[styles.searchInput, { color: colors.text, backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
           />
         </View>

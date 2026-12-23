@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { principalApi } from "@/lib/api";
 import { isTimeAfter, isValidEmail, isValidPhone } from "@/lib/principalValidation";
+import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
 
 type Announcement = {
   announcement_id: number;
@@ -129,6 +130,49 @@ export default function CommunicationsPage() {
     contact_phone: "",
   });
   const [partnershipErrors, setPartnershipErrors] = useState<Record<string, string>>({});
+
+  // Shared field validators for blur validation.
+  const announcementValidators: Record<string, Validator[]> = {
+    title: [v.required("Title"), v.minLength(3, "Title"), v.maxLength(200, "Title")],
+    content: [v.required("Message"), v.minLength(5, "Message"), v.maxLength(5000, "Message")],
+    target_audience: [v.required("Target audience"), v.enum(["ALL", "STUDENTS", "TEACHERS", "PARENTS", "STAFF"], "Target audience")],
+    expire_date: [v.date("Expiration date")],
+  };
+  const alertValidators: Record<string, Validator[]> = {
+    title: [v.required("Title"), v.minLength(3, "Title"), v.maxLength(200, "Title")],
+    message: [v.required("Message"), v.minLength(5, "Message"), v.maxLength(5000, "Message")],
+    severity: [v.required("Severity"), v.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"], "Severity")],
+    target_audience: [v.enum(["ALL", "STUDENTS", "TEACHERS", "PARENTS", "STAFF"], "Target audience")],
+    delivery_method: [v.enum(["SMS_EMAIL", "EMAIL", "SMS", "IN_APP"], "Delivery method")],
+  };
+  const eventValidators: Record<string, Validator[]> = {
+    event_name: [v.required("Event name"), v.minLength(3, "Event name"), v.maxLength(200, "Event name")],
+    event_date: [v.required("Event date"), v.date("Event date")],
+    start_time: [v.required("Start time"), v.pattern(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM format.")],
+    end_time: [v.required("End time"), v.pattern(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM format.")],
+    location: [v.maxLength(200, "Location")],
+    description: [v.maxLength(2000, "Description")],
+  };
+  const partnershipValidators: Record<string, Validator[]> = {
+    partner_name: [v.required("Partner name"), v.minLength(2, "Partner name"), v.maxLength(200, "Partner name")],
+    description: [v.required("Description"), v.minLength(5, "Description")],
+    start_date: [v.required("Start date"), v.date("Start date")],
+    contact_person: [v.name("Contact person"), v.noDigits("Contact person")],
+    contact_email: [v.email("Contact email")],
+    contact_phone: [v.phone("Contact phone")],
+  };
+
+  function blurCheck<T extends Record<string, unknown>>(
+    form: T,
+    validators: Record<string, Validator[]>,
+    setErr: React.Dispatch<React.SetStateAction<Record<string, string>>>,
+    field: string,
+  ) {
+    const rules = validators[field];
+    if (!rules) return;
+    const message = validateField(form[field], rules, form as unknown as Record<string, unknown>);
+    setErr((prev) => ({ ...prev, [field]: message ?? "" }));
+  }
 
   function getAudienceLabel(audience: string) {
     const labels: Record<string, string> = {
@@ -347,7 +391,7 @@ export default function CommunicationsPage() {
         description: partnershipForm.description.trim(),
         contact_person: partnershipForm.contact_person.trim(),
         contact_email: partnershipForm.contact_email.trim(),
-        contact_phone: partnershipForm.contact_phone.trim(),
+        contact_phone: normalizePhone(partnershipForm.contact_phone.trim()) || partnershipForm.contact_phone.trim(),
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
@@ -753,6 +797,7 @@ export default function CommunicationsPage() {
                     setFormData({ ...formData, title: e.target.value });
                     if (announcementErrors.title) setAnnouncementErrors({ ...announcementErrors, title: "" });
                   }}
+                  onBlur={() => blurCheck(formData, announcementValidators, setAnnouncementErrors, "title")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 />
                 {announcementErrors.title && <p className="mt-1 text-xs text-rose-600">{announcementErrors.title}</p>}
@@ -766,6 +811,7 @@ export default function CommunicationsPage() {
                     setFormData({ ...formData, content: e.target.value });
                     if (announcementErrors.content) setAnnouncementErrors({ ...announcementErrors, content: "" });
                   }}
+                  onBlur={() => blurCheck(formData, announcementValidators, setAnnouncementErrors, "content")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 />
                 {announcementErrors.content && <p className="mt-1 text-xs text-rose-600">{announcementErrors.content}</p>}
@@ -775,6 +821,7 @@ export default function CommunicationsPage() {
                 <select
                   value={formData.target_audience}
                   onChange={(e) => setFormData({ ...formData, target_audience: e.target.value })}
+                  onBlur={() => blurCheck(formData, announcementValidators, setAnnouncementErrors, "target_audience")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 >
                   <option value="ALL">{t.all}</option>
@@ -790,6 +837,7 @@ export default function CommunicationsPage() {
                   type="date"
                   value={formData.expire_date}
                   onChange={(e) => setFormData({ ...formData, expire_date: e.target.value })}
+                  onBlur={() => blurCheck(formData, announcementValidators, setAnnouncementErrors, "expire_date")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 />
               </div>
@@ -849,6 +897,7 @@ export default function CommunicationsPage() {
                     setAlertForm({ ...alertForm, title: e.target.value });
                     if (alertErrors.title) setAlertErrors({ ...alertErrors, title: "" });
                   }}
+                  onBlur={() => blurCheck(alertForm, alertValidators, setAlertErrors, "title")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 />
                 {alertErrors.title && <p className="mt-1 text-xs text-rose-600">{alertErrors.title}</p>}
@@ -862,6 +911,7 @@ export default function CommunicationsPage() {
                     setAlertForm({ ...alertForm, message: e.target.value });
                     if (alertErrors.message) setAlertErrors({ ...alertErrors, message: "" });
                   }}
+                  onBlur={() => blurCheck(alertForm, alertValidators, setAlertErrors, "message")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 />
                 {alertErrors.message && <p className="mt-1 text-xs text-rose-600">{alertErrors.message}</p>}
@@ -922,6 +972,7 @@ export default function CommunicationsPage() {
                     setEventForm({ ...eventForm, event_name: e.target.value });
                     if (eventErrors.event_name) setEventErrors({ ...eventErrors, event_name: "" });
                   }}
+                  onBlur={() => blurCheck(eventForm, eventValidators, setEventErrors, "event_name")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 />
                 {eventErrors.event_name && <p className="mt-1 text-xs text-rose-600">{eventErrors.event_name}</p>}
@@ -951,6 +1002,7 @@ export default function CommunicationsPage() {
                       setEventForm({ ...eventForm, event_date: e.target.value });
                       if (eventErrors.event_date) setEventErrors({ ...eventErrors, event_date: "" });
                     }}
+                    onBlur={() => blurCheck(eventForm, eventValidators, setEventErrors, "event_date")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                   />
                   {eventErrors.event_date && <p className="mt-1 text-xs text-rose-600">{eventErrors.event_date}</p>}
@@ -966,6 +1018,7 @@ export default function CommunicationsPage() {
                       setEventForm({ ...eventForm, start_time: e.target.value });
                       if (eventErrors.start_time) setEventErrors({ ...eventErrors, start_time: "" });
                     }}
+                    onBlur={() => blurCheck(eventForm, eventValidators, setEventErrors, "start_time")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                   />
                   {eventErrors.start_time && <p className="mt-1 text-xs text-rose-600">{eventErrors.start_time}</p>}
@@ -979,6 +1032,7 @@ export default function CommunicationsPage() {
                       setEventForm({ ...eventForm, end_time: e.target.value });
                       if (eventErrors.end_time) setEventErrors({ ...eventErrors, end_time: "" });
                     }}
+                    onBlur={() => blurCheck(eventForm, eventValidators, setEventErrors, "end_time")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                   />
                   {eventErrors.end_time && <p className="mt-1 text-xs text-rose-600">{eventErrors.end_time}</p>}
@@ -1029,6 +1083,7 @@ export default function CommunicationsPage() {
                     setPartnershipForm({ ...partnershipForm, partner_name: e.target.value });
                     if (partnershipErrors.partner_name) setPartnershipErrors({ ...partnershipErrors, partner_name: "" });
                   }}
+                  onBlur={() => blurCheck(partnershipForm, partnershipValidators, setPartnershipErrors, "partner_name")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 />
                 {partnershipErrors.partner_name && <p className="mt-1 text-xs text-rose-600">{partnershipErrors.partner_name}</p>}
@@ -1072,6 +1127,7 @@ export default function CommunicationsPage() {
                     setPartnershipForm({ ...partnershipForm, start_date: e.target.value });
                     if (partnershipErrors.start_date) setPartnershipErrors({ ...partnershipErrors, start_date: "" });
                   }}
+                  onBlur={() => blurCheck(partnershipForm, partnershipValidators, setPartnershipErrors, "start_date")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 />
                 {partnershipErrors.start_date && <p className="mt-1 text-xs text-rose-600">{partnershipErrors.start_date}</p>}
@@ -1085,6 +1141,7 @@ export default function CommunicationsPage() {
                     setPartnershipForm({ ...partnershipForm, description: e.target.value });
                     if (partnershipErrors.description) setPartnershipErrors({ ...partnershipErrors, description: "" });
                   }}
+                  onBlur={() => blurCheck(partnershipForm, partnershipValidators, setPartnershipErrors, "description")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 />
                 {partnershipErrors.description && <p className="mt-1 text-xs text-rose-600">{partnershipErrors.description}</p>}
@@ -1096,6 +1153,7 @@ export default function CommunicationsPage() {
                     type="text"
                     value={partnershipForm.contact_person}
                     onChange={(e) => setPartnershipForm({ ...partnershipForm, contact_person: e.target.value })}
+                    onBlur={() => blurCheck(partnershipForm, partnershipValidators, setPartnershipErrors, "contact_person")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                   />
                 </div>
@@ -1108,6 +1166,7 @@ export default function CommunicationsPage() {
                       setPartnershipForm({ ...partnershipForm, contact_email: e.target.value });
                       if (partnershipErrors.contact_email) setPartnershipErrors({ ...partnershipErrors, contact_email: "" });
                     }}
+                    onBlur={() => blurCheck(partnershipForm, partnershipValidators, setPartnershipErrors, "contact_email")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                   />
                   {partnershipErrors.contact_email && <p className="mt-1 text-xs text-rose-600">{partnershipErrors.contact_email}</p>}
@@ -1121,6 +1180,7 @@ export default function CommunicationsPage() {
                       setPartnershipForm({ ...partnershipForm, contact_phone: e.target.value });
                       if (partnershipErrors.contact_phone) setPartnershipErrors({ ...partnershipErrors, contact_phone: "" });
                     }}
+                    onBlur={() => blurCheck(partnershipForm, partnershipValidators, setPartnershipErrors, "contact_phone")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                   />
                   {partnershipErrors.contact_phone && <p className="mt-1 text-xs text-rose-600">{partnershipErrors.contact_phone}</p>}

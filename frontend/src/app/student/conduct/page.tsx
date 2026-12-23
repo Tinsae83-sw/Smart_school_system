@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
 import { GraduationCap, Star, Award, TrendingUp, Calendar } from "lucide-react";
+import { v, validateForm } from "@/lib/validation";
 
 export default function StudentConduct() {
   const { authFetch } = useStudent();
@@ -16,6 +17,7 @@ export default function StudentConduct() {
   const [selectedRevieweeId, setSelectedRevieweeId] = useState<number | null>(null);
   const [classmates, setClassmates] = useState<any[]>([]);
   const [feedback, setFeedback] = useState("");
+  const [reviewErrors, setReviewErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -67,7 +69,21 @@ export default function StudentConduct() {
   const selectedEval = peerEvaluations.find((e) => e.evaluation_id === selectedEvalId);
 
   async function handleSubmitReview() {
-    if (!selectedEvalId || !selectedRevieweeId) return;
+    if (!selectedEvalId) return;
+    // Matches backend peer-evaluation submit rules: reviewee required, score 0-10, comments <= 2000
+    const { isValid, errors } = validateForm(
+      { reviewee_id: selectedRevieweeId, score: reviewScore, comments: reviewComment },
+      {
+        reviewee_id: [v.number({ label: "Peer", integer: true, min: 1, required: true })],
+        score: [v.number({ label: "Score", min: 0, max: 10, required: true })],
+        comments: [v.maxLength(2000, "Comments")],
+      }
+    );
+    setReviewErrors(errors);
+    if (!isValid) {
+      setFeedback(errors.score || errors.reviewee_id || errors.comments || "Please complete the review form.");
+      return;
+    }
     try {
       await authFetch(`/api/student/peer-evaluations/${selectedEvalId}/submit`, {
         method: "POST",
@@ -78,6 +94,7 @@ export default function StudentConduct() {
         }),
       });
       setFeedback("Review submitted successfully!");
+      setReviewErrors({});
       setReviewScore(0);
       setReviewComment("");
       setSelectedRevieweeId(null);
@@ -277,20 +294,36 @@ export default function StudentConduct() {
                         min={0}
                         max={10}
                         value={reviewScore}
-                        onChange={(e) => setReviewScore(Number(e.target.value))}
-                        className="w-24 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm text-slate-900 dark:text-white"
+                        onChange={(e) => {
+                          setReviewScore(Number(e.target.value));
+                          setReviewErrors((prev) => ({ ...prev, score: "" }));
+                        }}
+                        className={`w-24 rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
+                          reviewErrors.score ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                        }`}
                       />
+                      {reviewErrors.score && (
+                        <p className="text-xs text-red-600 dark:text-red-400 mt-1">{reviewErrors.score}</p>
+                      )}
                     </div>
 
                     <div>
                       <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Comments</label>
                       <textarea
                         value={reviewComment}
-                        onChange={(e) => setReviewComment(e.target.value)}
+                        onChange={(e) => {
+                          setReviewComment(e.target.value);
+                          setReviewErrors((prev) => ({ ...prev, comments: "" }));
+                        }}
                         rows={3}
-                        className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-900 dark:text-white"
+                        className={`w-full rounded-xl border px-4 py-3 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
+                          reviewErrors.comments ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                        }`}
                         placeholder="Share your evaluation..."
                       />
+                      {reviewErrors.comments && (
+                        <p className="text-xs text-red-600 dark:text-red-400 mt-1">{reviewErrors.comments}</p>
+                      )}
                     </div>
 
                     <button

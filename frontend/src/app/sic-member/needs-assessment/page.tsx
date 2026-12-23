@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { sicFetch } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { sicMemberTranslations } from "@/translations/sic-member";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type AssessmentQuestion = {
   id?: number;
@@ -194,6 +195,7 @@ export default function NeedsAssessmentPage() {
     questions: [],
     target_audience: "ALL"
   });
+  const [assessmentErrors, setAssessmentErrors] = useState<Record<string, string>>({});
 
   const stats = useMemo(() => {
     const total = assessments.length;
@@ -248,6 +250,30 @@ export default function NeedsAssessmentPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const rules: ValidationRules = {
+      assessment_name: [v.required("Assessment name"), v.maxLength(150, "Assessment name")],
+      academic_year: [v.required("Academic year"), v.maxLength(20, "Academic year")],
+      assessment_type: [v.enum(["GENERAL", "SCHOOL_SELF", "ACADEMIC", "INFRASTRUCTURE", "FINANCIAL", "COMMUNITY"], "Assessment type")],
+      target_audience: [v.enum(["ALL", "STUDENTS", "TEACHERS", "PARENTS", "STAFF", "COMMUNITY"], "Target audience")],
+      questions: [
+        (value) => {
+          const qs = Array.isArray(value) ? value as Array<{ question?: string; question_type?: string; options?: string[] }> : [];
+          const filled = qs.filter((q) => (q.question ?? "").trim());
+          if (filled.length === 0) return "Add at least one question.";
+          const badChoice = filled.find(
+            (q) => q.question_type === "MULTIPLE_CHOICE" && (q.options ?? []).filter((o) => o.trim()).length < 2
+          );
+          if (badChoice) return "Multiple-choice questions need at least two options.";
+          return null;
+        },
+      ],
+    };
+    const { isValid, errors } = validateForm(newAssessment, rules);
+    if (!isValid) {
+      setAssessmentErrors(errors);
+      return;
+    }
+    setAssessmentErrors({});
     try {
       const payload = {
         ...newAssessment,
@@ -271,6 +297,7 @@ export default function NeedsAssessmentPage() {
 
       if (res.ok) {
         setShowForm(false);
+        setAssessmentErrors({});
         setNewAssessment({
           assessment_name: "",
           academic_year: "2024/2025",
@@ -547,9 +574,10 @@ export default function NeedsAssessmentPage() {
                     value={newAssessment.assessment_name}
                     onChange={(e) => setNewAssessment(prev => ({ ...prev, assessment_name: e.target.value }))}
                     placeholder={na.assessmentNamePlaceholder}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700/60 px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-700/60 px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 ${assessmentErrors.assessment_name ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-teal-500"}`}
                     required
                   />
+                  {assessmentErrors.assessment_name && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{assessmentErrors.assessment_name}</p>}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -558,8 +586,9 @@ export default function NeedsAssessmentPage() {
                       type="text"
                       value={newAssessment.academic_year}
                       onChange={(e) => setNewAssessment(prev => ({ ...prev, academic_year: e.target.value }))}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700/60 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className={`w-full rounded-xl border bg-white dark:bg-slate-700/60 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${assessmentErrors.academic_year ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-teal-500"}`}
                     />
+                    {assessmentErrors.academic_year && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{assessmentErrors.academic_year}</p>}
                   </div>
                   <div>
                     <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{na.assessmentType}</label>
@@ -613,6 +642,7 @@ export default function NeedsAssessmentPage() {
                       {na.noQuestionsYet}
                     </div>
                   )}
+                  {assessmentErrors.questions && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{assessmentErrors.questions}</p>}
 
                   <div className="space-y-3">
                     {newAssessment.questions.map((q, index) => (

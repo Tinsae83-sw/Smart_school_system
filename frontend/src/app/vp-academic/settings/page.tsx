@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { vpAcademicApi } from "@/lib/api";
-import { isValidEmail, isValidPhone, validateOptionalPassword } from "@/lib/principalValidation";
+import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
 
 type ProfileData = {
   user_id: number;
@@ -55,26 +55,38 @@ export default function VPAcademicSettingsPage() {
     loadProfile();
   }, []);
 
+  // Shared validators for blur checks (password rules handled separately since they are conditional).
+  const fieldValidators: Record<string, Validator[]> = {
+    full_name: [v.required("Full name"), v.minLength(2, "Full name"), v.name("Full name"), v.noDigits("Full name"), v.maxLength(100, "Full name")],
+    email: [v.required("Email"), v.email("Email")],
+    phone_number: [v.phone("Phone number")],
+    current_password: [v.currentPassword("Current password")],
+    new_password: [v.password("New password")],
+    confirm_password: [v.matches("new_password", "New password and confirmation do not match.")],
+  };
+
+  function handleFieldBlur(field: string) {
+    const rules = fieldValidators[field];
+    if (!rules) return;
+    const message = validateField(form[field as keyof typeof form], rules, form as unknown as Record<string, unknown>);
+    setErrors((prev) => ({ ...prev, [field]: message ?? "" }));
+  }
+
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
-    if (!form.full_name.trim() || form.full_name.trim().length < 2) {
-      nextErrors.full_name = "Full name must be at least 2 characters.";
-    }
-    if (!isValidEmail(form.email)) {
-      nextErrors.email = "Please enter a valid email address.";
-    }
-    if (form.phone_number.trim() && !isValidPhone(form.phone_number)) {
-      nextErrors.phone_number = "Enter a valid phone number (e.g. +251911000000).";
+    // Shared validators for the always-required fields.
+    for (const field of ["full_name", "email", "phone_number"] as const) {
+      const msg = validateField(form[field], fieldValidators[field], form as unknown as Record<string, unknown>);
+      if (msg) nextErrors[field] = msg;
     }
     if (form.new_password) {
+      const pwMsg = validateField(form.new_password, fieldValidators.new_password, form as unknown as Record<string, unknown>);
+      if (pwMsg) nextErrors.new_password = pwMsg;
+      const confirmMsg = validateField(form.confirm_password, fieldValidators.confirm_password, form as unknown as Record<string, unknown>);
+      if (confirmMsg) nextErrors.confirm_password = confirmMsg;
       if (!form.current_password) {
         nextErrors.current_password = "Current password is required to change your password.";
-      }
-      const pwErr = validateOptionalPassword(form.new_password);
-      if (pwErr) nextErrors.new_password = pwErr;
-      if (form.new_password !== form.confirm_password) {
-        nextErrors.confirm_password = "New password and confirmation do not match.";
       }
     }
 
@@ -86,8 +98,8 @@ export default function VPAcademicSettingsPage() {
     try {
       const payload: Record<string, string> = {
         full_name: form.full_name.trim(),
-        email: form.email.trim(),
-        phone_number: form.phone_number.trim(),
+        email: form.email.trim().toLowerCase(),
+        phone_number: normalizePhone(form.phone_number.trim()) || form.phone_number.trim(),
       };
       if (form.new_password) {
         payload.current_password = form.current_password;
@@ -183,6 +195,7 @@ export default function VPAcademicSettingsPage() {
                   setForm({ ...form, full_name: e.target.value });
                   if (errors.full_name) setErrors({ ...errors, full_name: "" });
                 }}
+                onBlur={() => handleFieldBlur("full_name")}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
               />
               {errors.full_name && <p className="mt-1 text-xs text-rose-600">{errors.full_name}</p>}
@@ -197,6 +210,7 @@ export default function VPAcademicSettingsPage() {
                   setForm({ ...form, email: e.target.value });
                   if (errors.email) setErrors({ ...errors, email: "" });
                 }}
+                onBlur={() => handleFieldBlur("email")}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
               />
               {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email}</p>}
@@ -212,6 +226,7 @@ export default function VPAcademicSettingsPage() {
                   setForm({ ...form, phone_number: e.target.value });
                   if (errors.phone_number) setErrors({ ...errors, phone_number: "" });
                 }}
+                onBlur={() => handleFieldBlur("phone_number")}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
               />
               {errors.phone_number && <p className="mt-1 text-xs text-rose-600">{errors.phone_number}</p>}
@@ -232,6 +247,9 @@ export default function VPAcademicSettingsPage() {
                   setForm({ ...form, current_password: e.target.value });
                   if (errors.current_password) setErrors({ ...errors, current_password: "" });
                 }}
+                onBlur={() => {
+                  if (form.new_password) handleFieldBlur("current_password");
+                }}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
               />
               {errors.current_password && <p className="mt-1 text-xs text-rose-600">{errors.current_password}</p>}
@@ -245,6 +263,7 @@ export default function VPAcademicSettingsPage() {
                   setForm({ ...form, new_password: e.target.value });
                   if (errors.new_password) setErrors({ ...errors, new_password: "" });
                 }}
+                onBlur={() => handleFieldBlur("new_password")}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
               />
               {errors.new_password && <p className="mt-1 text-xs text-rose-600">{errors.new_password}</p>}
@@ -258,6 +277,7 @@ export default function VPAcademicSettingsPage() {
                   setForm({ ...form, confirm_password: e.target.value });
                   if (errors.confirm_password) setErrors({ ...errors, confirm_password: "" });
                 }}
+                onBlur={() => handleFieldBlur("confirm_password")}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
               />
               {errors.confirm_password && <p className="mt-1 text-xs text-rose-600">{errors.confirm_password}</p>}

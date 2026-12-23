@@ -19,6 +19,7 @@ import {
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import {
   asArray,
   computeLetterGrade,
@@ -220,6 +221,9 @@ export function AssignmentsSection({ ctx }: SectionProps) {
           if (extra?.max_score && (isNaN(score) || score <= 0 || score > 100)) {
             errors.push(`Score for ${name} must be between 1 and 100.`);
           }
+          if (extra?.due_date && isNaN(new Date(extra.due_date).getTime())) {
+            errors.push(`Due date for ${name} is invalid.`);
+          }
         }
       }
     }
@@ -246,6 +250,17 @@ export function AssignmentsSection({ ctx }: SectionProps) {
       if (!isNaN(resubDate.getTime()) && !isNaN(dueDateObj.getTime()) && resubDate <= dueDateObj) {
         errors.push('Resubmission deadline must be after the original due date.');
       }
+    }
+
+    if (allowResub) {
+      const resubCount = parseInt(form('max_resubmissions', '1'), 10);
+      if (!Number.isInteger(resubCount) || resubCount < 1 || resubCount > 10) {
+        errors.push('Max resubmissions must be a whole number between 1 and 10.');
+      }
+    }
+
+    if (form('description').length > 5000) {
+      errors.push('Instructions must be at most 5000 characters.');
     }
 
     return errors;
@@ -367,16 +382,20 @@ export function AssignmentsSection({ ctx }: SectionProps) {
   async function handleGrade(submissionId: number) {
     if (!selectedAssignment) return;
     const entry = grading[submissionId];
-    if (!entry || entry.score === '') {
-      ctx.notify('Please enter a numeric score.', 'error');
-      return;
-    }
-    const scoreNum = parseFloat(entry.score);
     const maxScore = Number(selectedAssignment.max_score ?? 100);
-    if (isNaN(scoreNum) || scoreNum < 0 || scoreNum > maxScore) {
-      ctx.notify(`Score must be a number between 0 and ${maxScore}.`, 'error');
+    const rules: ValidationRules = {
+      score: [v.required('Score'), v.number({ label: 'Score', min: 0, max: maxScore })],
+      feedback: [v.maxLength(2000, 'Feedback')],
+    };
+    const { isValid, errors } = validateForm(
+      { score: entry?.score ?? '', feedback: entry?.feedback ?? '' },
+      rules,
+    );
+    if (!isValid) {
+      ctx.notify(Object.values(errors)[0], 'error');
       return;
     }
+    const scoreNum = parseFloat(entry?.score ?? '');
     setGrading((prev) => ({
       ...prev,
       [submissionId]: { ...prev[submissionId], isSaving: true },
@@ -386,7 +405,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
         submission_id: submissionId,
         score: scoreNum,
         letter_grade: computeLetterGrade(scoreNum, maxScore),
-        feedback: entry.feedback.trim(),
+        feedback: (entry?.feedback ?? '').trim(),
       });
       ctx.notify('Submission graded successfully!', 'success');
       ctx.refresh();
@@ -432,6 +451,9 @@ export function AssignmentsSection({ ctx }: SectionProps) {
   }, [individualRoster, studentSearch]);
 
   // ── Render helpers ────────────────────────────────────────────────────────
+
+  const fieldError = (needle: string) =>
+    showErrors ? validationErrors.find((e) => e.toLowerCase().includes(needle)) : undefined;
 
   const errorBox = showErrors && validationErrors.length > 0 ? (
     <View style={[styles.errorBox, { borderColor: colors.dangerBorder, backgroundColor: colors.dangerSoft }]}>
@@ -865,6 +887,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
           <Field
             label={scope === 'class' ? 'Assignment Title *' : 'Base Title / Project Theme (Optional Default)'}
             value={form('title')}
+            maxLength={200}
             onChangeText={(value) => ctx.setField('title', value)}
             placeholder={
               scope === 'class'
@@ -883,6 +906,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                 value={form('due_date')}
                 onChangeText={(value) => ctx.setField('due_date', value)}
                 placeholder="YYYY-MM-DD or ISO datetime"
+                error={fieldError('due date')}
               />
             </View>
             <View style={{ flex: 1 }}>
@@ -892,6 +916,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                 onChangeText={(value) => ctx.setField('max_score', value)}
                 placeholder="100"
                 keyboardType="decimal-pad"
+                error={fieldError('maximum score')}
               />
             </View>
           </View>
@@ -905,6 +930,8 @@ export function AssignmentsSection({ ctx }: SectionProps) {
             onChangeText={(value) => ctx.setField('description', value)}
             placeholder="Specify requirements, submission format, and grading criteria..."
             multiline
+            maxLength={5000}
+            error={fieldError('instructions')}
           />
 
           <ListCard>
@@ -921,6 +948,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                   value={form('resubmission_deadline')}
                   onChangeText={(value) => ctx.setField('resubmission_deadline', value)}
                   placeholder="YYYY-MM-DD or ISO datetime"
+                  error={fieldError('resubmission deadline')}
                 />
                 <Field
                   label="Max Resubmissions Allowed"
@@ -928,6 +956,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                   onChangeText={(value) => ctx.setField('max_resubmissions', value)}
                   placeholder="1"
                   keyboardType="decimal-pad"
+                  error={fieldError('max resubmissions')}
                 />
               </View>
             ) : null}
@@ -1129,6 +1158,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                             placeholder="Constructive feedback to student..."
                             placeholderTextColor={colors.faint}
                             multiline
+                            maxLength={2000}
                             style={[styles.feedbackInput, { borderColor: colors.border, backgroundColor: colors.surfaceAlt, color: colors.text }]}
                           />
                         </View>

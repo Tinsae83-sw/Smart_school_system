@@ -6,6 +6,7 @@ import { getToken } from "@/lib/auth";
 import { authFetch, Toast } from "../shared";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
+import { v, validateField } from "@/lib/validation";
 
 interface SchoolClass {
   class_id?: number;
@@ -45,6 +46,24 @@ interface ConductEntry {
 }
 
 const GRADE_OPTIONS: ("A" | "B" | "C" | "D" | "F")[] = ["A", "B", "C", "D", "F"];
+
+// Per-entry conduct validators matching backend teacherValidators.validateConduct
+function validateConductEntry(entry: ConductEntry): string | null {
+  const gradeError = validateField(entry.grade, [
+    v.required("Conduct grade"),
+    v.enum(GRADE_OPTIONS, "Conduct grade"),
+  ]);
+  if (gradeError) return gradeError;
+  const ratingError = validateField(entry.rating, [
+    v.number({ label: "Rating", min: 1, max: 5 }),
+  ]);
+  if (ratingError) return ratingError;
+  const commentsError = validateField(entry.comments, [
+    v.maxLength(500, "Behavioral comment"),
+  ]);
+  if (commentsError) return commentsError;
+  return null;
+}
 
 export default function ConductPage() {
   const router = useRouter();
@@ -161,12 +180,15 @@ export default function ConductPage() {
   // Save individual student conduct
   async function handleSaveIndividual(studentId: number) {
     const entry = conductMap[studentId];
-    if (!entry.grade) {
-      showToast("Please select a conduct grade before saving.", "error");
+    const termError = validateField(term, [v.required("Academic term")]);
+    const yearError = validateField(academicYear, [v.required("Academic year")]);
+    if (termError || yearError) {
+      showToast(termError || yearError || "Please complete the academic term and year.", "error");
       return;
     }
-    if (entry.comments.length > 500) {
-      showToast("Behavioral comment exceeds 500 character limit.", "error");
+    const entryError = validateConductEntry(entry);
+    if (entryError) {
+      showToast(entryError, "error");
       return;
     }
 
@@ -207,8 +229,14 @@ export default function ConductPage() {
   // Save all students conduct in bulk
   async function handleSaveAll() {
     // Validation
+    const termError = validateField(term, [v.required("Academic term")]);
+    const yearError = validateField(academicYear, [v.required("Academic year")]);
+    if (termError || yearError) {
+      showToast(termError || yearError || "Please complete the academic term and year.", "error");
+      return;
+    }
     const invalidEntry = Object.values(conductMap).find(
-      (entry) => !entry.grade || entry.comments.length > 500
+      (entry) => validateConductEntry(entry) !== null
     );
     if (invalidEntry) {
       showToast("All students must have a grade selected and comments under 500 characters.", "error");
@@ -251,9 +279,12 @@ export default function ConductPage() {
 
   // Add behavioral observation note to existing conduct entry
   async function handleAddComment(studentId: number, conductId: number) {
-    if (!newCommentText.trim()) return;
-    if (newCommentText.length > 500) {
-      showToast("Comment exceeds 500 character limit.", "error");
+    const commentError = validateField(newCommentText, [
+      v.required("Comment"),
+      v.maxLength(500, "Comment"),
+    ]);
+    if (commentError) {
+      showToast(commentError, "error");
       return;
     }
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -15,6 +15,7 @@ import {
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { ListCard, ToggleRow, useStudentTheme } from '../ui';
 
 type SettingsTab = 'account' | 'notifications' | 'security' | 'appearance';
@@ -56,6 +57,8 @@ export function SettingsSection({ ctx }: SectionProps) {
   const [timezone, setTimezone] = useState('UTC');
   const [language, setLanguage] = useState('en');
   const [themeChoice, setThemeChoice] = useState('light');
+  const [accountErrors, setAccountErrors] = useState<Record<string, string>>({});
+  const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
 
   const data = ctx.data;
 
@@ -76,8 +79,29 @@ export function SettingsSection({ ctx }: SectionProps) {
   const profilePhone = fieldValue('profile_phone', ctx.profile?.phone_number);
   const profileQualification = fieldValue('profile_qualification', ctx.profile?.qualification);
 
-  const saveAccount = () =>
-    ctx.saveAction(async () => {
+  const clearError = (setter: Dispatch<SetStateAction<Record<string, string>>>, key: string) => {
+    setter((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const saveAccount = () => {
+    const rules: ValidationRules = {
+      name: [v.required('Full name'), v.name('Full name'), v.maxLength(120, 'Full name')],
+      email: [v.required('Email'), v.email('Email address'), v.maxLength(120, 'Email address')],
+      phone: [v.phone('Phone number')],
+      qualification: [v.maxLength(150, 'Qualification')],
+    };
+    const { isValid, errors } = validateForm(
+      { name: profileName, email: profileEmail, phone: profilePhone, qualification: profileQualification },
+      rules
+    );
+    setAccountErrors(errors);
+    if (!isValid) return;
+    return ctx.saveAction(async () => {
       await ctx.request('/teacher/profile', 'PUT', {
         full_name: profileName,
         email: profileEmail,
@@ -85,6 +109,7 @@ export function SettingsSection({ ctx }: SectionProps) {
         qualification: profileQualification,
       });
     }, 'Account settings updated successfully!');
+  };
 
   const saveNotifications = () =>
     ctx.saveAction(async () => {
@@ -94,18 +119,17 @@ export function SettingsSection({ ctx }: SectionProps) {
     }, 'Notification preferences updated!');
 
   const savePassword = () => {
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      ctx.notify('Fill in all password fields.', 'error');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      ctx.notify('Passwords do not match', 'error');
-      return;
-    }
-    if (newPassword.length < 6) {
-      ctx.notify('Password must be at least 6 characters', 'error');
-      return;
-    }
+    const rules: ValidationRules = {
+      current: [v.currentPassword('Current password')],
+      next: [v.required('New password'), v.minLength(6, 'New password'), v.maxLength(100, 'New password')],
+      confirm: [v.required('Confirm new password'), v.matches('next', 'Passwords do not match.')],
+    };
+    const { isValid, errors } = validateForm(
+      { current: currentPassword, next: newPassword, confirm: confirmPassword },
+      rules
+    );
+    setPasswordErrors(errors);
+    if (!isValid) return;
     return ctx.saveAction(async () => {
       await ctx.request('/teacher/change-password', 'POST', {
         current_password: currentPassword,
@@ -114,6 +138,7 @@ export function SettingsSection({ ctx }: SectionProps) {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPasswordErrors({});
     }, 'Password changed successfully!');
   };
 
@@ -166,24 +191,40 @@ export function SettingsSection({ ctx }: SectionProps) {
           <Field
             label="Full Name"
             value={profileName}
-            onChangeText={(value) => ctx.setField('profile_name', value)}
+            onChangeText={(value) => {
+              ctx.setField('profile_name', value);
+              clearError(setAccountErrors, 'name');
+            }}
+            error={accountErrors.name}
           />
           <Field
             label="Email Address"
             value={profileEmail}
-            onChangeText={(value) => ctx.setField('profile_email', value)}
+            onChangeText={(value) => {
+              ctx.setField('profile_email', value);
+              clearError(setAccountErrors, 'email');
+            }}
             keyboardType="email-address"
+            error={accountErrors.email}
           />
           <Field
             label="Phone Number"
             value={profilePhone}
-            onChangeText={(value) => ctx.setField('profile_phone', value)}
+            onChangeText={(value) => {
+              ctx.setField('profile_phone', value);
+              clearError(setAccountErrors, 'phone');
+            }}
             keyboardType="phone-pad"
+            error={accountErrors.phone}
           />
           <Field
             label="Qualification"
             value={profileQualification}
-            onChangeText={(value) => ctx.setField('profile_qualification', value)}
+            onChangeText={(value) => {
+              ctx.setField('profile_qualification', value);
+              clearError(setAccountErrors, 'qualification');
+            }}
+            error={accountErrors.qualification}
           />
           <Button
             label={ctx.saving ? 'Saving...' : 'Save Changes'}
@@ -239,20 +280,33 @@ export function SettingsSection({ ctx }: SectionProps) {
           <Field
             label="Current Password"
             value={currentPassword}
-            onChangeText={setCurrentPassword}
+            onChangeText={(value) => {
+              setCurrentPassword(value);
+              clearError(setPasswordErrors, 'current');
+            }}
             secureTextEntry
+            error={passwordErrors.current}
           />
           <Field
             label="New Password"
             value={newPassword}
-            onChangeText={setNewPassword}
+            onChangeText={(value) => {
+              setNewPassword(value);
+              clearError(setPasswordErrors, 'next');
+              clearError(setPasswordErrors, 'confirm');
+            }}
             secureTextEntry
+            error={passwordErrors.next}
           />
           <Field
             label="Confirm New Password"
             value={confirmPassword}
-            onChangeText={setConfirmPassword}
+            onChangeText={(value) => {
+              setConfirmPassword(value);
+              clearError(setPasswordErrors, 'confirm');
+            }}
             secureTextEntry
+            error={passwordErrors.confirm}
           />
           <Button
             label={ctx.saving ? 'Changing...' : 'Update Password'}

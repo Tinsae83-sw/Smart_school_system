@@ -42,7 +42,6 @@ export const teacherTranslations = {
     className: "Class Name",
     academicYear: "Academic Year",
     studentCount: "Student Count",
-    subject: "Subject",
     
     // Attendance
     markAttendance: "Mark Attendance",
@@ -60,8 +59,6 @@ export const teacherTranslations = {
     createAssignment: "Create Assignment",
     assignmentTitle: "Assignment Title",
     dueDate: "Due Date",
-    description: "Description",
-    submit: "Submit",
     submitted: "Submitted",
     notSubmitted: "Not Submitted",
     grade: "Grade",
@@ -79,7 +76,6 @@ export const teacherTranslations = {
     materialTitle: "Material Title",
     materialType: "Material Type",
     file: "File",
-    download: "Download",
     
     // Conduct
     conductRecords: "Conduct Records",
@@ -105,7 +101,6 @@ export const teacherTranslations = {
     generateReport: "Generate Report",
     reportType: "Report Type",
     dateRange: "Date Range",
-    export: "Export",
     
     // Messages
     sendMessage: "Send Message",
@@ -118,7 +113,6 @@ export const teacherTranslations = {
     
     // Notifications
     markAsRead: "Mark as Read",
-    delete: "Delete",
     noNotifications: "No notifications",
     
     // Activity Log
@@ -132,8 +126,6 @@ export const teacherTranslations = {
     changePassword: "Change Password",
     email: "Email",
     phone: "Phone",
-    save: "Save",
-    cancel: "Cancel",
     
     // Profile
     personalInfo: "Personal Information",
@@ -221,7 +213,6 @@ export const teacherTranslations = {
     className: "የክፍል ስም",
     academicYear: "የትምህርት ዓመት",
     studentCount: "የተማሮች ቁጥር",
-    subject: "ገጽታ",
     
     // Attendance
     markAttendance: "መገኘት ይመዙ",
@@ -239,8 +230,6 @@ export const teacherTranslations = {
     createAssignment: "ተግባር ይፍጠሩ",
     assignmentTitle: "የተግባር ርዕስ",
     dueDate: "የሚያበቃበት ቀን",
-    description: "መግለጫ",
-    submit: "አስገቡ",
     submitted: "ተልኳል",
     notSubmitted: "አልተልኳም",
     grade: "ደረጃ",
@@ -258,7 +247,6 @@ export const teacherTranslations = {
     materialTitle: "የዕቅድ ርዕስ",
     materialType: "የዕቅድ ዓይነት",
     file: "ፋይል",
-    download: "አውርድ",
     
     // Conduct
     conductRecords: "የባህሪ መዝገቦች",
@@ -284,7 +272,6 @@ export const teacherTranslations = {
     generateReport: "ሪፖርት ይፍጠሩ",
     reportType: "የሪፖርት ዓይነት",
     dateRange: "የቀን ክልል",
-    export: "ወጥት",
     
     // Messages
     sendMessage: "መልእክት ላክ",
@@ -297,7 +284,6 @@ export const teacherTranslations = {
     
     // Notifications
     markAsRead: "እንደተነባበበ ያስቀምጡ",
-    delete: "አጥፉ",
     noNotifications: "ምንም ማስታወሻዎች የለም",
     
     // Activity Log
@@ -311,8 +297,6 @@ export const teacherTranslations = {
     changePassword: "የይለፍ ቃል ይቀይሩ",
     email: "ኢሜይል",
     phone: "ስልክ",
-    save: "አስቀምጡ",
-    cancel: "ተው",
     
     // Profile
     personalInfo: "የግል መረጃ",

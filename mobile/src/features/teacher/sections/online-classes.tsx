@@ -5,6 +5,7 @@ import { Badge, Button, EmptyState, Field, SectionHeader, StatusBadge, TText } f
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { classTitle, formatDisplayDateTime, type Row } from '../shared';
 import { ChoiceChip, InfoRow, ListCard, useStudentTheme } from '../ui';
 
@@ -42,6 +43,7 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
   const [showForm, setShowForm] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [form, setForm] = useState({
     class_subject_id: '',
     title: '',
@@ -70,6 +72,7 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
       description: '',
     });
     setErrors([]);
+    setFieldErrors({});
     setShowForm(true);
   }
 
@@ -82,26 +85,45 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
     }));
   }
 
+  const scheduleRules: ValidationRules = {
+    title: [v.required('Session title'), v.maxLength(200, 'Session title')],
+    class_subject_id: [v.required('Class/subject')],
+    scheduled_datetime: [
+      v.required('Scheduled date and time'),
+      v.pattern(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/, 'Scheduled date and time must be valid (e.g. 2025-01-31T14:30).'),
+    ],
+    meeting_link: [
+      v.required('Meeting link'),
+      v.pattern(/^https?:\/\/\S+$/i, 'Meeting link must be a valid URL (starting with http:// or https://).'),
+    ],
+    duration_minutes: [v.number({ label: 'Duration', min: 5, max: 480, integer: true })],
+    description: [v.maxLength(2000, 'Description')],
+  };
+
   function submitSchedule() {
-    const nextErrors: string[] = [];
-    if (!form.title.trim()) nextErrors.push('Class session title is required.');
-    if (!form.class_subject_id) nextErrors.push('Please select a class/subject.');
-    if (!form.scheduled_datetime) {
-      nextErrors.push('Scheduled date and time is required.');
-    } else {
+    const { isValid, errors: fieldErrorMap } = validateForm(form, scheduleRules);
+    setFieldErrors(fieldErrorMap);
+
+    const nextErrors: string[] = [...Object.values(fieldErrorMap)];
+    // Extra rules the generic validators can't express: the value must parse as
+    // a real date and the start time must be in the future.
+    if (form.scheduled_datetime && !fieldErrorMap.scheduled_datetime) {
       const when = new Date(form.scheduled_datetime);
       if (Number.isNaN(when.getTime())) {
         nextErrors.push('Scheduled date and time must be valid (e.g. 2025-01-31T14:30).');
+        setFieldErrors((current) => ({
+          ...current,
+          scheduled_datetime: 'Scheduled date and time must be valid (e.g. 2025-01-31T14:30).',
+        }));
       } else if (when <= new Date()) {
         nextErrors.push('Start time must be in the future.');
+        setFieldErrors((current) => ({
+          ...current,
+          scheduled_datetime: 'Start time must be in the future.',
+        }));
       }
     }
-    if (!form.meeting_link.trim()) {
-      nextErrors.push('Meeting link is required.');
-    } else if (!/^https?:\/\/\S+$/i.test(form.meeting_link.trim())) {
-      nextErrors.push('Meeting link must be a valid URL (starting with http:// or https://).');
-    }
-    if (nextErrors.length > 0) {
+    if (nextErrors.length > 0 || !isValid) {
       setErrors(nextErrors);
       return;
     }
@@ -186,8 +208,18 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
           <Field
             label="Session Title *"
             value={form.title}
-            onChangeText={(value) => setForm((current) => ({ ...current, title: value }))}
+            onChangeText={(value) => {
+              setForm((current) => ({ ...current, title: value }));
+              setFieldErrors((current) => {
+                if (!current.title) return current;
+                const next = { ...current };
+                delete next.title;
+                return next;
+              });
+            }}
             placeholder="e.g., Live Q&A: Thermodynamics and Heat Transfer"
+            maxLength={200}
+            error={fieldErrors.title}
           />
 
           <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Class & Subject *</TText>
@@ -199,11 +231,24 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
                   key={id}
                   label={classTitle(item)}
                   selected={form.class_subject_id === id}
-                  onPress={() => setForm((current) => ({ ...current, class_subject_id: id }))}
+                  onPress={() => {
+                    setForm((current) => ({ ...current, class_subject_id: id }));
+                    setFieldErrors((current) => {
+                      if (!current.class_subject_id) return current;
+                      const next = { ...current };
+                      delete next.class_subject_id;
+                      return next;
+                    });
+                  }}
                 />
               );
             })}
           </View>
+          {fieldErrors.class_subject_id ? (
+            <TText style={{ color: colors.danger, fontSize: 11.5, marginTop: -8, marginBottom: 10 }}>
+              {fieldErrors.class_subject_id}
+            </TText>
+          ) : null}
 
           <TText style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>Video Platform</TText>
           <View style={styles.chipWrap}>
@@ -220,31 +265,68 @@ export function OnlineClassesSection({ ctx }: SectionProps) {
           <Field
             label="Meeting Link *"
             value={form.meeting_link}
-            onChangeText={(value) => setForm((current) => ({ ...current, meeting_link: value }))}
+            onChangeText={(value) => {
+              setForm((current) => ({ ...current, meeting_link: value }));
+              setFieldErrors((current) => {
+                if (!current.meeting_link) return current;
+                const next = { ...current };
+                delete next.meeting_link;
+                return next;
+              });
+            }}
             placeholder="https://meet.google.com/xyz-abc-def"
+            error={fieldErrors.meeting_link}
           />
 
           <Field
             label="Date & Start Time *"
             value={form.scheduled_datetime}
-            onChangeText={(value) => setForm((current) => ({ ...current, scheduled_datetime: value }))}
+            onChangeText={(value) => {
+              setForm((current) => ({ ...current, scheduled_datetime: value }));
+              setFieldErrors((current) => {
+                if (!current.scheduled_datetime) return current;
+                const next = { ...current };
+                delete next.scheduled_datetime;
+                return next;
+              });
+            }}
             placeholder="YYYY-MM-DDTHH:mm (e.g. 2025-01-31T14:30)"
+            error={fieldErrors.scheduled_datetime}
           />
 
           <Field
             label="Duration (Minutes)"
             value={form.duration_minutes}
-            onChangeText={(value) => setForm((current) => ({ ...current, duration_minutes: value }))}
+            onChangeText={(value) => {
+              setForm((current) => ({ ...current, duration_minutes: value }));
+              setFieldErrors((current) => {
+                if (!current.duration_minutes) return current;
+                const next = { ...current };
+                delete next.duration_minutes;
+                return next;
+              });
+            }}
             placeholder="60"
             keyboardType="numeric"
+            error={fieldErrors.duration_minutes}
           />
 
           <Field
             label="Session Description & Agenda"
             value={form.description}
-            onChangeText={(value) => setForm((current) => ({ ...current, description: value }))}
+            onChangeText={(value) => {
+              setForm((current) => ({ ...current, description: value }));
+              setFieldErrors((current) => {
+                if (!current.description) return current;
+                const next = { ...current };
+                delete next.description;
+                return next;
+              });
+            }}
             placeholder="Outline topics covered, prerequisites, or preparation notes..."
             multiline
+            maxLength={2000}
+            error={fieldErrors.description}
           />
 
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>

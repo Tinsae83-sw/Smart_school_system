@@ -7,6 +7,25 @@ import { admissionsApi } from "@/lib/api";
 import { cardClass } from "../components/shared";
 import { StudentIdCard, printIdCard, IdCardStudent } from "../components/StudentIdCard";
 import { toast } from "@/components/Toast";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
+
+const EDIT_RULES: ValidationRules = {
+  student_number: [v.required("Student number"), v.maxLength(30, "Student number")],
+  name: [v.required("Full name"), v.name("Full name"), v.noDigits("Full name")],
+  email: [v.email()],
+  phone_number: [v.phone("Phone")],
+  grade_level: [v.number({ label: "Grade level", min: 1, max: 20, integer: true })],
+};
+
+function editInputClass(errors: Record<string, string>, field: string) {
+  const invalid = Boolean(errors[field]);
+  return `mt-1 w-full rounded-xl border ${invalid ? "border-rose-400 dark:border-rose-500" : "border-slate-300 dark:border-slate-600"} bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-slate-700 dark:text-white`;
+}
+
+function EditError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{message}</p>;
+}
 
 type ClassStudent = {
   student_id: number;
@@ -43,6 +62,7 @@ function StudentsByClassContent() {
     grade_level: "",
   });
   const [saving, setSaving] = useState(false);
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ClassStudent | null>(null);
   const [idCardStudent, setIdCardStudent] = useState<ClassStudent | null>(null);
@@ -77,6 +97,7 @@ function StudentsByClassContent() {
 
   function openEdit(s: ClassStudent) {
     setEditing(s);
+    setEditErrors({});
     setEditForm({
       student_number: s.student_number,
       name: s.name,
@@ -89,10 +110,17 @@ function StudentsByClassContent() {
 
   function closeEdit() {
     setEditing(null);
+    setEditErrors({});
   }
 
   async function saveEdit() {
     if (!editing) return;
+    const { isValid, errors } = validateForm(editForm, EDIT_RULES);
+    setEditErrors(errors);
+    if (!isValid) {
+      toast.error("Please correct the highlighted fields.");
+      return;
+    }
     setSaving(true);
     try {
       const res = await admissionsApi.put(`/students/${editing.student_id}`, {
@@ -178,16 +206,18 @@ function StudentsByClassContent() {
                 <input
                   value={editForm.student_number}
                   onChange={(e) => setEditForm({ ...editForm, student_number: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className={editInputClass(editErrors, "student_number")}
                 />
+                <EditError message={editErrors.student_number} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Full Name</label>
                 <input
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className={editInputClass(editErrors, "name")}
                 />
+                <EditError message={editErrors.name} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Email</label>
@@ -195,23 +225,25 @@ function StudentsByClassContent() {
                   type="email"
                   value={editForm.email}
                   onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className={editInputClass(editErrors, "email")}
                 />
+                <EditError message={editErrors.email} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Phone</label>
                 <input
                   value={editForm.phone_number}
                   onChange={(e) => setEditForm({ ...editForm, phone_number: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className={editInputClass(editErrors, "phone_number")}
                 />
+                <EditError message={editErrors.phone_number} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Gender</label>
                 <select
                   value={editForm.gender}
                   onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className={editInputClass(editErrors, "gender")}
                 >
                   <option value="">—</option>
                   <option value="Male">Male</option>
@@ -224,8 +256,9 @@ function StudentsByClassContent() {
                   type="number"
                   value={editForm.grade_level}
                   onChange={(e) => setEditForm({ ...editForm, grade_level: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className={editInputClass(editErrors, "grade_level")}
                 />
+                <EditError message={editErrors.grade_level} />
               </div>
             </div>
             <div className="mt-4 flex justify-end">

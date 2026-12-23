@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { translateVpAdministrationOperation } from "@/translations/vp-administration-operations";
+import { v, validateForm, validateField, type Validator } from "@/lib/validation";
 
 type Incident = {
   incident_id: number;
@@ -54,6 +55,7 @@ export default function DisciplinePage() {
   const [editingAction, setEditingAction] = useState<DisciplinaryAction | null>(null);
   const [formStep, setFormStep] = useState(0);
   const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [formData, setFormData] = useState({
     incident_type: "",
     incident_date: "",
@@ -87,6 +89,25 @@ export default function DisciplinePage() {
   const actionTypes = ["WARNING", "DETENTION", "SUSPENSION", "PROBATION", "COMMUNITY_SERVICE", "EXPULSION"];
   const actionStatuses = ["PENDING", "APPROVED", "ACTIVE", "COMPLETED", "CANCELLED"];
 
+  const incidentValidators: Record<string, Validator[]> = {
+    incident_type: [v.required("Incident type"), v.enum(incidentTypes, "Incident type")],
+    incident_date: [v.required("Incident date"), v.date("Incident date")],
+    incident_time: [v.pattern(/^\d{2}:\d{2}$/, "Time must be in HH:MM format.")],
+    involved_person_name: [v.name("Person name"), v.maxLength(120, "Person name")],
+    description: [v.required("Incident description"), v.minLength(5, "Incident description"), v.maxLength(3000, "Incident description")],
+    location: [v.maxLength(150, "Location")],
+    reporter_contact: [v.phone("Reporter contact")],
+  };
+
+  const actionValidators: Record<string, Validator[]> = {
+    student_id: [v.required("Student ID"), v.number({ label: "Student ID", min: 1, integer: true })],
+    action_type: [v.required("Action type"), v.enum(actionTypes, "Action type")],
+    reason: [v.required("Reason"), v.minLength(3, "Reason"), v.maxLength(2000, "Reason")],
+    start_date: [v.required("Start date"), v.date("Start date")],
+    end_date: [v.date("End date"), v.dateAfter("start_date", "End date", "End date cannot be before the start date.")],
+    duration_days: [v.number({ label: "Duration", min: 1, integer: true })],
+  };
+
   async function fetchData() {
     setLoading(true);
     try {
@@ -111,6 +132,25 @@ export default function DisciplinePage() {
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setFieldErrors(prev => {
+      if (!(name in prev)) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  }
+
+  function handleFieldBlur(name: string) {
+    const rules = modalType === "incident" ? incidentValidators : actionValidators;
+    const validators = rules[name];
+    if (!validators) return;
+    const message = validateField(formData[name as keyof typeof formData], validators, formData as unknown as Record<string, unknown>);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
   }
 
   function openModal(type: "incident" | "action", incident?: Incident, disciplinaryAction?: DisciplinaryAction) {
@@ -198,6 +238,7 @@ export default function DisciplinePage() {
     }
     setFormStep(0);
     setFormError("");
+    setFieldErrors({});
     setShowModal(true);
   }
 
@@ -224,19 +265,16 @@ export default function DisciplinePage() {
   function handleNextStep() {
     setFormError("");
     if (modalType !== "incident") return;
-    if (formStep === 0) {
-      if (!formData.incident_type) {
-        setFormError(tr("Incident type is required."));
+    const stepFields = formStep === 0 ? ["incident_type", "incident_date"] : formStep === 2 ? ["description"] : [];
+    if (stepFields.length > 0) {
+      const stepRules: Record<string, Validator[]> = {};
+      stepFields.forEach((f) => { if (incidentValidators[f]) stepRules[f] = incidentValidators[f]; });
+      const result = validateForm(formData as unknown as Record<string, unknown>, stepRules);
+      setFieldErrors((prev) => ({ ...prev, ...result.errors }));
+      if (!result.isValid) {
+        setFormError(Object.values(result.errors)[0]);
         return;
       }
-      if (!formData.incident_date) {
-        setFormError(tr("Incident date is required."));
-        return;
-      }
-    }
-    if (formStep === 2 && !formData.description.trim()) {
-      setFormError(tr("Incident description is required."));
-      return;
     }
     setFormStep((s) => s + 1);
   }
@@ -244,11 +282,12 @@ export default function DisciplinePage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
-    if (modalType === "incident") {
-      if (!formData.incident_type || !formData.incident_date || !formData.description.trim()) {
-        setFormError(tr("Please complete all required fields."));
-        return;
-      }
+    const rules = modalType === "incident" ? incidentValidators : actionValidators;
+    const validation = validateForm(formData as unknown as Record<string, unknown>, rules);
+    setFieldErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0] || tr("Please complete all required fields."));
+      return;
     }
     try {
       let url = "";
@@ -296,6 +335,7 @@ export default function DisciplinePage() {
 
       if (res.ok) {
         setShowModal(false);
+        setFieldErrors({});
         fetchData();
       }
     } catch (error) {
@@ -553,7 +593,14 @@ export default function DisciplinePage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-6">
+            <form
+              onSubmit={handleSubmit}
+              onBlur={(e) => {
+                const name = (e.target as unknown as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).name;
+                if (name) handleFieldBlur(name);
+              }}
+              className="space-y-6"
+            >
               {formError && (
                 <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
               )}
@@ -586,6 +633,7 @@ export default function DisciplinePage() {
                             <option key={type} value={type}>{tr(type.replace(/_/g, " "))}</option>
                           ))}
                         </select>
+                        {fieldErrors.incident_type && <p className="mt-1 text-xs text-rose-600">{fieldErrors.incident_type}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Severity *")}</label>
@@ -620,6 +668,7 @@ export default function DisciplinePage() {
                           onChange={handleInputChange}
                           className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                         />
+                        {fieldErrors.incident_date && <p className="mt-1 text-xs text-rose-600">{fieldErrors.incident_date}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Time")}</label>
@@ -726,6 +775,7 @@ export default function DisciplinePage() {
                         placeholder={tr("Provide a detailed description of what happened...")}
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                       />
+                      {fieldErrors.description && <p className="mt-1 text-xs text-rose-600">{fieldErrors.description}</p>}
                     </div>
                   </div>
                 </div>
@@ -812,6 +862,7 @@ export default function DisciplinePage() {
                       required
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                     />
+                    {fieldErrors.student_id && <p className="mt-1 text-xs text-rose-600">{fieldErrors.student_id}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Action Type *")}</label>
@@ -827,6 +878,7 @@ export default function DisciplinePage() {
                         <option key={type} value={type}>{tr(type.replace(/_/g, " "))}</option>
                       ))}
                     </select>
+                    {fieldErrors.action_type && <p className="mt-1 text-xs text-rose-600">{fieldErrors.action_type}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Reason *")}</label>
@@ -838,6 +890,7 @@ export default function DisciplinePage() {
                       rows={3}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                     />
+                    {fieldErrors.reason && <p className="mt-1 text-xs text-rose-600">{fieldErrors.reason}</p>}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -850,6 +903,7 @@ export default function DisciplinePage() {
                         required
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                       />
+                      {fieldErrors.start_date && <p className="mt-1 text-xs text-rose-600">{fieldErrors.start_date}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{tr("End Date")}</label>
@@ -860,6 +914,7 @@ export default function DisciplinePage() {
                         onChange={handleInputChange}
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                       />
+                      {fieldErrors.end_date && <p className="mt-1 text-xs text-rose-600">{fieldErrors.end_date}</p>}
                     </div>
                   </div>
                   <div>
@@ -872,6 +927,7 @@ export default function DisciplinePage() {
                       min="1"
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-500 focus:outline-none focus:ring-1 focus:ring-rose-500"
                     />
+                    {fieldErrors.duration_days && <p className="mt-1 text-xs text-rose-600">{fieldErrors.duration_days}</p>}
                   </div>
                 </>
               )}

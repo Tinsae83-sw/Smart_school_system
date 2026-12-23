@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
 import { toast } from "@/components/Toast";
+import { v, validateForm, isEmpty, type ValidationRules } from "@/lib/validation";
 
 type Evaluation = {
   evaluation_id: number;
@@ -78,6 +79,9 @@ export default function EvaluationsPage() {
     evaluator_comments: "",
     overall_recommendation: "Good"
   });
+  const [directErrors, setDirectErrors] = useState<Record<string, string>>({});
+  const [sendErrors, setSendErrors] = useState<Record<string, string>>({});
+  const [builderErrors, setBuilderErrors] = useState<Record<string, string>>({});
 
   const handleTeacherSelect = (teacherId: string) => {
     const selectedTeacher = teachers.find(t => t.teacher_id === parseInt(teacherId));
@@ -94,6 +98,17 @@ export default function EvaluationsPage() {
 
   async function handleDirectEvaluationSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const rules: ValidationRules = {
+      teacher_id: [v.required("Teacher")],
+      evaluation_date: [v.required("Evaluation date"), v.date("Evaluation date")],
+      overall_recommendation: [v.required("Overall recommendation"), v.enum(["Excellent", "Very Good", "Good", "Needs Improvement", "Unsatisfactory"], "Overall recommendation")],
+    };
+    const { isValid, errors } = validateForm(directEvalData, rules);
+    if (!isValid) {
+      setDirectErrors(errors);
+      return;
+    }
+    setDirectErrors({});
     try {
       const token = localStorage.getItem("dept_head_token");
       const res = await fetch(`${API_BASE}/evaluations/direct-submit`, {
@@ -207,18 +222,29 @@ export default function EvaluationsPage() {
 
   async function handleSendToStudent(e: React.FormEvent) {
     e.preventDefault();
-    if (!sendData.teacher_id) {
-      toast.error("Please select a teacher");
+    const rules: ValidationRules = {
+      teacher_id: [v.required("Teacher")],
+      student_id: [
+        (value, values) => {
+          const sendToAll = (values.send_to_all as boolean) === true;
+          if (sendToAll) return null;
+          return isEmpty(value) ? "Please select a student or choose 'All Students'." : null;
+        },
+      ],
+      evaluation_form_id: [
+        (value, values) => {
+          if (values.form_type !== "comprehensive") return null;
+          return isEmpty(value) ? "Please select an evaluation form." : null;
+        },
+      ],
+      form_type: [v.enum(["comprehensive", "simplified"], "Form type")],
+    };
+    const { isValid, errors } = validateForm(sendData, rules);
+    if (!isValid) {
+      setSendErrors(errors);
       return;
     }
-    if (!sendData.send_to_all && !sendData.student_id) {
-      toast.error("Please select a student or choose 'All Students'");
-      return;
-    }
-    if (sendData.form_type === "comprehensive" && !sendData.evaluation_form_id) {
-      toast.error("Please select an evaluation form");
-      return;
-    }
+    setSendErrors({});
     try {
       const token = localStorage.getItem("dept_head_token");
       const res = await fetch(`${API_BASE}/evaluations/send-to-student`, {
@@ -240,6 +266,7 @@ export default function EvaluationsPage() {
           toast.success(`Evaluation link sent! ${result.evaluation_link}`);
         }
         setShowSendModal(false);
+        setSendErrors({});
         setSendData({ teacher_id: "", student_id: "", evaluation_form_id: "", message: "", form_type: "comprehensive", send_to_all: false });
       } else {
         toast.error(result.error || "Failed to send evaluation");
@@ -259,6 +286,7 @@ export default function EvaluationsPage() {
   ];
 
   function resetFormBuilder() {
+    setBuilderErrors({});
     setFormTitle("");
     setFormDescription("");
     setSectionsText("");
@@ -324,19 +352,31 @@ export default function EvaluationsPage() {
 
   async function handleCreateForm(e: React.FormEvent) {
     e.preventDefault();
-    if (!formTitle.trim()) {
-      toast.error("Please enter a form title");
+    const rules: ValidationRules = {
+      title: [v.required("Form title"), v.maxLength(150, "Form title")],
+      description: [v.maxLength(500, "Description")],
+      sections: [
+        (value) => {
+          const sections = parseSectionsText(String(value ?? ""))
+            .map(s => ({ ...s, criteria: s.criteria.filter((c, i, arr) => arr.findIndex(x => x.id === c.id) === i) }))
+            .filter(s => s.criteria.length > 0);
+          return sections.length === 0 ? "Add at least one section with criteria in the text box." : null;
+        },
+      ],
+    };
+    const { isValid, errors } = validateForm(
+      { title: formTitle, description: formDescription, sections: sectionsText },
+      rules
+    );
+    if (!isValid) {
+      setBuilderErrors(errors);
       return;
     }
+    setBuilderErrors({});
 
     const sections = parseSectionsText(sectionsText)
       .map(s => ({ ...s, criteria: s.criteria.filter((c, i, arr) => arr.findIndex(x => x.id === c.id) === i) }))
       .filter(s => s.criteria.length > 0);
-
-    if (sections.length === 0) {
-      toast.error("Add at least one section with criteria in the text box");
-      return;
-    }
 
     const criteria = {
       sections,
@@ -633,7 +673,7 @@ export default function EvaluationsPage() {
               <select
                 value={directEvalData.teacher_id}
                 onChange={(e) => handleTeacherSelect(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${directErrors.teacher_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
                 required
               >
                 <option value="">Select a teacher</option>
@@ -643,6 +683,7 @@ export default function EvaluationsPage() {
                   </option>
                 ))}
               </select>
+              {directErrors.teacher_id && <p className="mt-1 text-xs text-red-600">{directErrors.teacher_id}</p>}
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">Teacher Name</label>
@@ -677,8 +718,9 @@ export default function EvaluationsPage() {
                 type="date"
                 value={directEvalData.evaluation_date}
                 onChange={(e) => setDirectEvalData(prev => ({ ...prev, evaluation_date: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${directErrors.evaluation_date ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
               />
+              {directErrors.evaluation_date && <p className="mt-1 text-xs text-red-600">{directErrors.evaluation_date}</p>}
             </div>
           </div>
 
@@ -774,7 +816,7 @@ export default function EvaluationsPage() {
             <select
               value={directEvalData.overall_recommendation}
               onChange={(e) => setDirectEvalData(prev => ({ ...prev, overall_recommendation: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${directErrors.overall_recommendation ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
             >
               <option value="Excellent">Excellent</option>
               <option value="Very Good">Very Good</option>
@@ -782,6 +824,7 @@ export default function EvaluationsPage() {
               <option value="Needs Improvement">Needs Improvement</option>
               <option value="Unsatisfactory">Unsatisfactory</option>
             </select>
+            {directErrors.overall_recommendation && <p className="mt-1 text-xs text-red-600">{directErrors.overall_recommendation}</p>}
           </div>
 
           <button
@@ -950,7 +993,7 @@ export default function EvaluationsPage() {
                   <select
                     value={sendData.teacher_id}
                     onChange={(e) => setSendData(prev => ({ ...prev, teacher_id: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${sendErrors.teacher_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
                     required
                   >
                     <option value="">Select a teacher</option>
@@ -958,6 +1001,7 @@ export default function EvaluationsPage() {
                       <option key={t.teacher_id} value={t.teacher_id}>{t.full_name}</option>
                     ))}
                   </select>
+                  {sendErrors.teacher_id && <p className="mt-1 text-xs text-red-600">{sendErrors.teacher_id}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-slate-700 mb-2">Employee ID</label>
@@ -1023,7 +1067,7 @@ export default function EvaluationsPage() {
                     <select
                       value={sendData.student_id}
                       onChange={(e) => setSendData(prev => ({ ...prev, student_id: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${sendErrors.student_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
                       required
                     >
                       <option value="">Select a student</option>
@@ -1031,6 +1075,7 @@ export default function EvaluationsPage() {
                         <option key={s.student_id} value={s.student_id}>{s.full_name}</option>
                       ))}
                     </select>
+                    {sendErrors.student_id && <p className="mt-1 text-xs text-red-600">{sendErrors.student_id}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-bold text-slate-700 mb-2">Student Number</label>
@@ -1075,7 +1120,7 @@ export default function EvaluationsPage() {
                     <select
                       value={sendData.evaluation_form_id}
                       onChange={(e) => setSendData(prev => ({ ...prev, evaluation_form_id: e.target.value }))}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${sendErrors.evaluation_form_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
                       required
                     >
                       <option value="">Select form</option>
@@ -1083,6 +1128,7 @@ export default function EvaluationsPage() {
                         <option key={f.form_id} value={f.form_id}>{f.title}</option>
                       ))}
                     </select>
+                    {sendErrors.evaluation_form_id && <p className="mt-1 text-xs text-red-600">{sendErrors.evaluation_form_id}</p>}
                   </div>
                 )}
               </div>
@@ -1143,10 +1189,11 @@ export default function EvaluationsPage() {
                     type="text"
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${builderErrors.title ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
                     placeholder="e.g. End of Term Teacher Evaluation"
                     required
                   />
+                  {builderErrors.title && <p className="mt-1 text-xs text-red-600">{builderErrors.title}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-bold text-slate-700 mb-2">Description</label>
@@ -1154,9 +1201,10 @@ export default function EvaluationsPage() {
                     type="text"
                     value={formDescription}
                     onChange={(e) => setFormDescription(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${builderErrors.description ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
                     placeholder="Optional description"
                   />
+                  {builderErrors.description && <p className="mt-1 text-xs text-red-600">{builderErrors.description}</p>}
                 </div>
               </div>
 
@@ -1166,12 +1214,13 @@ export default function EvaluationsPage() {
                   value={sectionsText}
                   onChange={(e) => setSectionsText(e.target.value)}
                   rows={10}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20 resize-y font-mono"
+                  className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 resize-y font-mono ${builderErrors.sections ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
                   placeholder={"# Teaching Effectiveness (60%)\nLesson planning\nClassroom management\nStudent engagement\n\n# Professionalism (40%)\nPunctuality\nCommunication skills\nTeamwork\n\n# General\nParent communication\nSchool activity participation"}
                 />
                 <p className="mt-1.5 text-xs text-slate-400">
                   Start a section with <code className="rounded bg-slate-100 px-1">#</code> or end the line with <code className="rounded bg-slate-100 px-1">:</code>. Add weight like <code className="rounded bg-slate-100 px-1">(60%)</code>. Each following line is a criterion (commas also work).
                 </p>
+                {builderErrors.sections && <p className="mt-1 text-xs text-red-600">{builderErrors.sections}</p>}
               </div>
 
               <div>

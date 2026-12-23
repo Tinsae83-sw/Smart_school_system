@@ -105,6 +105,15 @@ export function AuthInput({
   );
 }
 
+export function AuthFieldError({ children }: PropsWithChildren) {
+  const colors = useAuthTheme();
+  return (
+    <Text accessibilityRole="alert" style={[styles.fieldError, { color: colors.error }]}>
+      {children}
+    </Text>
+  );
+}
+
 export function AuthNotice({ children }: PropsWithChildren) {
   const colors = useAuthTheme();
   return (
@@ -262,6 +271,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     fontSize: 16,
+  },
+  fieldError: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    marginTop: 6,
   },
   notice: {
     marginBottom: 24,

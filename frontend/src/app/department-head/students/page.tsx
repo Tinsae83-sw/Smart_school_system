@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type AtRiskStudent = {
   student_id: number;
@@ -46,6 +47,14 @@ export default function StudentsPage() {
   const [showInterventionModal, setShowInterventionModal] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<AtRiskStudent | null>(null);
   const [classFilter, setClassFilter] = useState<string>("");
+  const [interventionForm, setInterventionForm] = useState({
+    type: "",
+    description: "",
+    actions: "",
+    start_date: "",
+    end_date: "",
+  });
+  const [interventionErrors, setInterventionErrors] = useState<Record<string, string>>({});
 
   async function fetchData() {
     setLoading(true);
@@ -70,6 +79,35 @@ export default function StudentsPage() {
   useEffect(() => {
     fetchData();
   }, [classFilter]);
+
+  function handleInterventionInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
+    const { name, value } = e.target;
+    setInterventionForm(prev => ({ ...prev, [name]: value }));
+    setInterventionErrors(prev => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  }
+
+  function handleInterventionSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const rules: ValidationRules = {
+      type: [v.required("Intervention type"), v.enum(["ACADEMIC", "BEHAVIORAL", "ATTENDANCE"], "Intervention type")],
+      description: [v.required("Description"), v.maxLength(1000, "Description")],
+      actions: [v.required("Actions")],
+      start_date: [v.required("Start date"), v.date("Start date")],
+      end_date: [v.date("End date"), v.dateAfter("start_date", "End date", "End date cannot be before the start date.")],
+    };
+    const { isValid, errors } = validateForm(interventionForm, rules);
+    if (!isValid) {
+      setInterventionErrors(errors);
+      return;
+    }
+    setInterventionErrors({});
+    // No backend endpoint is wired for intervention creation yet; keep values intact.
+  }
 
   return (
     <div>
@@ -218,7 +256,12 @@ export default function StudentsPage() {
                     </div>
                   </div>
                   <button
-                    onClick={() => { setSelectedStudent(student); setShowInterventionModal(true); }}
+                    onClick={() => {
+                      setSelectedStudent(student);
+                      setInterventionForm({ type: "", description: "", actions: "", start_date: "", end_date: "" });
+                      setInterventionErrors({});
+                      setShowInterventionModal(true);
+                    }}
                     className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
                   >
                     Create Intervention
@@ -284,38 +327,74 @@ export default function StudentsPage() {
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <h2 className="text-lg font-bold text-slate-900">Create Intervention Plan</h2>
             <p className="mt-1 text-sm text-slate-500">For {selectedStudent.full_name}</p>
-            <form className="mt-6 space-y-4">
+            <form onSubmit={handleInterventionSubmit} className="mt-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-slate-700">Intervention Type</label>
-                <select className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500">
+                <select
+                  name="type"
+                  value={interventionForm.type}
+                  onChange={handleInterventionInputChange}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                >
                   <option value="">Select type</option>
                   <option value="ACADEMIC">Academic</option>
                   <option value="BEHAVIORAL">Behavioral</option>
                   <option value="ATTENDANCE">Attendance</option>
                 </select>
+                {interventionErrors.type && <p className="mt-1 text-xs text-red-600">{interventionErrors.type}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Description</label>
-                <textarea className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" rows={3} placeholder="Describe the intervention plan" />
+                <textarea
+                  name="description"
+                  value={interventionForm.description}
+                  onChange={handleInterventionInputChange}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.description ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  rows={3}
+                  placeholder="Describe the intervention plan"
+                />
+                {interventionErrors.description && <p className="mt-1 text-xs text-red-600">{interventionErrors.description}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Actions (one per line)</label>
-                <textarea className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" rows={4} placeholder="Enter action items" />
+                <textarea
+                  name="actions"
+                  value={interventionForm.actions}
+                  onChange={handleInterventionInputChange}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.actions ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  rows={4}
+                  placeholder="Enter action items"
+                />
+                {interventionErrors.actions && <p className="mt-1 text-xs text-red-600">{interventionErrors.actions}</p>}
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-700">Start Date</label>
-                  <input type="date" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                  <input
+                    type="date"
+                    name="start_date"
+                    value={interventionForm.start_date}
+                    onChange={handleInterventionInputChange}
+                    className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.start_date ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  />
+                  {interventionErrors.start_date && <p className="mt-1 text-xs text-red-600">{interventionErrors.start_date}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700">End Date (optional)</label>
-                  <input type="date" className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500" />
+                  <input
+                    type="date"
+                    name="end_date"
+                    value={interventionForm.end_date}
+                    onChange={handleInterventionInputChange}
+                    className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.end_date ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  />
+                  {interventionErrors.end_date && <p className="mt-1 text-xs text-red-600">{interventionErrors.end_date}</p>}
                 </div>
               </div>
               <div className="flex gap-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => { setShowInterventionModal(false); setSelectedStudent(null); }}
+                  onClick={() => { setShowInterventionModal(false); setSelectedStudent(null); setInterventionErrors({}); }}
                   className="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >
                   Cancel

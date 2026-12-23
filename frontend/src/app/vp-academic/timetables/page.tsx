@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { vpAcademicApi } from "@/lib/api";
+import { v, validateForm, validateField, type Validator } from "@/lib/validation";
 
 type AcademicTerm = {
   term_number: number;
@@ -82,6 +83,29 @@ const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const PERIODS = [1, 2, 3, 4, 5, 6, 7];
 const PERIOD_DURATION = 42; // minutes
 
+const eventValidators: Record<string, Validator[]> = {
+  title: [v.required("Event title"), v.minLength(2, "Event title"), v.maxLength(150, "Event title")],
+  event_date: [v.required("Event date"), v.date("Event date")],
+  start_time: [v.required("Start time")],
+  end_time: [
+    v.required("End time"),
+    (value, values) => {
+      const start = String(values.start_time ?? "");
+      const end = String(value ?? "");
+      if (start && end && end <= start) return "End time must be after start time.";
+      return null;
+    },
+  ],
+};
+
+const scheduleValidators: Record<string, Validator[]> = {
+  class_id: [v.required("Class")],
+  subject_id: [v.required("Subject")],
+  teacher_id: [v.required("Teacher")],
+  day_of_week: [v.required("Day"), v.enum(DAYS, "Day")],
+  period: [v.number({ label: "Period", min: 1, max: 7, integer: true, required: true })],
+};
+
 export default function TimetablesPage() {
   const [activeTab, setActiveTab] = useState<"semester" | "schedule" | "conflicts">("semester");
   const [calendarTerms, setCalendarTerms] = useState<AcademicTerm[]>([]);
@@ -91,6 +115,8 @@ export default function TimetablesPage() {
   const [substitutes, setSubstitutes] = useState<any[]>([]);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [formError, setFormError] = useState("");
+  const [eventErrors, setEventErrors] = useState<Record<string, string>>({});
+  const [scheduleErrors, setScheduleErrors] = useState<Record<string, string>>({});
   const [events, setEvents] = useState<SemesterEvent[]>([]);
   const [schedules, setSchedules] = useState<ClassSchedule[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
@@ -191,21 +217,35 @@ export default function TimetablesPage() {
     fetchData();
   }, [fetchData]);
 
+  function handleEventBlur(field: string) {
+    const message = validateField(formData[field as keyof typeof formData], eventValidators[field], formData as unknown as Record<string, unknown>);
+    setEventErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
+
+  function handleScheduleBlur(field: string) {
+    const message = validateField(scheduleFormData[field as keyof typeof scheduleFormData], scheduleValidators[field], scheduleFormData as unknown as Record<string, unknown>);
+    setScheduleErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError("");
     if (isSubmitting) return;
 
-    if (!formData.title.trim() || formData.title.trim().length < 2) {
-      setFormError("Event title must be at least 2 characters.");
-      return;
-    }
-    if (!formData.event_date) {
-      setFormError("Event date is required.");
-      return;
-    }
-    if (!formData.start_time || !formData.end_time || formData.end_time <= formData.start_time) {
-      setFormError("End time must be after start time.");
+    const validation = validateForm(formData as unknown as Record<string, unknown>, eventValidators);
+    setEventErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
       return;
     }
     const chosenTerm = calendarTerms.find((t) => Number(t.term_number) === Number(formData.term_number));
@@ -238,6 +278,7 @@ export default function TimetablesPage() {
         return;
       }
       setShowModal(false);
+      setEventErrors({});
       setFormData({
         term_number: 1,
         event_type: "test",
@@ -264,8 +305,10 @@ export default function TimetablesPage() {
     e.preventDefault();
     setFormError("");
     if (isSubmitting) return;
-    if (!scheduleFormData.class_id || !scheduleFormData.subject_id || !scheduleFormData.teacher_id) {
-      setFormError("Class, Subject, and Teacher are all required.");
+    const validation = validateForm(scheduleFormData as unknown as Record<string, unknown>, scheduleValidators);
+    setScheduleErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
       return;
     }
     setIsSubmitting(true);
@@ -297,6 +340,7 @@ export default function TimetablesPage() {
         return;
       }
       setShowModal(false);
+      setScheduleErrors({});
       setScheduleFormData({
         class_id: "",
         subject_id: "",
@@ -732,6 +776,7 @@ export default function TimetablesPage() {
               location: "",
             });
             setFormError("");
+            setEventErrors({});
             setShowModal(true);
           }}
           className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition"
@@ -876,6 +921,7 @@ export default function TimetablesPage() {
                     period: 1,
                     room_number: "",
                   });
+                  setScheduleErrors({});
                   setShowModal(true);
                 }}
                 className="rounded-xl bg-teal-600 px-5 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition"
@@ -1037,9 +1083,11 @@ export default function TimetablesPage() {
                   required
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  onBlur={() => handleEventBlur("title")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                   placeholder="e.g., Mathematics Mid-Term Exam"
                 />
+                {eventErrors.title && <p className="mt-1 text-xs text-rose-600">{eventErrors.title}</p>}
               </div>
 
               <div>
@@ -1060,8 +1108,10 @@ export default function TimetablesPage() {
                   required
                   value={formData.event_date}
                   onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
+                  onBlur={() => handleEventBlur("event_date")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                 />
+                {eventErrors.event_date && <p className="mt-1 text-xs text-rose-600">{eventErrors.event_date}</p>}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1072,8 +1122,10 @@ export default function TimetablesPage() {
                     required
                     value={formData.start_time}
                     onChange={(e) => setFormData({ ...formData, start_time: e.target.value })}
+                    onBlur={() => handleEventBlur("start_time")}
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                   />
+                  {eventErrors.start_time && <p className="mt-1 text-xs text-rose-600">{eventErrors.start_time}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">End Time *</label>
@@ -1082,8 +1134,10 @@ export default function TimetablesPage() {
                     required
                     value={formData.end_time}
                     onChange={(e) => setFormData({ ...formData, end_time: e.target.value })}
+                    onBlur={() => handleEventBlur("end_time")}
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                   />
+                  {eventErrors.end_time && <p className="mt-1 text-xs text-rose-600">{eventErrors.end_time}</p>}
                 </div>
               </div>
 
@@ -1174,6 +1228,7 @@ export default function TimetablesPage() {
                   required
                   value={scheduleFormData.class_id}
                   onChange={(e) => setScheduleFormData({ ...scheduleFormData, class_id: e.target.value })}
+                  onBlur={() => handleScheduleBlur("class_id")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                 >
                   <option value="">Select Class</option>
@@ -1183,6 +1238,7 @@ export default function TimetablesPage() {
                     </option>
                   ))}
                 </select>
+                {scheduleErrors.class_id && <p className="mt-1 text-xs text-rose-600">{scheduleErrors.class_id}</p>}
               </div>
 
               <div>
@@ -1191,6 +1247,7 @@ export default function TimetablesPage() {
                   required
                   value={scheduleFormData.subject_id}
                   onChange={(e) => setScheduleFormData({ ...scheduleFormData, subject_id: e.target.value })}
+                  onBlur={() => handleScheduleBlur("subject_id")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                 >
                   <option value="">Select Subject</option>
@@ -1200,6 +1257,7 @@ export default function TimetablesPage() {
                     </option>
                   ))}
                 </select>
+                {scheduleErrors.subject_id && <p className="mt-1 text-xs text-rose-600">{scheduleErrors.subject_id}</p>}
               </div>
 
               <div>
@@ -1208,6 +1266,7 @@ export default function TimetablesPage() {
                   required
                   value={scheduleFormData.teacher_id}
                   onChange={(e) => setScheduleFormData({ ...scheduleFormData, teacher_id: e.target.value })}
+                  onBlur={() => handleScheduleBlur("teacher_id")}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                 >
                   <option value="">Select Teacher</option>
@@ -1217,6 +1276,7 @@ export default function TimetablesPage() {
                     </option>
                   ))}
                 </select>
+                {scheduleErrors.teacher_id && <p className="mt-1 text-xs text-rose-600">{scheduleErrors.teacher_id}</p>}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1226,6 +1286,7 @@ export default function TimetablesPage() {
                     required
                     value={scheduleFormData.day_of_week}
                     onChange={(e) => setScheduleFormData({ ...scheduleFormData, day_of_week: e.target.value })}
+                    onBlur={() => handleScheduleBlur("day_of_week")}
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                   >
                     {DAYS.map((day) => (
@@ -1234,6 +1295,7 @@ export default function TimetablesPage() {
                       </option>
                     ))}
                   </select>
+                  {scheduleErrors.day_of_week && <p className="mt-1 text-xs text-rose-600">{scheduleErrors.day_of_week}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Period *</label>
@@ -1241,6 +1303,7 @@ export default function TimetablesPage() {
                     required
                     value={scheduleFormData.period}
                     onChange={(e) => setScheduleFormData({ ...scheduleFormData, period: parseInt(e.target.value) })}
+                    onBlur={() => handleScheduleBlur("period")}
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
                   >
                     {PERIODS.map((period) => (
@@ -1249,6 +1312,7 @@ export default function TimetablesPage() {
                       </option>
                     ))}
                   </select>
+                  {scheduleErrors.period && <p className="mt-1 text-xs text-rose-600">{scheduleErrors.period}</p>}
                 </div>
               </div>
 

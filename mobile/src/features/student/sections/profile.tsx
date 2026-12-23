@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 
 import { API_BASE } from '@/lib/student-api';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { Avatar, Button, Card, Field, SectionHeader, TText } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 
@@ -23,9 +24,21 @@ export function ProfileSection({ ctx }: SectionProps) {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
+  const [pictureError, setPictureError] = useState('');
+  const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
 
   const formValue = (key: string) => ctx.form[key] || '';
   const effectivePictureUrl = pictureUrl ?? String(profile.profile_picture_url || '');
+
+  const clearError = (setter: Dispatch<SetStateAction<Record<string, string>>>, key: string) => {
+    setter((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
 
   const fullName = String(profile.full_name || profile.name || 'Student');
   const studentNumber = String(profile.student_number || '');
@@ -33,6 +46,12 @@ export function ProfileSection({ ctx }: SectionProps) {
   const className = String(profile.class || profile.class_name || '');
 
   const saveProfile = () => {
+    const rules: ValidationRules = {
+      phone: [v.phone('Phone number')],
+    };
+    const { isValid, errors } = validateForm({ phone: formValue('profile_phone') }, rules);
+    setProfileErrors(errors);
+    if (!isValid) return;
     void ctx.saveAction(async () => {
       await ctx.request('/student/profile', 'PUT', {
         phone_number: formValue('profile_phone'),
@@ -41,6 +60,12 @@ export function ProfileSection({ ctx }: SectionProps) {
   };
 
   const savePicture = () => {
+    const rules: ValidationRules = {
+      url: [v.pattern(/^(https?:\/\/|data:image\/)/i, 'Enter a valid image URL (https://... or data:image/...).')],
+    };
+    const { isValid, errors } = validateForm({ url: effectivePictureUrl }, rules);
+    setPictureError(errors.url ?? '');
+    if (!isValid) return;
     void ctx.saveAction(async () => {
       await ctx.request('/student/profile/picture', 'PUT', {
         profile_picture_url: effectivePictureUrl,
@@ -49,18 +74,17 @@ export function ProfileSection({ ctx }: SectionProps) {
   };
 
   const changePassword = () => {
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      ctx.notify('All password fields are required.', 'error');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      ctx.notify('New passwords do not match.', 'error');
-      return;
-    }
-    if (newPassword.length < 6) {
-      ctx.notify('Password must be at least 6 characters.', 'error');
-      return;
-    }
+    const rules: ValidationRules = {
+      current: [v.currentPassword('Current password')],
+      next: [v.required('New password'), v.minLength(6, 'New password'), v.maxLength(100, 'New password')],
+      confirm: [v.required('Confirm new password'), v.matches('next', 'New passwords do not match.')],
+    };
+    const { isValid, errors } = validateForm(
+      { current: currentPassword, next: newPassword, confirm: confirmPassword },
+      rules
+    );
+    setPasswordErrors(errors);
+    if (!isValid) return;
     void ctx.saveAction(async () => {
       await ctx.request('/student/change-password', 'POST', {
         currentPassword,
@@ -69,6 +93,7 @@ export function ProfileSection({ ctx }: SectionProps) {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
+      setPasswordErrors({});
     }, 'Password changed successfully!');
   };
 
@@ -158,9 +183,13 @@ export function ProfileSection({ ctx }: SectionProps) {
         <Field
           label="Phone"
           value={formValue('profile_phone')}
-          onChangeText={(value) => ctx.setField('profile_phone', value)}
+          onChangeText={(value) => {
+            ctx.setField('profile_phone', value);
+            clearError(setProfileErrors, 'phone');
+          }}
           keyboardType="phone-pad"
           placeholder="Phone number"
+          error={profileErrors.phone}
         />
         <Button label="Save changes" onPress={saveProfile} disabled={ctx.saving} loading={ctx.saving} />
       </Card>
@@ -170,8 +199,12 @@ export function ProfileSection({ ctx }: SectionProps) {
         <Field
           label="Image URL"
           value={effectivePictureUrl}
-          onChangeText={(value) => setPictureUrl(value)}
+          onChangeText={(value) => {
+            setPictureUrl(value);
+            if (pictureError) setPictureError('');
+          }}
           placeholder="https://example.com/photo.jpg"
+          error={pictureError}
         />
         {effectivePictureUrl ? (
           <View
@@ -206,23 +239,36 @@ export function ProfileSection({ ctx }: SectionProps) {
         <Field
           label="Current password"
           value={currentPassword}
-          onChangeText={setCurrentPassword}
+          onChangeText={(value) => {
+            setCurrentPassword(value);
+            clearError(setPasswordErrors, 'current');
+          }}
           secureTextEntry
           placeholder="Current password"
+          error={passwordErrors.current}
         />
         <Field
           label="New password"
           value={newPassword}
-          onChangeText={setNewPassword}
+          onChangeText={(value) => {
+            setNewPassword(value);
+            clearError(setPasswordErrors, 'next');
+            clearError(setPasswordErrors, 'confirm');
+          }}
           secureTextEntry
           placeholder="New password"
+          error={passwordErrors.next}
         />
         <Field
           label="Confirm new password"
           value={confirmPassword}
-          onChangeText={setConfirmPassword}
+          onChangeText={(value) => {
+            setConfirmPassword(value);
+            clearError(setPasswordErrors, 'confirm');
+          }}
           secureTextEntry
           placeholder="Confirm new password"
+          error={passwordErrors.confirm}
         />
         <Button
           label="Change password"

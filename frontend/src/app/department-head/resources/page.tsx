@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { DEPARTMENT_HEAD_API_BASE as API_BASE, API_ORIGIN } from "@/lib/api";
+import { DEPARTMENT_HEAD_API_BASE as API_BASE, resolveFileUrl } from "@/lib/api";
 import { toast } from "@/components/Toast";
 
 type Teacher = {
@@ -387,7 +387,7 @@ export default function ResourcesPage() {
                   )}
                   {resource.file_url && (
                     <a
-                      href={`${API_ORIGIN}${resource.file_url}`}
+                      href={resolveFileUrl(resource.file_url) || '#'}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-orange-600 hover:text-orange-700"

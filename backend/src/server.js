@@ -1,13 +1,18 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const { Server } = require('socket.io');
 const { authenticate } = require('./middleware/authMiddleware');
+const { authenticateUpload } = require('./middleware/uploadAuth');
 const { verifyAccessToken } = require('./utils/authSession');
+const { getSessionCookieToken } = require('./utils/authCookies');
+const { isAllowedExtension, wrapMulter } = require('./utils/uploadSecurity');
 const { logError } = require('./utils/safeLog');
 const prisma = require('./config/prisma');
 const userRoutes = require('./routes/userRoutes');
@@ -28,6 +33,24 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 5000;
 
 // ==================== MIDDLEWARE ====================
+
+// Security headers. crossOriginResourcePolicy is relaxed because uploaded
+// files under /uploads are consumed cross-origin by the web/mobile clients.
+app.use(helmet({
+  contentSecurityPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' }
+}));
+
+// Baseline rate limit across the whole API (per-IP). Auth routes apply
+// stricter per-route limiters in authRoutes.js.
+const globalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 600,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many requests. Please try again later.' }
+});
+app.use(globalLimiter);
 
 // CORS - Allow frontend to access backend
 app.use(cors({
@@ -119,6 +142,10 @@ const upload = multer({
       'video/quicktime'
     ];
     
+    if (!isAllowedExtension(file.originalname)) {
+      return cb(new Error('File type not allowed. Allowed extensions: PDF, Office docs, images, video, ZIP, TXT, CSV'));
+    }
+
     if (allowedTypes.includes(file.mimetype) || file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/')) {
       cb(null, true);
     } else {
@@ -127,14 +154,16 @@ const upload = multer({
   }
 });
 
-// Make upload middleware available globally
+// Make upload middleware available globally. wrapMulter adds magic-byte
+// verification so spoofed mimetypes cannot smuggle arbitrary content.
 app.use((req, res, next) => {
-  req.upload = upload;
+  req.upload = wrapMulter(upload);
   next();
 });
 
-// Serve uploaded files statically
-app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+// Serve uploaded files only to authenticated users. Clients pass the JWT
+// either as an Authorization header or a ?token= query parameter.
+app.use('/uploads', authenticateUpload, express.static(path.join(__dirname, '../uploads')));
 
 // Request logging (development)
 if (process.env.NODE_ENV !== 'production') {
@@ -258,13 +287,31 @@ app.use((err, req, res, next) => {
 io.use(async (socket, next) => {
   try {
     const authHeader = socket.handshake.headers?.authorization;
-    const rawToken = socket.handshake.auth?.token || (authHeader?.startsWith('Bearer ') ? authHeader.substring(7) : null);
+    const candidates = [];
+    if (socket.handshake.auth?.token) candidates.push(socket.handshake.auth.token);
+    if (authHeader?.startsWith('Bearer ')) candidates.push(authHeader.substring(7));
+    const cookieToken = getSessionCookieToken({ headers: socket.handshake.headers });
+    if (cookieToken) candidates.push(cookieToken);
 
-    if (!rawToken) {
+    const tokens = [...new Set(candidates.filter(Boolean))];
+    if (!tokens.length) {
       return next(new Error('Authentication required'));
     }
 
-    const { user, session } = await verifyAccessToken(rawToken);
+    let user, session;
+    let authenticated = false;
+    for (const token of tokens) {
+      try {
+        ({ user, session } = await verifyAccessToken(token));
+        authenticated = true;
+        break;
+      } catch {
+        // try the next credential (e.g. sentinel Bearer -> session cookie)
+      }
+    }
+    if (!authenticated) {
+      return next(new Error('Invalid or expired session'));
+    }
 
     if (user.must_change_password) {
       return next(new Error('Password change required'));

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTransportTranslations } from "@/translations/vp-administration-transport";
 import { VP_ADMINISTRATION_API_BASE } from "@/lib/api";
+import { v, validateForm, validateField, type Validator } from "@/lib/validation";
 
 const API_BASE = VP_ADMINISTRATION_API_BASE;
 
@@ -91,7 +92,11 @@ export default function TransportPage() {
     arrival_time: "",
     days_of_week: "",
     purpose: "",
+    vehicle_id: "",
   });
+
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState("");
 
   const vehicleTypes = ["BUS", "VAN", "CAR", "TRUCK", "MINIBUS"];
   const fuelTypes = ["DIESEL", "PETROL", "ELECTRIC", "HYBRID"];
@@ -100,6 +105,73 @@ export default function TransportPage() {
   const maintenanceStatuses = ["SCHEDULED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
   const shifts = ["MORNING", "AFTERNOON", "NIGHT", "FULL_DAY"];
   const scheduleStatuses = ["ACTIVE", "SUSPENDED", "CANCELLED"];
+
+  const vehicleValidators: Record<string, Validator[]> = {
+    vehicle_name: [v.required("Vehicle name"), v.minLength(2, "Vehicle name"), v.maxLength(120, "Vehicle name")],
+    vehicle_type: [v.enum(vehicleTypes, "Vehicle type")],
+    license_plate: [v.required("License plate"), v.minLength(2, "License plate"), v.maxLength(20, "License plate")],
+    capacity: [v.number({ label: "Capacity", min: 1, max: 200, integer: true, required: true })],
+    model: [v.maxLength(80, "Model")],
+    year: [v.number({ label: "Year", min: 1980, max: 2100, integer: true })],
+    fuel_type: [v.enum(fuelTypes, "Fuel type")],
+    status: [v.enum(vehicleStatuses, "Status")],
+    current_location: [v.maxLength(120, "Location")],
+    notes: [v.maxLength(1000, "Notes")],
+  };
+
+  const maintenanceValidators: Record<string, Validator[]> = {
+    vehicle_id: [v.required("Vehicle"), v.number({ label: "Vehicle", min: 1, integer: true })],
+    maintenance_type: [v.enum(maintenanceTypes, "Maintenance type")],
+    description: [v.required("Description"), v.minLength(5, "Description"), v.maxLength(1000, "Description")],
+    scheduled_date: [v.required("Scheduled date"), v.date("Scheduled date")],
+    cost: [v.number({ label: "Cost", min: 0 })],
+  };
+
+  const assignmentValidators: Record<string, Validator[]> = {
+    vehicle_id: [v.required("Vehicle"), v.number({ label: "Vehicle", min: 1, integer: true })],
+    driver_id: [v.required("Driver ID"), v.number({ label: "Driver ID", min: 1, integer: true })],
+    shift: [v.enum(shifts, "Shift")],
+    route: [v.maxLength(150, "Route")],
+  };
+
+  const scheduleValidators: Record<string, Validator[]> = {
+    vehicle_id: [v.required("Vehicle"), v.number({ label: "Vehicle", min: 1, integer: true })],
+    route: [v.required("Route"), v.minLength(2, "Route"), v.maxLength(150, "Route")],
+    departure_time: [v.required("Departure time"), v.pattern(/^\d{2}:\d{2}$/, "Departure time must be in HH:MM format.")],
+    arrival_time: [
+      v.required("Arrival time"),
+      v.pattern(/^\d{2}:\d{2}$/, "Arrival time must be in HH:MM format."),
+      (value, values) => {
+        const dep = String(values.departure_time ?? "");
+        const arr = String(value ?? "");
+        if (dep && arr && /^\d{2}:\d{2}$/.test(dep) && /^\d{2}:\d{2}$/.test(arr) && arr <= dep) {
+          return "Arrival time must be after departure time.";
+        }
+        return null;
+      },
+    ],
+    days_of_week: [v.required("Days of week"), v.minLength(2, "Days of week"), v.maxLength(100, "Days of week")],
+    purpose: [v.required("Purpose"), v.minLength(2, "Purpose"), v.maxLength(300, "Purpose")],
+  };
+
+  function validatorsFor(type: string): Record<string, Validator[]> {
+    if (type === "vehicle") return vehicleValidators;
+    if (type === "maintenance") return maintenanceValidators;
+    if (type === "assignment") return assignmentValidators;
+    return scheduleValidators;
+  }
+
+  function handleFieldBlur(name: string) {
+    const validators = validatorsFor(modalType)[name];
+    if (!validators) return;
+    const message = validateField(formData[name as keyof typeof formData], validators, formData as unknown as Record<string, unknown>);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
+  }
 
   function translateValue(value: string | null | undefined) {
     if (typeof value !== "string" || value.length === 0) return "-";
@@ -171,6 +243,12 @@ export default function TransportPage() {
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setFieldErrors(prev => {
+      if (!(name in prev)) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   }
 
   function openModal(type: "vehicle" | "maintenance" | "assignment" | "schedule") {
@@ -197,12 +275,22 @@ export default function TransportPage() {
       arrival_time: "",
       days_of_week: "",
       purpose: "",
+      vehicle_id: "",
     });
+    setFieldErrors({});
+    setFormError("");
     setShowModal(true);
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setFormError("");
+    const validation = validateForm(formData as unknown as Record<string, unknown>, validatorsFor(modalType));
+    setFieldErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
+      return;
+    }
     try {
       let url = "";
       let payload = {};
@@ -258,10 +346,15 @@ export default function TransportPage() {
 
       if (res.ok) {
         setShowModal(false);
+        setFieldErrors({});
         fetchData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        setFormError(err.error || "Failed to submit. Please check the details.");
       }
     } catch (error) {
       console.error("Failed to submit:", error);
+      setFormError("Failed to submit. Please try again.");
     }
   }
 
@@ -569,7 +662,17 @@ export default function TransportPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form
+              onSubmit={handleSubmit}
+              onBlur={(e) => {
+                const name = (e.target as unknown as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).name;
+                if (name) handleFieldBlur(name);
+              }}
+              className="space-y-4"
+            >
+              {formError && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
+              )}
               {modalType === "vehicle" && (
                 <>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -583,6 +686,7 @@ export default function TransportPage() {
                         required
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.vehicle_name && <p className="mt-1 text-xs text-rose-600">{fieldErrors.vehicle_name}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t.vehicleTypeRequired}</label>
@@ -597,6 +701,7 @@ export default function TransportPage() {
                           <option key={type} value={type}>{translateValue(type)}</option>
                         ))}
                       </select>
+                          {fieldErrors.vehicle_type && <p className="mt-1 text-xs text-rose-600">{fieldErrors.vehicle_type}</p>}
                     </div>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -610,6 +715,7 @@ export default function TransportPage() {
                         required
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.license_plate && <p className="mt-1 text-xs text-rose-600">{fieldErrors.license_plate}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t.capacityRequired}</label>
@@ -622,6 +728,7 @@ export default function TransportPage() {
                         min="1"
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.capacity && <p className="mt-1 text-xs text-rose-600">{fieldErrors.capacity}</p>}
                     </div>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -634,6 +741,7 @@ export default function TransportPage() {
                         onChange={handleInputChange}
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.model && <p className="mt-1 text-xs text-rose-600">{fieldErrors.model}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t.year}</label>
@@ -646,6 +754,7 @@ export default function TransportPage() {
                         max="2100"
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.year && <p className="mt-1 text-xs text-rose-600">{fieldErrors.year}</p>}
                     </div>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -662,6 +771,7 @@ export default function TransportPage() {
                           <option key={type} value={type}>{translateValue(type)}</option>
                         ))}
                       </select>
+                          {fieldErrors.fuel_type && <p className="mt-1 text-xs text-rose-600">{fieldErrors.fuel_type}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t.statusRequired}</label>
@@ -676,6 +786,7 @@ export default function TransportPage() {
                           <option key={status} value={status}>{translateValue(status)}</option>
                         ))}
                       </select>
+                          {fieldErrors.status && <p className="mt-1 text-xs text-rose-600">{fieldErrors.status}</p>}
                     </div>
                   </div>
                   <div>
@@ -687,6 +798,7 @@ export default function TransportPage() {
                       onChange={handleInputChange}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     />
+                        {fieldErrors.current_location && <p className="mt-1 text-xs text-rose-600">{fieldErrors.current_location}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{t.notes}</label>
@@ -697,6 +809,7 @@ export default function TransportPage() {
                       rows={2}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     />
+                        {fieldErrors.notes && <p className="mt-1 text-xs text-rose-600">{fieldErrors.notes}</p>}
                   </div>
                 </>
               )}
@@ -717,6 +830,7 @@ export default function TransportPage() {
                         <option key={v.vehicle_id} value={v.vehicle_id}>{v.vehicle_name}</option>
                       ))}
                     </select>
+                        {fieldErrors.vehicle_id && <p className="mt-1 text-xs text-rose-600">{fieldErrors.vehicle_id}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{t.maintenanceTypeRequired}</label>
@@ -731,6 +845,7 @@ export default function TransportPage() {
                         <option key={type} value={type}>{translateValue(type)}</option>
                       ))}
                     </select>
+                        {fieldErrors.maintenance_type && <p className="mt-1 text-xs text-rose-600">{fieldErrors.maintenance_type}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{t.descriptionRequired}</label>
@@ -742,6 +857,7 @@ export default function TransportPage() {
                       rows={3}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     />
+                        {fieldErrors.description && <p className="mt-1 text-xs text-rose-600">{fieldErrors.description}</p>}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -754,6 +870,7 @@ export default function TransportPage() {
                         required
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.scheduled_date && <p className="mt-1 text-xs text-rose-600">{fieldErrors.scheduled_date}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t.estimatedCost}</label>
@@ -765,6 +882,7 @@ export default function TransportPage() {
                         step="0.01"
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.cost && <p className="mt-1 text-xs text-rose-600">{fieldErrors.cost}</p>}
                     </div>
                   </div>
                 </>
@@ -786,6 +904,7 @@ export default function TransportPage() {
                         <option key={v.vehicle_id} value={v.vehicle_id}>{v.vehicle_name}</option>
                       ))}
                     </select>
+                        {fieldErrors.vehicle_id && <p className="mt-1 text-xs text-rose-600">{fieldErrors.vehicle_id}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{t.driverIdRequired}</label>
@@ -797,6 +916,7 @@ export default function TransportPage() {
                       required
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     />
+                        {fieldErrors.driver_id && <p className="mt-1 text-xs text-rose-600">{fieldErrors.driver_id}</p>}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -812,6 +932,7 @@ export default function TransportPage() {
                           <option key={shift} value={shift}>{translateValue(shift)}</option>
                         ))}
                       </select>
+                          {fieldErrors.shift && <p className="mt-1 text-xs text-rose-600">{fieldErrors.shift}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t.route}</label>
@@ -822,6 +943,7 @@ export default function TransportPage() {
                         onChange={handleInputChange}
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.route && <p className="mt-1 text-xs text-rose-600">{fieldErrors.route}</p>}
                     </div>
                   </div>
                 </>
@@ -843,6 +965,7 @@ export default function TransportPage() {
                         <option key={v.vehicle_id} value={v.vehicle_id}>{v.vehicle_name}</option>
                       ))}
                     </select>
+                        {fieldErrors.vehicle_id && <p className="mt-1 text-xs text-rose-600">{fieldErrors.vehicle_id}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{t.routeRequired}</label>
@@ -854,6 +977,7 @@ export default function TransportPage() {
                       required
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     />
+                        {fieldErrors.route && <p className="mt-1 text-xs text-rose-600">{fieldErrors.route}</p>}
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
@@ -866,6 +990,7 @@ export default function TransportPage() {
                         required
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.departure_time && <p className="mt-1 text-xs text-rose-600">{fieldErrors.departure_time}</p>}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-slate-700 mb-1">{t.arrivalTimeRequired}</label>
@@ -877,6 +1002,7 @@ export default function TransportPage() {
                         required
                         className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       />
+                          {fieldErrors.arrival_time && <p className="mt-1 text-xs text-rose-600">{fieldErrors.arrival_time}</p>}
                     </div>
                   </div>
                   <div>
@@ -890,6 +1016,7 @@ export default function TransportPage() {
                       placeholder={t.daysPlaceholder}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     />
+                        {fieldErrors.days_of_week && <p className="mt-1 text-xs text-rose-600">{fieldErrors.days_of_week}</p>}
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1">{t.purposeRequired}</label>
@@ -901,6 +1028,7 @@ export default function TransportPage() {
                       rows={2}
                       className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     />
+                        {fieldErrors.purpose && <p className="mt-1 text-xs text-rose-600">{fieldErrors.purpose}</p>}
                   </div>
                 </>
               )}

@@ -1,133 +1,91 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   ArrowRight,
-  Sparkles,
-  CheckCircle2,
   Bell,
-  TrendingUp,
-  Users,
+  BookOpenCheck,
   CalendarCheck,
+  Check,
   GraduationCap,
+  Sparkles,
+  Users,
 } from 'lucide-react';
 
-function DashboardMockup() {
-  const bars = [42, 68, 55, 80, 62, 90, 74];
+function SchoolPreview() {
   return (
-    <div className="relative">
-      {/* glow */}
-      <div className="absolute -inset-8 bg-gradient-to-tr from-teal-500/25 via-teal-400/10 to-gold-400/20 blur-3xl rounded-full" />
+    <div className="relative mx-auto w-full max-w-[650px]">
+      <div className="absolute -inset-8 rounded-[3rem] bg-gradient-to-br from-teal-500/20 via-transparent to-gold-500/20 blur-3xl" />
 
-      {/* Main dashboard card */}
-      <div className="relative rounded-3xl border border-[var(--color-border)] bg-[var(--color-surface)]/90 backdrop-blur-xl shadow-[var(--shadow-lift)] overflow-hidden">
-        {/* window chrome */}
-        <div className="flex items-center gap-2 px-5 py-3.5 border-b border-[var(--color-border)] bg-[var(--color-surface-muted)]/60">
-          <span className="w-3 h-3 rounded-full bg-red-400/80" />
-          <span className="w-3 h-3 rounded-full bg-gold-400/80" />
-          <span className="w-3 h-3 rounded-full bg-green-400/80" />
-          <span className="ml-3 text-xs font-medium text-[var(--color-muted)]">app.smartschoolconnect.et — Dashboard</span>
-        </div>
-
-        <div className="p-5 sm:p-6">
-          {/* mini stats */}
-          <div className="grid grid-cols-3 gap-3 mb-5">
-            {[
-              { icon: Users, label: 'Students', value: '1,248', tint: 'bg-teal-500/10 text-teal-600 dark:text-teal-300' },
-              { icon: CalendarCheck, label: 'Attendance', value: '96%', tint: 'bg-gold-500/10 text-gold-600 dark:text-gold-400' },
-              { icon: GraduationCap, label: 'Avg. Grade', value: 'A-', tint: 'bg-navy-500/10 text-navy-500 dark:text-navy-300' },
-            ].map((s) => (
-              <div key={s.label} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 p-3">
-                <div className={`w-8 h-8 rounded-lg ${s.tint} flex items-center justify-center mb-2`}>
-                  <s.icon className="w-4 h-4" />
-                </div>
-                <p className="text-sm font-bold text-[var(--color-text-strong)] leading-none">{s.value}</p>
-                <p className="text-[11px] text-[var(--color-muted)] mt-1">{s.label}</p>
-              </div>
-            ))}
-          </div>
-
-          {/* chart + ring */}
-          <div className="grid grid-cols-5 gap-4">
-            <div className="col-span-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 p-4">
-              <div className="flex items-center justify-between mb-3">
-                <p className="text-xs font-semibold text-[var(--color-text-strong)]">Weekly Attendance</p>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-green-600 dark:text-green-400">
-                  <TrendingUp className="w-3 h-3" /> +4.2%
-                </span>
-              </div>
-              <div className="flex items-end gap-2 h-24">
-                {bars.map((h, i) => (
-                  <div key={i} className="flex-1 flex flex-col justify-end h-full">
-                    <div
-                      className={`w-full rounded-t-md ${i === bars.length - 2 ? 'bg-gradient-to-t from-teal-600 to-teal-400' : 'bg-teal-500/25'}`}
-                      style={{ height: `${h}%` }}
-                    />
-                  </div>
-                ))}
-              </div>
+      <div className="relative overflow-hidden rounded-[2rem] border border-white/60 bg-[var(--color-surface)] p-2.5 shadow-[var(--shadow-lift)] sm:rounded-[2.4rem] sm:p-3">
+        <div className="relative h-[330px] overflow-hidden rounded-[1.5rem] sm:h-[440px] sm:rounded-[1.9rem]">
+          <Image
+            src="/hero-campus.jpg"
+            alt="Students connecting and learning together on their school campus"
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 52vw"
+            className="object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-navy-900/75 via-navy-900/5 to-navy-900/10" />
+          <div className="absolute inset-x-5 bottom-5 text-white sm:inset-x-8 sm:bottom-8">
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-gold-400" />
+              A closer school community
             </div>
-
-            {/* attendance ring */}
-            <div className="col-span-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)]/60 p-4 flex flex-col items-center justify-center">
-              <svg viewBox="0 0 80 80" className="w-20 h-20 -rotate-90">
-                <circle cx="40" cy="40" r="34" fill="none" stroke="var(--color-border)" strokeWidth="8" />
-                <circle
-                  cx="40" cy="40" r="34" fill="none"
-                  stroke="url(#ringGrad)" strokeWidth="8" strokeLinecap="round"
-                  strokeDasharray={`${2 * Math.PI * 34}`}
-                  strokeDashoffset={`${2 * Math.PI * 34 * (1 - 0.94)}`}
-                />
-                <defs>
-                  <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#0F5257" />
-                    <stop offset="100%" stopColor="#9fc4c6" />
-                  </linearGradient>
-                </defs>
-              </svg>
-              <p className="text-lg font-bold text-[var(--color-text-strong)] -mt-12 mb-4">94%</p>
-              <p className="text-[11px] font-medium text-[var(--color-muted)]">Present Today</p>
-            </div>
-          </div>
-
-          {/* recent activity rows */}
-          <div className="mt-4 space-y-2">
-            {[
-              { dot: 'bg-teal-500', text: 'Grade 10-A attendance submitted', time: '2m ago' },
-              { dot: 'bg-gold-500', text: 'Fee payment received — Birr 1,200', time: '18m ago' },
-              { dot: 'bg-navy-400', text: 'New assignment posted — Mathematics', time: '1h ago' },
-            ].map((row) => (
-              <div key={row.text} className="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-[var(--color-surface-muted)]/60 transition-colors">
-                <span className={`w-2 h-2 rounded-full ${row.dot} flex-shrink-0`} />
-                <p className="flex-1 text-xs text-[var(--color-text)] truncate">{row.text}</p>
-                <span className="text-[10px] text-[var(--color-muted)]">{row.time}</span>
-              </div>
-            ))}
+            <p className="max-w-sm text-2xl font-semibold leading-tight tracking-tight sm:text-3xl">
+              Every voice connected.
+              <br />
+              Every learner supported.
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Floating chips */}
-      <div className="absolute -top-6 -right-4 sm:-right-8 animate-float">
-        <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur px-4 py-3 shadow-xl">
-          <span className="w-9 h-9 rounded-xl bg-green-500/15 text-green-600 dark:text-green-400 flex items-center justify-center">
-            <CheckCircle2 className="w-5 h-5" />
-          </span>
+      <div className="absolute -left-2 top-7 flex items-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 px-3.5 py-3 shadow-xl backdrop-blur-xl sm:-left-8 sm:top-12 sm:px-4">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-300">
+          <Bell className="h-5 w-5" />
+        </span>
+        <div>
+          <p className="text-xs font-semibold text-[var(--color-text-strong)] sm:text-sm">Family update</p>
+          <p className="mt-0.5 text-[11px] text-[var(--color-muted)]">Progress shared with parents</p>
+        </div>
+        <span className="ml-1 flex h-5 w-5 items-center justify-center rounded-full bg-teal-600 text-white">
+          <Check className="h-3 w-3" />
+        </span>
+      </div>
+
+      <div className="absolute -right-1 bottom-7 w-[196px] rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 p-4 shadow-xl backdrop-blur-xl sm:-right-7 sm:bottom-12 sm:w-[220px] sm:p-5">
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-sm font-bold text-[var(--color-text-strong)] leading-none">Attendance</p>
-            <p className="text-[11px] text-[var(--color-muted)] mt-1">12 students marked present</p>
+            <p className="text-xs font-medium text-[var(--color-muted)]">Today’s attendance</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-[var(--color-text-strong)]">96.8%</p>
           </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold-500/15 text-gold-700 dark:text-gold-300">
+            <CalendarCheck className="h-4 w-4" />
+          </span>
+        </div>
+        <div className="mt-4 flex h-9 items-end gap-1.5" aria-hidden="true">
+          {[45, 70, 56, 83, 64, 92, 75, 100, 82, 94, 72, 88].map((height, index) => (
+            <span
+              key={index}
+              className={`flex-1 rounded-t-sm ${index === 7 ? 'bg-teal-600' : 'bg-teal-500/20'}`}
+              style={{ height: `${height}%` }}
+            />
+          ))}
+        </div>
+        <div className="mt-3 flex items-center gap-2 border-t border-[var(--color-border)] pt-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-teal-500/10 text-teal-700 dark:text-teal-300">
+            <Users className="h-3.5 w-3.5" />
+          </span>
+          <span className="text-[11px] font-medium text-[var(--color-muted)]">School-wide, in real time</span>
         </div>
       </div>
 
-      <div className="absolute -bottom-6 -left-4 sm:-left-10 animate-float-slow">
-        <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur px-4 py-3 shadow-xl">
-          <span className="w-9 h-9 rounded-xl bg-gold-500/15 text-gold-600 dark:text-gold-400 flex items-center justify-center">
-            <Bell className="w-5 h-5" />
-          </span>
-          <div>
-            <p className="text-sm font-bold text-[var(--color-text-strong)] leading-none">Parent Alert</p>
-            <p className="text-[11px] text-[var(--color-muted)] mt-1">Exam results shared</p>
-          </div>
-        </div>
+      <div className="absolute -bottom-5 left-[28%] hidden items-center gap-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 shadow-lg sm:flex">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gold-500/15 text-gold-700 dark:text-gold-300">
+          <BookOpenCheck className="h-4 w-4" />
+        </span>
+        <span className="text-xs font-semibold text-[var(--color-text-strong)]">Learning, made visible</span>
       </div>
     </div>
   );
@@ -143,95 +101,71 @@ export default function Hero({
   tagline: string;
 }) {
   return (
-    <section className="relative overflow-hidden pt-32 pb-20 lg:pt-40 lg:pb-28">
-      {/* backdrop */}
-      <div className="absolute inset-0 -z-10">
-        <div className="absolute inset-0 bg-[var(--color-bg)]" />
-        <div className="absolute -top-40 -left-40 w-[36rem] h-[36rem] rounded-full bg-teal-500/15 blur-3xl" />
-        <div className="absolute top-20 -right-40 w-[32rem] h-[32rem] rounded-full bg-navy-500/10 blur-3xl" />
-        <div className="absolute bottom-0 left-1/3 w-[28rem] h-[28rem] rounded-full bg-gold-500/10 blur-3xl" />
+    <section id="home" className="relative isolate overflow-hidden pb-20 pt-32 sm:pb-24 sm:pt-36 lg:pb-28 lg:pt-40">
+      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute -left-40 -top-56 h-[36rem] w-[36rem] rounded-full bg-teal-500/10 blur-3xl" />
+        <div className="absolute -right-48 top-24 h-[34rem] w-[34rem] rounded-full bg-gold-500/10 blur-3xl" />
         <div
-          className="absolute inset-0 opacity-[0.5]"
+          className="absolute inset-0 opacity-40"
           style={{
             backgroundImage:
               'linear-gradient(to right, var(--color-border) 1px, transparent 1px), linear-gradient(to bottom, var(--color-border) 1px, transparent 1px)',
-            backgroundSize: '56px 56px',
-            maskImage: 'radial-gradient(ellipse 80% 60% at 50% 0%, black 40%, transparent 100%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 80% 60% at 50% 0%, black 40%, transparent 100%)',
+            backgroundSize: '64px 64px',
+            maskImage: 'linear-gradient(to bottom, black, transparent 82%)',
+            WebkitMaskImage: 'linear-gradient(to bottom, black, transparent 82%)',
           }}
         />
       </div>
 
-      <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
-        <div className="grid lg:grid-cols-2 gap-14 lg:gap-10 items-center">
-          {/* Copy */}
-          <div>
-            <div
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/70 dark:bg-white/5 border border-teal-500/25 text-teal-700 dark:text-teal-300 text-xs sm:text-sm font-semibold backdrop-blur-sm shadow-sm animate-fade-up"
-              style={{ animationDelay: '0ms' }}
-            >
-              <Sparkles className="w-4 h-4 text-gold-500" />
-              {schoolNameAmharic}
-            </div>
+      <div className="mx-auto grid max-w-7xl items-center gap-16 px-5 sm:px-6 lg:grid-cols-[0.92fr_1.08fr] lg:gap-10 lg:px-8">
+        <div className="relative z-10 max-w-2xl">
+          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-teal-500/20 bg-[var(--color-surface)]/75 px-4 py-2 text-xs font-semibold text-teal-700 shadow-sm backdrop-blur dark:text-teal-300 sm:text-sm">
+            <Sparkles className="h-4 w-4 text-gold-500" />
+            <span>{schoolNameAmharic}</span>
+          </div>
 
-            <h1
-              className="mt-6 text-4xl sm:text-5xl xl:text-6xl font-bold tracking-tight leading-[1.08] text-[var(--color-text-strong)] animate-fade-up"
-              style={{ animationDelay: '100ms' }}
+          <h1 className="text-[2.7rem] font-bold leading-[1.06] tracking-[-0.045em] text-[var(--color-text-strong)] sm:text-6xl xl:text-[4rem]">
+            One platform.
+            <span className="mt-1 block bg-gradient-to-r from-teal-600 via-teal-500 to-navy-500 bg-clip-text text-transparent dark:from-teal-300 dark:via-teal-300 dark:to-gold-400">
+              Stronger together.
+            </span>
+          </h1>
+
+          <p className="mt-6 max-w-xl text-base leading-7 text-[var(--color-muted)] sm:text-lg sm:leading-8">
+            One thoughtful platform for students, families, teachers, and school leaders to stay in sync—from attendance and learning to communication and school operations.
+          </p>
+          <p className="mt-3 max-w-lg text-sm leading-6 text-[var(--color-subtle)]">{tagline}</p>
+
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Link
+              href="/registeral/register"
+              className="group inline-flex min-h-14 items-center justify-center gap-2 rounded-xl bg-teal-600 px-7 text-sm font-semibold text-white shadow-lg shadow-teal-900/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-teal-700 hover:shadow-xl focus-visible:outline-offset-4"
             >
-              One platform.
-              <br />
-              Every classroom{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-teal-600 via-teal-500 to-navy-500 dark:from-teal-300 dark:to-teal-400">
-                connected.
+              Get started
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            </Link>
+            <Link
+              href="#features"
+              className="inline-flex min-h-14 items-center justify-center rounded-xl border border-[var(--color-border-strong)] bg-[var(--color-surface)]/75 px-7 text-sm font-semibold text-[var(--color-text-strong)] transition-all duration-200 hover:border-teal-500/50 hover:bg-teal-500/5"
+            >
+              Explore the platform
+            </Link>
+          </div>
+
+          <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3 text-xs font-medium text-[var(--color-muted)] sm:text-sm">
+            <span className="flex items-center gap-2">
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-500/10 text-teal-700 dark:text-teal-300">
+                <GraduationCap className="h-3.5 w-3.5" />
               </span>
-            </h1>
-
-            <p
-              className="mt-6 text-lg text-[var(--color-muted)] leading-relaxed max-w-xl animate-fade-up"
-              style={{ animationDelay: '200ms' }}
-            >
-              Smart School Connect unifies students, parents, teachers, and administrators into a single intelligent ecosystem — attendance, academics, communication, timetables, and fee management in real time.
-            </p>
-            <p
-              className="mt-3 text-sm text-[var(--color-subtle)] italic animate-fade-up"
-              style={{ animationDelay: '260ms' }}
-            >
-              {tagline}
-            </p>
-
-            <div
-              className="mt-9 flex flex-col sm:flex-row items-stretch sm:items-center gap-4 animate-fade-up"
-              style={{ animationDelay: '350ms' }}
-            >
-              <Link
-                href="/registeral/register"
-                className="group px-8 py-4 bg-gradient-to-r from-teal-600 to-teal-700 text-white font-semibold rounded-2xl shadow-xl shadow-teal-900/25 hover:shadow-2xl hover:shadow-teal-900/30 hover:-translate-y-0.5 transition-all duration-300 flex items-center justify-center gap-2"
-              >
-                Get Started Free
-                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </Link>
-              <Link
-                href="#features"
-                className="px-8 py-4 font-semibold rounded-2xl border border-[var(--color-border)] text-[var(--color-text-strong)] bg-[var(--color-surface)]/60 backdrop-blur-sm hover:border-teal-500/50 hover:bg-teal-500/5 transition-all duration-300 flex items-center justify-center"
-              >
-                Explore Features
-              </Link>
-            </div>
-
-            <div
-              className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-[var(--color-muted)] animate-fade-up"
-              style={{ animationDelay: '450ms' }}
-            >
-              <span className="font-semibold text-[var(--color-text)]">{schoolName}</span>
-              <span className="hidden sm:inline w-px h-4 bg-[var(--color-border)]" />
-              <span>Attendance · Grades · Fees · Messaging</span>
-            </div>
+              Made for modern education
+            </span>
+            <span className="hidden h-4 w-px bg-[var(--color-border-strong)] sm:block" />
+            <span className="max-w-full truncate">{schoolName}</span>
           </div>
+        </div>
 
-          {/* Visual */}
-          <div className="relative animate-fade-up" style={{ animationDelay: '300ms' }}>
-            <DashboardMockup />
-          </div>
+        <div className="relative px-1 pb-5 pt-4 sm:px-7 sm:pb-8 sm:pt-6 lg:px-0">
+          <SchoolPreview />
         </div>
       </div>
     </section>

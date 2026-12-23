@@ -18,6 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useParentAuth } from '@/contexts/parent-auth';
 import { useStudentAuth } from '@/contexts/student-auth';
 import { useTeacherAuth } from '@/contexts/teacher-auth';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { API_BASE } from '@/lib/teacher-api';
 import {
   clearPasswordChangeSession,
@@ -67,7 +68,23 @@ export default function ChangePasswordScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+
+  const passwordRules: ValidationRules = {
+    currentPassword: [v.currentPassword('Temporary password')],
+    newPassword: [v.required('New password'), v.password('New password')],
+    confirmPassword: [v.required('Confirm new password'), v.matches('newPassword', 'Passwords do not match.')],
+  };
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -106,19 +123,19 @@ export default function ChangePasswordScreen() {
   };
 
   const handleChangePassword = async () => {
+    if (!session) {
+      setError('Your password change session is missing or expired. Please sign in again.');
+      return;
+    }
+    const { isValid, errors } = validateForm(
+      { currentPassword, newPassword, confirmPassword },
+      passwordRules,
+    );
+    setFieldErrors(errors);
+    if (!isValid) return;
     setBusy(true);
     setError('');
     try {
-      if (!session) {
-        throw new Error('Your password change session is missing or expired. Please sign in again.');
-      }
-      if (!currentPassword || !newPassword || !confirmPassword) {
-        throw new Error('Enter your temporary password and choose a new password.');
-      }
-      if (newPassword !== confirmPassword) {
-        throw new Error('Passwords do not match.');
-      }
-
       const response = await fetch(`${API_BASE}/auth/change-password`, {
         method: 'POST',
         headers: {
@@ -189,35 +206,53 @@ export default function ChangePasswordScreen() {
                 <TextInput
                   autoComplete="password"
                   editable={!busy}
-                  onChangeText={setCurrentPassword}
+                  onChangeText={(value) => {
+                    setCurrentPassword(value);
+                    clearFieldError('currentPassword');
+                  }}
                   placeholder="Temporary password"
                   placeholderTextColor={colors.muted}
                   secureTextEntry
                   style={[styles.input, { backgroundColor: colors.field, borderColor: colors.fieldBorder, color: colors.title }]}
                   value={currentPassword}
                 />
+                {fieldErrors.currentPassword ? (
+                  <Text style={[styles.fieldError, { color: colors.error }]}>{fieldErrors.currentPassword}</Text>
+                ) : null}
                 <Text style={[styles.label, { color: colors.text }]}>New password</Text>
                 <TextInput
                   autoComplete="password-new"
                   editable={!busy}
-                  onChangeText={setNewPassword}
+                  onChangeText={(value) => {
+                    setNewPassword(value);
+                    clearFieldError('newPassword');
+                  }}
                   placeholder="NewPassword123!"
                   placeholderTextColor={colors.muted}
                   secureTextEntry
                   style={[styles.input, { backgroundColor: colors.field, borderColor: colors.fieldBorder, color: colors.title }]}
                   value={newPassword}
                 />
+                {fieldErrors.newPassword ? (
+                  <Text style={[styles.fieldError, { color: colors.error }]}>{fieldErrors.newPassword}</Text>
+                ) : null}
                 <Text style={[styles.label, { color: colors.text }]}>Confirm new password</Text>
                 <TextInput
                   autoComplete="password-new"
                   editable={!busy}
-                  onChangeText={setConfirmPassword}
+                  onChangeText={(value) => {
+                    setConfirmPassword(value);
+                    clearFieldError('confirmPassword');
+                  }}
                   placeholder="Re-enter new password"
                   placeholderTextColor={colors.muted}
                   secureTextEntry
                   style={[styles.input, { backgroundColor: colors.field, borderColor: colors.fieldBorder, color: colors.title }]}
                   value={confirmPassword}
                 />
+                {fieldErrors.confirmPassword ? (
+                  <Text style={[styles.fieldError, { color: colors.error }]}>{fieldErrors.confirmPassword}</Text>
+                ) : null}
 
                 {error ? <Text accessibilityRole="alert" style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
                 <Pressable
@@ -330,6 +365,12 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     marginBottom: 14,
+  },
+  fieldError: {
+    fontSize: 12.5,
+    lineHeight: 17,
+    marginTop: -12,
+    marginBottom: 12,
   },
   submit: {
     minHeight: 52,

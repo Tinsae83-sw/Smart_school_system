@@ -5,6 +5,7 @@ import { ptsaFetch } from "@/lib/api";
 import { toast } from "@/components/Toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type Announcement = {
   announcement_id: string | number;
@@ -40,6 +41,7 @@ export default function AnnouncementsPage() {
     title: "",
     message: "",
   });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const loadAnnouncements = useCallback(async () => {
     setLoading(true);
@@ -78,10 +80,17 @@ export default function AnnouncementsPage() {
   }
 
   async function saveAnnouncement() {
-    if (!form.title.trim() || !form.message.trim()) {
+    const rules: ValidationRules = {
+      title: [v.required("Title"), v.maxLength(200, "Title")],
+      message: [v.required("Message"), v.maxLength(2000, "Message")],
+    };
+    const { isValid, errors } = validateForm(form, rules);
+    if (!isValid) {
+      setFormErrors(errors);
       toast.error(t.fillTitleMessage);
       return;
     }
+    setFormErrors({});
 
     setSaving(true);
     try {
@@ -102,6 +111,7 @@ export default function AnnouncementsPage() {
       }
       setShowForm(false);
       setEditingId(null);
+      setFormErrors({});
       setForm({ title: "", message: "" });
       await loadAnnouncements();
       toast.success(editingId ? t.announcementUpdated : t.announcementPosted);
@@ -209,9 +219,10 @@ export default function AnnouncementsPage() {
                 type="text"
                 value={form.title}
                 onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${formErrors.title ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 placeholder={t.announcementTitlePlaceholder}
               />
+              {formErrors.title && <p className="mt-1 text-xs text-red-600">{formErrors.title}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -220,10 +231,11 @@ export default function AnnouncementsPage() {
               <textarea
                 value={form.message}
                 onChange={(e) => setForm({ ...form, message: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none resize-none ${formErrors.message ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 rows={4}
                 placeholder={t.announcementMessagePlaceholder}
               />
+              {formErrors.message && <p className="mt-1 text-xs text-red-600">{formErrors.message}</p>}
             </div>
           </div>
           <div className="flex gap-2 mt-4">

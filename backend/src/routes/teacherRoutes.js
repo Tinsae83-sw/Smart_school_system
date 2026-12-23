@@ -108,6 +108,8 @@ const {
   validateCourseMaterial,
   validateOnlineClass
 } = require('../middleware/teacherValidators');
+const { teacher: teacherV } = require('../middleware/requestSchemas');
+const { validate, intParams } = require('../middleware/apiValidation');
 
 // ============================================================
 // PROFILE & DASHBOARD
@@ -117,7 +119,7 @@ const {
 router.get('/profile', getTeacherProfile);
 
 // PUT /api/teacher/profile - Update teacher profile
-router.put('/profile', updateTeacherProfile);
+router.put('/profile', teacherV.updateProfile, updateTeacherProfile);
 
 // POST /api/teacher/upload-profile-picture - Upload profile picture
 router.post('/upload-profile-picture', (req, res, next) => {
@@ -159,17 +161,17 @@ router.get('/timetable', getTeacherTimetable);
 router.get('/attendance', getAttendance);
 
 // POST /api/teacher/attendance - Save attendance
-router.post('/attendance', validateAttendance, saveAttendance);
+router.post('/attendance', validateAttendance, teacherV.saveAttendanceExtra, saveAttendance);
 
 // PUT /api/teacher/attendance/:attendanceId - Update attendance
-router.put('/attendance/:attendanceId', updateAttendance);
+router.put('/attendance/:attendanceId', validate(intParams('attendanceId')), updateAttendance);
 
 // GET /api/teacher/attendance/summary/:classId - Get attendance summary
 router.get('/attendance/summary/:classId', getAttendanceSummary);
 router.get('/attendance/student-rates/:classId', getStudentAttendanceRates);
 
 // POST /api/teacher/attendance/session/toggle - Toggle student self-marking
-router.post('/attendance/session/toggle', toggleAttendanceSession);
+router.post('/attendance/session/toggle', teacherV.toggleAttendanceSession, toggleAttendanceSession);
 
 // GET /api/teacher/attendance/history-day - Search attendance of a specific day
 router.get('/attendance/history-day', getAttendanceByDay);
@@ -207,7 +209,7 @@ router.post('/assignments/upload-attachment', (req, res, next) => {
 router.put('/assignments/:assignmentId', validateAssignmentUpdate, updateAssignment);
 
 // DELETE /api/teacher/assignments/:assignmentId - Delete assignment
-router.delete('/assignments/:assignmentId', deleteAssignment);
+router.delete('/assignments/:assignmentId', validate(intParams('assignmentId')), deleteAssignment);
 
 // POST /api/teacher/assignments/:assignmentId/grade - Grade submission
 router.post('/assignments/:assignmentId/grade', validateGradeSubmission, gradeSubmission);
@@ -226,7 +228,7 @@ router.get('/grades/:classId', getClassGrades);
 router.post('/grades/bulk', validateBulkMarks, bulkEnterGrades);
 
 // POST /api/teacher/exam-grades - Enter exam grades
-router.post('/exam-grades', enterExamGrades);
+router.post('/exam-grades', teacherV.examGrades, enterExamGrades);
 
 // ============================================================
 // CONDUCT MANAGEMENT
@@ -239,10 +241,10 @@ router.get('/conduct/:classId', getClassConduct);
 router.post('/conduct', validateConduct, gradeConduct);
 
 // POST /api/teacher/conduct/bulk - Bulk grade student conduct
-router.post('/conduct/bulk', bulkGradeConduct);
+router.post('/conduct/bulk', teacherV.bulkConduct, bulkGradeConduct);
 
 // POST /api/teacher/conduct/:conductId/comment - Add conduct comment
-router.post('/conduct/:conductId/comment', addConductComment);
+router.post('/conduct/:conductId/comment', teacherV.conductComment, addConductComment);
 
 // ============================================================
 // LESSON PLANS
@@ -255,10 +257,10 @@ router.get('/lesson-plans', getLessonPlans);
 router.post('/lesson-plans', validateLessonPlan, createLessonPlan);
 
 // PUT /api/teacher/lesson-plans/:lessonPlanId - Update lesson plan
-router.put('/lesson-plans/:lessonPlanId', updateLessonPlan);
+router.put('/lesson-plans/:lessonPlanId', teacherV.updateLessonPlan, updateLessonPlan);
 
 // POST /api/teacher/lesson-plans/:lessonPlanId/submit - Submit lesson plan for approval
-router.post('/lesson-plans/:lessonPlanId/submit', submitLessonPlan);
+router.post('/lesson-plans/:lessonPlanId/submit', validate(intParams('lessonPlanId')), submitLessonPlan);
 
 // ============================================================
 // COURSE MATERIALS
@@ -275,10 +277,10 @@ router.post('/materials', (req, res, next) => {
     }
     next();
   });
-}, createMaterial);
+}, teacherV.createMaterial, createMaterial);
 
 // DELETE /api/teacher/materials/:materialId - Delete course material
-router.delete('/materials/:materialId', deleteMaterial);
+router.delete('/materials/:materialId', validate(intParams('materialId')), deleteMaterial);
 
 // ============================================================
 // ONLINE CLASSES
@@ -291,10 +293,10 @@ router.get('/online-classes', getOnlineClasses);
 router.post('/online-classes', validateOnlineClass, createOnlineClass);
 
 // POST /api/teacher/online-classes/:onlineClassId/start - Start online class
-router.post('/online-classes/:onlineClassId/start', startOnlineClass);
+router.post('/online-classes/:onlineClassId/start', teacherV.startOnlineClass, startOnlineClass);
 
 // POST /api/teacher/online-classes/:onlineClassId/end - End online class
-router.post('/online-classes/:onlineClassId/end', endOnlineClass);
+router.post('/online-classes/:onlineClassId/end', teacherV.endOnlineClass, endOnlineClass);
 
 // ============================================================
 // EXAMINATION MANAGEMENT
@@ -304,10 +306,10 @@ router.post('/online-classes/:onlineClassId/end', endOnlineClass);
 router.get('/exams', getExams);
 
 // POST /api/teacher/exams - Create exam
-router.post('/exams', createExam);
+router.post('/exams', teacherV.createExam, createExam);
 
 // POST /api/teacher/exams/:examId/submit - Submit exam for approval
-router.post('/exams/:examId/submit', submitExam);
+router.post('/exams/:examId/submit', validate(intParams('examId')), submitExam);
 
 // GET /api/teacher/exams/:examId/results - Get exam results
 router.get('/exams/:examId/results', getExamResults);
@@ -320,10 +322,10 @@ router.get('/exams/:examId/results', getExamResults);
 router.get('/peer-evaluation-forms', getPeerEvaluationForms);
 
 // POST /api/teacher/peer-evaluation-forms - Create peer evaluation form
-router.post('/peer-evaluation-forms', createPeerEvaluationForm);
+router.post('/peer-evaluation-forms', teacherV.peerEvaluationForm, createPeerEvaluationForm);
 
 // POST /api/teacher/peer-evaluation-forms/:formId/assign - Assign peer evaluation
-router.post('/peer-evaluation-forms/:formId/assign', assignPeerEvaluation);
+router.post('/peer-evaluation-forms/:formId/assign', teacherV.assignPeerEvaluation, assignPeerEvaluation);
 
 // GET /api/teacher/peer-evaluation-results/:classId - Get peer evaluation results
 router.get('/peer-evaluation-results/:classId', getPeerEvaluationResults);
@@ -353,10 +355,10 @@ router.post('/messages/upload-attachment', (req, res) => {
 });
 
 // POST /api/teacher/messages - Send message
-router.post('/messages', sendMessage);
+router.post('/messages', teacherV.sendMessage, sendMessage);
 
 // PUT /api/teacher/messages/:messageId/read - Mark message as read
-router.put('/messages/:messageId/read', markMessageRead);
+router.put('/messages/:messageId/read', validate(intParams('messageId')), markMessageRead);
 
 // GET /api/teacher/contacts - Get related students and parents
 router.get('/contacts', getRelatedContacts);
@@ -372,7 +374,7 @@ router.get('/notifications', getNotifications);
 router.get('/announcements', getAnnouncements);
 
 // PUT /api/teacher/notifications/:notificationId/read - Mark notification as read
-router.put('/notifications/:notificationId/read', markNotificationRead);
+router.put('/notifications/:notificationId/read', validate(intParams('notificationId')), markNotificationRead);
 
 // ============================================================
 // REPORTS
@@ -392,10 +394,10 @@ router.get('/reports/student/:studentId', generateStudentReport);
 router.get('/settings', getTeacherSettings);
 
 // PUT /api/teacher/settings - Update teacher settings
-router.put('/settings', updateTeacherSettings);
+router.put('/settings', teacherV.updateSettings, updateTeacherSettings);
 
 // POST /api/teacher/change-password - Change password
-router.post('/change-password', changePassword);
+router.post('/change-password', teacherV.changePassword, changePassword);
 
 // ============================================================
 // ACTIVITY LOG

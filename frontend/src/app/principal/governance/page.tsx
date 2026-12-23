@@ -4,7 +4,8 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { principalApi } from "@/lib/api";
-import { isDateAfter, triggerPrincipalNotificationRefresh } from "@/lib/principalValidation";
+import { triggerPrincipalNotificationRefresh } from "@/lib/principalValidation";
+import { v, validateField, type Validator } from "@/lib/validation";
 
 type SIP = {
   sip_id: number;
@@ -77,6 +78,22 @@ export default function GovernancePage() {
     term_end: "",
   });
   const [ptsaFormErrors, setPtsaFormErrors] = useState<Record<string, string>>({});
+
+  // Shared validators for blur validation.
+  const ptsaFieldValidators: Record<string, Validator[]> = {
+    user_id: [v.required("Member"), v.number({ label: "Member", integer: true, min: 1 })],
+    position: [v.required("Position"), v.enum(["PRESIDENT", "VICE_PRESIDENT", "SECRETARY", "TREASURER", "MEMBER"], "Position")],
+    term_start: [v.required("Term start date"), v.date("Term start date")],
+    term_end: [v.required("Term end date"), v.date("Term end date"), v.dateAfter("term_start", "Term end date", "Term end date must be after term start date.")],
+  };
+  const responseValidators = [v.required("Response"), v.minLength(3, "Response"), v.maxLength(5000, "Response")];
+
+  function handlePtsaFieldBlur(field: string) {
+    const rules = ptsaFieldValidators[field];
+    if (!rules) return;
+    const message = validateField((ptsaForm as unknown as Record<string, unknown>)[field], rules, ptsaForm as unknown as Record<string, unknown>);
+    setPtsaFormErrors((prev) => ({ ...prev, [field]: message ?? "" }));
+  }
 
   const fetchGovernanceData = useCallback(async () => {
     // Prevent multiple simultaneous fetches
@@ -168,12 +185,9 @@ export default function GovernancePage() {
   async function handleRecognizePTSA(e: React.FormEvent) {
     e.preventDefault();
     const errors: Record<string, string> = {};
-    if (!ptsaForm.user_id) errors.user_id = "Please select a member to recognize.";
-    if (!ptsaForm.position) errors.position = "Please select an executive position.";
-    if (!ptsaForm.term_start) errors.term_start = "Term start date is required.";
-    if (!ptsaForm.term_end) errors.term_end = "Term end date is required.";
-    else if (ptsaForm.term_start && !isDateAfter(ptsaForm.term_start, ptsaForm.term_end)) {
-      errors.term_end = "Term end date must be after term start date.";
+    for (const [field, rules] of Object.entries(ptsaFieldValidators)) {
+      const msg = validateField((ptsaForm as unknown as Record<string, unknown>)[field], rules, ptsaForm as unknown as Record<string, unknown>);
+      if (msg) errors[field] = msg;
     }
     setPtsaFormErrors(errors);
     if (Object.keys(errors).length > 0 || isSubmitting) return;
@@ -204,8 +218,9 @@ export default function GovernancePage() {
 
   async function handleRespondToFeedback(feedbackId: number) {
     const trimmed = responseText.trim();
-    if (trimmed.length < 3) {
-      setResponseError("Response must be at least 3 characters.");
+    const sharedResponseErr = validateField(trimmed, responseValidators);
+    if (sharedResponseErr) {
+      setResponseError(sharedResponseErr);
       return;
     }
     setResponseError("");
@@ -652,6 +667,10 @@ export default function GovernancePage() {
                   setResponseText(e.target.value);
                   if (responseError) setResponseError("");
                 }}
+                onBlur={() => {
+                  const msg = validateField(responseText, responseValidators);
+                  if (msg) setResponseError(msg);
+                }}
                 rows={4}
                 className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy-500 dark:focus:ring-navy-400"
                 placeholder={t.enterResponse}
@@ -714,6 +733,7 @@ export default function GovernancePage() {
                     setPtsaForm({ ...ptsaForm, user_id: e.target.value });
                     if (ptsaFormErrors.user_id) setPtsaFormErrors({ ...ptsaFormErrors, user_id: "" });
                   }}
+                  onBlur={() => handlePtsaFieldBlur("user_id")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 >
                   <option value="">Select PTSA / Parent member</option>
@@ -731,6 +751,7 @@ export default function GovernancePage() {
                 <select
                   value={ptsaForm.position}
                   onChange={(e) => setPtsaForm({ ...ptsaForm, position: e.target.value })}
+                  onBlur={() => handlePtsaFieldBlur("position")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                 >
                   <option value="PRESIDENT">President</option>
@@ -751,6 +772,7 @@ export default function GovernancePage() {
                       setPtsaForm({ ...ptsaForm, term_start: e.target.value });
                       if (ptsaFormErrors.term_start) setPtsaFormErrors({ ...ptsaFormErrors, term_start: "" });
                     }}
+                    onBlur={() => handlePtsaFieldBlur("term_start")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                   />
                   {ptsaFormErrors.term_start && <p className="mt-1 text-xs text-rose-600">{ptsaFormErrors.term_start}</p>}
@@ -764,6 +786,7 @@ export default function GovernancePage() {
                       setPtsaForm({ ...ptsaForm, term_end: e.target.value });
                       if (ptsaFormErrors.term_end) setPtsaFormErrors({ ...ptsaFormErrors, term_end: "" });
                     }}
+                    onBlur={() => handlePtsaFieldBlur("term_end")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
                   />
                   {ptsaFormErrors.term_end && <p className="mt-1 text-xs text-rose-600">{ptsaFormErrors.term_end}</p>}

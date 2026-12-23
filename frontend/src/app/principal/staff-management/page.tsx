@@ -13,6 +13,7 @@ import {
   validateSeniorStaffAge,
   triggerPrincipalNotificationRefresh,
 } from "@/lib/principalValidation";
+import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
 
 type StaffMember = {
   user_id: number;
@@ -195,6 +196,21 @@ export default function StaffManagementPage() {
     }
   }
 
+  // Per-field validators for blur validation (shared rules).
+  const blurValidators: Record<string, Validator[]> = {
+    full_name: [v.name("Full name"), v.noDigits("Full name")],
+    email: [v.email("Email")],
+    phone_number: [v.phone("Phone number")],
+  };
+
+  function handleFieldBlur(field: keyof CreateStaffRequest) {
+    const validators = blurValidators[field as string];
+    if (!validators) return;
+    const value = formData[field];
+    const message = validateField(value, validators, formData as unknown as Record<string, unknown>);
+    setFormErrors((prev) => ({ ...prev, [field as string]: message ?? "" }));
+  }
+
   function validateStaffForm(): boolean {
     const errors: Record<string, string> = {};
     const name = formData.full_name.trim();
@@ -203,6 +219,9 @@ export default function StaffManagementPage() {
 
     if (name.length < 2 || name.length > 100) {
       errors.full_name = "Full name must be between 2 and 100 characters.";
+    } else {
+      const sharedNameErr = validateField(name, blurValidators.full_name);
+      if (sharedNameErr) errors.full_name = sharedNameErr;
     }
     if (!editingStaff && activeTab === "senior" && !formData.role) {
       errors.role = "Please select a senior staff role.";
@@ -212,6 +231,9 @@ export default function StaffManagementPage() {
     }
     if (phone && !isValidPhone(phone)) {
       errors.phone_number = "Enter a valid phone number (e.g. +251911000000).";
+    } else if (phone) {
+      const sharedPhoneErr = validateField(phone, blurValidators.phone_number);
+      if (sharedPhoneErr) errors.phone_number = sharedPhoneErr;
     }
     if (activeTab === "senior") {
       if (!editingStaff) {
@@ -277,6 +299,8 @@ export default function StaffManagementPage() {
     if (!validateStaffForm()) return;
     setIsSubmitting(true);
 
+    const normalizedPhone = normalizePhone(formData.phone_number?.trim() || "") || formData.phone_number?.trim() || "";
+
     const endpoint = activeTab === "senior" ? "/staff/senior" : "/staff/teachers";
     const method = editingStaff ? "PUT" : "POST";
     const url = editingStaff ? `${PRINCIPAL_API_BASE}${endpoint}/${editingStaff.user_id}` : `${PRINCIPAL_API_BASE}${endpoint}`;
@@ -289,7 +313,7 @@ export default function StaffManagementPage() {
         requestBody = {
           full_name: formData.full_name.trim(),
           email: formData.email.trim(),
-          phone_number: formData.phone_number?.trim() || "",
+          phone_number: normalizedPhone,
           department: formData.department,
         };
       } else {
@@ -297,7 +321,7 @@ export default function StaffManagementPage() {
         requestBody = {
           full_name: formData.full_name.trim(),
           email: formData.email.trim(),
-          phone_number: formData.phone_number?.trim() || "",
+          phone_number: normalizedPhone,
           department: formData.department,
           qualification: formData.qualification,
           years_of_experience: formData.years_of_experience,
@@ -312,7 +336,7 @@ export default function StaffManagementPage() {
           full_name: formData.full_name.trim(),
           role: formData.role,
           email: formData.email.trim(),
-          phone_number: formData.phone_number?.trim() || "",
+          phone_number: normalizedPhone,
           department: formData.department,
           age: Number(formData.age),
           gender: formData.gender || undefined,
@@ -323,7 +347,7 @@ export default function StaffManagementPage() {
           full_name: formData.full_name.trim(),
           role: "TEACHER",
           email: formData.email.trim(),
-          phone_number: formData.phone_number?.trim() || "",
+          phone_number: normalizedPhone,
           department: formData.department,
           qualification: formData.qualification,
           years_of_experience: formData.years_of_experience,
@@ -648,6 +672,7 @@ export default function StaffManagementPage() {
                     setFormData({ ...formData, full_name: e.target.value });
                     if (formErrors.full_name) setFormErrors({ ...formErrors, full_name: "" });
                   }}
+                  onBlur={() => handleFieldBlur("full_name")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
                 {formErrors.full_name && <p className="mt-1 text-xs text-rose-600">{formErrors.full_name}</p>}
@@ -711,6 +736,7 @@ export default function StaffManagementPage() {
                     setFormData({ ...formData, email: e.target.value });
                     if (formErrors.email) setFormErrors({ ...formErrors, email: "" });
                   }}
+                  onBlur={() => handleFieldBlur("email")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
                 {formErrors.email && <p className="mt-1 text-xs text-rose-600">{formErrors.email}</p>}
@@ -768,6 +794,7 @@ export default function StaffManagementPage() {
                     setFormData({ ...formData, phone_number: e.target.value });
                     if (formErrors.phone_number) setFormErrors({ ...formErrors, phone_number: "" });
                   }}
+                  onBlur={() => handleFieldBlur("phone_number")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
                 {formErrors.phone_number && <p className="mt-1 text-xs text-rose-600">{formErrors.phone_number}</p>}

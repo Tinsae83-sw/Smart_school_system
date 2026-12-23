@@ -5,6 +5,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { API_BASE } from "@/lib/api";
 import { clearAllAuth } from "@/lib/auth";
+import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
+
+const RULES: ValidationRules = {
+  password: [v.required("New password"), v.password()],
+  confirmPassword: [v.required("Confirm new password"), v.matches("password", "Passwords do not match.")],
+};
+
+const INPUT_BASE =
+  "mt-2 w-full rounded-2xl border bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500";
+
+function inputClass(invalid: boolean) {
+  return `${INPUT_BASE} ${invalid ? "border-rose-500 dark:border-rose-500" : "border-slate-300 dark:border-slate-600"}`;
+}
 
 export default function ResetPasswordPage() {
   const [token, setToken] = useState("");
@@ -14,6 +27,17 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  function validateOnBlur(field: "password" | "confirmPassword", value: string) {
+    const message = validateField(value, RULES[field], { password, confirmPassword });
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
 
   useEffect(() => {
     const resetToken = new URLSearchParams(window.location.search).get("token") || "";
@@ -31,10 +55,10 @@ export default function ResetPasswordPage() {
       setError("This reset link is invalid. Please request a new one.");
       return;
     }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
+
+    const { isValid, errors } = validateForm({ password, confirmPassword }, RULES);
+    setFieldErrors(errors);
+    if (!isValid) return;
 
     setLoading(true);
     try {
@@ -92,11 +116,13 @@ export default function ResetPasswordPage() {
                 autoComplete="new-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                onBlur={() => validateOnBlur("password", password)}
+                className={inputClass(Boolean(fieldErrors.password))}
                 placeholder="NewPassword123!"
                 minLength={8}
                 required
               />
+              {fieldErrors.password ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.password}</p> : null}
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">At least 8 characters with uppercase, lowercase, a number, and a special character (!@#$%^&amp;*).</p>
             </div>
             <div>
@@ -107,11 +133,13 @@ export default function ResetPasswordPage() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                className="mt-2 w-full rounded-2xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                onBlur={() => validateOnBlur("confirmPassword", confirmPassword)}
+                className={inputClass(Boolean(fieldErrors.confirmPassword))}
                 placeholder="Re-enter your new password"
                 minLength={8}
                 required
               />
+              {fieldErrors.confirmPassword ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.confirmPassword}</p> : null}
             </div>
             {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
             <button

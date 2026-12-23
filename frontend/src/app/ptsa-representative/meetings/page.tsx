@@ -5,6 +5,7 @@ import { ptsaFetch } from "@/lib/api";
 import { toast } from "@/components/Toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type Meeting = {
   meeting_id: number;
@@ -64,6 +65,8 @@ export default function MeetingsPage() {
     agenda: "",
   });
   const [newMinutes, setNewMinutes] = useState({ content: "", action_items: "" });
+  const [meetingErrors, setMeetingErrors] = useState<Record<string, string>>({});
+  const [minutesErrors, setMinutesErrors] = useState<Record<string, string>>({});
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -91,10 +94,35 @@ export default function MeetingsPage() {
   }, [loadData]);
 
   async function scheduleMeeting() {
-    if (!newMeeting.title.trim() || !newMeeting.date || !newMeeting.time) {
+    const rules: ValidationRules = {
+      title: [v.required("Title"), v.maxLength(200, "Title")],
+      description: [v.maxLength(1000, "Description")],
+      date: [v.required("Date"), v.date("Date")],
+      time: [v.required("Time")],
+      location: [v.maxLength(200, "Location")],
+      meeting_type: [v.enum(["IN_PERSON", "ONLINE"], "Meeting type")],
+      meeting_link: [
+        v.maxLength(500, "Meeting link"),
+        (value) => {
+          const s = typeof value === "string" ? value.trim() : "";
+          if (!s) return null;
+          try {
+            new URL(s);
+            return null;
+          } catch {
+            return "Enter a valid URL.";
+          }
+        },
+      ],
+      agenda: [v.maxLength(2000, "Agenda")],
+    };
+    const { isValid, errors } = validateForm(newMeeting, rules);
+    if (!isValid) {
+      setMeetingErrors(errors);
       toast.error(t.fillRequired);
       return;
     }
+    setMeetingErrors({});
     setScheduling(true);
     try {
       const res = await ptsaFetch("/meetings", {
@@ -120,6 +148,7 @@ export default function MeetingsPage() {
         meeting_link: "",
         agenda: "",
       });
+      setMeetingErrors({});
       setShowScheduleForm(false);
       toast.success(
         body?.meeting_link
@@ -137,10 +166,23 @@ export default function MeetingsPage() {
   }
 
   async function uploadMinutes() {
-    if (!selectedMeeting || !newMinutes.content.trim()) {
+    const rules: ValidationRules = {
+      meeting_id: [
+        (value) => (typeof value === "number" && value > 0 ? null : "Please select a meeting first."),
+      ],
+      content: [v.required("Minutes content"), v.maxLength(5000, "Minutes content")],
+      action_items: [v.maxLength(3000, "Action items")],
+    };
+    const { isValid, errors } = validateForm(
+      { meeting_id: selectedMeeting ?? 0, content: newMinutes.content, action_items: newMinutes.action_items },
+      rules
+    );
+    if (!isValid) {
+      setMinutesErrors(errors);
       toast.error(t.minutesRequired);
       return;
     }
+    setMinutesErrors({});
     setUploadingMinutes(true);
     try {
       const res = await ptsaFetch("/meetings/minutes", {
@@ -155,6 +197,7 @@ export default function MeetingsPage() {
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.error || t.minutesUploadFail);
       setNewMinutes({ content: "", action_items: "" });
+      setMinutesErrors({});
       setShowMinutesForm(false);
       setSelectedMeeting(null);
       toast.success("Meeting minutes saved.");
@@ -293,9 +336,10 @@ export default function MeetingsPage() {
                 type="text"
                 value={newMeeting.title}
                 onChange={(e) => setNewMeeting({ ...newMeeting, title: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${meetingErrors.title ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 placeholder={t.meetingTitlePlaceholder}
               />
+              {meetingErrors.title && <p className="mt-1 text-xs text-red-600">{meetingErrors.title}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.dateLabel} *</label>
@@ -303,8 +347,9 @@ export default function MeetingsPage() {
                 type="date"
                 value={newMeeting.date}
                 onChange={(e) => setNewMeeting({ ...newMeeting, date: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${meetingErrors.date ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
               />
+              {meetingErrors.date && <p className="mt-1 text-xs text-red-600">{meetingErrors.date}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.timeLabel} *</label>
@@ -312,8 +357,9 @@ export default function MeetingsPage() {
                 type="time"
                 value={newMeeting.time}
                 onChange={(e) => setNewMeeting({ ...newMeeting, time: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${meetingErrors.time ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
               />
+              {meetingErrors.time && <p className="mt-1 text-xs text-red-600">{meetingErrors.time}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.meetingTypeLabel}</label>
@@ -345,9 +391,10 @@ export default function MeetingsPage() {
                   type="url"
                   value={newMeeting.meeting_link}
                   onChange={(e) => setNewMeeting({ ...newMeeting, meeting_link: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                  className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${meetingErrors.meeting_link ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                   placeholder={t.linkPlaceholder}
                 />
+                {meetingErrors.meeting_link && <p className="mt-1 text-xs text-red-600">{meetingErrors.meeting_link}</p>}
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t.linkHint}</p>
               </div>
             )}
@@ -395,10 +442,11 @@ export default function MeetingsPage() {
               <textarea
                 value={newMinutes.content}
                 onChange={(e) => setNewMinutes({ ...newMinutes, content: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none resize-none ${minutesErrors.content ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 rows={6}
                 placeholder={t.minutesPlaceholder}
               />
+              {minutesErrors.content && <p className="mt-1 text-xs text-red-600">{minutesErrors.content}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.actionItemsLabel}</label>

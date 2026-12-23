@@ -55,6 +55,7 @@ export function FinanceWorkspace({ section = "overview", readOnly = false }: { s
     showModal,
     modalType,
     formData,
+    fieldErrors,
     openModal,
     closeModal,
     handleInputChange,
@@ -207,6 +208,7 @@ export function FinanceWorkspace({ section = "overview", readOnly = false }: { s
         <FinanceModal
           modalType={modalType}
           formData={formData}
+          fieldErrors={fieldErrors}
           budgets={budgets}
           onInputChange={handleInputChange}
           onSubmit={handleSubmit}

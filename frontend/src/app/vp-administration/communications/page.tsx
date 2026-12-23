@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
+import { v, validateForm, validateField, type Validator } from "@/lib/validation";
 
 type Announcement = {
   announcement_id: number | string;
@@ -44,6 +45,28 @@ export default function CommunicationsPage() {
   const announcementTypes = ["GENERAL", "URGENT", "ADMINISTRATIVE", "MAINTENANCE"];
   const targetAudiences = ["ALL", "NON_ACADEMIC_STAFF", "TEACHERS", "STUDENTS", "PARENTS"];
 
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState("");
+
+  const announcementValidators: Record<string, Validator[]> = {
+    title: [v.required("Title"), v.minLength(3, "Title"), v.maxLength(150, "Title")],
+    content: [v.required("Content"), v.minLength(5, "Content"), v.maxLength(3000, "Content")],
+    announcement_type: [v.enum(announcementTypes, "Type")],
+    target_audience: [v.enum(targetAudiences, "Audience")],
+  };
+
+  function handleFieldBlur(name: string) {
+    const validators = announcementValidators[name];
+    if (!validators) return;
+    const message = validateField(formData[name as keyof typeof formData], validators, formData as unknown as Record<string, unknown>);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
+  }
+
   async function fetchData() {
     setLoading(true);
     try {
@@ -68,15 +91,33 @@ export default function CommunicationsPage() {
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setFieldErrors(prev => {
+      if (!(name in prev)) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setFormError("");
+    const validation = validateForm(formData as unknown as Record<string, unknown>, announcementValidators);
+    setFieldErrors(validation.errors);
+    if (!validation.isValid) {
+      setFormError(Object.values(validation.errors)[0]);
+      return;
+    }
     try {
-      const res = await vpAdminApi.post('/announcements', formData);
+      const res = await vpAdminApi.post('/announcements', {
+        ...formData,
+        title: formData.title.trim(),
+        content: formData.content.trim(),
+      });
 
       if (res.ok) {
         setShowModal(false);
+        setFieldErrors({});
         setFormData({ title: "", content: "", announcement_type: "GENERAL", target_audience: "ALL" });
         fetchData();
       }
@@ -149,7 +190,7 @@ export default function CommunicationsPage() {
         </div>
         {activeTab === "announcements" && (
           <button
-            onClick={() => setShowModal(true)}
+            onClick={() => { setFieldErrors({}); setFormError(""); setShowModal(true); }}
             className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition"
           >
             {t.postAnnouncement}
@@ -312,7 +353,17 @@ export default function CommunicationsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form
+              onSubmit={handleSubmit}
+              onBlur={(e) => {
+                const name = (e.target as unknown as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).name;
+                if (name) handleFieldBlur(name);
+              }}
+              className="space-y-4"
+            >
+              {formError && (
+                <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
+              )}
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">{t.titleRequired}</label>
                 <input
@@ -323,6 +374,7 @@ export default function CommunicationsPage() {
                   required
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                 />
+                {fieldErrors.title && <p className="mt-1 text-xs text-rose-600">{fieldErrors.title}</p>}
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -353,6 +405,7 @@ export default function CommunicationsPage() {
                       <option key={audience} value={audience}>{translateAudience(audience)}</option>
                     ))}
                   </select>
+                  {fieldErrors.target_audience && <p className="mt-1 text-xs text-rose-600">{fieldErrors.target_audience}</p>}
                 </div>
               </div>
 
@@ -366,6 +419,7 @@ export default function CommunicationsPage() {
                   rows={4}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                 />
+                {fieldErrors.content && <p className="mt-1 text-xs text-rose-600">{fieldErrors.content}</p>}
               </div>
 
               <div className="flex justify-end gap-3 pt-4">

@@ -5,6 +5,7 @@ import { ptsaFetch } from "@/lib/api";
 import { toast } from "@/components/Toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type Grievance = {
   grievance_id: number;
@@ -36,6 +37,7 @@ export default function GrievancesPage() {
   const [escalateTarget, setEscalateTarget] = useState<"Principal" | "Woreda Education Office">("Principal");
   const [escalateNotes, setEscalateNotes] = useState("");
   const [escalatingBusy, setEscalatingBusy] = useState(false);
+  const [escalateErrors, setEscalateErrors] = useState<Record<string, string>>({});
 
   const loadGrievances = useCallback(async () => {
     setLoading(true);
@@ -62,6 +64,16 @@ export default function GrievancesPage() {
 
   async function submitEscalation() {
     if (!escalatingItem) return;
+    const rules: ValidationRules = {
+      escalated_to: [v.enum(["Principal", "Woreda Education Office"], "Escalation target")],
+      notes: [v.maxLength(1000, "Escalation notes")],
+    };
+    const { isValid, errors } = validateForm({ escalated_to: escalateTarget, notes: escalateNotes }, rules);
+    if (!isValid) {
+      setEscalateErrors(errors);
+      return;
+    }
+    setEscalateErrors({});
     setEscalatingBusy(true);
     try {
       const res = await ptsaFetch(`/grievances/${escalatingItem.grievance_id}/escalate`, {
@@ -280,6 +292,7 @@ export default function GrievancesPage() {
                           setEscalatingItem(grievance);
                           setEscalateTarget("Principal");
                           setEscalateNotes("");
+                          setEscalateErrors({});
                         }}
                         className="shrink-0 rounded-lg bg-rose-50 dark:bg-rose-900/30 px-3 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition"
                       >
@@ -351,8 +364,9 @@ export default function GrievancesPage() {
                   value={escalateNotes}
                   onChange={(e) => setEscalateNotes(e.target.value)}
                   placeholder="Provide context for escalation..."
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 outline-none resize-none"
+                  className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:outline-none resize-none ${escalateErrors.notes ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
                 />
+                {escalateErrors.notes && <p className="mt-1 text-xs text-red-600">{escalateErrors.notes}</p>}
               </div>
             </div>
 

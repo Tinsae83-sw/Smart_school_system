@@ -5,6 +5,7 @@ import { useParent } from "../ParentContext";
 import { getUser } from "@/lib/auth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
+import { v, validateForm, normalizePhone } from "@/lib/validation";
 
 export default function ProfilePage() {
   const { profile, authFetch, refreshProfile, children } = useParent();
@@ -18,6 +19,8 @@ export default function ProfilePage() {
   const [profileRelationship, setProfileRelationship] = useState("");
   const [profileAddress, setProfileAddress] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
+  const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
 
   // Change password states
@@ -42,17 +45,41 @@ export default function ProfilePage() {
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     setFeedback("");
+    const { isValid, errors } = validateForm(
+      {
+        full_name: profileName,
+        phone_number: profilePhone,
+        relationship: profileRelationship,
+        address: profileAddress,
+      },
+      {
+        full_name: [
+          v.required("Full name"),
+          v.name("Full name"),
+          v.noDigits("Full name"),
+        ],
+        phone_number: [v.phone("Phone number")],
+        relationship: [v.enum(["Father", "Mother", "Guardian"], "Relationship")],
+        address: [v.maxLength(500, "Address")],
+      }
+    );
+    setProfileErrors(errors);
+    if (!isValid) {
+      setFeedback("Please correct the highlighted fields.");
+      return;
+    }
     try {
       await authFetch("/api/parent/profile", {
         method: "PUT",
         body: JSON.stringify({
-          full_name: profileName,
-          phone_number: profilePhone,
+          full_name: profileName.trim(),
+          phone_number: normalizePhone(profilePhone) ?? profilePhone.trim(),
           preferred_language: profileLanguage,
           relationship: profileRelationship,
-          address: profileAddress,
+          address: profileAddress.trim(),
         }),
       });
+      setProfileErrors({});
       setFeedback(p.profileUpdated);
       refreshProfile();
     } catch {
@@ -63,12 +90,28 @@ export default function ProfilePage() {
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
     setPasswordFeedback("");
-    if (newPassword !== confirmPassword) {
-      setPasswordFeedback(p.passwordsDontMatch);
+    const { isValid, errors } = validateForm(
+      { currentPassword, newPassword, confirmPassword },
+      {
+        currentPassword: [v.currentPassword("Current password")],
+        newPassword: [v.required("New password"), v.password("New password")],
+        confirmPassword: [
+          v.required("Confirm new password"),
+          v.matches("newPassword", "New passwords do not match."),
+        ],
+      }
+    );
+    setPasswordErrors(errors);
+    if (!isValid) {
+      setPasswordFeedback("Please correct the highlighted password fields.");
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordFeedback(p.passwordTooShort);
+    if (newPassword === currentPassword) {
+      setPasswordErrors((prev) => ({
+        ...prev,
+        newPassword: "New password must be different from the current password.",
+      }));
+      setPasswordFeedback("New password must be different from the current password.");
       return;
     }
     try {
@@ -76,6 +119,7 @@ export default function ProfilePage() {
         method: "POST",
         body: JSON.stringify({ currentPassword, newPassword }),
       });
+      setPasswordErrors({});
       setPasswordFeedback(p.passwordChanged);
       setCurrentPassword("");
       setNewPassword("");
@@ -114,17 +158,37 @@ export default function ProfilePage() {
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.fullName}</label>
               <input
                 value={profileName}
-                onChange={(e) => setProfileName(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                onChange={(e) => {
+                  setProfileName(e.target.value);
+                  setProfileErrors((prev) => ({ ...prev, full_name: "" }));
+                }}
+                className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
+                  profileErrors.full_name
+                    ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                    : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                }`}
               />
+              {profileErrors.full_name && (
+                <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{profileErrors.full_name}</p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.phoneNumber}</label>
               <input
                 value={profilePhone}
-                onChange={(e) => setProfilePhone(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                onChange={(e) => {
+                  setProfilePhone(e.target.value);
+                  setProfileErrors((prev) => ({ ...prev, phone_number: "" }));
+                }}
+                className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
+                  profileErrors.phone_number
+                    ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                    : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                }`}
               />
+              {profileErrors.phone_number && (
+                <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{profileErrors.phone_number}</p>
+              )}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.preferredLanguage}</label>
@@ -157,11 +221,21 @@ export default function ProfilePage() {
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.address}</label>
             <textarea
               value={profileAddress}
-              onChange={(e) => setProfileAddress(e.target.value)}
+              onChange={(e) => {
+                setProfileAddress(e.target.value);
+                setProfileErrors((prev) => ({ ...prev, address: "" }));
+              }}
               rows={3}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+              className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
+                profileErrors.address
+                  ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+              }`}
               placeholder={p.addressPlaceholder}
             />
+            {profileErrors.address && (
+              <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{profileErrors.address}</p>
+            )}
           </div>
 
           <div className="flex items-center justify-between pt-2">
@@ -222,30 +296,60 @@ export default function ProfilePage() {
             <input
               type="password"
               value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+              onChange={(e) => {
+                setCurrentPassword(e.target.value);
+                setPasswordErrors((prev) => ({ ...prev, currentPassword: "" }));
+              }}
+              className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
+                passwordErrors.currentPassword
+                  ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+              }`}
               required
             />
+            {passwordErrors.currentPassword && (
+              <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{passwordErrors.currentPassword}</p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.newPassword}</label>
             <input
               type="password"
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+              onChange={(e) => {
+                setNewPassword(e.target.value);
+                setPasswordErrors((prev) => ({ ...prev, newPassword: "" }));
+              }}
+              className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
+                passwordErrors.newPassword
+                  ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+              }`}
               required
             />
+            {passwordErrors.newPassword && (
+              <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{passwordErrors.newPassword}</p>
+            )}
           </div>
           <div>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.confirmNewPassword}</label>
             <input
               type="password"
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                setPasswordErrors((prev) => ({ ...prev, confirmPassword: "" }));
+              }}
+              className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
+                passwordErrors.confirmPassword
+                  ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+              }`}
               required
             />
+            {passwordErrors.confirmPassword && (
+              <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{passwordErrors.confirmPassword}</p>
+            )}
           </div>
 
           <div className="flex items-center justify-between pt-2">

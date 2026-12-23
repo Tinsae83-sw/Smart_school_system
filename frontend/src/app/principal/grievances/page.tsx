@@ -5,6 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { principalApi } from "@/lib/api";
 import { triggerPrincipalNotificationRefresh } from "@/lib/principalValidation";
+import { v, validateField } from "@/lib/validation";
 
 type Grievance = {
   grievance_id: number;
@@ -78,6 +79,10 @@ export default function GrievancesPage() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejectionError, setRejectionError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Shared validators for blur checks on the resolution / rejection textareas.
+  const resolutionValidators = [v.required("Resolution"), v.minLength(5, "Resolution"), v.maxLength(5000, "Resolution")];
+  const rejectionValidators = [v.required("Rejection reason"), v.minLength(3, "Rejection reason"), v.maxLength(1000, "Rejection reason")];
   const fetchDataRef = useRef<{ isFetching: boolean }>({ isFetching: false });
 
   const fetchData = useCallback(async () => {
@@ -123,8 +128,9 @@ export default function GrievancesPage() {
   async function handleSubmitResolution(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = resolutionForm.resolution.trim();
-    if (trimmed.length < 5) {
-      setResolutionError("Resolution details must be at least 5 characters.");
+    const sharedResolutionErr = validateField(trimmed, resolutionValidators);
+    if (sharedResolutionErr) {
+      setResolutionError(sharedResolutionErr);
       return;
     }
     if (!selectedGrievance || isSubmitting) return;
@@ -229,8 +235,9 @@ export default function GrievancesPage() {
   async function handleRejectLeaveSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = rejectionReason.trim();
-    if (trimmed.length < 3) {
-      setRejectionError("Rejection reason must be at least 3 characters.");
+    const sharedRejectionErr = validateField(trimmed, rejectionValidators);
+    if (sharedRejectionErr) {
+      setRejectionError(sharedRejectionErr);
       return;
     }
     if (!rejectingLeave || isSubmitting) return;
@@ -826,6 +833,10 @@ export default function GrievancesPage() {
                     setResolutionForm({ resolution: e.target.value });
                     if (resolutionError) setResolutionError("");
                   }}
+                  onBlur={() => {
+                    const msg = validateField(resolutionForm.resolution, resolutionValidators);
+                    if (msg) setResolutionError(msg);
+                  }}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   placeholder={t.enterResolution}
                 />
@@ -873,6 +884,10 @@ export default function GrievancesPage() {
                   onChange={(e) => {
                     setRejectionReason(e.target.value);
                     if (rejectionError) setRejectionError("");
+                  }}
+                  onBlur={() => {
+                    const msg = validateField(rejectionReason, rejectionValidators);
+                    if (msg) setRejectionError(msg);
                   }}
                   placeholder="Enter reason for rejecting leave request"
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"

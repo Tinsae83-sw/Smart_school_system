@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getToken } from "@/lib/auth";
 import { authFetch, Toast } from "../shared";
+import { v, validateField } from "@/lib/validation";
 
 interface ClassSubject {
   class_subject_id: number;
@@ -168,7 +169,14 @@ export default function LessonPlansPage() {
     e.preventDefault();
     const errors: string[] = [];
 
-    if (editingPlan && !form.title.trim()) errors.push("Lesson plan title is required.");
+    if (editingPlan) {
+      const titleError = validateField(form.title, [
+        v.required("Lesson plan title"),
+        v.minLength(3, "Lesson plan title"),
+        v.maxLength(200, "Lesson plan title"),
+      ]);
+      if (titleError) errors.push(titleError);
+    }
     if (!form.class_subject_id) errors.push("Please select a class/subject.");
 
     if (isCreateWeekly) {
@@ -177,15 +185,23 @@ export default function LessonPlansPage() {
       } else {
         const seenWeeks = new Set<number>();
         weeklyEntries.forEach((entry) => {
-          if (!Number.isInteger(entry.week) || entry.week < 1 || entry.week > 52) {
-            errors.push(`Week ${entry.week}: week number must be between 1 and 52.`);
+          const weekError = validateField(entry.week, [
+            v.number({ label: `Week ${entry.week} number`, min: 1, max: 52, integer: true, required: true }),
+          ]);
+          if (weekError) {
+            errors.push(weekError);
           }
           if (seenWeeks.has(entry.week)) {
             errors.push(`Week ${entry.week}: duplicate week number.`);
           }
           seenWeeks.add(entry.week);
-          if (!entry.title.trim() || entry.title.trim().length < 3) {
-            errors.push(`Week ${entry.week}: title must be at least 3 characters.`);
+          const entryTitleError = validateField(entry.title, [
+            v.required(`Week ${entry.week} title`),
+            v.minLength(3, `Week ${entry.week} title`),
+            v.maxLength(200, `Week ${entry.week} title`),
+          ]);
+          if (entryTitleError) {
+            errors.push(entryTitleError);
           }
           if (!entry.objectives.trim()) errors.push(`Week ${entry.week}: learning objectives are required.`);
           if (!entry.materials.trim()) errors.push(`Week ${entry.week}: teaching materials are required.`);
@@ -200,7 +216,12 @@ export default function LessonPlansPage() {
       if (!form.assessment.trim()) errors.push("Assessment method is required.");
 
       const single = parseInt(form.week_number);
-      if (isNaN(single) || single < 1 || single > 52) {
+      const weekError = validateField(form.week_number, [
+        v.number({ label: "Week number", min: 1, max: 52, integer: true, required: true }),
+      ]);
+      if (weekError) {
+        errors.push(weekError);
+      } else if (isNaN(single) || single < 1 || single > 52) {
         errors.push("Week number must be between 1 and 52.");
       }
     }

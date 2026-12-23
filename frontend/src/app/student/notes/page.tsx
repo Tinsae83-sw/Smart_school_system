@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
-import { API_ORIGIN } from "@/lib/api";
+import { resolveFileUrl } from "@/lib/api";
+import { v, validateField, validateForm } from "@/lib/validation";
 import {
   FileText,
   Video,
@@ -33,6 +34,7 @@ export default function StudentNotes() {
   const [noteContent, setNoteContent] = useState("");
   const [editingNoteId, setEditingNoteId] = useState<number | null>(null);
   const [noteSearch, setNoteSearch] = useState("");
+  const [noteErrors, setNoteErrors] = useState<Record<string, string>>({});
   const [feedback, setFeedback] = useState("");
 
   // AI Book Assistant state
@@ -86,8 +88,23 @@ export default function StudentNotes() {
 
   // FR-S35: Create/Save Note
   async function handleSaveNote() {
-    if (!noteTitle.trim() || !noteContent.trim()) {
-      setFeedback("Title and content are required.");
+    // Matches backend noteBody rules: title 1-200 chars, content required <= 20000 chars
+    const { isValid, errors } = validateForm(
+      { title: noteTitle, content: noteContent },
+      {
+        title: [
+          v.required("Title"),
+          v.maxLength(200, "Title"),
+        ],
+        content: [
+          v.required("Content"),
+          v.maxLength(20000, "Content"),
+        ],
+      }
+    );
+    setNoteErrors(errors);
+    if (!isValid) {
+      setFeedback("Please correct the highlighted note fields.");
       return;
     }
     try {
@@ -107,6 +124,7 @@ export default function StudentNotes() {
       setNoteTitle("");
       setNoteContent("");
       setEditingNoteId(null);
+      setNoteErrors({});
       loadNotes();
     } catch (error) {
       setFeedback((error as Error).message);
@@ -157,6 +175,11 @@ export default function StudentNotes() {
   async function handleAskAI(customQuery?: string) {
     const q = customQuery || aiQuery;
     if (!q.trim() || !selectedBookForAI) return;
+    const queryError = validateField(q, [v.maxLength(2000, "Question")]);
+    if (queryError) {
+      setAiResponse(queryError);
+      return;
+    }
     setAiLoading(true);
     try {
       const res = await authFetch(`/api/student/books/${selectedBookForAI.book_id}/ai-query`, {
@@ -269,7 +292,7 @@ export default function StudentNotes() {
                   </div>
                   {material.file_url && (
                     <a
-                      href={`${API_ORIGIN}${material.file_url}`}
+                      href={resolveFileUrl(material.file_url) || '#'}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
@@ -302,10 +325,18 @@ export default function StudentNotes() {
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Title</label>
                 <input
                   value={noteTitle}
-                  onChange={(e) => setNoteTitle(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm text-slate-900 dark:text-white"
+                  onChange={(e) => {
+                    setNoteTitle(e.target.value);
+                    setNoteErrors((prev) => ({ ...prev, title: "" }));
+                  }}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
+                    noteErrors.title ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                  }`}
                   placeholder="Note title (e.g. Physics Chapter 3 Formulas)..."
                 />
+                {noteErrors.title && (
+                  <p className="text-xs text-red-600 dark:text-red-400 mt-1">{noteErrors.title}</p>
+                )}
               </div>
               <div>
                 <div className="flex justify-between items-center mb-1">
@@ -316,11 +347,19 @@ export default function StudentNotes() {
                 </div>
                 <textarea
                   value={noteContent}
-                  onChange={(e) => setNoteContent(e.target.value)}
+                  onChange={(e) => {
+                    setNoteContent(e.target.value);
+                    setNoteErrors((prev) => ({ ...prev, content: "" }));
+                  }}
                   rows={6}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 px-4 py-3 text-sm text-slate-900 dark:text-white resize-y"
+                  className={`w-full rounded-xl border px-4 py-3 text-sm text-slate-900 dark:text-white resize-y bg-white dark:bg-slate-900 ${
+                    noteErrors.content ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                  }`}
                   placeholder="Write your study notes, formulas, and observations..."
                 />
+                {noteErrors.content && (
+                  <p className="text-xs text-red-600 dark:text-red-400 mt-1">{noteErrors.content}</p>
+                )}
               </div>
               <div className="flex gap-3">
                 <button

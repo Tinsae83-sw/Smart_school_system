@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useStudent } from "../StudentContext";
 import { io, Socket } from "socket.io-client";
 import { API_ORIGIN } from "@/lib/api";
+import { v, validateField, validateForm } from "@/lib/validation";
 
 interface Attachment {
   url: string;
@@ -100,7 +101,7 @@ export default function MessagePage() {
     // Set up Socket.IO connection
     if (token) {
       const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_ORIGIN;
-      const newSocket = io(socketUrl, { auth: { token } });
+      const newSocket = io(socketUrl, { auth: { token }, withCredentials: true });
       setSocket(newSocket);
 
       // Get user ID from token and join room
@@ -274,9 +275,16 @@ export default function MessagePage() {
 
   async function handleSendMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim() && !attachmentFile) return;
+    const trimmedDraft = draft.trim();
+    if (!trimmedDraft && !attachmentFile) return;
     if (!selectedContact) return;
-    
+
+    const draftError = validateField(trimmedDraft, [v.maxLength(1000, "Message")]);
+    if (draftError) {
+      alert(draftError);
+      return;
+    }
+
     setSending(true);
     let attachmentUrl: string | undefined;
 
@@ -304,7 +312,7 @@ export default function MessagePage() {
         method: "POST",
         body: JSON.stringify({
           receiver_id: selectedContact.user_id,
-          content: draft || " ",
+          content: trimmedDraft || " ",
           attachment: attachmentUrl,
         })
       });
@@ -323,6 +331,17 @@ export default function MessagePage() {
 
   async function handleComposeMessage(e: React.FormEvent) {
     e.preventDefault();
+    const { isValid, errors } = validateForm(composeForm, {
+      receiver_id: [v.number({ label: "Recipient", integer: true, min: 1, required: true })],
+      content: [
+        v.required("Message"),
+        v.maxLength(1000, "Message"),
+      ],
+    });
+    if (!isValid) {
+      setMessage(errors.content || errors.receiver_id || "Please complete the message form.");
+      return;
+    }
     try {
       await authFetch("/api/student/messages", {
         method: "POST",

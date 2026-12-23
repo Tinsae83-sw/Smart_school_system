@@ -2,6 +2,8 @@ const express = require("express");
 const crypto = require("crypto");
 const pool = require("../config/db");
 const { authenticate, authorizeRoles } = require("../middleware/authMiddleware");
+const { admin: adminV } = require("../middleware/requestSchemas");
+const { validate, intParams } = require("../middleware/apiValidation");
 const { logError } = require("../utils/safeLog");
 
 const router = express.Router();
@@ -86,7 +88,7 @@ router.get("/users", async (req, res) => {
   }
 });
 
-router.post("/users", async (req, res) => {
+router.post("/users", adminV.createUser, async (req, res) => {
   const {
     full_name,
     email,
@@ -169,7 +171,7 @@ router.post("/users", async (req, res) => {
   }
 });
 
-router.put("/users/:id", async (req, res) => {
+router.put("/users/:id", adminV.updateUser, async (req, res) => {
   const userId = parseInt(req.params.id, 10);
   const { full_name, email, phone_number, role, department, current_class_id } = req.body;
 
@@ -210,7 +212,7 @@ router.put("/users/:id", async (req, res) => {
   }
 });
 
-router.patch("/users/:id/status", async (req, res) => {
+router.patch("/users/:id/status", adminV.userStatus, async (req, res) => {
   const userId = parseInt(req.params.id, 10);
   const { is_active } = req.body;
 
@@ -232,7 +234,7 @@ router.patch("/users/:id/status", async (req, res) => {
   }
 });
 
-router.post("/users/link-parent", async (req, res) => {
+router.post("/users/link-parent", adminV.linkParent, async (req, res) => {
   const { student_user_id, parent_user_id, relationship } = req.body;
 
   if (!student_user_id || !parent_user_id) {
@@ -282,7 +284,7 @@ router.get("/classes", async (req, res) => {
   }
 });
 
-router.post("/classes", async (req, res) => {
+router.post("/classes", adminV.createClass, async (req, res) => {
   const { class_name, academic_year, homeroom_teacher_id } = req.body;
 
   if (!class_name || !academic_year || !homeroom_teacher_id) {
@@ -309,7 +311,7 @@ router.post("/classes", async (req, res) => {
   }
 });
 
-router.put("/classes/:id", async (req, res) => {
+router.put("/classes/:id", adminV.updateClass, async (req, res) => {
   const classId = parseInt(req.params.id, 10);
   const { class_name, academic_year, homeroom_teacher_id } = req.body;
 
@@ -325,7 +327,7 @@ router.put("/classes/:id", async (req, res) => {
   }
 });
 
-router.delete("/classes/:id", async (req, res) => {
+router.delete("/classes/:id", validate(intParams('id')), async (req, res) => {
   const classId = parseInt(req.params.id, 10);
 
   try {
@@ -366,7 +368,7 @@ router.get("/subjects", async (req, res) => {
   }
 });
 
-router.post("/subjects", async (req, res) => {
+router.post("/subjects", adminV.createSubject, async (req, res) => {
   const { subject_name, subject_code } = req.body;
 
   if (!subject_name || !subject_code) {
@@ -385,7 +387,7 @@ router.post("/subjects", async (req, res) => {
   }
 });
 
-router.put("/subjects/:id", async (req, res) => {
+router.put("/subjects/:id", adminV.updateSubject, async (req, res) => {
   const subjectId = parseInt(req.params.id, 10);
   const { subject_name, subject_code } = req.body;
 
@@ -401,7 +403,7 @@ router.put("/subjects/:id", async (req, res) => {
   }
 });
 
-router.delete("/subjects/:id", async (req, res) => {
+router.delete("/subjects/:id", validate(intParams('id')), async (req, res) => {
   const subjectId = parseInt(req.params.id, 10);
 
   try {
@@ -413,7 +415,7 @@ router.delete("/subjects/:id", async (req, res) => {
   }
 });
 
-router.post("/class-subject", async (req, res) => {
+router.post("/class-subject", adminV.classSubject, async (req, res) => {
   const { class_id, subject_id, teacher_id } = req.body;
 
   if (!class_id || !subject_id || !teacher_id) {
@@ -510,7 +512,7 @@ router.get("/settings", async (req, res) => {
   }
 });
 
-router.put("/settings", async (req, res) => {
+router.put("/settings", adminV.updateSettings, async (req, res) => {
   const { key_name, value } = req.body;
 
   if (!key_name || value === undefined) {
@@ -541,7 +543,7 @@ router.get("/notifications", async (req, res) => {
   }
 });
 
-router.post("/announcements", async (req, res) => {
+router.post("/announcements", adminV.createAnnouncement, async (req, res) => {
   const { title, message, target_roles, target_class_id } = req.body;
 
   if (!title || !message) {
@@ -561,7 +563,7 @@ router.post("/announcements", async (req, res) => {
   }
 });
 
-router.post("/users/:id/reset-password", async (req, res) => {
+router.post("/users/:id/reset-password", validate(intParams('id')), async (req, res) => {
   const userId = parseInt(req.params.id, 10);
   const newPassword = randomPassword(10);
   const password_hash = hashPassword(newPassword);

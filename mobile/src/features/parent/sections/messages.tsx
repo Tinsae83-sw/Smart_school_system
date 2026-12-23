@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { v, validateForm } from '@/lib/validation';
 import { API_BASE, parentApi } from '@/lib/parent-api';
 import { Avatar, Button, Card, EmptyState, Icon, SectionHeader } from '@/components/student/ui';
 
@@ -184,6 +185,14 @@ export function MessagesSection({ ctx }: SectionProps) {
       ctx.notify(m.fileTooLarge, 'error');
       return;
     }
+    const contentCheck = validateForm(
+      { content: trimmed },
+      { content: [v.maxLength(1000, 'Message')] },
+    );
+    if (!contentCheck.isValid) {
+      ctx.notify(contentCheck.errors.content, 'error');
+      return;
+    }
     void ctx.saveAction(async () => {
       let attachment: string | undefined;
       if (ctx.messageFile) {
@@ -214,14 +223,23 @@ export function MessagesSection({ ctx }: SectionProps) {
       ctx.notify(m.selectRecipient, 'error');
       return;
     }
-    if (!composeContent.trim()) {
+    const trimmedCompose = composeContent.trim();
+    if (!trimmedCompose) {
       ctx.notify(m.bodyRequired, 'error');
+      return;
+    }
+    const contentCheck = validateForm(
+      { content: trimmedCompose },
+      { content: [v.maxLength(1000, 'Message')] },
+    );
+    if (!contentCheck.isValid) {
+      ctx.notify(contentCheck.errors.content, 'error');
       return;
     }
     void ctx.saveAction(async () => {
       await ctx.request('/parent/messages', 'POST', {
         receiver_id: composeReceiver,
-        content: composeContent.trim(),
+        content: trimmedCompose,
         attachment: '',
       });
       setComposeContent('');

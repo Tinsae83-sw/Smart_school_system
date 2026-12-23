@@ -2,6 +2,17 @@ const express = require('express');
 const router = express.Router();
 const { authenticateStudent } = require('../middleware/studentAuth');
 const {
+  validate,
+  combine,
+  intParams,
+  notificationIdOrAll,
+  shortText,
+  longText,
+  requiredShortText,
+  requiredLongText,
+  dateField
+} = require('../middleware/apiValidation');
+const {
   getStudentDashboard,
   getStudentAnnouncements,
   getStudentNotifications,
@@ -56,13 +67,34 @@ router.get('/dashboard', authenticateStudent, getStudentDashboard);
 router.get('/profile', authenticateStudent, getStudentProfile);
 
 // PUT /api/student/profile - Update student profile
-router.put('/profile', authenticateStudent, updateStudentProfile);
+router.put('/profile', authenticateStudent, validate({
+  body: {
+    fields: {
+      phone_number: { type: 'phone', maxLength: 20, label: 'Phone number' }
+    }
+  }
+}), updateStudentProfile);
 
 // PUT /api/student/profile/picture - Update profile picture
-router.put('/profile/picture', authenticateStudent, updateProfilePicture);
+router.put('/profile/picture', authenticateStudent, validate({
+  body: {
+    fields: {
+      profile_picture_url: shortText(500)
+    }
+  }
+}), updateProfilePicture);
 
 // POST /api/student/change-password - Change password
-router.post('/change-password', authenticateStudent, changePassword);
+// NOTE: 'password' type would enforce the strong-password policy; the
+// controller contract only requires >= 6 chars, so plain strings are used.
+router.post('/change-password', authenticateStudent, validate({
+  body: {
+    fields: {
+      currentPassword: requiredShortText(1, 128),
+      newPassword: { type: 'string', required: true, minLength: 6, maxLength: 128, label: 'New password' }
+    }
+  }
+}), changePassword);
 
 // ============================================================
 // ANNOUNCEMENTS & NOTIFICATIONS
@@ -75,7 +107,8 @@ router.get('/announcements', authenticateStudent, getStudentAnnouncements);
 router.get('/notifications', authenticateStudent, getStudentNotifications);
 
 // POST /api/student/notifications/read - Mark notification as read
-router.post('/notifications/read', authenticateStudent, markNotificationRead);
+// notificationId is "all" or a numeric id (union type handled by helper)
+router.post('/notifications/read', authenticateStudent, notificationIdOrAll, markNotificationRead);
 
 // ============================================================
 // ASSIGNMENTS
@@ -85,14 +118,27 @@ router.post('/notifications/read', authenticateStudent, markNotificationRead);
 router.get('/assignments', authenticateStudent, getStudentAssignments);
 
 // POST /api/student/assignments/:assignmentId/submit - Submit assignment (multipart file upload)
-router.post('/assignments/:assignmentId/submit', authenticateStudent, (req, res, next) => {
-  const upload = req.upload;
-  if (!upload) return res.status(500).json({ error: 'Upload middleware not configured' });
-  upload.single('file')(req, res, (err) => {
-    if (err) return res.status(400).json({ error: err.message });
-    next();
-  });
-}, submitAssignment);
+// Validation runs AFTER multer so multipart text fields are populated.
+router.post('/assignments/:assignmentId/submit', authenticateStudent,
+  validate(intParams('assignmentId')),
+  (req, res, next) => {
+    const upload = req.upload;
+    if (!upload) return res.status(500).json({ error: 'Upload middleware not configured' });
+    upload.single('file')(req, res, (err) => {
+      if (err) return res.status(400).json({ error: err.message });
+      next();
+    });
+  },
+  validate({
+    body: {
+      fields: {
+        file_name: shortText(255),
+        file_size: { type: 'integer', min: 0, max: 100 * 1024 * 1024 },
+        file_type: shortText(100)
+      }
+    }
+  }),
+  submitAssignment);
 
 // ============================================================
 // GRADES & PERFORMANCE
@@ -116,8 +162,13 @@ router.get('/attendance', authenticateStudent, getStudentAttendance);
 
 // GET /api/student/attendance/summary - Get student attendance summary
 router.get('/attendance/summary', authenticateStudent, getStudentAttendanceSummary);
-router.get('/attendance/session', authenticateStudent, getStudentAttendanceSession);
-router.post('/attendance/mark', authenticateStudent, markStudentAttendance);
+router.get('/attendance/session', authenticateStudent, validate({
+  query: { fields: { date: dateField(false) } }
+}), getStudentAttendanceSession);
+router.post('/attendance/mark', authenticateStudent, validate(combine({
+  body: { fields: { date: dateField(false) } },
+  query: { fields: { date: dateField(false) } }
+})), markStudentAttendance);
 router.get('/lesson-plans', authenticateStudent, getStudentLessonPlans);
 
 // ============================================================
@@ -137,10 +188,20 @@ router.get('/materials', authenticateStudent, getStudentMaterials);
 router.get('/peer-evaluations', authenticateStudent, getStudentPeerEvaluations);
 
 // GET /api/student/peer-evaluations/:evaluationId/results - Get peer evaluation results
-router.get('/peer-evaluations/:evaluationId/results', authenticateStudent, getPeerEvaluationResults);
+router.get('/peer-evaluations/:evaluationId/results', authenticateStudent, validate(intParams('evaluationId')), getPeerEvaluationResults);
 
 // POST /api/student/peer-evaluations/:evaluationId/submit - Submit peer evaluation
-router.post('/peer-evaluations/:evaluationId/submit', authenticateStudent, submitPeerEvaluation);
+router.post('/peer-evaluations/:evaluationId/submit', authenticateStudent,
+  validate(combine(intParams('evaluationId'), {
+    body: {
+      fields: {
+        reviewee_id: { type: 'integer', required: true, min: 1, label: 'reviewee' },
+        score: { type: 'number', required: true, min: 0, max: 10, label: 'score' },
+        comments: longText(2000)
+      }
+    }
+  })),
+  submitPeerEvaluation);
 
 // ============================================================
 // NOTES & BOOKS
@@ -149,26 +210,51 @@ router.post('/peer-evaluations/:evaluationId/submit', authenticateStudent, submi
 // GET /api/student/notes - Get student notes
 router.get('/notes', authenticateStudent, getStudentNotes);
 
+const noteBody = {
+  fields: {
+    title: requiredShortText(1, 200),
+    content: requiredLongText(20000),
+    subject: shortText(100),
+    tags: { type: 'array', maxLength: 20, each: { type: 'string', maxLength: 50 } }
+  }
+};
+
 // POST /api/student/notes - Create student note
-router.post('/notes', authenticateStudent, createStudentNote);
+router.post('/notes', authenticateStudent, validate({ body: noteBody }), createStudentNote);
 
 // PUT /api/student/notes/:noteId - Update student note
-router.put('/notes/:noteId', authenticateStudent, updateStudentNote);
+// All fields optional on update (clients may send partial payloads).
+router.put('/notes/:noteId', authenticateStudent,
+  validate(combine(intParams('noteId'), {
+    body: {
+      fields: {
+        title: shortText(200),
+        content: longText(20000),
+        subject: shortText(100),
+        tags: { type: 'array', maxLength: 20, each: { type: 'string', maxLength: 50 } }
+      }
+    }
+  })),
+  updateStudentNote);
 
 // DELETE /api/student/notes/:noteId - Delete student note
-router.delete('/notes/:noteId', authenticateStudent, deleteStudentNote);
+router.delete('/notes/:noteId', authenticateStudent, validate(intParams('noteId')), deleteStudentNote);
 
 // GET /api/student/books - Get AI books
 router.get('/books', authenticateStudent, getStudentBooks);
 
 // POST /api/student/books/:bookId/access - Access book
-router.post('/books/:bookId/access', authenticateStudent, accessBook);
+router.post('/books/:bookId/access', authenticateStudent, validate(intParams('bookId')), accessBook);
 
 // GET /api/student/books/access-log - Get book access log
 router.get('/books/access-log', authenticateStudent, getBookAccessLog);
 
 // POST /api/student/books/:bookId/ai-query - AI interactive book assistant
-router.post('/books/:bookId/ai-query', authenticateStudent, aiQueryBook);
+router.post('/books/:bookId/ai-query', authenticateStudent,
+  validate(combine(intParams('bookId'), {
+    body: { fields: { query: requiredLongText(2000) } }
+  })),
+  aiQueryBook);
 
 // ============================================================
 // EXAM MANAGEMENT & SCHEDULE
@@ -183,9 +269,21 @@ router.get('/exams/results', authenticateStudent, getStudentExamResults);
 // GET /api/student/evaluations - List evaluation links assigned to the student
 router.get('/evaluations', authenticateStudent, getStudentEvaluationLinks);
 
+const tokenParam = {
+  params: { fields: { token: { type: 'string', required: true, minLength: 8, maxLength: 200, label: 'token' } } }
+};
+
 // GET /api/student/evaluation/:token - Get teacher evaluation form by one-time link
-router.get('/evaluation/:token', getTeacherEvaluationByToken);
-router.post('/evaluation/:token', submitTeacherEvaluation);
+router.get('/evaluation/:token', validate(tokenParam), getTeacherEvaluationByToken);
+router.post('/evaluation/:token', validate(combine(tokenParam, {
+  body: {
+    fields: {
+      scores: { type: 'object', label: 'scores' },
+      comments: longText(5000),
+      additional_data: { type: 'object', label: 'additional data' }
+    }
+  }
+})), submitTeacherEvaluation);
 
 // ============================================================
 // COMMUNICATION
@@ -207,7 +305,15 @@ router.post('/messages/upload-attachment', authenticateStudent, (req, res) => {
     });
   });
 });
-router.post('/messages', authenticateStudent, sendStudentMessage);
-router.put('/messages/:messageId/read', authenticateStudent, markStudentMessageRead);
+router.post('/messages', authenticateStudent, validate({
+  body: {
+    fields: {
+      receiver_id: { type: 'integer', required: true, min: 1, label: 'receiver' },
+      content: longText(5000),
+      attachment: shortText(500)
+    }
+  }
+}), sendStudentMessage);
+router.put('/messages/:messageId/read', authenticateStudent, validate(intParams('messageId')), markStudentMessageRead);
 
 module.exports = router;

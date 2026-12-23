@@ -6,6 +6,7 @@ import { getToken } from "@/lib/auth";
 import { authFetch, computeLetterGrade, Toast } from "../shared";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
+import { v, validateField } from "@/lib/validation";
 
 interface SchoolClass {
   class_id?: number;
@@ -201,14 +202,26 @@ export default function GradePage() {
     let filledCount = 0;
     let hasOutOfRange = false;
 
+    // Validate each editable type maximum (1-100, matches backend expectation)
+    ASSESSMENT_TYPES.forEach((type) => {
+      const maxErr = validateField(typeMaxScores[type.id], [
+        v.number({ label: `${type.label} maximum`, min: 1, max: 100 }),
+      ]);
+      if (maxErr) {
+        errors.push(maxErr);
+      }
+    });
+
     students.forEach((st) => {
       ASSESSMENT_TYPES.forEach((type) => {
         const val = scores[st.student_id]?.[type.id];
         if (val === "" || val === undefined) return;
         filledCount++;
-        const num = parseFloat(val);
         const max = typeMaxScores[type.id] || type.defaultMax;
-        if (isNaN(num) || num < 0 || num > max) {
+        const cellError = validateField(val, [
+          v.number({ label: "Score", min: 0, max }),
+        ]);
+        if (cellError) {
           hasOutOfRange = true;
         }
       });

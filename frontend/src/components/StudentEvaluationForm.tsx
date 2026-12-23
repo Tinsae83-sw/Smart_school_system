@@ -4,6 +4,17 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { API_BASE } from "@/lib/api";
 import { toast } from "@/components/Toast";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
+
+const EVALUATION_RULES: ValidationRules = {
+  employee_id: [v.maxLength(50, "Employee ID")],
+  department: [v.maxLength(100, "Department")],
+  evaluation_date: [v.date("Evaluation date")],
+  evaluator_comments: [v.maxLength(2000, "Evaluator comments")],
+  strengths: [v.maxLength(2000, "Strengths")],
+  areas_for_improvement: [v.maxLength(2000, "Areas for improvement")],
+  comments: [v.maxLength(2000, "Comments")],
+};
 
 type EvaluationForm = {
   form_id: number;
@@ -38,6 +49,7 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [scores, setScores] = useState<Record<string, number>>({});
   const [additionalFields, setAdditionalFields] = useState<Record<string, string>>({});
   const [simplifiedData, setSimplifiedData] = useState({
@@ -110,6 +122,34 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+
+    const values = evaluationLink?.form_type === "simplified"
+      ? {
+          employee_id: simplifiedData.employee_id,
+          department: simplifiedData.department,
+          evaluation_date: simplifiedData.evaluation_date,
+          evaluator_comments: simplifiedData.evaluator_comments,
+          strengths: simplifiedData.strengths,
+          areas_for_improvement: simplifiedData.areas_for_improvement,
+        }
+      : {
+          comments: additionalFields.comments || "",
+          strengths: additionalFields.strengths || "",
+          areas_for_improvement: additionalFields.areas_for_improvement || "",
+        };
+    const { isValid, errors } = validateForm(values, EVALUATION_RULES);
+    if (evaluationLink?.form_type === "simplified" && simplifiedData.evaluation_date) {
+      const d = new Date(simplifiedData.evaluation_date);
+      if (!Number.isNaN(d.getTime()) && d > new Date()) {
+        errors.evaluation_date = "Evaluation date cannot be in the future.";
+      }
+    }
+    setFieldErrors(errors);
+    if (!isValid || Object.keys(errors).length > 0) {
+      toast.error("Please correct the highlighted fields.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch(`${API_BASE}/student/evaluation/${token}`, {
@@ -205,6 +245,11 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
   const ratingScale = form.criteria.ratingScale;
   const isSimplified = evaluationLink.form_type === "simplified";
 
+  const evalInputClass = (field: string) =>
+    `w-full rounded-lg border ${fieldErrors[field] ? "border-rose-400" : "border-slate-300"} px-3 py-2 text-sm focus:border-blue-500 focus:outline-none`;
+  const fieldErrorText = (field: string) =>
+    fieldErrors[field] ? <p className="mt-1 text-xs text-rose-600">{fieldErrors[field]}</p> : null;
+
   return (
     <div className="space-y-6">
       <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
@@ -235,8 +280,9 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
                 type="text"
                 value={simplifiedData.employee_id}
                 onChange={(e) => setSimplifiedData(prev => ({ ...prev, employee_id: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                className={evalInputClass("employee_id")}
               />
+              {fieldErrorText("employee_id")}
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">Department</label>
@@ -244,8 +290,9 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
                 type="text"
                 value={simplifiedData.department}
                 onChange={(e) => setSimplifiedData(prev => ({ ...prev, department: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                className={evalInputClass("department")}
               />
+              {fieldErrorText("department")}
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">Evaluation Date</label>
@@ -253,8 +300,9 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
                 type="date"
                 value={simplifiedData.evaluation_date}
                 onChange={(e) => setSimplifiedData(prev => ({ ...prev, evaluation_date: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                className={evalInputClass("evaluation_date")}
               />
+              {fieldErrorText("evaluation_date")}
             </div>
           </div>
 
@@ -323,6 +371,7 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none resize-none"
                 rows={4}
               />
+              {fieldErrorText("strengths")}
             </div>
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">Areas for Improvement</label>
@@ -332,6 +381,7 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none resize-none"
                 rows={4}
               />
+              {fieldErrorText("areas_for_improvement")}
             </div>
           </div>
 
@@ -343,6 +393,7 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none resize-none"
               rows={5}
             />
+            {fieldErrorText("evaluator_comments")}
           </div>
 
           <div className="mb-6">
@@ -421,6 +472,7 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
                   rows={4}
                   placeholder="Add any additional comments about the teacher..."
                 />
+                {fieldErrorText("comments")}
               </div>
 
               {form.criteria.additionalFields?.includes("strengths") && (
@@ -433,6 +485,7 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
                     rows={3}
                     placeholder="What are the teacher's strengths?"
                   />
+                  {fieldErrorText("strengths")}
                 </div>
               )}
 
@@ -446,6 +499,7 @@ export default function StudentEvaluationForm({ token }: { token: string }) {
                     rows={3}
                     placeholder="What areas could the teacher improve?"
                   />
+                  {fieldErrorText("areas_for_improvement")}
                 </div>
               )}
             </div>

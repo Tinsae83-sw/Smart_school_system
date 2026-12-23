@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
 import { MOCK_ASSIGNMENTS } from "../mockData";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { resolveFileUrl } from "@/lib/api";
 import { parentTranslations } from "@/translations/parent";
 
 export default function AssignmentsPage() {
@@ -197,8 +198,8 @@ export default function AssignmentsPage() {
                             <svg className="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
-                            <a href={assignment.submission.file_url} className="text-sm text-emerald-600 dark:text-emerald-400 font-medium hover:underline">
-                              {assignment.submission.file_url}
+                            <a href={resolveFileUrl(assignment.submission.file_url) || '#'} className="text-sm text-emerald-600 dark:text-emerald-400 font-medium hover:underline break-all">
+                              {assignment.submission.file_url?.split('/').pop() || 'View submission'}
                             </a>
                           </div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">

@@ -6,6 +6,7 @@ import { Button, Card, EmptyState, Icon, SectionHeader, TText, TTextInput } from
 
 import type { StudentSectionContext, SectionProps } from '../context';
 import { commonIcons } from '../icons';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { asArray, displayValue, formatDate, formatDisplayDate, letterGradeTone, type Row } from '../shared';
 
 function StarRating({ value, size = 18 }: { value: number; size?: number }) {
@@ -57,6 +58,12 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
   const [revieweeId, setRevieweeId] = useState<number | null>(null);
   const [reviewScore, setReviewScore] = useState('');
   const [reviewComment, setReviewComment] = useState('');
+  const [peerErrors, setPeerErrors] = useState<Record<string, string>>({});
+
+  const peerRules: ValidationRules = {
+    score: [v.required('Score'), v.number({ label: 'Score', min: 0, max: 10 })],
+    comment: [v.maxLength(1000, 'Comments')],
+  };
 
   useEffect(() => {
     if (peerEvaluations.length > 0 && selectedEvalId === null) {
@@ -83,11 +90,10 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
 
   const submitReview = () => {
     if (!selectedEvalId || !revieweeId) return;
+    const { isValid, errors } = validateForm({ score: reviewScore, comment: reviewComment }, peerRules);
+    setPeerErrors(errors);
+    if (!isValid) return;
     const score = Number(reviewScore);
-    if (!Number.isFinite(score) || score < 0 || score > 10) {
-      ctx.notify('Score must be a number between 0 and 10.', 'error');
-      return;
-    }
     void ctx.saveAction(async () => {
       await ctx.request(`/student/peer-evaluations/${selectedEvalId}/submit`, 'POST', {
         reviewee_id: revieweeId,
@@ -97,6 +103,7 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
       setRevieweeId(null);
       setReviewScore('');
       setReviewComment('');
+      setPeerErrors({});
       setPeerResults(null);
     }, 'Review submitted successfully!');
   };
@@ -178,22 +185,45 @@ function PeerEvaluationsBlock({ ctx }: { ctx: StudentSectionContext }) {
                   <TText style={styles.fieldLabel}>Score (0-10)</TText>
                   <TTextInput
                     value={reviewScore}
-                    onChangeText={setReviewScore}
+                    onChangeText={(value) => {
+                      setReviewScore(value);
+                      setPeerErrors((current) => {
+                        if (!current.score) return current;
+                        const next = { ...current };
+                        delete next.score;
+                        return next;
+                      });
+                    }}
                     keyboardType="numeric"
                     placeholder="0-10"
                     placeholderTextColor={colors.faint}
-                    style={[styles.scoreInput, { color: colors.text, backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+                    style={[styles.scoreInput, { color: colors.text, backgroundColor: colors.surfaceAlt, borderColor: peerErrors.score ? colors.dangerBorder : colors.border }]}
                   />
+                  {peerErrors.score ? (
+                    <TText style={{ color: colors.danger, fontSize: 11, marginTop: 4 }}>{peerErrors.score}</TText>
+                  ) : null}
 
                   <TText style={styles.fieldLabel}>Comments</TText>
                   <TTextInput
                     value={reviewComment}
-                    onChangeText={setReviewComment}
+                    onChangeText={(value) => {
+                      setReviewComment(value);
+                      setPeerErrors((current) => {
+                        if (!current.comment) return current;
+                        const next = { ...current };
+                        delete next.comment;
+                        return next;
+                      });
+                    }}
                     multiline
+                    maxLength={1000}
                     placeholder="Share your evaluation..."
                     placeholderTextColor={colors.faint}
-                    style={[styles.commentInput, { color: colors.text, backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
+                    style={[styles.commentInput, { color: colors.text, backgroundColor: colors.surfaceAlt, borderColor: peerErrors.comment ? colors.dangerBorder : colors.border }]}
                   />
+                  {peerErrors.comment ? (
+                    <TText style={{ color: colors.danger, fontSize: 11, marginTop: 4 }}>{peerErrors.comment}</TText>
+                  ) : null}
 
                   <Button
                     label="Submit review"

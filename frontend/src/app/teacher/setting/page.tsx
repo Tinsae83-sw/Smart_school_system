@@ -6,6 +6,7 @@ import { getToken } from "@/lib/auth";
 import { authFetch } from "../shared";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { v, validateForm, normalizePhone } from "@/lib/validation";
 
 type TabType = "account" | "notifications" | "security" | "appearance";
 
@@ -20,6 +21,8 @@ export default function SettingPage() {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">("success");
   const [activeTab, setActiveTab] = useState<TabType>("account");
+  const [accountErrors, setAccountErrors] = useState<Record<string, string>>({});
+  const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
 
   // Account settings form
   const [accountForm, setAccountForm] = useState({
@@ -125,12 +128,33 @@ export default function SettingPage() {
 
   async function handleSaveAccount(e: React.FormEvent) {
     e.preventDefault();
+
+    const { isValid, errors } = validateForm(accountForm, {
+      full_name: [
+        v.required("Full name"),
+        v.name("Full name"),
+        v.noDigits("Full name"),
+      ],
+      email: [v.required("Email"), v.email("Email")],
+      phone_number: [v.phone("Phone number")],
+    });
+    setAccountErrors(errors);
+    if (!isValid) {
+      setMessage("Please correct the highlighted fields.");
+      setMessageType("error");
+      return;
+    }
+
     setSaving(true);
     setMessage("");
     try {
+      const normalizedPhone = normalizePhone(accountForm.phone_number);
       await authFetch("/api/teacher/profile", {
         method: "PUT",
-        body: JSON.stringify(accountForm)
+        body: JSON.stringify({
+          ...accountForm,
+          phone_number: normalizedPhone ?? accountForm.phone_number.trim(),
+        })
       }, token);
       setMessage("Account settings updated successfully!");
       setMessageType("success");
@@ -198,13 +222,27 @@ export default function SettingPage() {
 
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault();
-    if (passwordForm.new_password !== passwordForm.confirm_password) {
-      setMessage("Passwords do not match");
+
+    const { isValid, errors } = validateForm(passwordForm, {
+      current_password: [v.currentPassword("Current password")],
+      new_password: [v.required("New password"), v.password("New password")],
+      confirm_password: [
+        v.required("Confirm password"),
+        v.matches("new_password", "Passwords do not match."),
+      ],
+    });
+    setPasswordErrors(errors);
+    if (!isValid) {
+      setMessage("Please correct the highlighted password fields.");
       setMessageType("error");
       return;
     }
-    if (passwordForm.new_password.length < 6) {
-      setMessage("Password must be at least 6 characters");
+    if (passwordForm.new_password === passwordForm.current_password) {
+      setPasswordErrors((prev) => ({
+        ...prev,
+        new_password: "New password must be different from the current password.",
+      }));
+      setMessage("New password must be different from the current password.");
       setMessageType("error");
       return;
     }
@@ -226,6 +264,7 @@ export default function SettingPage() {
         new_password: "",
         confirm_password: ""
       });
+      setPasswordErrors({});
     } catch (e: any) {
       setMessage(e?.message || "Failed to change password");
       setMessageType("error");
@@ -306,27 +345,57 @@ export default function SettingPage() {
                       <input
                         type="text"
                         value={accountForm.full_name}
-                        onChange={(e) => setAccountForm({ ...accountForm, full_name: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                        onChange={(e) => {
+                          setAccountForm({ ...accountForm, full_name: e.target.value });
+                          setAccountErrors((prev) => ({ ...prev, full_name: "" }));
+                        }}
+                        className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:border-transparent transition ${
+                          accountErrors.full_name
+                            ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                            : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                        }`}
                       />
+                      {accountErrors.full_name && (
+                        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{accountErrors.full_name}</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Email Address</label>
                       <input
                         type="email"
                         value={accountForm.email}
-                        onChange={(e) => setAccountForm({ ...accountForm, email: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                        onChange={(e) => {
+                          setAccountForm({ ...accountForm, email: e.target.value });
+                          setAccountErrors((prev) => ({ ...prev, email: "" }));
+                        }}
+                        className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:border-transparent transition ${
+                          accountErrors.email
+                            ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                            : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                        }`}
                       />
+                      {accountErrors.email && (
+                        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{accountErrors.email}</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Phone Number</label>
                       <input
                         type="tel"
                         value={accountForm.phone_number}
-                        onChange={(e) => setAccountForm({ ...accountForm, phone_number: e.target.value })}
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                        onChange={(e) => {
+                          setAccountForm({ ...accountForm, phone_number: e.target.value });
+                          setAccountErrors((prev) => ({ ...prev, phone_number: "" }));
+                        }}
+                        className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:border-transparent transition ${
+                          accountErrors.phone_number
+                            ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                            : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                        }`}
                       />
+                      {accountErrors.phone_number && (
+                        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{accountErrors.phone_number}</p>
+                      )}
                     </div>
                   </div>
                   <div className="flex gap-4">
@@ -440,10 +509,20 @@ export default function SettingPage() {
                       <input
                         type="password"
                         value={passwordForm.current_password}
-                        onChange={(e) => setPasswordForm({ ...passwordForm, current_password: e.target.value })}
+                        onChange={(e) => {
+                          setPasswordForm({ ...passwordForm, current_password: e.target.value });
+                          setPasswordErrors((prev) => ({ ...prev, current_password: "" }));
+                        }}
                         required
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                        className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:border-transparent transition ${
+                          passwordErrors.current_password
+                            ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                            : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                        }`}
                       />
+                      {passwordErrors.current_password && (
+                        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{passwordErrors.current_password}</p>
+                      )}
                     </div>
                     <div className="grid gap-6 md:grid-cols-2">
                       <div>
@@ -451,20 +530,40 @@ export default function SettingPage() {
                         <input
                           type="password"
                           value={passwordForm.new_password}
-                          onChange={(e) => setPasswordForm({ ...passwordForm, new_password: e.target.value })}
+                          onChange={(e) => {
+                            setPasswordForm({ ...passwordForm, new_password: e.target.value });
+                            setPasswordErrors((prev) => ({ ...prev, new_password: "" }));
+                          }}
                           required
-                          className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                          className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:border-transparent transition ${
+                            passwordErrors.new_password
+                              ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                              : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                          }`}
                         />
+                        {passwordErrors.new_password && (
+                          <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{passwordErrors.new_password}</p>
+                        )}
                       </div>
                       <div>
                         <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Confirm New Password</label>
                         <input
                           type="password"
                           value={passwordForm.confirm_password}
-                          onChange={(e) => setPasswordForm({ ...passwordForm, confirm_password: e.target.value })}
+                          onChange={(e) => {
+                            setPasswordForm({ ...passwordForm, confirm_password: e.target.value });
+                            setPasswordErrors((prev) => ({ ...prev, confirm_password: "" }));
+                          }}
                           required
-                          className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition"
+                          className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:border-transparent transition ${
+                            passwordErrors.confirm_password
+                              ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
+                              : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                          }`}
                         />
+                        {passwordErrors.confirm_password && (
+                          <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{passwordErrors.confirm_password}</p>
+                        )}
                       </div>
                     </div>
                   </div>

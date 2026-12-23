@@ -4,6 +4,16 @@ import React, { useEffect, useState } from "react";
 import { vpAcademicApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
+import { v, validateForm, validateField, type Validator } from "@/lib/validation";
+
+const REPORT_TYPES = ["academic_performance", "attendance_report", "grade_distribution", "subject_performance"] as const;
+
+const reportValidators: Record<string, Validator[]> = {
+  report_type: [v.required("Report type"), v.enum(REPORT_TYPES, "Report type")],
+  grade_level: [v.enum(["", "9", "10", "11", "12"], "Grade level")],
+  start_date: [v.date("Start date")],
+  end_date: [v.date("End date"), v.dateAfter("start_date", "End date", "End date cannot be earlier than start date.")],
+};
 
 type GradeData = {
   student_id: number;
@@ -62,6 +72,7 @@ export default function ReportsPage() {
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [modalError, setModalError] = useState("");
+  const [paramErrors, setParamErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [reportType, setReportType] = useState("academic_performance");
@@ -135,15 +146,25 @@ export default function ReportsPage() {
     fetchAllReportsData();
   }, []);
 
+  function handleParamBlur(field: string) {
+    const values = { ...reportParams, report_type: reportType };
+    const message = validateField(values[field as keyof typeof values], reportValidators[field], values as unknown as Record<string, unknown>);
+    setParamErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[field] = message;
+      else delete next[field];
+      return next;
+    });
+  }
+
   async function handleGenerateReport(e: React.FormEvent) {
     e.preventDefault();
     setModalError("");
-    if (!reportType) {
-      setModalError("Please select a report type.");
-      return;
-    }
-    if (reportParams.start_date && reportParams.end_date && reportParams.end_date < reportParams.start_date) {
-      setModalError("End date cannot be earlier than start date.");
+    const values = { ...reportParams, report_type: reportType };
+    const validation = validateForm(values as unknown as Record<string, unknown>, reportValidators);
+    setParamErrors(validation.errors);
+    if (!validation.isValid) {
+      setModalError(Object.values(validation.errors)[0]);
       return;
     }
     setIsSubmitting(true);
@@ -160,6 +181,7 @@ export default function ReportsPage() {
         return;
       }
       setShowGenerateModal(false);
+      setParamErrors({});
       setStatusMessage({ type: "success", message: `${t.reportGenerated} (${data.title || reportType})` });
       await fetchAllReportsData();
       setActiveTab("saved");
@@ -237,6 +259,7 @@ export default function ReportsPage() {
             type="button"
             onClick={() => {
               setModalError("");
+              setParamErrors({});
               setShowGenerateModal(true);
             }}
             className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700"
@@ -556,11 +579,13 @@ export default function ReportsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold mb-1">{t.startDate}</label>
-                  <input type="date" value={reportParams.start_date} onChange={(e) => setReportParams({ ...reportParams, start_date: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="date" value={reportParams.start_date} onChange={(e) => setReportParams({ ...reportParams, start_date: e.target.value })} onBlur={() => handleParamBlur("start_date")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {paramErrors.start_date && <p className="mt-1 text-xs text-rose-600">{paramErrors.start_date}</p>}
                 </div>
                 <div>
                   <label className="block text-xs font-semibold mb-1">{t.endDate}</label>
-                  <input type="date" value={reportParams.end_date} onChange={(e) => setReportParams({ ...reportParams, end_date: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  <input type="date" value={reportParams.end_date} onChange={(e) => setReportParams({ ...reportParams, end_date: e.target.value })} onBlur={() => handleParamBlur("end_date")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
+                  {paramErrors.end_date && <p className="mt-1 text-xs text-rose-600">{paramErrors.end_date}</p>}
                 </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { ADMIN_API_BASE, DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type Subject = {
   subject_id: number;
@@ -60,6 +61,7 @@ export default function CoursesPage() {
     teacher_id: "",
     credit_hour: "3",
   });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   async function fetchData() {
     setLoading(true);
@@ -123,12 +125,22 @@ export default function CoursesPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    
-    if (formData.selectedClasses.length === 0) {
-      alert("Please select at least one class");
+
+    const rules: ValidationRules = {
+      selectedClasses: [
+        (value) => (Array.isArray(value) && value.length > 0 ? null : "Please select at least one class."),
+      ],
+      subject_id: [v.required("Subject")],
+      teacher_id: [v.required("Teacher")],
+      credit_hour: [v.required("Credit hour"), v.number({ label: "Credit hour", min: 1, max: 10, integer: true })],
+    };
+    const { isValid, errors } = validateForm(formData, rules);
+    if (!isValid) {
+      setFormErrors(errors);
       return;
     }
-    
+    setFormErrors({});
+
     try {
       const token = localStorage.getItem("dept_head_token");
       
@@ -151,6 +163,7 @@ export default function CoursesPage() {
       }
       
       setShowModal(false);
+      setFormErrors({});
       setFormData({ selectedClasses: [], subject_id: "", teacher_id: "", credit_hour: "3" });
       fetchData();
     } catch (error) {
@@ -187,6 +200,7 @@ export default function CoursesPage() {
         <button
           onClick={() => {
             setFormData({ selectedClasses: [], subject_id: "", teacher_id: "", credit_hour: "3" });
+            setFormErrors({});
             setShowModal(true);
           }}
           className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
@@ -291,6 +305,7 @@ export default function CoursesPage() {
                     ))
                   )}
                 </div>
+                {formErrors.selectedClasses && <p className="mt-1 text-xs text-red-600">{formErrors.selectedClasses}</p>}
               </div>
 
               <div>
@@ -299,7 +314,7 @@ export default function CoursesPage() {
                   required
                   value={formData.subject_id}
                   onChange={(e) => setFormData({ ...formData, subject_id: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.subject_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
                 >
                   <option value="">Select Subject</option>
                   {subjects.map((subject) => (
@@ -308,6 +323,7 @@ export default function CoursesPage() {
                     </option>
                   ))}
                 </select>
+                {formErrors.subject_id && <p className="mt-1 text-xs text-red-600">{formErrors.subject_id}</p>}
               </div>
 
               <div>
@@ -316,7 +332,7 @@ export default function CoursesPage() {
                   required
                   value={formData.teacher_id}
                   onChange={(e) => setFormData({ ...formData, teacher_id: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.teacher_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
                 >
                   <option value="">Select Teacher</option>
                   {teachers.map((teacher) => (
@@ -325,6 +341,7 @@ export default function CoursesPage() {
                     </option>
                   ))}
                 </select>
+                {formErrors.teacher_id && <p className="mt-1 text-xs text-red-600">{formErrors.teacher_id}</p>}
               </div>
 
               <div>
@@ -336,8 +353,9 @@ export default function CoursesPage() {
                   max="10"
                   value={formData.credit_hour}
                   onChange={(e) => setFormData({ ...formData, credit_hour: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.credit_hour ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
                 />
+                {formErrors.credit_hour && <p className="mt-1 text-xs text-red-600">{formErrors.credit_hour}</p>}
               </div>
 
               <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ptsaFetch } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type UserProfile = {
   user_id: number;
@@ -70,6 +71,8 @@ export default function SettingsPage() {
   const [documentsError, setDocumentsError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [profileErrors, setProfileErrors] = useState<Record<string, string>>({});
+  const [ptsaErrors, setPTSAErrors] = useState<Record<string, string>>({});
 
   const loadSettingsData = useCallback(async () => {
     setLoading(true);
@@ -128,10 +131,19 @@ export default function SettingsPage() {
 
   async function saveUserProfile() {
     if (!userProfile) return;
-    if (!userProfile.full_name.trim() || !userProfile.email.includes("@")) {
-      setSaveError("Please enter a valid full name and email address.");
+    const rules: ValidationRules = {
+      full_name: [v.required("Full name"), v.name("Full name")],
+      email: [v.required("Email"), v.email()],
+      phone_number: [v.phone("Phone number")],
+      preferred_language: [v.enum(["en", "am", "or", "ti"], "Preferred language")],
+    };
+    const { isValid, errors } = validateForm(userProfile, rules);
+    if (!isValid) {
+      setProfileErrors(errors);
+      setSaveError("");
       return;
     }
+    setProfileErrors({});
 
     setSaving(true);
     setSaveMessage("");
@@ -166,10 +178,21 @@ export default function SettingsPage() {
 
   async function savePTSAProfile() {
     if (!ptsaProfile) return;
-    if (ptsaProfile.term_start && ptsaProfile.term_end && ptsaProfile.term_end < ptsaProfile.term_start) {
-      setSaveError("Term end date cannot be earlier than term start date.");
+    const rules: ValidationRules = {
+      position: [v.maxLength(100, "Position")],
+      term_start: [v.date("Term start")],
+      term_end: [
+        v.date("Term end"),
+        v.dateAfter("term_start", "Term end", "Term end date cannot be earlier than term start date."),
+      ],
+    };
+    const { isValid, errors } = validateForm(ptsaProfile, rules);
+    if (!isValid) {
+      setPTSAErrors(errors);
+      setSaveError("");
       return;
     }
+    setPTSAErrors({});
 
     setSaving(true);
     setSaveMessage("");
@@ -309,8 +332,9 @@ export default function SettingsPage() {
                     type="text"
                     value={userProfile.full_name}
                     onChange={(e) => setUserProfile({ ...userProfile, full_name: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none ${profileErrors.full_name ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
                   />
+                  {profileErrors.full_name && <p className="mt-1 text-xs text-red-600">{profileErrors.full_name}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email}</label>
@@ -318,8 +342,9 @@ export default function SettingsPage() {
                     type="email"
                     value={userProfile.email}
                     onChange={(e) => setUserProfile({ ...userProfile, email: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none ${profileErrors.email ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
                   />
+                  {profileErrors.email && <p className="mt-1 text-xs text-red-600">{profileErrors.email}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phoneNumber}</label>
@@ -327,8 +352,9 @@ export default function SettingsPage() {
                     type="tel"
                     value={userProfile.phone_number || ""}
                     onChange={(e) => setUserProfile({ ...userProfile, phone_number: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none ${profileErrors.phone_number ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
                   />
+                  {profileErrors.phone_number && <p className="mt-1 text-xs text-red-600">{profileErrors.phone_number}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.preferredLanguage}</label>
@@ -366,8 +392,9 @@ export default function SettingsPage() {
                     type="text"
                     value={ptsaProfile.position || ""}
                     onChange={(e) => setPTSAProfile({ ...ptsaProfile, position: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none ${ptsaErrors.position ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
                   />
+                  {ptsaErrors.position && <p className="mt-1 text-xs text-red-600">{ptsaErrors.position}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.termStart}</label>
@@ -375,8 +402,9 @@ export default function SettingsPage() {
                     type="date"
                     value={ptsaProfile.term_start ? ptsaProfile.term_start.slice(0, 10) : ""}
                     onChange={(e) => setPTSAProfile({ ...ptsaProfile, term_start: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none ${ptsaErrors.term_start ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
                   />
+                  {ptsaErrors.term_start && <p className="mt-1 text-xs text-red-600">{ptsaErrors.term_start}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.termEnd}</label>
@@ -384,8 +412,9 @@ export default function SettingsPage() {
                     type="date"
                     value={ptsaProfile.term_end ? ptsaProfile.term_end.slice(0, 10) : ""}
                     onChange={(e) => setPTSAProfile({ ...ptsaProfile, term_end: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none ${ptsaErrors.term_end ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
                   />
+                  {ptsaErrors.term_end && <p className="mt-1 text-xs text-red-600">{ptsaErrors.term_end}</p>}
                 </div>
               </div>
               <div className="mt-4">

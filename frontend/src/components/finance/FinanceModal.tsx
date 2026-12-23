@@ -15,14 +15,26 @@ import type { FinanceFormData, FinanceModalType } from "./useFinanceForm";
 type Props = {
   modalType: FinanceModalType;
   formData: FinanceFormData;
+  fieldErrors: Record<string, string>;
   budgets: Budget[];
   onInputChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
   onSubmit: (e: FormEvent) => void;
   onClose: () => void;
 };
 
-export function FinanceModal({ modalType, formData, budgets, onInputChange, onSubmit, onClose }: Props) {
+const BASE_INPUT = "w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1";
+const OK_BORDER = "border-slate-300 focus:border-orange-500 focus:ring-orange-500";
+const ERR_BORDER = "border-red-400 focus:border-red-500 focus:ring-red-500";
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p className="mt-1 text-xs font-medium text-red-600">{message}</p>;
+}
+
+export function FinanceModal({ modalType, formData, fieldErrors, budgets, onInputChange, onSubmit, onClose }: Props) {
   const { t } = useFinanceTranslations();
+
+  const cls = (name: string) => `${BASE_INPUT} ${fieldErrors[name] ? ERR_BORDER : OK_BORDER}`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
@@ -53,7 +65,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   value={formData.budget_id}
                   onChange={onInputChange}
                   required
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className={cls("budget_id")}
                 >
                   <option value="">{t.selectBudget}</option>
                   {budgets.map((bud) => (
@@ -62,6 +74,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     </option>
                   ))}
                 </select>
+                <FieldError message={fieldErrors.budget_id} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">{t.category}</label>
@@ -70,7 +83,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   value={formData.category}
                   onChange={onInputChange}
                   required
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className={cls("category")}
                 >
                   <option value="">{t.selectCategory}</option>
                   {FINANCE_CATEGORIES.map((cat) => (
@@ -79,6 +92,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     </option>
                   ))}
                 </select>
+                <FieldError message={fieldErrors.category} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">{t.description}</label>
@@ -88,8 +102,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   onChange={onInputChange}
                   required
                   rows={2}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className={cls("description")}
                 />
+                <FieldError message={fieldErrors.description} />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -101,8 +116,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     onChange={onInputChange}
                     required
                     step="0.01"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className={cls("amount")}
                   />
+                  <FieldError message={fieldErrors.amount} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">{t.date}</label>
@@ -112,8 +128,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     value={formData.expenditure_date}
                     onChange={onInputChange}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className={cls("expenditure_date")}
                   />
+                  <FieldError message={fieldErrors.expenditure_date} />
                 </div>
               </div>
             </>
@@ -128,7 +145,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   value={formData.income_source}
                   onChange={onInputChange}
                   required
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className={cls("income_source")}
                 >
                   <option value="">{t.selectSource}</option>
                   {FINANCE_INCOME_SOURCES.map((src) => (
@@ -137,6 +154,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     </option>
                   ))}
                 </select>
+                <FieldError message={fieldErrors.income_source} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">{t.description}</label>
@@ -146,8 +164,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   onChange={onInputChange}
                   required
                   rows={2}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className={cls("description")}
                 />
+                <FieldError message={fieldErrors.description} />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -159,8 +178,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     onChange={onInputChange}
                     required
                     step="0.01"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className={cls("amount")}
                   />
+                  <FieldError message={fieldErrors.amount} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">{t.date}</label>
@@ -170,8 +190,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     value={formData.income_date}
                     onChange={onInputChange}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className={cls("income_date")}
                   />
+                  <FieldError message={fieldErrors.income_date} />
                 </div>
               </div>
             </>
@@ -187,8 +208,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   value={formData.item_name}
                   onChange={onInputChange}
                   required
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className={cls("item_name")}
                 />
+                <FieldError message={fieldErrors.item_name} />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
@@ -200,8 +222,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     onChange={onInputChange}
                     required
                     min="1"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className={cls("quantity")}
                   />
+                  <FieldError message={fieldErrors.quantity} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">{t.unitCost}</label>
@@ -212,8 +235,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     onChange={onInputChange}
                     required
                     step="0.01"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className={cls("unit_cost")}
                   />
+                  <FieldError message={fieldErrors.unit_cost} />
                 </div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -224,7 +248,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     value={formData.category}
                     onChange={onInputChange}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className={cls("category")}
                   >
                     <option value="">{t.selectCategory}</option>
                     {FINANCE_REQUEST_CATEGORIES.map((cat) => (
@@ -233,6 +257,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                       </option>
                     ))}
                   </select>
+                  <FieldError message={fieldErrors.category} />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">{t.priority}</label>
@@ -241,7 +266,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                     value={formData.priority}
                     onChange={onInputChange}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className={cls("priority")}
                   >
                     {FINANCE_PRIORITIES.map((pri) => (
                       <option key={pri} value={pri}>
@@ -249,6 +274,7 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                       </option>
                     ))}
                   </select>
+                  <FieldError message={fieldErrors.priority} />
                 </div>
               </div>
               <div>
@@ -259,8 +285,9 @@ export function FinanceModal({ modalType, formData, budgets, onInputChange, onSu
                   onChange={onInputChange}
                   required
                   rows={3}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className={cls("justification")}
                 />
+                <FieldError message={fieldErrors.justification} />
               </div>
             </>
           )}

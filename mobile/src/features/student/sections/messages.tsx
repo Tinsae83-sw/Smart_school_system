@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { v, validateForm } from '@/lib/validation';
 import { API_BASE, studentApi } from '@/lib/student-api';
 import { Avatar, Card, EmptyState, Icon, SectionHeader, TText, TTextInput } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
@@ -167,6 +168,14 @@ export function MessagesSection({ ctx }: SectionProps) {
     }
     if (ctx.messageFile?.size && ctx.messageFile.size > 50 * 1024 * 1024) {
       ctx.notify('File size must be under 50MB', 'error');
+      return;
+    }
+    const contentCheck = validateForm(
+      { content: trimmed },
+      { content: [v.maxLength(1000, 'Message')] },
+    );
+    if (!contentCheck.isValid) {
+      ctx.notify(contentCheck.errors.content, 'error');
       return;
     }
     void ctx.saveAction(async () => {

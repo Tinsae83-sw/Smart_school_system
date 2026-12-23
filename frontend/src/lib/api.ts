@@ -1,6 +1,6 @@
 import { getAuthenticatedRole, getToken } from './auth';
 
-export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || "https://smart-school-system-1-kevh.onrender.com/api")
+export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || "http://localhost:5000/api")
   .replace(/\/+$/, "");
 export const API_ORIGIN = API_BASE.replace(/\/api\/?$/, "");
 export const SIC_API_BASE = API_BASE.endsWith("/sic")
@@ -55,6 +55,7 @@ async function apiFetch(
   
   const config: RequestInit = {
     ...options,
+    credentials: options.credentials ?? 'include',
     headers: {
       ...headers,
       ...options.headers,
@@ -77,6 +78,7 @@ export function sicFetch(endpoint: string, options: RequestInit = {}): Promise<R
   }
   return fetch(`${SIC_API_BASE}${endpoint}`, {
     ...options,
+    credentials: options.credentials ?? 'include',
     headers: {
       ...headers,
       ...(options.headers as Record<string, string> | undefined),
@@ -123,6 +125,7 @@ export function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<
   const headers = createHeaders();
   return fetch(url, {
     ...options,
+    credentials: options.credentials ?? 'include',
     headers: {
       ...headers,
       ...(options.headers as Record<string, string> | undefined),
@@ -159,6 +162,7 @@ export const principalApi = {
     }
     return fetch(`${PRINCIPAL_API_BASE}${endpoint}`, {
       method: method.toUpperCase(),
+      credentials: 'include',
       headers,
       body: data === undefined ? undefined : JSON.stringify(data),
     });
@@ -191,7 +195,7 @@ export const admissionsApi = {
     const token = getAuthToken();
     const headers: HeadersInit = {};
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    return fetch(`${API_BASE}/admissions${endpoint}`, { method: 'POST', headers, body: formData });
+    return fetch(`${API_BASE}/admissions${endpoint}`, { method: 'POST', credentials: 'include', headers, body: formData });
   },
   downloadUrl: (documentId: number) => `${API_BASE}/admissions/documents/${documentId}/download`,
 };
@@ -218,5 +222,57 @@ export const vpAcademicApi = {
     return apiFetch(`/vp-academic${endpoint}`, config);
   },
 };
+
+/**
+ * Resolve a backend file path (e.g. "/uploads/materials/x.pdf") to an
+ * absolute URL that includes the auth token as a query parameter, since
+ * <img>/<a> consumers cannot send Authorization headers. Absolute http(s)
+ * URLs are returned unchanged.
+ */
+export function resolveFileUrl(path?: string | null): string | null {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+
+  const url = path.startsWith('/') ? `${API_ORIGIN}${path}` : `${API_ORIGIN}/${path}`;
+
+  if (path.startsWith('/uploads/')) {
+    const token = getAuthToken();
+    if (token) {
+      return `${url}${url.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`;
+    }
+  }
+  return url;
+}
+
+/**
+ * Download a file through an authenticated fetch and trigger a browser
+ * download. Use for API endpoints (e.g. /api/ptsa/reports/:id/download)
+ * that require an Authorization header.
+ */
+export async function downloadAuthenticatedFile(pathOrUrl: string, fallbackName = 'download'): Promise<void> {
+  const url = /^https?:\/\//i.test(pathOrUrl)
+    ? pathOrUrl
+    : `${API_ORIGIN}${pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`}`;
+
+  const res = await fetch(url, { headers: createHeaders(), credentials: 'include' });
+  if (!res.ok) {
+    throw new Error(`Download failed with status ${res.status}`);
+  }
+
+  const blob = await res.blob();
+  const objectUrl = window.URL.createObjectURL(blob);
+  try {
+    const disposition = res.headers.get('content-disposition') || '';
+    const match = disposition.match(/filename="?([^";]+)"?/);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = match ? match[1] : fallbackName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } finally {
+    window.URL.revokeObjectURL(objectUrl);
+  }
+}
 
 export default apiFetch;

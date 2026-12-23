@@ -1,0 +1,187 @@
+const { bcrypt, prisma, logError, parseValidDate, normalizeTrimmedString, validateStaffBase, validatePassword, getVPAcademicId } = require('./shared');
+
+
+// ==================== SETTINGS & PREFERENCES ====================
+
+/**
+ * Manage Academic Calendar
+ * POST /api/vp-academic/settings/academic-calendar
+ */
+async function manageAcademicCalendar(req, res) {
+  try {
+    const { year_name, start_date, end_date, is_current, terms } = req.body;
+    const cleanYearName = normalizeTrimmedString(year_name);
+    const parsedStart = parseValidDate(start_date);
+    const parsedEnd = parseValidDate(end_date);
+
+    if (!cleanYearName || cleanYearName.length < 4) {
+      return res.status(400).json({ error: 'Academic year name is required (at least 4 characters).' });
+    }
+    if (!parsedStart || !parsedEnd || parsedEnd <= parsedStart) {
+      return res.status(400).json({ error: 'End date must be after start date.' });
+    }
+
+    const academicYear = await prisma.academicYear.create({
+      data: {
+        year_name: cleanYearName,
+        start_date: parsedStart,
+        end_date: parsedEnd,
+        is_current: Boolean(is_current),
+        terms: Array.isArray(terms) ? terms : []
+      }
+    });
+
+    return res.json(academicYear);
+  } catch (error) {
+    logError('Manage academic calendar error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * Manage Grading Rubrics
+ * POST /api/vp-academic/settings/grading-scale
+ */
+async function manageGradingScale(req, res) {
+  try {
+    const { grade_level, scale } = req.body;
+    const cleanGrade = normalizeTrimmedString(String(grade_level || ''));
+    if (!cleanGrade) {
+      return res.status(400).json({ error: 'Grade level is required.' });
+    }
+    if (!scale || (typeof scale !== 'object')) {
+      return res.status(400).json({ error: 'Valid grading scale mapping is required.' });
+    }
+
+    const gradingScale = await prisma.gradingScale.create({
+      data: {
+        grade_level: cleanGrade,
+        scale
+      }
+    });
+
+    return res.json(gradingScale);
+  } catch (error) {
+    logError('Manage grading scale error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * Get Personal Profile (VP Academic)
+ * GET /api/vp-academic/settings/profile
+ */
+async function getProfile(req, res) {
+  try {
+    const vpUserId = await getVPAcademicId(req);
+    const [user, vpRecord] = await Promise.all([
+      prisma.user.findUnique({
+        where: { user_id: vpUserId },
+        select: {
+          user_id: true,
+          full_name: true,
+          email: true,
+          phone_number: true,
+          role: true,
+          is_active: true,
+          created_at: true,
+          last_login: true
+        }
+      }),
+      prisma.vPAcademic.findUnique({
+        where: { user_id: vpUserId }
+      })
+    ]);
+
+    if (!user) {
+      return res.status(404).json({ error: 'Profile not found' });
+    }
+
+    return res.json({
+      ...user,
+      employee_id: vpRecord?.employee_id || null,
+      appointment_date: vpRecord?.appointment_date || null
+    });
+  } catch (error) {
+    logError('Get VP Academic profile error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * Update Personal Profile
+ * PUT /api/vp-academic/settings/profile
+ */
+async function updateProfile(req, res) {
+  try {
+    const vpUserId = await getVPAcademicId(req);
+    const { full_name, email, phone_number, current_password, new_password } = req.body;
+
+    const existing = await prisma.user.findUnique({ where: { user_id: vpUserId } });
+    if (!existing) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const errors = validateStaffBase({ full_name, email, phone_number, isCreate: false });
+    if (errors.length > 0) {
+      return res.status(400).json({ error: errors[0], errors });
+    }
+
+    const cleanEmail = email !== undefined ? normalizeTrimmedString(email).toLowerCase() : undefined;
+    if (cleanEmail && cleanEmail !== existing.email) {
+      const taken = await prisma.user.findUnique({ where: { email: cleanEmail } });
+      if (taken) {
+        return res.status(409).json({ error: 'Email address is already in use.' });
+      }
+    }
+
+    const updateData = {};
+    if (full_name !== undefined) updateData.full_name = normalizeTrimmedString(full_name);
+    if (cleanEmail !== undefined) updateData.email = cleanEmail;
+    if (phone_number !== undefined) updateData.phone_number = normalizeTrimmedString(phone_number) || null;
+
+    if (new_password) {
+      if (!current_password) {
+        return res.status(400).json({ error: 'Current password is required to set a new password.' });
+      }
+      const matches = await bcrypt.compare(String(current_password), existing.password_hash);
+      if (!matches) {
+        return res.status(400).json({ error: 'Current password is incorrect.' });
+      }
+      const pwCheck = validatePassword(String(new_password));
+      if (!pwCheck.isValid) {
+        return res.status(400).json({ error: pwCheck.errors[0], errors: pwCheck.errors });
+      }
+      updateData.password_hash = await bcrypt.hash(String(new_password), 10);
+      updateData.must_change_password = false;
+    }
+
+    const user = await prisma.user.update({
+      where: { user_id: vpUserId },
+      data: updateData,
+      select: {
+        user_id: true,
+        full_name: true,
+        email: true,
+        phone_number: true,
+        role: true,
+        is_active: true
+      }
+    });
+
+    return res.json({ message: 'Profile updated successfully', user });
+  } catch (error) {
+    logError('Update profile error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+module.exports = {
+  manageAcademicCalendar,
+  manageGradingScale,
+  getProfile,
+  updateProfile,
+};

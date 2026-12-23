@@ -5,6 +5,7 @@ import { Search, UserRound } from "lucide-react";
 import { admissionsApi } from "@/lib/api";
 import { inputClass, labelClass } from "./shared";
 import DocumentUploadCard, { StagedDocument } from "./DocumentUploadCard";
+import { toTrimmedString, v, validateForm, type ValidationRules } from "@/lib/validation";
 
 export type SchoolClass = { class_id: number; class_name: string; academic_year: string };
 export type Guardian = { full_name: string; relationship: string; email: string; phone_number: string };
@@ -35,6 +36,7 @@ export const ADMISSION_TYPES = [
 
 const RELATIONSHIPS = ["Father", "Mother", "Guardian", "Other"];
 const GENDERS = ["MALE", "FEMALE"];
+const STREAMS = ["NATURAL_SCIENCE", "SOCIAL_SCIENCE"];
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 const PHOTO_EXTS = ["jpg", "jpeg", "png", "webp"];
 const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
@@ -44,6 +46,83 @@ export function validatePhotoFile(file: File): string {
   if (!PHOTO_EXTS.includes(ext)) return "Photo must be a JPG, JPEG, PNG, or WEBP image.";
   if (file.size > PHOTO_MAX_BYTES) return "Photo must be 5 MB or smaller.";
   return "";
+}
+
+/** Swap the neutral border for a red one when the field has a validation error. */
+function fieldClass(errors: Record<string, string> | undefined, field: string) {
+  const invalid = Boolean(errors?.[field]);
+  return inputClass.replace(
+    "border-slate-300 dark:border-slate-600",
+    invalid ? "border-rose-400 dark:border-rose-500" : "border-slate-300 dark:border-slate-600"
+  );
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) return null;
+  return <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{message}</p>;
+}
+
+/**
+ * Field-level validation for the wizard step currently on screen.
+ * Returns a map of field key -> error message; an empty object means valid.
+ * Guardian errors are keyed `guardian_<index>_<field>`.
+ */
+export function validateStepFields(step: number, form: FormState): Record<string, string> {
+  const rules: ValidationRules = {};
+
+  if (step === 0) {
+    rules.first_name = [v.required("First name"), v.name("First name"), v.noDigits("First name")];
+    rules.middle_name = [v.name("Middle name"), v.noDigits("Middle name")];
+    rules.last_name = [v.required("Last name"), v.name("Last name"), v.noDigits("Last name")];
+    rules.gender = [v.required("Gender"), v.enum(GENDERS, "Gender")];
+    rules.date_of_birth = [v.required("Date of birth"), v.date("Date of birth")];
+    rules.student_phone = [v.phone("Student phone")];
+    rules.student_email = [v.email("Student email")];
+  } else if (step === 1) {
+    rules.grade_level = [v.required("Grade level"), v.number({ label: "Grade level", min: 9, max: 12, integer: true })];
+    rules.stream = [v.required("Stream"), v.enum(STREAMS, "Stream")];
+    rules.admission_type = [v.enum(ADMISSION_TYPES.map(t => t.value), "Admission type")];
+    if (form.admission_type === "TRANSFER") {
+      rules.previous_school_name = [v.required("Previous school name")];
+    }
+    rules.transfer_date = [v.date("Transfer date")];
+  } else if (step === 3) {
+    rules.emergency_contact_name = [v.name("Emergency contact name"), v.noDigits("Emergency contact name")];
+    rules.emergency_contact_phone = [v.phone("Emergency contact phone")];
+  }
+
+  const { errors } = validateForm(form, rules);
+
+  if (step === 0) {
+    const dob = toTrimmedString(form.date_of_birth);
+    if (dob && !errors.date_of_birth) {
+      const d = new Date(dob);
+      if (!Number.isNaN(d.getTime())) {
+        if (d >= new Date()) errors.date_of_birth = "Date of birth cannot be in the future.";
+        else if (d.getFullYear() <= 1900) errors.date_of_birth = "Date of birth year must be after 1900.";
+      }
+    }
+  }
+
+  if (step === 2) {
+    form.guardians.forEach((g, i) => {
+      const guardianRules: ValidationRules = {
+        full_name: [v.required("Guardian name"), v.name("Guardian name"), v.noDigits("Guardian name")],
+        relationship: [v.required("Relationship"), v.enum(RELATIONSHIPS, "Relationship")],
+        email: [v.email("Guardian email")],
+        phone_number: [v.phone("Guardian phone")],
+      };
+      const result = validateForm(
+        { full_name: g.full_name, relationship: g.relationship, email: g.email, phone_number: g.phone_number },
+        guardianRules
+      );
+      for (const [key, message] of Object.entries(result.errors)) {
+        errors[`guardian_${i}_${key}`] = message;
+      }
+    });
+  }
+
+  return errors;
 }
 
 function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState>) => void }) {
@@ -114,61 +193,65 @@ function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState
   );
 }
 
-export function PersonalStep({ form, set }: { form: FormState; set: (p: Partial<FormState>) => void }) {
+export function PersonalStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <div><label className={labelClass}>First name *</label><input className={inputClass} value={form.first_name} onChange={e => set({ first_name: e.target.value })} /></div>
-      <div><label className={labelClass}>Middle name</label><input className={inputClass} value={form.middle_name} onChange={e => set({ middle_name: e.target.value })} /></div>
-      <div><label className={labelClass}>Last name *</label><input className={inputClass} value={form.last_name} onChange={e => set({ last_name: e.target.value })} /></div>
+      <div><label className={labelClass}>First name *</label><input className={fieldClass(errors, "first_name")} value={form.first_name} onChange={e => set({ first_name: e.target.value })} /><FieldError message={errors?.first_name} /></div>
+      <div><label className={labelClass}>Middle name</label><input className={fieldClass(errors, "middle_name")} value={form.middle_name} onChange={e => set({ middle_name: e.target.value })} /><FieldError message={errors?.middle_name} /></div>
+      <div><label className={labelClass}>Last name *</label><input className={fieldClass(errors, "last_name")} value={form.last_name} onChange={e => set({ last_name: e.target.value })} /><FieldError message={errors?.last_name} /></div>
       <div>
         <label className={labelClass}>Gender *</label>
-        <select className={inputClass} value={form.gender} onChange={e => set({ gender: e.target.value })}>
+        <select className={fieldClass(errors, "gender")} value={form.gender} onChange={e => set({ gender: e.target.value })}>
           <option value="">Select</option>
           {GENDERS.map(g => <option key={g} value={g}>{g === "MALE" ? "Male" : "Female"}</option>)}
         </select>
+        <FieldError message={errors?.gender} />
       </div>
-      <div><label className={labelClass}>Date of birth *</label><input type="date" className={inputClass} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} /></div>
+      <div><label className={labelClass}>Date of birth *</label><input type="date" className={fieldClass(errors, "date_of_birth")} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} /><FieldError message={errors?.date_of_birth} /></div>
       <div><label className={labelClass}>Place of birth</label><input className={inputClass} value={form.place_of_birth} onChange={e => set({ place_of_birth: e.target.value })} /></div>
       <div><label className={labelClass}>Nationality</label><input className={inputClass} value={form.nationality} onChange={e => set({ nationality: e.target.value })} /></div>
-      <div><label className={labelClass}>Student phone</label><input className={inputClass} value={form.student_phone} onChange={e => set({ student_phone: e.target.value })} placeholder="+2519..." /></div>
-      <div className="sm:col-span-2"><label className={labelClass}>Student email</label><input type="email" className={inputClass} value={form.student_email} onChange={e => set({ student_email: e.target.value })} /></div>
+      <div><label className={labelClass}>Student phone</label><input className={fieldClass(errors, "student_phone")} value={form.student_phone} onChange={e => set({ student_phone: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.student_phone} /></div>
+      <div className="sm:col-span-2"><label className={labelClass}>Student email</label><input type="email" className={fieldClass(errors, "student_email")} value={form.student_email} onChange={e => set({ student_email: e.target.value })} /><FieldError message={errors?.student_email} /></div>
       <PhotoField form={form} set={set} />
     </div>
   );
 }
 
-export function AcademicStep({ form, set }: { form: FormState; set: (p: Partial<FormState>) => void }) {
+export function AcademicStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div>
         <label className={labelClass}>Grade level *</label>
-        <select className={inputClass} value={form.grade_level} onChange={e => set({ grade_level: e.target.value })}>
+        <select className={fieldClass(errors, "grade_level")} value={form.grade_level} onChange={e => set({ grade_level: e.target.value })}>
           <option value="">Select grade</option>
           {[9, 10, 11, 12].map(g => <option key={g} value={g}>Grade {g}</option>)}
         </select>
+        <FieldError message={errors?.grade_level} />
       </div>
       <div>
         <label className={labelClass}>Stream *</label>
-        <select className={inputClass} value={form.stream} onChange={e => set({ stream: e.target.value })}>
+        <select className={fieldClass(errors, "stream")} value={form.stream} onChange={e => set({ stream: e.target.value })}>
           <option value="">Select stream</option>
           <option value="NATURAL_SCIENCE">Natural Science</option>
           <option value="SOCIAL_SCIENCE">Social Science</option>
         </select>
+        <FieldError message={errors?.stream} />
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Students are placed in separate Natural / Social Science classes (max 40 per class).</p>
       </div>
       <div>
         <label className={labelClass}>Admission type *</label>
-        <select className={inputClass} value={form.admission_type} onChange={e => set({ admission_type: e.target.value })}>
+        <select className={fieldClass(errors, "admission_type")} value={form.admission_type} onChange={e => set({ admission_type: e.target.value })}>
           {ADMISSION_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
+        <FieldError message={errors?.admission_type} />
       </div>
       {form.admission_type !== "NEW_ADMISSION" && (
         <>
-          <div><label className={labelClass}>Previous school name{form.admission_type === "TRANSFER" ? " *" : ""}</label><input className={inputClass} value={form.previous_school_name} onChange={e => set({ previous_school_name: e.target.value })} /></div>
+          <div><label className={labelClass}>Previous school name{form.admission_type === "TRANSFER" ? " *" : ""}</label><input className={fieldClass(errors, "previous_school_name")} value={form.previous_school_name} onChange={e => set({ previous_school_name: e.target.value })} /><FieldError message={errors?.previous_school_name} /></div>
           <div><label className={labelClass}>Previous grade</label><input className={inputClass} value={form.previous_grade} onChange={e => set({ previous_grade: e.target.value })} /></div>
           <div><label className={labelClass}>Previous academic year</label><input className={inputClass} value={form.previous_academic_year} onChange={e => set({ previous_academic_year: e.target.value })} placeholder="2024-2025" /></div>
           {form.admission_type === "TRANSFER" && (
-            <div><label className={labelClass}>Transfer date</label><input type="date" className={inputClass} value={form.transfer_date} onChange={e => set({ transfer_date: e.target.value })} /></div>
+            <div><label className={labelClass}>Transfer date</label><input type="date" className={fieldClass(errors, "transfer_date")} value={form.transfer_date} onChange={e => set({ transfer_date: e.target.value })} /><FieldError message={errors?.transfer_date} /></div>
           )}
         </>
       )}
@@ -178,7 +261,7 @@ export function AcademicStep({ form, set }: { form: FormState; set: (p: Partial<
 
 type ParentMatch = { user_id: number; parent_id?: number; full_name: string; email: string; phone_number?: string; children_count: number };
 
-export function GuardianStep({ form, set }: { form: FormState; set: (p: Partial<FormState>) => void }) {
+export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<ParentMatch[]>([]);
   const [searching, setSearching] = useState(false);
@@ -260,15 +343,16 @@ export function GuardianStep({ form, set }: { form: FormState; set: (p: Partial<
               <button type="button" onClick={() => set({ guardians: form.guardians.filter((_, idx) => idx !== i) })} className="text-rose-500 text-sm">Remove</button>
             )}
           </div>
-          <div><label className={labelClass}>Full name *</label><input className={inputClass} value={g.full_name} onChange={e => setGuardian(i, { full_name: e.target.value })} /></div>
+          <div><label className={labelClass}>Full name *</label><input className={fieldClass(errors, `guardian_${i}_full_name`)} value={g.full_name} onChange={e => setGuardian(i, { full_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_full_name`]} /></div>
           <div>
             <label className={labelClass}>Relationship *</label>
-            <select className={inputClass} value={g.relationship} onChange={e => setGuardian(i, { relationship: e.target.value })}>
+            <select className={fieldClass(errors, `guardian_${i}_relationship`)} value={g.relationship} onChange={e => setGuardian(i, { relationship: e.target.value })}>
               {RELATIONSHIPS.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
+            <FieldError message={errors?.[`guardian_${i}_relationship`]} />
           </div>
-          <div><label className={labelClass}>Email</label><input type="email" className={inputClass} value={g.email} onChange={e => setGuardian(i, { email: e.target.value })} /></div>
-          <div><label className={labelClass}>Phone</label><input className={inputClass} value={g.phone_number} onChange={e => setGuardian(i, { phone_number: e.target.value })} placeholder="+2519..." /></div>
+          <div><label className={labelClass}>Email</label><input type="email" className={fieldClass(errors, `guardian_${i}_email`)} value={g.email} onChange={e => setGuardian(i, { email: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_email`]} /></div>
+          <div><label className={labelClass}>Phone</label><input className={fieldClass(errors, `guardian_${i}_phone_number`)} value={g.phone_number} onChange={e => setGuardian(i, { phone_number: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.[`guardian_${i}_phone_number`]} /></div>
         </div>
       ))}
       <button
@@ -282,12 +366,12 @@ export function GuardianStep({ form, set }: { form: FormState; set: (p: Partial<
   );
 }
 
-export function ContactStep({ form, set }: { form: FormState; set: (p: Partial<FormState>) => void }) {
+export function ContactStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2"><label className={labelClass}>Home address</label><input className={inputClass} value={form.home_address} onChange={e => set({ home_address: e.target.value })} /></div>
-      <div><label className={labelClass}>Emergency contact name</label><input className={inputClass} value={form.emergency_contact_name} onChange={e => set({ emergency_contact_name: e.target.value })} /></div>
-      <div><label className={labelClass}>Emergency contact phone</label><input className={inputClass} value={form.emergency_contact_phone} onChange={e => set({ emergency_contact_phone: e.target.value })} placeholder="+2519..." /></div>
+      <div><label className={labelClass}>Emergency contact name</label><input className={fieldClass(errors, "emergency_contact_name")} value={form.emergency_contact_name} onChange={e => set({ emergency_contact_name: e.target.value })} /><FieldError message={errors?.emergency_contact_name} /></div>
+      <div><label className={labelClass}>Emergency contact phone</label><input className={fieldClass(errors, "emergency_contact_phone")} value={form.emergency_contact_phone} onChange={e => set({ emergency_contact_phone: e.target.value })} placeholder="+2519..." /><FieldError message={errors?.emergency_contact_phone} /></div>
       <div className="sm:col-span-2">
         <p className="text-sm text-slate-500 dark:text-slate-400">
           A temporary password will be generated and emailed to the student and guardian accounts.

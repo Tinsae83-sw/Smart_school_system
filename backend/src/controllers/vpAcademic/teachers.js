@@ -1,0 +1,649 @@
+const { bcrypt, prisma, sendCredentialsEmail, isEmailConfigured, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseNonNegativeInt, normalizeTrimmedString, validateStaffBase, getVPAcademicId } = require('./shared');
+
+
+// ==================== TEACHER MANAGEMENT ====================
+
+/**
+ * Register New Teacher
+ * POST /api/vp-academic/teachers/register
+ */
+async function registerTeacher(req, res) {
+  try {
+    const {
+      full_name,
+      email,
+      phone_number,
+      password,
+      department,
+      degree_level,
+      gender,
+      age,
+      experience_years,
+      grade_levels,
+      subjects
+    } = req.body;
+
+    const baseErrors = validateStaffBase({ full_name, email, phone_number, password, isCreate: true });
+    if (baseErrors.length > 0) {
+      return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
+    }
+
+    const cleanName = normalizeTrimmedString(full_name);
+    const cleanEmail = normalizeTrimmedString(email).toLowerCase();
+    const cleanPhone = normalizeTrimmedString(phone_number) || null;
+    const cleanDept = normalizeTrimmedString(department) || null;
+
+    const validDegrees = ['BACHELOR', 'MASTER', 'PHD', 'DIPLOMA', 'OTHER'];
+    const cleanDegree = normalizeTrimmedString(degree_level).toUpperCase() || null;
+    if (cleanDegree && !validDegrees.includes(cleanDegree)) {
+      return res.status(400).json({ error: `Invalid degree_level. Allowed: ${validDegrees.join(', ')}.` });
+    }
+
+    const cleanGender = normalizeTrimmedString(gender).toUpperCase() || null;
+    if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
+      return res.status(400).json({ error: 'Invalid gender. Allowed: MALE, FEMALE.' });
+    }
+
+    let parsedAge = null;
+    if (age !== undefined && age !== null && age !== '' && Number(age) !== 0) {
+      const a = parsePositiveInt(age);
+      if (!a || a <= 20 || a > 100) {
+        return res.status(400).json({ error: 'Teacher age must be greater than 20 (between 21 and 100).' });
+      }
+      parsedAge = a;
+    }
+
+    let parsedExp = 0;
+    if (experience_years !== undefined && experience_years !== null && experience_years !== '') {
+      const e = parseNonNegativeInt(experience_years);
+      if (e === null || e > 60) {
+        return res.status(400).json({ error: 'Experience years must be between 0 and 60.' });
+      }
+      parsedExp = e;
+    }
+
+    const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
+    if (existing) {
+      return res.status(409).json({ error: 'Email already registered' });
+    }
+
+    const plainPassword = password ? String(password) : generateStrongPassword();
+    const password_hash = await bcrypt.hash(plainPassword, 10);
+    const generatedEmployeeId = await generateEmployeeId('TEACHER', new Date());
+
+    const { user, teacher } = await prisma.$transaction(async (tx) => {
+      const createdUser = await tx.user.create({
+        data: {
+          full_name: cleanName,
+          email: cleanEmail,
+          phone_number: cleanPhone,
+          password_hash,
+          role: 'TEACHER',
+          is_active: true,
+          must_change_password: true
+        }
+      });
+
+      const createdTeacher = await tx.teacher.create({
+        data: {
+          user_id: createdUser.user_id,
+          employee_id: generatedEmployeeId,
+          department: cleanDept,
+          degree_level: cleanDegree,
+          gender: cleanGender,
+          age: parsedAge,
+          experience_years: parsedExp,
+          grade_levels: Array.isArray(grade_levels) ? grade_levels.map(Number).filter(n => n >= 1 && n <= 12) : [],
+          subjects: Array.isArray(subjects) ? subjects.map(String).filter(Boolean) : [],
+          hire_date: new Date()
+        }
+      });
+
+      return { user: createdUser, teacher: createdTeacher };
+    });
+
+    let emailSent = false;
+    let emailError = null;
+    if (isEmailConfigured()) {
+      try {
+        await sendCredentialsEmail(user.email, user.full_name, plainPassword, 'TEACHER', teacher.employee_id);
+        emailSent = true;
+      } catch (err) {
+        emailError = err.message;
+        logError('Failed to send teacher credentials email', err);
+      }
+    }
+
+    return res.status(201).json({
+      message: 'Teacher registered successfully',
+      employee_id: teacher.employee_id,
+      email_sent: emailSent,
+      email_error: emailError,
+      teacher: {
+        ...teacher,
+        user: {
+          user_id: user.user_id,
+          full_name: user.full_name,
+          email: user.email,
+          phone_number: user.phone_number,
+          is_active: user.is_active
+        }
+      }
+    });
+  } catch (error) {
+    logError('Register teacher error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * Register Teaching Assistant
+ * POST /api/vp-academic/teachers/register-ta
+ */
+async function registerTeachingAssistant(req, res) {
+  try {
+    const {
+      full_name,
+      email,
+      phone_number,
+      password,
+      department,
+      employee_id
+    } = req.body;
+
+    if (!full_name || !email || !password) {
+      return res.status(400).json({ error: 'full_name, email, and password are required' });
+    }
+
+    const password_hash = await bcrypt.hash(String(password), 10);
+
+    const user = await prisma.user.create({
+      data: {
+        full_name,
+        email,
+        phone_number,
+        password_hash,
+        role: 'TEACHER',
+        is_active: true
+      }
+    });
+
+    const teacher = await prisma.teacher.create({
+      data: {
+        user_id: user.user_id,
+        employee_id,
+        department,
+        degree_level: 'DIPLOMA',
+        hire_date: new Date()
+      }
+    });
+
+    return res.json({
+      message: 'Teaching Assistant registered successfully',
+      teacher
+    });
+  } catch (error) {
+    logError('Register TA error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * View All Teachers
+ * GET /api/vp-academic/teachers
+ */
+async function getAllTeachers(req, res) {
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 50;
+    const skip = (page - 1) * limit;
+
+    const teachers = await prisma.teacher.findMany({
+      skip,
+      take: limit,
+      include: {
+        user: {
+          select: {
+            user_id: true,
+            full_name: true,
+            email: true,
+            phone_number: true,
+            is_active: true
+          }
+        },
+        homeroom_classes: {
+          select: {
+            class_id: true,
+            class_name: true,
+            academic_year: true
+          }
+        },
+        class_subjects: {
+          select: {
+            class_subject_id: true,
+            class_id: true,
+            subject_id: true,
+            credit_hour: true,
+            subject: {
+              select: {
+                subject_id: true,
+                subject_name: true,
+                subject_code: true
+              }
+            },
+            school_class: {
+              select: {
+                class_id: true,
+                class_name: true
+              }
+            }
+          }
+        }
+      }
+    });
+
+    const total = await prisma.teacher.count();
+
+    return res.json({
+      teachers,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    logError('Get all teachers error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * Edit Teacher Details
+ * PUT /api/vp-academic/teachers/:id
+ */
+async function editTeacher(req, res) {
+  try {
+    const teacherId = parsePositiveInt(req.params.id);
+    if (!teacherId) {
+      return res.status(400).json({ error: 'Invalid teacher ID.' });
+    }
+    const {
+      full_name,
+      email,
+      phone_number,
+      department,
+      degree_level,
+      gender,
+      age,
+      experience_years,
+      grade_levels,
+      subjects
+    } = req.body;
+
+    const existingTeacher = await prisma.teacher.findUnique({
+      where: { teacher_id: teacherId },
+      include: { user: true }
+    });
+    if (!existingTeacher) {
+      return res.status(404).json({ error: 'Teacher not found.' });
+    }
+
+    const baseErrors = validateStaffBase({ full_name, email, phone_number, isCreate: false });
+    if (baseErrors.length > 0) {
+      return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
+    }
+
+    const cleanEmail = email !== undefined ? normalizeTrimmedString(email).toLowerCase() : undefined;
+    if (cleanEmail && cleanEmail !== existingTeacher.user.email) {
+      const taken = await prisma.user.findUnique({ where: { email: cleanEmail } });
+      if (taken) {
+        return res.status(409).json({ error: 'Email already registered.' });
+      }
+    }
+
+    const cleanGender = gender !== undefined ? (normalizeTrimmedString(gender).toUpperCase() || null) : undefined;
+    if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
+      return res.status(400).json({ error: 'Invalid gender. Allowed: MALE, FEMALE.' });
+    }
+
+    let parsedAge;
+    if (age !== undefined && age !== null && age !== '' && Number(age) !== 0) {
+      const a = parsePositiveInt(age);
+      if (!a || a <= 20 || a > 100) {
+        return res.status(400).json({ error: 'Teacher age must be greater than 20 (between 21 and 100).' });
+      }
+      parsedAge = a;
+    }
+
+    let parsedExp;
+    if (experience_years !== undefined && experience_years !== null && experience_years !== '') {
+      const e = parseNonNegativeInt(experience_years);
+      if (e === null || e > 60) {
+        return res.status(400).json({ error: 'Experience years must be between 0 and 60.' });
+      }
+      parsedExp = e;
+    }
+
+    const userUpdate = {};
+    if (full_name !== undefined) userUpdate.full_name = normalizeTrimmedString(full_name);
+    if (cleanEmail !== undefined) userUpdate.email = cleanEmail;
+    if (phone_number !== undefined) userUpdate.phone_number = normalizeTrimmedString(phone_number) || null;
+
+    if (Object.keys(userUpdate).length > 0) {
+      await prisma.user.update({
+        where: { user_id: existingTeacher.user_id },
+        data: userUpdate
+      });
+    }
+
+    const teacher = await prisma.teacher.update({
+      where: { teacher_id: teacherId },
+      data: {
+        ...(department !== undefined && { department: normalizeTrimmedString(department) || null }),
+        ...(degree_level !== undefined && { degree_level: normalizeTrimmedString(degree_level).toUpperCase() || null }),
+        ...(cleanGender !== undefined && { gender: cleanGender }),
+        ...(parsedAge !== undefined && { age: parsedAge }),
+        ...(parsedExp !== undefined && { experience_years: parsedExp }),
+        ...(Array.isArray(grade_levels) && { grade_levels: grade_levels.map(Number).filter(n => n >= 1 && n <= 12) }),
+        ...(Array.isArray(subjects) && { subjects: subjects.map(String).filter(Boolean) }),
+      },
+      include: { user: { select: { user_id: true, full_name: true, email: true, phone_number: true, is_active: true } } }
+    });
+
+    return res.json(teacher);
+  } catch (error) {
+    logError('Edit teacher error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * Assign Teacher to Department
+ * PUT /api/vp-academic/teachers/:id/department
+ */
+async function assignTeacherToDepartment(req, res) {
+  try {
+    const { id } = req.params;
+    const { department } = req.body;
+
+    const teacher = await prisma.teacher.update({
+      where: { teacher_id: parseInt(id) },
+      data: { department }
+    });
+
+    return res.json(teacher);
+  } catch (error) {
+    logError('Assign teacher to department error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * Assign Teacher to Classes (Homeroom)
+ * PUT /api/vp-academic/teachers/:id/homeroom
+ */
+async function assignTeacherToHomeroom(req, res) {
+  try {
+    const teacherId = parsePositiveInt(req.params.id);
+    const classId = parsePositiveInt(req.body.class_id);
+    if (!teacherId || !classId) {
+      return res.status(400).json({ error: 'Valid teacher id and class_id are required' });
+    }
+
+    const schoolClass = await prisma.schoolClass.update({
+      where: { class_id: classId },
+      data: { homeroom_teacher_id: teacherId }
+    });
+
+    return res.json(schoolClass);
+  } catch (error) {
+    logError('Assign homeroom error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * Assign Teacher to Subjects
+ * PUT /api/vp-academic/teachers/:id/subjects
+ */
+async function assignTeacherToSubjects(req, res) {
+  try {
+    const { id } = req.params;
+    const { class_subject_ids } = req.body;
+
+    const updates = class_subject_ids.map(class_subject_id =>
+      prisma.classSubject.update({
+        where: { class_subject_id },
+        data: { teacher_id: parseInt(id) }
+      })
+    );
+
+    await prisma.$transaction(updates);
+
+    return res.json({ message: 'Teacher assigned to subjects successfully' });
+  } catch (error) {
+    logError('Assign teacher to subjects error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * Remove/Transfer Teacher
+ * DELETE /api/vp-academic/teachers/:id
+ */
+async function removeTeacher(req, res) {
+  try {
+    const { id } = req.params;
+    const { reason } = req.body;
+
+    await prisma.user.update({
+      where: { user_id: parseInt(id) },
+      data: { is_active: false }
+    });
+
+    await prisma.auditLog.create({
+      data: {
+        user_id: await getVPAcademicId(req),
+        action: `Teacher removed: ${reason}`,
+        details: { teacher_id: id, reason }
+      }
+    });
+
+    return res.json({ message: 'Teacher removed successfully' });
+  } catch (error) {
+    logError('Remove teacher error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * View Teacher Workload
+ * GET /api/vp-academic/teachers/:id/workload
+ */
+async function getTeacherWorkload(req, res) {
+  try {
+    const { id } = req.params;
+
+    const classSubjects = await prisma.classSubject.findMany({
+      where: { teacher_id: parseInt(id) },
+      include: {
+        school_class: true,
+        subject: true
+      }
+    });
+
+    const schedules = await prisma.classSchedule.findMany({
+      where: { teacher_id: parseInt(id) }
+    });
+
+    return res.json({
+      class_subjects: classSubjects,
+      total_periods: schedules.length,
+      weekly_periods: schedules.length
+    });
+  } catch (error) {
+    logError('Get teacher workload error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
+
+/**
+ * View Teacher Performance
+ * GET /api/vp-academic/teachers/:id/performance
+ */
+async function getTeacherPerformance(req, res) {
+  try {
+    const { id } = req.params;
+
+    if (!id || isNaN(parseInt(id))) {
+      return res.status(400).json({ error: 'Invalid teacher ID' });
+    }
+
+    const teacherId = parseInt(id);
+
+    // Check if teacher exists
+    const teacher = await prisma.teacher.findUnique({
+      where: { teacher_id: teacherId },
+      include: { user: true }
+    });
+
+    if (!teacher) {
+      return res.status(404).json({ error: 'Teacher not found' });
+    }
+
+    const classSubjects = await prisma.classSubject.findMany({
+      where: { teacher_id: teacherId }
+    });
+
+    const classSubjectIds = classSubjects.map(cs => cs.class_subject_id);
+
+    const grades = await prisma.grade.findMany({
+      where: {
+        submission: {
+          assignment: {
+            class_subject_id: { in: classSubjectIds }
+          }
+        }
+      }
+    });
+
+    const averageScore = grades.length > 0
+      ? grades.reduce((sum, g) => sum + Number(g.score), 0) / grades.length
+      : 0;
+
+    const attendanceRecords = await prisma.attendanceRecord.findMany({
+      where: { recorded_by: teacherId }
+    });
+
+    const peerEvaluations = await prisma.peerEvaluation.findMany({
+      where: { evaluatee_id: teacherId },
+      include: {
+        evaluator: {
+          include: {
+            user: true
+          }
+        }
+      }
+    });
+
+    return res.json({
+      teacher_id: teacherId,
+      teacher_name: teacher.user?.full_name || 'Unknown',
+      average_grade: parseFloat(averageScore.toFixed(2)),
+      total_grades_recorded: grades.length,
+      attendance_records_count: attendanceRecords.length,
+      peer_evaluations: peerEvaluations,
+      overall_peer_score: peerEvaluations.length > 0
+        ? parseFloat((peerEvaluations.reduce((sum, e) => sum + Number(e.overall_score), 0) / peerEvaluations.length).toFixed(2))
+        : 0
+    });
+  } catch (error) {
+    logError('Get teacher performance error:', error);
+    return res.status(500).json({ error: 'Internal server error', details: error.message });
+  }
+}
+
+
+/**
+ * Get All Teachers Performance
+ * GET /api/vp-academic/teachers/performance
+ */
+async function getAllTeachersPerformance(req, res) {
+  try {
+    const teachers = await prisma.teacher.findMany({
+      include: {
+        user: true,
+        class_subjects: {
+          include: {
+            subject: true
+          }
+        }
+      }
+    });
+
+    const performanceData = await Promise.all(
+      teachers.map(async (teacher) => {
+        const classSubjectIds = teacher.class_subjects.map(cs => cs.class_subject_id);
+
+        const grades = await prisma.grade.findMany({
+          where: {
+            submission: {
+              assignment: {
+                class_subject_id: { in: classSubjectIds }
+              }
+            }
+          }
+        });
+
+        const averageScore = grades.length > 0
+          ? grades.reduce((sum, g) => sum + Number(g.score), 0) / grades.length
+          : 0;
+
+        const passCount = grades.filter(g => Number(g.score) >= 60).length;
+        const passRate = grades.length > 0 ? (passCount / grades.length) * 100 : 0;
+
+        const totalStudents = grades.length;
+
+        return {
+          teacher_id: teacher.teacher_id,
+          teacher_name: teacher.user?.full_name || 'Unknown',
+          department: teacher.department || 'Unassigned',
+          average_student_grade: parseFloat(averageScore.toFixed(2)),
+          pass_rate: parseFloat(passRate.toFixed(2)),
+          total_students: totalStudents,
+          subjects_taught: teacher.class_subjects.length
+        };
+      })
+    );
+
+    return res.json(performanceData);
+  } catch (error) {
+    logError('Get all teachers performance error:', error);
+    return res.status(500).json({ error: 'Internal server error', details: error.message });
+  }
+}
+
+module.exports = {
+  registerTeacher,
+  registerTeachingAssistant,
+  getAllTeachers,
+  editTeacher,
+  assignTeacherToDepartment,
+  assignTeacherToHomeroom,
+  assignTeacherToSubjects,
+  removeTeacher,
+  getTeacherWorkload,
+  getTeacherPerformance,
+  getAllTeachersPerformance,
+};

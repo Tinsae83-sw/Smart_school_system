@@ -470,6 +470,8 @@ export function Field({
   multiline = false,
   keyboardType = 'default',
   secureTextEntry = false,
+  error,
+  maxLength,
 }: {
   label: string;
   value: string;
@@ -478,6 +480,8 @@ export function Field({
   multiline?: boolean;
   keyboardType?: 'default' | 'numeric' | 'decimal-pad' | 'email-address' | 'phone-pad';
   secureTextEntry?: boolean;
+  error?: string;
+  maxLength?: number;
 }) {
   const { colors } = useStudentTheme();
   const t = useMobileT();
@@ -492,12 +496,13 @@ export function Field({
         multiline={multiline}
         keyboardType={keyboardType}
         secureTextEntry={secureTextEntry}
+        maxLength={maxLength}
         textAlignVertical={multiline ? 'top' : 'center'}
         style={{
           minHeight: multiline ? 96 : 48,
           borderRadius: 14,
           borderWidth: 1,
-          borderColor: colors.border,
+          borderColor: error ? colors.dangerBorder : colors.border,
           backgroundColor: colors.surfaceAlt,
           paddingHorizontal: 14,
           paddingVertical: multiline ? 12 : 0,
@@ -505,6 +510,9 @@ export function Field({
           fontSize: 14,
         }}
       />
+      {error ? (
+        <Text style={{ color: colors.danger, fontSize: 11.5, lineHeight: 16, marginTop: 5 }}>{error}</Text>
+      ) : null}
     </View>
   );
 }

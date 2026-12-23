@@ -5,7 +5,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE, principalApi } from "@/lib/api";
 import { getToken } from "@/lib/auth";
-import { isDateAfter, isValidEmail, isValidPhone } from "@/lib/principalValidation";
+import { isDateAfter } from "@/lib/principalValidation";
+import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
 
 type SchoolSettings = {
   school_id: number;
@@ -108,6 +109,66 @@ export default function SchoolSettingsPage() {
   const [policyErrors, setPolicyErrors] = useState<Record<string, string>>({});
   const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Shared field validators (used for blur checks and merged into submit validation).
+  const settingsFieldValidators: Record<string, Validator[]> = {
+    school_name: [v.required("School name"), v.minLength(2, "School name"), v.maxLength(200, "School name")],
+    principal_name: [v.required("Principal name"), v.minLength(2, "Principal name"), v.name("Principal name"), v.noDigits("Principal name"), v.maxLength(100, "Principal name")],
+    address: [v.required("Address"), v.minLength(3, "Address"), v.maxLength(300, "Address")],
+    phone: [v.required("Phone"), v.phone("Phone")],
+    email: [v.required("Email"), v.email("Email")],
+    school_type: [v.required("School type"), v.enum(["Secondary", "High School", "Preparatory"], "School type")],
+    grades_offered: [v.required("Grades offered"), v.maxLength(100, "Grades offered")],
+    student_capacity: [v.required("Student capacity"), v.number({ label: "Student capacity", integer: true, min: 1, max: 100000 })],
+    academic_year: [v.required("Academic year"), v.maxLength(50, "Academic year")],
+    current_term: [v.required("Current term"), v.enum(["First Semester", "Second Semester"], "Current term")],
+    mission_statement: [v.maxLength(2000, "Mission statement")],
+    vision_statement: [v.maxLength(2000, "Vision statement")],
+  };
+
+  const calendarFieldValidators: Record<string, Validator[]> = {
+    academic_year: [v.required("Academic year"), v.pattern(/^\d{4}(-\d{4})?$/, "Enter a valid academic year (e.g. 2025-2026).")],
+  };
+
+  const policyFieldValidators: Record<string, Validator[]> = {
+    policy_name: [v.required("Policy name"), v.minLength(3, "Policy name"), v.maxLength(200, "Policy name")],
+    policy_type: [v.required("Policy type"), v.enum(["ATTENDANCE", "GRADING", "DISCIPLINE", "UNIFORM", "ACADEMIC", "BEHAVIOR", "OTHER"], "Policy type")],
+    content: [v.required("Policy content"), v.minLength(10, "Policy content"), v.maxLength(10000, "Policy content")],
+    effective_date: [v.required("Effective date"), v.date("Effective date")],
+  };
+
+  const yearFieldValidators: Record<string, Validator[]> = {
+    year_name: [v.required("Academic year"), v.pattern(/^\d{4}(-\d{4})?$/, "Enter a valid year format (e.g. 2025-2026).")],
+    start_date: [v.required("Start date"), v.date("Start date")],
+    end_date: [v.required("End date"), v.date("End date"), v.dateAfter("start_date", "End date", "End date must be after start date.")],
+  };
+
+  const scaleFieldValidators: Record<string, Validator[]> = {
+    scale_name: [v.required("Scale name"), v.minLength(2, "Scale name"), v.maxLength(100, "Scale name")],
+    grade_level: [v.required("Grade level"), v.number({ label: "Grade level", integer: true, min: 0, max: 12 })],
+    min_pass_score: [v.required("Minimum pass score"), v.number({ label: "Minimum pass score", min: 0, max: 100 })],
+  };
+
+  const feeFieldValidators: Record<string, Validator[]> = {
+    fee_name: [v.required("Fee name"), v.minLength(2, "Fee name"), v.maxLength(200, "Fee name")],
+    fee_type: [v.required("Fee type"), v.enum(["TUITION", "REGISTRATION", "LAB", "LIBRARY", "EXTRACURRICULAR", "OTHER"], "Fee type")],
+    grade_level: [v.required("Grade level"), v.number({ label: "Grade level", integer: true, min: 0, max: 12 })],
+    amount: [v.required("Fee amount"), v.positive("Fee amount")],
+    academic_year: [v.required("Academic year"), v.pattern(/^\d{4}(-\d{4})?$/, "Enter a valid academic year (e.g. 2025-2026).")],
+    description: [v.maxLength(500, "Description")],
+  };
+
+  function blurField<T extends Record<string, unknown>>(
+    form: T,
+    validators: Record<string, Validator[]>,
+    setErrors: React.Dispatch<React.SetStateAction<Record<string, string>>>,
+    field: string,
+  ) {
+    const rules = validators[field];
+    if (!rules) return;
+    const message = validateField(form[field], rules, form as unknown as Record<string, unknown>);
+    setErrors((prev) => ({ ...prev, [field]: message ?? "" }));
+  }
   const fetchSettingsRef = useRef<{ isFetching: boolean }>({ isFetching: false });
 
   const fetchSettings = useCallback(async () => {
@@ -219,13 +280,14 @@ export default function SchoolSettingsPage() {
   function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
     const errors: Record<string, string> = {};
-    if (!formData.school_name || formData.school_name.trim().length < 2) errors.school_name = "School name must be at least 2 characters.";
-    if (!formData.principal_name || formData.principal_name.trim().length < 2) errors.principal_name = "Principal name must be at least 2 characters.";
-    if (!formData.address || formData.address.trim().length < 3) errors.address = "Address must be at least 3 characters.";
-    if (!formData.phone || !isValidPhone(formData.phone)) errors.phone = "Enter a valid phone number.";
-    if (!formData.email || !isValidEmail(formData.email)) errors.email = "Enter a valid email address.";
-    const cap = Number(formData.student_capacity || 0);
-    if (!Number.isInteger(cap) || cap < 1 || cap > 100000) errors.student_capacity = "Capacity must be between 1 and 100,000.";
+    for (const [field, rules] of Object.entries(settingsFieldValidators)) {
+      const msg = validateField(
+        (formData as unknown as Record<string, unknown>)[field],
+        rules,
+        formData as unknown as Record<string, unknown>,
+      );
+      if (msg) errors[field] = msg;
+    }
     setSettingsErrors(errors);
     if (Object.keys(errors).length > 0 || isSubmitting) return;
 
@@ -242,7 +304,11 @@ export default function SchoolSettingsPage() {
         "Content-Type": "application/json",
         Authorization: `Bearer ${getToken('PRINCIPAL')}`,
       },
-      body: JSON.stringify(formData),
+      body: JSON.stringify({
+        ...formData,
+        phone: normalizePhone(formData.phone || "") || formData.phone,
+        email: (formData.email || "").trim().toLowerCase(),
+      }),
     })
       .then(async (res) => {
         if (res.ok) {
@@ -292,6 +358,17 @@ export default function SchoolSettingsPage() {
     }
     if (term2.exam_start_date && term2.exam_end_date && !isDateAfter(term2.exam_start_date, term2.exam_end_date, true)) {
       errors.t2_exam = "Term 2 exam end cannot be before exam start.";
+    }
+    // Merge shared validators for fields not covered above.
+    for (const [field, rules] of Object.entries(calendarFieldValidators)) {
+      if (!errors[field]) {
+        const msg = validateField(
+          (calendarFormData as unknown as Record<string, unknown>)[field],
+          rules,
+          calendarFormData as unknown as Record<string, unknown>,
+        );
+        if (msg) errors[field] = msg;
+      }
     }
 
     setCalendarErrors(errors);
@@ -352,6 +429,17 @@ export default function SchoolSettingsPage() {
     if (!policyFormData.effective_date) {
       errors.effective_date = "Effective date is required.";
     }
+    // Merge shared validators (enum checks, length limits, date format).
+    for (const [field, rules] of Object.entries(policyFieldValidators)) {
+      if (!errors[field]) {
+        const msg = validateField(
+          (policyFormData as unknown as Record<string, unknown>)[field],
+          rules,
+          policyFormData as unknown as Record<string, unknown>,
+        );
+        if (msg) errors[field] = msg;
+      }
+    }
     setPolicyErrors(errors);
     if (Object.keys(errors).length > 0 || isSubmitting) return;
 
@@ -409,6 +497,13 @@ export default function SchoolSettingsPage() {
     else if (yearForm.start_date && !isDateAfter(yearForm.start_date, yearForm.end_date)) {
       errors.end_date = "End date must be after start date.";
     }
+    // Merge shared validators.
+    for (const [field, rules] of Object.entries(yearFieldValidators)) {
+      if (!errors[field]) {
+        const msg = validateField(yearForm[field as keyof typeof yearForm], rules, yearForm as unknown as Record<string, unknown>);
+        if (msg) errors[field] = msg;
+      }
+    }
     setExtraErrors(errors);
     if (Object.keys(errors).length > 0 || isSubmitting) return;
 
@@ -445,6 +540,13 @@ export default function SchoolSettingsPage() {
     if (!Number.isInteger(gl) || gl < 0 || gl > 12) errors.grade_level = "Grade level must be 0 (all) or 1–12.";
     const passScore = Number(scaleForm.min_pass_score);
     if (!Number.isFinite(passScore) || passScore < 0 || passScore > 100) errors.min_pass_score = "Minimum pass score must be 0–100.";
+    // Merge shared validators.
+    for (const [field, rules] of Object.entries(scaleFieldValidators)) {
+      if (!errors[field]) {
+        const msg = validateField(scaleForm[field as keyof typeof scaleForm], rules, scaleForm as unknown as Record<string, unknown>);
+        if (msg) errors[field] = msg;
+      }
+    }
     setExtraErrors(errors);
     if (Object.keys(errors).length > 0 || isSubmitting) return;
 
@@ -487,6 +589,13 @@ export default function SchoolSettingsPage() {
     const amt = Number(feeForm.amount);
     if (!Number.isFinite(amt) || amt <= 0) errors.amount = "Fee amount must be greater than 0.";
     if (!feeForm.academic_year.trim()) errors.academic_year = "Academic year is required.";
+    // Merge shared validators (fee_type enum, amount, academic year format).
+    for (const [field, rules] of Object.entries(feeFieldValidators)) {
+      if (!errors[field]) {
+        const msg = validateField(feeForm[field as keyof typeof feeForm], rules, feeForm as unknown as Record<string, unknown>);
+        if (msg) errors[field] = msg;
+      }
+    }
     setExtraErrors(errors);
     if (Object.keys(errors).length > 0 || isSubmitting) return;
 
@@ -969,6 +1078,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.school_name || ""}
                     onChange={(e) => setFormData({ ...formData, school_name: e.target.value })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "school_name")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   />
                 </div>
@@ -979,6 +1089,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.principal_name || ""}
                     onChange={(e) => setFormData({ ...formData, principal_name: e.target.value })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "principal_name")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   />
                 </div>
@@ -989,6 +1100,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.address || ""}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "address")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   />
                 </div>
@@ -999,6 +1111,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.phone || ""}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "phone")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   />
                 </div>
@@ -1009,6 +1122,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.email || ""}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "email")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   />
                 </div>
@@ -1018,6 +1132,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.school_type || ""}
                     onChange={(e) => setFormData({ ...formData, school_type: e.target.value })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "school_type")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   >
                     <option value="Secondary">{t.secondarySchool}</option>
@@ -1032,6 +1147,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.grades_offered || ""}
                     onChange={(e) => setFormData({ ...formData, grades_offered: e.target.value })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "grades_offered")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   />
                 </div>
@@ -1042,6 +1158,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.student_capacity || 0}
                     onChange={(e) => setFormData({ ...formData, student_capacity: parseInt(e.target.value) })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "student_capacity")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   />
                 </div>
@@ -1052,6 +1169,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.academic_year || ""}
                     onChange={(e) => setFormData({ ...formData, academic_year: e.target.value })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "academic_year")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   />
                 </div>
@@ -1061,6 +1179,7 @@ export default function SchoolSettingsPage() {
                     required
                     value={formData.current_term || ""}
                     onChange={(e) => setFormData({ ...formData, current_term: e.target.value })}
+                    onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "current_term")}
                     className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   >
                     <option value="First Semester">{t.firstSemester}</option>
@@ -1075,6 +1194,7 @@ export default function SchoolSettingsPage() {
                   rows={3}
                   value={formData.mission_statement || ""}
                   onChange={(e) => setFormData({ ...formData, mission_statement: e.target.value })}
+                  onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "mission_statement")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
               </div>
@@ -1085,6 +1205,7 @@ export default function SchoolSettingsPage() {
                   rows={3}
                   value={formData.vision_statement || ""}
                   onChange={(e) => setFormData({ ...formData, vision_statement: e.target.value })}
+                  onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "vision_statement")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
               </div>
@@ -1136,6 +1257,7 @@ export default function SchoolSettingsPage() {
                   required
                   value={calendarFormData.academic_year || ""}
                   onChange={(e) => setCalendarFormData({ ...calendarFormData, academic_year: e.target.value })}
+                  onBlur={() => blurField(calendarFormData as unknown as Record<string, unknown>, calendarFieldValidators, setCalendarErrors, "academic_year")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                   placeholder={t.academicYearExample}
                 />
@@ -1278,6 +1400,7 @@ export default function SchoolSettingsPage() {
                   required
                   value={policyFormData.policy_name || ""}
                   onChange={(e) => setPolicyFormData({ ...policyFormData, policy_name: e.target.value })}
+                  onBlur={() => blurField(policyFormData as unknown as Record<string, unknown>, policyFieldValidators, setPolicyErrors, "policy_name")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   placeholder={t.policyNameExample}
                 />
@@ -1289,6 +1412,7 @@ export default function SchoolSettingsPage() {
                   required
                   value={policyFormData.policy_type || ""}
                   onChange={(e) => setPolicyFormData({ ...policyFormData, policy_type: e.target.value })}
+                  onBlur={() => blurField(policyFormData as unknown as Record<string, unknown>, policyFieldValidators, setPolicyErrors, "policy_type")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 >
                   <option value="ATTENDANCE">{t.attendance}</option>
@@ -1308,6 +1432,7 @@ export default function SchoolSettingsPage() {
                   required
                   value={policyFormData.content || ""}
                   onChange={(e) => setPolicyFormData({ ...policyFormData, content: e.target.value })}
+                  onBlur={() => blurField(policyFormData as unknown as Record<string, unknown>, policyFieldValidators, setPolicyErrors, "content")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                   placeholder={t.policyDetailsPlaceholder}
                 />
@@ -1320,6 +1445,7 @@ export default function SchoolSettingsPage() {
                   required
                   value={policyFormData.effective_date ? policyFormData.effective_date.split('T')[0] : new Date().toISOString().split('T')[0]}
                   onChange={(e) => setPolicyFormData({ ...policyFormData, effective_date: e.target.value })}
+                  onBlur={() => blurField(policyFormData as unknown as Record<string, unknown>, policyFieldValidators, setPolicyErrors, "effective_date")}
                   className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
                 />
               </div>
@@ -1360,6 +1486,7 @@ export default function SchoolSettingsPage() {
                   placeholder="2025-2026"
                   value={yearForm.year_name}
                   onChange={(e) => setYearForm({ ...yearForm, year_name: e.target.value })}
+                  onBlur={() => blurField(yearForm, yearFieldValidators, setExtraErrors, "year_name")}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 />
                 {extraErrors.year_name && <p className="mt-1 text-xs text-rose-600">{extraErrors.year_name}</p>}
@@ -1367,12 +1494,12 @@ export default function SchoolSettingsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium mb-1">Start Date</label>
-                  <input type="date" value={yearForm.start_date} onChange={(e) => setYearForm({ ...yearForm, start_date: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  <input type="date" value={yearForm.start_date} onChange={(e) => setYearForm({ ...yearForm, start_date: e.target.value })} onBlur={() => blurField(yearForm, yearFieldValidators, setExtraErrors, "start_date")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                   {extraErrors.start_date && <p className="mt-1 text-xs text-rose-600">{extraErrors.start_date}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">End Date</label>
-                  <input type="date" value={yearForm.end_date} onChange={(e) => setYearForm({ ...yearForm, end_date: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  <input type="date" value={yearForm.end_date} onChange={(e) => setYearForm({ ...yearForm, end_date: e.target.value })} onBlur={() => blurField(yearForm, yearFieldValidators, setExtraErrors, "end_date")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                   {extraErrors.end_date && <p className="mt-1 text-xs text-rose-600">{extraErrors.end_date}</p>}
                 </div>
               </div>
@@ -1396,18 +1523,18 @@ export default function SchoolSettingsPage() {
             <form onSubmit={handleSaveGradingScale} noValidate className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">Scale Name</label>
-                <input type="text" value={scaleForm.scale_name} onChange={(e) => setScaleForm({ ...scaleForm, scale_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <input type="text" value={scaleForm.scale_name} onChange={(e) => setScaleForm({ ...scaleForm, scale_name: e.target.value })} onBlur={() => blurField(scaleForm, scaleFieldValidators, setExtraErrors, "scale_name")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                 {extraErrors.scale_name && <p className="mt-1 text-xs text-rose-600">{extraErrors.scale_name}</p>}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium mb-1">Grade Level (0 = All)</label>
-                  <input type="number" min="0" max="12" value={scaleForm.grade_level} onChange={(e) => setScaleForm({ ...scaleForm, grade_level: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  <input type="number" min="0" max="12" value={scaleForm.grade_level} onChange={(e) => setScaleForm({ ...scaleForm, grade_level: e.target.value })} onBlur={() => blurField(scaleForm, scaleFieldValidators, setExtraErrors, "grade_level")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                   {extraErrors.grade_level && <p className="mt-1 text-xs text-rose-600">{extraErrors.grade_level}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Min Pass Score (%)</label>
-                  <input type="number" min="0" max="100" value={scaleForm.min_pass_score} onChange={(e) => setScaleForm({ ...scaleForm, min_pass_score: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  <input type="number" min="0" max="100" value={scaleForm.min_pass_score} onChange={(e) => setScaleForm({ ...scaleForm, min_pass_score: e.target.value })} onBlur={() => blurField(scaleForm, scaleFieldValidators, setExtraErrors, "min_pass_score")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                   {extraErrors.min_pass_score && <p className="mt-1 text-xs text-rose-600">{extraErrors.min_pass_score}</p>}
                 </div>
               </div>
@@ -1431,13 +1558,13 @@ export default function SchoolSettingsPage() {
             <form onSubmit={handleSaveFee} noValidate className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">Fee Name</label>
-                <input type="text" value={feeForm.fee_name} onChange={(e) => setFeeForm({ ...feeForm, fee_name: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <input type="text" value={feeForm.fee_name} onChange={(e) => setFeeForm({ ...feeForm, fee_name: e.target.value })} onBlur={() => blurField(feeForm, feeFieldValidators, setExtraErrors, "fee_name")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                 {extraErrors.fee_name && <p className="mt-1 text-xs text-rose-600">{extraErrors.fee_name}</p>}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium mb-1">Fee Type</label>
-                  <select value={feeForm.fee_type} onChange={(e) => setFeeForm({ ...feeForm, fee_type: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                  <select value={feeForm.fee_type} onChange={(e) => setFeeForm({ ...feeForm, fee_type: e.target.value })} onBlur={() => blurField(feeForm, feeFieldValidators, setExtraErrors, "fee_type")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                     <option value="TUITION">Tuition</option>
                     <option value="REGISTRATION">Registration</option>
                     <option value="LAB">Lab</option>
@@ -1448,19 +1575,19 @@ export default function SchoolSettingsPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Grade Level (0 = All)</label>
-                  <input type="number" min="0" max="12" value={feeForm.grade_level} onChange={(e) => setFeeForm({ ...feeForm, grade_level: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  <input type="number" min="0" max="12" value={feeForm.grade_level} onChange={(e) => setFeeForm({ ...feeForm, grade_level: e.target.value })} onBlur={() => blurField(feeForm, feeFieldValidators, setExtraErrors, "grade_level")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                   {extraErrors.grade_level && <p className="mt-1 text-xs text-rose-600">{extraErrors.grade_level}</p>}
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-medium mb-1">Amount (ETB)</label>
-                  <input type="number" min="1" step="0.01" value={feeForm.amount} onChange={(e) => setFeeForm({ ...feeForm, amount: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  <input type="number" min="1" step="0.01" value={feeForm.amount} onChange={(e) => setFeeForm({ ...feeForm, amount: e.target.value })} onBlur={() => blurField(feeForm, feeFieldValidators, setExtraErrors, "amount")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                   {extraErrors.amount && <p className="mt-1 text-xs text-rose-600">{extraErrors.amount}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1">Academic Year</label>
-                  <input type="text" value={feeForm.academic_year} onChange={(e) => setFeeForm({ ...feeForm, academic_year: e.target.value })} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  <input type="text" value={feeForm.academic_year} onChange={(e) => setFeeForm({ ...feeForm, academic_year: e.target.value })} onBlur={() => blurField(feeForm, feeFieldValidators, setExtraErrors, "academic_year")} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                   {extraErrors.academic_year && <p className="mt-1 text-xs text-rose-600">{extraErrors.academic_year}</p>}
                 </div>
               </div>

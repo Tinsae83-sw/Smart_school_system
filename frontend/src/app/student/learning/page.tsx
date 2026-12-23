@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
+import { resolveFileUrl } from "@/lib/api";
 
 export default function StudentLearningPage() {
   const { profile, authFetch } = useStudent();
@@ -31,43 +32,8 @@ export default function StudentLearningPage() {
       setVirtualClasses(data.virtualClasses || []);
       setLiveSessions(data.liveSessions || []);
     } catch {
-      // Mock data
-      setVirtualClasses([
-        {
-          virtual_class_id: 1,
-          title: "Mathematics - Grade 10",
-          description: "Advanced Algebra and Functions",
-          meeting_link: "https://zoom.us/j/123456789",
-          is_active: true,
-        },
-        {
-          virtual_class_id: 2,
-          title: "Physics - Grade 10",
-          description: "Mechanics and Motion",
-          meeting_link: "https://zoom.us/j/987654321",
-          is_active: true,
-        },
-      ]);
-      setLiveSessions([
-        {
-          session_id: 1,
-          virtual_class_id: 1,
-          title: "Quadratic Equations",
-          scheduled_start: new Date(Date.now() + 3600000).toISOString(),
-          scheduled_end: new Date(Date.now() + 7200000).toISOString(),
-          status: "SCHEDULED",
-          recording_url: null,
-        },
-        {
-          session_id: 2,
-          virtual_class_id: 1,
-          title: "Linear Functions",
-          scheduled_start: new Date(Date.now() - 86400000).toISOString(),
-          scheduled_end: new Date(Date.now() - 72000000).toISOString(),
-          status: "ENDED",
-          recording_url: "https://example.com/recording/linear-functions",
-        },
-      ]);
+      setVirtualClasses([]);
+      setLiveSessions([]);
     }
   }
 
@@ -77,48 +43,8 @@ export default function StudentLearningPage() {
       setCourseMaterials(data.materials || []);
       setMaterialProgress(data.progress || {});
     } catch {
-      // Mock data
-      setCourseMaterials([
-        {
-          material_id: 1,
-          title: "Introduction to Quadratic Equations",
-          description: "Learn the basics of quadratic equations",
-          material_type: "VIDEO",
-          file_url: "https://example.com/video/quadratic-intro",
-          duration_minutes: 45,
-          order: 1,
-        },
-        {
-          material_id: 2,
-          title: "Quadratic Formula Worksheet",
-          description: "Practice problems with solutions",
-          material_type: "PDF",
-          file_url: "https://example.com/pdf/quadratic-worksheet.pdf",
-          order: 2,
-        },
-        {
-          material_id: 3,
-          title: "Graphing Quadratics",
-          description: "How to graph quadratic functions",
-          material_type: "VIDEO",
-          file_url: "https://example.com/video/graphing-quadratics",
-          duration_minutes: 30,
-          order: 3,
-        },
-        {
-          material_id: 4,
-          title: "Additional Resources",
-          description: "Links to external resources",
-          material_type: "LINK",
-          file_url: "https://khanacademy.org/math/algebra/x2f8bb11595b61c86:quadratics",
-          order: 4,
-        },
-      ]);
-      setMaterialProgress({
-        1: { completed: true, completion_percentage: 100, time_spent_minutes: 45 },
-        2: { completed: false, completion_percentage: 0, time_spent_minutes: 0 },
-        3: { completed: false, completion_percentage: 25, time_spent_minutes: 8 },
-      });
+      setCourseMaterials([]);
+      setMaterialProgress({});
     }
   }
 
@@ -128,37 +54,8 @@ export default function StudentLearningPage() {
       setAiBooks(data.books || []);
       setBookProgress(data.progress || {});
     } catch {
-      // Mock data
-      setAiBooks([
-        {
-          book_id: 1,
-          title: "Mathematics for Grade 10",
-          subject: "Mathematics",
-          grade_level: 10,
-          description: "Comprehensive mathematics textbook with AI-powered learning",
-          cover_image_url: "https://example.com/covers/math-grade10.jpg",
-        },
-        {
-          book_id: 2,
-          title: "Physics Fundamentals",
-          subject: "Physics",
-          grade_level: 10,
-          description: "Interactive physics textbook with simulations",
-          cover_image_url: "https://example.com/covers/physics-fundamentals.jpg",
-        },
-        {
-          book_id: 3,
-          title: "English Grammar Guide",
-          subject: "English",
-          grade_level: 10,
-          description: "Complete guide to English grammar with exercises",
-          cover_image_url: "https://example.com/covers/english-grammar.jpg",
-        },
-      ]);
-      setBookProgress({
-        1: { current_page: 45, total_pages: 300, completion_percentage: 15 },
-        2: { current_page: 0, total_pages: 250, completion_percentage: 0 },
-      });
+      setAiBooks([]);
+      setBookProgress({});
     }
   }
 
@@ -412,7 +309,7 @@ export default function StudentLearningPage() {
                               <span className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-full">{progress.completion_percentage}%</span>
                             )}
                             <a
-                              href={material.file_url}
+                              href={resolveFileUrl(material.file_url) || '#'}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="flex items-center gap-1 text-xs font-medium text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300"

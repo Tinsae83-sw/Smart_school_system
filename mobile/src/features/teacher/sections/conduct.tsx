@@ -7,6 +7,7 @@ import type { SectionProps } from '../context';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 import { commonIcons } from '../icons';
 import { asArray, classTitle, conductGrades, displayValue, formatDisplayDate, studentName, type Row, type Student } from '../shared';
+import { v, validateForm, type ValidationRules } from '@/lib/validation';
 
 const TERM_OPTIONS = [
   { id: '1', label: 'Term 1' },
@@ -32,6 +33,20 @@ export function ConductSection({ ctx }: SectionProps) {
   const [addingCommentFor, setAddingCommentFor] = useState<number | null>(null);
   const [newCommentText, setNewCommentText] = useState('');
   const [savingIds, setSavingIds] = useState<Record<number, boolean>>({});
+  const [yearError, setYearError] = useState('');
+
+  const yearRules: ValidationRules = {
+    year: [
+      v.required('Academic Year'),
+      v.number({ label: 'Academic Year', min: 2000, max: 2100, integer: true }),
+    ],
+  };
+
+  const validateYear = () => {
+    const { isValid, errors } = validateForm({ year: ctx.conductAcademicYear }, yearRules);
+    setYearError(errors.year ?? '');
+    return isValid;
+  };
 
   const students = ctx.students;
   const records = ctx.records;
@@ -79,6 +94,7 @@ export function ConductSection({ ctx }: SectionProps) {
 
   const saveIndividual = (student: Student) => {
     const entry = entryFor(student);
+    if (!validateYear()) return;
     if (!entry.grade) {
       ctx.notify('Please select a conduct grade before saving.', 'error');
       return;
@@ -106,6 +122,7 @@ export function ConductSection({ ctx }: SectionProps) {
   };
 
   const saveAll = () => {
+    if (!validateYear()) return;
     const invalid = students.some((student) => {
       const entry = entryFor(student);
       return !entry.grade || entry.comments.length > 500;
@@ -132,9 +149,12 @@ export function ConductSection({ ctx }: SectionProps) {
 
   const addObservation = (student: Student, conductId: number) => {
     const text = newCommentText.trim();
-    if (!text) return;
-    if (text.length > 500) {
-      ctx.notify('Comment exceeds 500 character limit.', 'error');
+    const { isValid, errors } = validateForm(
+      { comment: text },
+      { comment: [v.required('Comment'), v.maxLength(500, 'Comment')] },
+    );
+    if (!isValid) {
+      ctx.notify(errors.comment ?? 'Invalid comment.', 'error');
       return;
     }
     void ctx.saveAction(async () => {
@@ -183,9 +203,13 @@ export function ConductSection({ ctx }: SectionProps) {
         <Field
           label="Academic Year"
           value={ctx.conductAcademicYear}
-          onChangeText={(value) => ctx.setConductAcademicYear(value)}
+          onChangeText={(value) => {
+            ctx.setConductAcademicYear(value);
+            if (yearError) setYearError('');
+          }}
           placeholder="e.g. 2025"
           keyboardType="numeric"
+          error={yearError}
         />
       </Card>
 

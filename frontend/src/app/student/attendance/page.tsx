@@ -39,7 +39,7 @@ export default function StudentAttendance() {
     if (!session?.class_id) return;
 
     const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_ORIGIN;
-    const socket: Socket = io(socketUrl, { auth: { token } });
+    const socket: Socket = io(socketUrl, { auth: { token }, withCredentials: true });
 
     socket.on(`attendance_session_${session.class_id}`, (data: any) => {
       setSession((prev) => (prev ? { ...prev, isOpen: Boolean(data.allow_student_mark) } : null));

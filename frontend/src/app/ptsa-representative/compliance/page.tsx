@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ptsaFetch } from "@/lib/api";
+import { downloadAuthenticatedFile, ptsaFetch } from "@/lib/api";
 import { toast } from "@/components/Toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
@@ -428,14 +428,22 @@ export default function CompliancePage() {
 
             <div className="mt-5 flex justify-end gap-2">
               {selectedReport.file_url && (
-                <a
-                  href={selectedReport.file_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await downloadAuthenticatedFile(
+                        selectedReport.file_url as string,
+                        `report-${selectedReport.report_id}.pdf`
+                      );
+                    } catch {
+                      toast.error("Failed to download report. Please try again.");
+                    }
+                  }}
                   className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   {t.download}
-                </a>
+                </button>
               )}
               <button
                 onClick={() => setSelectedReport(null)}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { v, validateForm } from '@/lib/validation';
 import { API_BASE, teacherApi } from '@/lib/teacher-api';
 import {
   Avatar,
@@ -163,8 +164,12 @@ export function MessagesSection({ ctx }: SectionProps) {
       ctx.notify('Message body or attachment is required.', 'error');
       return;
     }
-    if (trimmed.length > 1000) {
-      ctx.notify('Message cannot exceed 1000 characters.', 'error');
+    const contentCheck = validateForm(
+      { content: trimmed },
+      { content: [v.maxLength(1000, 'Message')] },
+    );
+    if (!contentCheck.isValid) {
+      ctx.notify(contentCheck.errors.content, 'error');
       return;
     }
     if (ctx.messageFile?.size && ctx.messageFile.size > 50 * 1024 * 1024) {

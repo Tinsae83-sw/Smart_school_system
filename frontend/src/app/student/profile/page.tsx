@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
+import { v, validateField, validateForm, normalizePhone } from "@/lib/validation";
 
 export default function StudentProfile() {
   const { profile, authFetch, refreshProfile } = useStudent();
@@ -13,6 +14,9 @@ export default function StudentProfile() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [feedback, setFeedback] = useState("");
   const [passwordMessage, setPasswordMessage] = useState("");
+  const [phoneError, setPhoneError] = useState("");
+  const [pictureError, setPictureError] = useState("");
+  const [passwordErrors, setPasswordErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -25,11 +29,17 @@ export default function StudentProfile() {
   }, [profile]);
 
   async function handleSaveProfile() {
+    const phoneErr = validateField(profilePhone, [v.phone("Phone number")]);
+    setPhoneError(phoneErr || "");
+    if (phoneErr) {
+      setFeedback(phoneErr);
+      return;
+    }
     try {
       await authFetch("/api/student/profile", {
         method: "PUT",
         body: JSON.stringify({
-          phone_number: profilePhone,
+          phone_number: normalizePhone(profilePhone) ?? profilePhone.trim(),
         }),
       });
       setFeedback("Profile updated successfully!");
@@ -40,6 +50,14 @@ export default function StudentProfile() {
   }
 
   async function handleSavePicture() {
+    const urlError = validateField(profilePictureUrl, [
+      v.pattern(/^https?:\/\/.+/i, "Profile picture URL must start with http:// or https://."),
+    ]);
+    setPictureError(urlError || "");
+    if (urlError) {
+      setFeedback(urlError);
+      return;
+    }
     try {
       await authFetch("/api/student/profile/picture", {
         method: "PUT",
@@ -53,16 +71,28 @@ export default function StudentProfile() {
   }
 
   async function handleChangePassword() {
-    if (!currentPassword || !newPassword || !confirmPassword) {
-      setPasswordMessage("All password fields are required.");
+    const { isValid, errors } = validateForm(
+      { currentPassword, newPassword, confirmPassword },
+      {
+        currentPassword: [v.currentPassword("Current password")],
+        newPassword: [v.required("New password"), v.password("New password")],
+        confirmPassword: [
+          v.required("Confirm new password"),
+          v.matches("newPassword", "New passwords do not match."),
+        ],
+      }
+    );
+    setPasswordErrors(errors);
+    if (!isValid) {
+      setPasswordMessage("Please correct the highlighted password fields.");
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setPasswordMessage("New passwords do not match.");
-      return;
-    }
-    if (newPassword.length < 6) {
-      setPasswordMessage("Password must be at least 6 characters.");
+    if (newPassword === currentPassword) {
+      setPasswordErrors((prev) => ({
+        ...prev,
+        newPassword: "New password must be different from the current password.",
+      }));
+      setPasswordMessage("New password must be different from the current password.");
       return;
     }
     try {
@@ -71,6 +101,7 @@ export default function StudentProfile() {
         body: JSON.stringify({ currentPassword, newPassword }),
       });
       setPasswordMessage("Password changed successfully!");
+      setPasswordErrors({});
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -164,9 +195,17 @@ export default function StudentProfile() {
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Phone</label>
               <input
                 value={profilePhone}
-                onChange={(e) => setProfilePhone(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900"
+                onChange={(e) => {
+                  setProfilePhone(e.target.value);
+                  setPhoneError("");
+                }}
+                className={`w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
+                  phoneError ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                }`}
               />
+              {phoneError && (
+                <p className="text-xs text-red-600 dark:text-red-400 mt-1">{phoneError}</p>
+              )}
             </div>
 
             <button
@@ -188,10 +227,18 @@ export default function StudentProfile() {
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Image URL</label>
                 <input
                   value={profilePictureUrl}
-                  onChange={(e) => setProfilePictureUrl(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900"
+                  onChange={(e) => {
+                    setProfilePictureUrl(e.target.value);
+                    setPictureError("");
+                  }}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
+                    pictureError ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                  }`}
                   placeholder="https://example.com/photo.jpg"
                 />
+                {pictureError && (
+                  <p className="text-xs text-red-600 dark:text-red-400 mt-1">{pictureError}</p>
+                )}
               </div>
               {profilePictureUrl && (
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-700 p-4 flex items-center justify-center">
@@ -228,27 +275,51 @@ export default function StudentProfile() {
                 <input
                   type="password"
                   value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900"
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    setPasswordErrors((prev) => ({ ...prev, currentPassword: "" }));
+                  }}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
+                    passwordErrors.currentPassword ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                  }`}
                 />
+                {passwordErrors.currentPassword && (
+                  <p className="text-xs text-red-600 dark:text-red-400 mt-1">{passwordErrors.currentPassword}</p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">New password</label>
                 <input
                   type="password"
                   value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900"
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    setPasswordErrors((prev) => ({ ...prev, newPassword: "" }));
+                  }}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
+                    passwordErrors.newPassword ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                  }`}
                 />
+                {passwordErrors.newPassword && (
+                  <p className="text-xs text-red-600 dark:text-red-400 mt-1">{passwordErrors.newPassword}</p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Confirm new password</label>
                 <input
                   type="password"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900"
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    setPasswordErrors((prev) => ({ ...prev, confirmPassword: "" }));
+                  }}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
+                    passwordErrors.confirmPassword ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                  }`}
                 />
+                {passwordErrors.confirmPassword && (
+                  <p className="text-xs text-red-600 dark:text-red-400 mt-1">{passwordErrors.confirmPassword}</p>
+                )}
               </div>
               <button
                 onClick={handleChangePassword}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { sicFetch } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { sicMemberTranslations } from "@/translations/sic-member";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
 type Meeting = {
   meeting_id: number;
@@ -74,6 +75,7 @@ export default function MeetingsPage() {
     description: "",
     priority: "MEDIUM"
   });
+  const [agendaErrors, setAgendaErrors] = useState<Record<string, string>>({});
 
   async function fetchMeetings() {
     setLoading(true);
@@ -138,6 +140,20 @@ export default function MeetingsPage() {
 
   async function submitAgendaItem(e: React.FormEvent) {
     e.preventDefault();
+    const rules: ValidationRules = {
+      meeting_id: [
+        (value) => (typeof value === "number" && value > 0 ? null : "Please select a meeting first."),
+      ],
+      title: [v.required("Title"), v.maxLength(200, "Title")],
+      description: [v.maxLength(1000, "Description")],
+      priority: [v.enum(["LOW", "MEDIUM", "HIGH"], "Priority")],
+    };
+    const { isValid, errors } = validateForm(newAgendaItem, rules);
+    if (!isValid) {
+      setAgendaErrors(errors);
+      return;
+    }
+    setAgendaErrors({});
     try {
       const res = await sicFetch(`/meetings/agenda-items`, {
         method: "POST",
@@ -146,6 +162,7 @@ export default function MeetingsPage() {
       });
       if (res.ok) {
         setShowAgendaForm(false);
+        setAgendaErrors({});
         setNewAgendaItem({
           meeting_id: selectedMeeting?.meeting_id || 0,
           title: "",
@@ -329,18 +346,20 @@ export default function MeetingsPage() {
                           type="text"
                           value={newAgendaItem.title}
                           onChange={(e) => setNewAgendaItem(prev => ({ ...prev, title: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${agendaErrors.title ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                           required
                         />
+                        {agendaErrors.title && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{agendaErrors.title}</p>}
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.description}</label>
                         <textarea
                           value={newAgendaItem.description}
                           onChange={(e) => setNewAgendaItem(prev => ({ ...prev, description: e.target.value }))}
-                          className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 dark:bg-slate-700 dark:text-white"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${agendaErrors.description ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
                           rows={2}
                         />
+                        {agendaErrors.description && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{agendaErrors.description}</p>}
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{t.common.priority}</label>

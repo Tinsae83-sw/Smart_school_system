@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { translateVpAdministrationOperation } from "@/translations/vp-administration-operations";
+import { v, validateForm, normalizePhone, type ValidationRules } from "@/lib/validation";
 
 type InventoryItem = {
   inventory_id: number;
@@ -119,6 +120,7 @@ export default function InventoryPage() {
     business_license: "",
     bank_account: "",
   });
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   const categories = ["OFFICE_SUPPLIES", "CLEANING", "LAB_CHEMICALS", "FOOD", "SPORTS_EQUIPMENT", "MAINTENANCE", "MEDICAL", "TEXTBOOKS", "ELECTRONICS"];
   const units = ["PIECES", "BOXES", "LITERS", "KILOGRAMS", "PACKS", "SETS", "ROLLS", "BOTTLES", "CARTONS"];
@@ -150,6 +152,12 @@ export default function InventoryPage() {
   function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
+    setFormErrors(prev => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
   }
 
   function openModal(type: "inventory" | "transaction" | "supplier", item?: InventoryItem | InventoryTransaction | Supplier) {
@@ -359,6 +367,45 @@ export default function InventoryPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    let rules: ValidationRules;
+    if (modalType === "inventory") {
+      rules = {
+        item_name: [v.required("Item name"), v.maxLength(120, "Item name")],
+        item_code: [v.required("Item code"), v.maxLength(50, "Item code")],
+        category: [v.required("Category"), v.enum(categories, "Category")],
+        unit_of_measure: [v.required("Unit of measure"), v.enum(units, "Unit of measure")],
+        current_stock: [v.required("Current stock"), v.number({ label: "Current stock", min: 0, integer: true })],
+        reorder_level: [v.required("Reorder level"), v.number({ label: "Reorder level", min: 0, integer: true })],
+        max_stock: [v.number({ label: "Max stock", min: 0, integer: true })],
+        unit_cost: [v.number({ label: "Unit cost", min: 0 })],
+        minimum_order_quantity: [v.number({ label: "Minimum order quantity", min: 1, integer: true })],
+        reorder_lead_time: [v.number({ label: "Reorder lead time", min: 1, integer: true })],
+      };
+    } else if (modalType === "transaction") {
+      rules = {
+        supplier_id: [v.required("Inventory item")],
+        transaction_type: [v.required("Transaction type"), v.enum(transactionTypes, "Transaction type")],
+        quantity: [v.required("Quantity"), v.number({ label: "Quantity", min: 1, integer: true })],
+        transaction_date: [v.date("Transaction date")],
+        unit_cost: [v.number({ label: "Unit cost", min: 0 })],
+        total_cost: [v.number({ label: "Total cost", min: 0 })],
+        performed_by: [v.name("Performed by")],
+      };
+    } else {
+      rules = {
+        supplier_name: [v.required("Supplier name"), v.maxLength(120, "Supplier name")],
+        contact_person: [v.required("Contact person"), v.name("Contact person"), v.noDigits("Contact person")],
+        phone_number: [v.required("Phone number"), v.phone("Phone number")],
+        email: [v.email("Email")],
+        credit_limit: [v.number({ label: "Credit limit", min: 0 })],
+      };
+    }
+    const { isValid, errors } = validateForm(formData, rules);
+    if (!isValid) {
+      setFormErrors(errors);
+      return;
+    }
+    setFormErrors({});
     try {
       let url = "";
       let method = "POST";
@@ -414,8 +461,8 @@ export default function InventoryPage() {
         payload = {
           supplier_name: formData.supplier_name,
           contact_person: formData.contact_person,
-          email: formData.email,
-          phone_number: formData.phone_number,
+          email: formData.email.trim().toLowerCase(),
+          phone_number: normalizePhone(formData.phone_number) || formData.phone_number,
           address: formData.address,
           products_services: formData.products_services.split(",").map(s => s.trim()),
           tax_id: formData.tax_id,
@@ -445,6 +492,7 @@ export default function InventoryPage() {
     setEditingItem(null);
     setEditingTransaction(null);
     setEditingSupplier(null);
+    setFormErrors({});
   }
 
   function getStockLevelColor(item: InventoryItem) {
@@ -778,8 +826,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           required
                           placeholder={tr("e.g., A4 Paper Ream")}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.item_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.item_name && <p className="mt-1 text-xs text-red-600">{formErrors.item_name}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Item Code *")}</label>
@@ -790,8 +839,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           required
                           placeholder={tr("e.g., INV-2024-001")}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.item_code ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.item_code && <p className="mt-1 text-xs text-red-600">{formErrors.item_code}</p>}
                       </div>
                     </div>
                   </div>
@@ -811,13 +861,14 @@ export default function InventoryPage() {
                           value={formData.category}
                           onChange={handleInputChange}
                           required
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.category ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         >
                           <option value="">{tr("Select category")}</option>
                           {categories.map(cat => (
                             <option key={cat} value={cat}>{tr(cat.replace(/_/g, " "))}</option>
                           ))}
                         </select>
+                        {formErrors.category && <p className="mt-1 text-xs text-red-600">{formErrors.category}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Unit of Measure *")}</label>
@@ -826,13 +877,14 @@ export default function InventoryPage() {
                           value={formData.unit_of_measure}
                           onChange={handleInputChange}
                           required
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.unit_of_measure ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         >
                           <option value="">{tr("Select unit")}</option>
                           {units.map(unit => (
                             <option key={unit} value={unit}>{tr(unit)}</option>
                           ))}
                         </select>
+                        {formErrors.unit_of_measure && <p className="mt-1 text-xs text-red-600">{formErrors.unit_of_measure}</p>}
                       </div>
                     </div>
                   </div>
@@ -855,8 +907,9 @@ export default function InventoryPage() {
                           required
                           min="0"
                           placeholder="0"
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.current_stock ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.current_stock && <p className="mt-1 text-xs text-red-600">{formErrors.current_stock}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Reorder Level *")}</label>
@@ -868,8 +921,9 @@ export default function InventoryPage() {
                           required
                           min="0"
                           placeholder="10"
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.reorder_level ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.reorder_level && <p className="mt-1 text-xs text-red-600">{formErrors.reorder_level}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Max Stock")}</label>
@@ -880,8 +934,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           min="0"
                           placeholder="100"
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.max_stock ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.max_stock && <p className="mt-1 text-xs text-red-600">{formErrors.max_stock}</p>}
                       </div>
                     </div>
                   </div>
@@ -903,8 +958,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           step="0.01"
                           placeholder="0.00"
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.unit_cost ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.unit_cost && <p className="mt-1 text-xs text-red-600">{formErrors.unit_cost}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Minimum Order Qty")}</label>
@@ -915,8 +971,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           min="1"
                           placeholder="10"
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.minimum_order_quantity ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.minimum_order_quantity && <p className="mt-1 text-xs text-red-600">{formErrors.minimum_order_quantity}</p>}
                       </div>
                     </div>
                   </div>
@@ -971,8 +1028,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           min="1"
                           placeholder="7"
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.reorder_lead_time ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.reorder_lead_time && <p className="mt-1 text-xs text-red-600">{formErrors.reorder_lead_time}</p>}
                       </div>
                     </div>
                   </div>
@@ -1073,13 +1131,14 @@ export default function InventoryPage() {
                         value={formData.supplier_id}
                         onChange={handleInputChange}
                         required
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.supplier_id ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                       >
                         <option value="">{tr("Select item")}</option>
                         {inventory.map(item => (
                           <option key={item.inventory_id} value={item.inventory_id}>{item.item_name} ({item.item_code}) - {item.current_stock} {item.unit_of_measure}</option>
                         ))}
                       </select>
+                      {formErrors.supplier_id && <p className="mt-1 text-xs text-red-600">{formErrors.supplier_id}</p>}
                     </div>
                   </div>
 
@@ -1098,12 +1157,13 @@ export default function InventoryPage() {
                           value={formData.transaction_type}
                           onChange={handleInputChange}
                           required
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.transaction_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         >
                           {transactionTypes.map(type => (
                             <option key={type} value={type}>{tr(type.replace(/_/g, " "))}</option>
                           ))}
                         </select>
+                        {formErrors.transaction_type && <p className="mt-1 text-xs text-red-600">{formErrors.transaction_type}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Transaction Date")}</label>
@@ -1112,8 +1172,9 @@ export default function InventoryPage() {
                           name="transaction_date"
                           value={formData.transaction_date}
                           onChange={handleInputChange}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.transaction_date ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.transaction_date && <p className="mt-1 text-xs text-red-600">{formErrors.transaction_date}</p>}
                       </div>
                     </div>
                   </div>
@@ -1135,8 +1196,9 @@ export default function InventoryPage() {
                         required
                         min="1"
                         placeholder={tr("e.g., 10")}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.quantity ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                       />
+                      {formErrors.quantity && <p className="mt-1 text-xs text-red-600">{formErrors.quantity}</p>}
                     </div>
                   </div>
 
@@ -1157,8 +1219,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           step="0.01"
                           placeholder="0.00"
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.unit_cost ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.unit_cost && <p className="mt-1 text-xs text-red-600">{formErrors.unit_cost}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Total Cost (ETB)")}</label>
@@ -1169,8 +1232,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           step="0.01"
                           placeholder="0.00"
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.total_cost ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.total_cost && <p className="mt-1 text-xs text-red-600">{formErrors.total_cost}</p>}
                       </div>
                     </div>
                   </div>
@@ -1262,19 +1326,22 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           required
                           placeholder={tr("e.g., ABC Supplies Ltd")}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.supplier_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.supplier_name && <p className="mt-1 text-xs text-red-600">{formErrors.supplier_name}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Contact Person *")}</label>
                         <input
                           type="text"
                           name="contact_person"
+                          value={formData.contact_person}
                           onChange={handleInputChange}
                           required
                           placeholder={tr("e.g., John Doe")}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.contact_person ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.contact_person && <p className="mt-1 text-xs text-red-600">{formErrors.contact_person}</p>}
                       </div>
                     </div>
                   </div>
@@ -1296,8 +1363,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           required
                           placeholder={tr("e.g., +251 911 123 456")}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.phone_number ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.phone_number && <p className="mt-1 text-xs text-red-600">{formErrors.phone_number}</p>}
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Email")}</label>
@@ -1307,8 +1375,9 @@ export default function InventoryPage() {
                           value={formData.email}
                           onChange={handleInputChange}
                           placeholder={tr("e.g., contact@abc-supplies.com")}
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.email ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.email && <p className="mt-1 text-xs text-red-600">{formErrors.email}</p>}
                       </div>
                       <div className="sm:col-span-2">
                         <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Website")}</label>
@@ -1395,8 +1464,9 @@ export default function InventoryPage() {
                           onChange={handleInputChange}
                           step="0.01"
                           placeholder="0.00"
-                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.credit_limit ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-amber-500 focus:ring-amber-500"}`}
                         />
+                        {formErrors.credit_limit && <p className="mt-1 text-xs text-red-600">{formErrors.credit_limit}</p>}
                       </div>
                     </div>
                   </div>

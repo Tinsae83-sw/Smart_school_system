@@ -72,6 +72,8 @@ const {
   updateDiscussionStatus,
   deleteDiscussion
 } = require('../controllers/ptsaController');
+const { ptsa: V } = require('../middleware/requestSchemas');
+const { validate, intParams } = require('../middleware/apiValidation');
 
 router.use(authenticatePTSA);
 
@@ -85,9 +87,9 @@ router.get('/dashboard', getPtsaDashboard);
 // GET /api/ptsa/profile - Get PTSA representative profile
 router.get('/profile', getPtsaProfile);
 router.get('/settings/profile', getPtsaSettingsProfile);
-router.put('/settings/profile', updatePtsaSettingsProfile);
+router.put('/settings/profile', V.settingsProfile, updatePtsaSettingsProfile);
 router.get('/settings/ptsa-profile', getPtsaSettingsPTSAProfile);
-router.put('/settings/ptsa-profile', updatePtsaSettingsPTSAProfile);
+router.put('/settings/ptsa-profile', V.ptsaProfile, updatePtsaSettingsPTSAProfile);
 
 // ============================================================
 // MEETINGS & FEEDBACK
@@ -106,22 +108,22 @@ router.get('/meetings/minutes', getMeetingMinutes);
 router.get('/meetings/attendance', getMeetingAttendance);
 
 // POST /api/ptsa/meetings - Create new meeting
-router.post('/meetings', createMeeting);
+router.post('/meetings', V.createMeeting, createMeeting);
 
 // PATCH /api/ptsa/meetings/:id/status - Update meeting status
-router.patch('/meetings/:id/status', updateMeetingStatus);
+router.patch('/meetings/:id/status', V.updateMeetingStatus, updateMeetingStatus);
 
 // POST /api/ptsa/meetings/minutes - Upload meeting minutes
-router.post('/meetings/minutes', uploadMeetingMinutes);
+router.post('/meetings/minutes', V.uploadMeetingMinutes, uploadMeetingMinutes);
 
 // POST /api/ptsa/meetings/:id/invite - Send meeting invitations
-router.post('/meetings/:id/invite', sendMeetingInvitations);
+router.post('/meetings/:id/invite', validate(intParams('id')), sendMeetingInvitations);
 
 // DELETE /api/ptsa/meetings/:id - Delete a meeting
-router.delete('/meetings/:id', deleteMeeting);
+router.delete('/meetings/:id', validate(intParams('id')), deleteMeeting);
 
 // DELETE /api/ptsa/meetings/minutes/:id - Delete meeting minutes
-router.delete('/meetings/minutes/:id', deleteMeetingMinutes);
+router.delete('/meetings/minutes/:id', validate(intParams('id')), deleteMeetingMinutes);
 
 // GET /api/ptsa/feedback - Get PTSA feedback
 router.get('/feedback', getPtsaFeedback);
@@ -171,7 +173,7 @@ router.get('/financial/procurement-reports', getProcurementReports);
 router.get('/financial/overview', getFinancialOverview);
 
 // POST /api/ptsa/financial/budget-advisory - Submit budget advisory
-router.post('/financial/budget-advisory', submitBudgetAdvisory);
+router.post('/financial/budget-advisory', V.budgetAdvisory, submitBudgetAdvisory);
 
 // ============================================================
 // SCHOOL IMPROVEMENT COMMITTEE (SIC)
@@ -193,7 +195,7 @@ router.get('/sic/annual-reports', getAnnualReports);
 router.get('/sic/feedback', getSIPFeedback);
 
 // POST /api/ptsa/sic/feedback - Submit SIP feedback
-router.post('/sic/feedback', submitSIPFeedback);
+router.post('/sic/feedback', V.sipFeedback, submitSIPFeedback);
 
 // ============================================================
 // REPORTS
@@ -222,42 +224,42 @@ router.get('/reports/:id/download', downloadReport);
 router.get('/feedback-items', getFeedbackItems);
 
 // POST /api/ptsa/feedback-items - Submit feedback
-router.post('/feedback-items', submitFeedbackItem);
+router.post('/feedback-items', V.submitFeedbackItem, submitFeedbackItem);
 
 // PUT /api/ptsa/feedback-items/:id - Update own feedback
-router.put('/feedback-items/:id', updateFeedbackItem);
+router.put('/feedback-items/:id', V.updateFeedbackItem, updateFeedbackItem);
 
 // DELETE /api/ptsa/feedback-items/:id - Delete own feedback
-router.delete('/feedback-items/:id', deleteFeedbackItem);
+router.delete('/feedback-items/:id', validate(intParams('id')), deleteFeedbackItem);
 
 // GET /api/ptsa/ptsa-announcements - Get PTSA announcements
 router.get('/ptsa-announcements', getAnnouncements);
 
 // POST /api/ptsa/ptsa-announcements - Post announcement
-router.post('/ptsa-announcements', postAnnouncement);
+router.post('/ptsa-announcements', V.postAnnouncement, postAnnouncement);
 
 // PUT /api/ptsa/ptsa-announcements/:id - Update own announcement
-router.put('/ptsa-announcements/:id', updateAnnouncement);
+router.put('/ptsa-announcements/:id', V.updateAnnouncement, updateAnnouncement);
 
 // DELETE /api/ptsa/ptsa-announcements/:id - Delete own announcement
-router.delete('/ptsa-announcements/:id', deleteAnnouncement);
+router.delete('/ptsa-announcements/:id', validate(intParams('id')), deleteAnnouncement);
 
 // Backward-compatible routes used by the PTSA representative pages
 router.get('/announcements', getAnnouncements);
-router.post('/announcements', postAnnouncement);
-router.put('/announcements/:id', updateAnnouncement);
-router.delete('/announcements/:id', deleteAnnouncement);
+router.post('/announcements', V.postAnnouncement, postAnnouncement);
+router.put('/announcements/:id', V.updateAnnouncement, updateAnnouncement);
+router.delete('/announcements/:id', validate(intParams('id')), deleteAnnouncement);
 
 // ============================================================
 // DISCUSSIONS
 // ============================================================
 
 router.get('/discussions', getDiscussions);
-router.post('/discussions', createDiscussion);
-router.patch('/discussions/:id/status', updateDiscussionStatus);
-router.delete('/discussions/:id', deleteDiscussion);
+router.post('/discussions', V.createDiscussion, createDiscussion);
+router.patch('/discussions/:id/status', V.updateDiscussionStatus, updateDiscussionStatus);
+router.delete('/discussions/:id', validate(intParams('id')), deleteDiscussion);
 router.get('/discussions/:id/messages', getDiscussionMessages);
-router.post('/discussions/:id/messages', sendDiscussionMessage);
+router.post('/discussions/:id/messages', V.sendDiscussionMessage, sendDiscussionMessage);
 
 // ============================================================
 // GRIEVANCES
@@ -267,7 +269,7 @@ router.post('/discussions/:id/messages', sendDiscussionMessage);
 router.get('/grievances', getGrievances);
 
 // POST /api/ptsa/grievances/:id/escalate - Escalate grievance
-router.post('/grievances/:id/escalate', escalateGrievance);
+router.post('/grievances/:id/escalate', V.escalateGrievance, escalateGrievance);
 
 // ============================================================
 // CALENDAR
@@ -288,12 +290,12 @@ router.get('/surveys', getSurveys);
 router.get('/surveys/results', getSurveyResults);
 
 // POST /api/ptsa/surveys - Create survey
-router.post('/surveys', createSurvey);
+router.post('/surveys', V.createSurvey, createSurvey);
 
 // POST /api/ptsa/surveys/:id/send - Send survey
-router.post('/surveys/:id/send', sendSurvey);
-router.post('/surveys/:id/close', closeSurvey);
-router.delete('/surveys/:id', deleteSurvey);
+router.post('/surveys/:id/send', validate(intParams('id')), sendSurvey);
+router.post('/surveys/:id/close', validate(intParams('id')), closeSurvey);
+router.delete('/surveys/:id', validate(intParams('id')), deleteSurvey);
 
 // ============================================================
 // COMPLIANCE
@@ -309,6 +311,6 @@ router.get('/compliance/public-metrics', getPublicMetrics);
 router.get('/compliance/policy-proposals', getPolicyProposals);
 
 // POST /api/ptsa/compliance/policy-proposals - Submit policy proposal
-router.post('/compliance/policy-proposals', submitPolicyProposal);
+router.post('/compliance/policy-proposals', V.submitPolicyProposal, submitPolicyProposal);
 
 module.exports = router;

@@ -5,6 +5,7 @@ import { ptsaFetch } from "@/lib/api";
 import { toast } from "@/components/Toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
+import { v, validateForm, toTrimmedString, type ValidationRules } from "@/lib/validation";
 
 type SurveyQuestion = {
   question_id: number;
@@ -70,6 +71,8 @@ export default function SurveysPage() {
     question_type: "rating",
     options: "",
   });
+  const [surveyErrors, setSurveyErrors] = useState<Record<string, string>>({});
+  const [questionErrors, setQuestionErrors] = useState<Record<string, string>>({});
 
   const loadSurveysData = useCallback(async () => {
     setLoading(true);
@@ -99,10 +102,24 @@ export default function SurveysPage() {
   }, [loadSurveysData]);
 
   function addQuestion() {
-    if (!currentQuestion.question_text.trim()) {
-      toast.error("Please enter a question.");
+    const rules: ValidationRules = {
+      question_text: [v.required("Question"), v.maxLength(500, "Question")],
+      question_type: [v.enum(["rating", "yes_no", "multiple_choice", "open_ended"], "Question type")],
+      options: [
+        (value, values) => {
+          if ((values.question_type as string) !== "multiple_choice") return null;
+          const opts = toTrimmedString(value).split(",").map((o) => o.trim()).filter(Boolean);
+          return opts.length >= 2 ? null : "Multiple choice questions need at least 2 comma-separated options.";
+        },
+      ],
+    };
+    const { isValid, errors } = validateForm(currentQuestion, rules);
+    if (!isValid) {
+      setQuestionErrors(errors);
+      toast.error(errors.question_text ?? errors.options ?? "Please check the question fields.");
       return;
     }
+    setQuestionErrors({});
 
     let parsedOptions: string[] | undefined;
     if (currentQuestion.question_type === "multiple_choice") {
@@ -110,10 +127,6 @@ export default function SurveysPage() {
         .split(",")
         .map((o) => o.trim())
         .filter(Boolean);
-      if (parsedOptions.length < 2) {
-        toast.error("Multiple choice questions need at least 2 comma-separated options.");
-        return;
-      }
     }
 
     const question: SurveyQuestion = {
@@ -139,10 +152,21 @@ export default function SurveysPage() {
   }
 
   async function createSurvey() {
-    if (!newSurvey.title.trim() || !newSurvey.description.trim() || newSurvey.questions.length === 0) {
+    const rules: ValidationRules = {
+      title: [v.required("Title"), v.maxLength(200, "Title")],
+      description: [v.required("Description"), v.maxLength(1000, "Description")],
+      target_audience: [v.enum(["ALL", "ALL_PARENTS", "PTSA", "GRADE_9_10", "GRADE_11_12"], "Target audience")],
+      questions: [
+        (value) => ((Array.isArray(value) ? value.length : 0) > 0 ? null : "Add at least one question."),
+      ],
+    };
+    const { isValid, errors } = validateForm(newSurvey, rules);
+    if (!isValid) {
+      setSurveyErrors(errors);
       toast.error(t.surveyValidation);
       return;
     }
+    setSurveyErrors({});
 
     setCreating(true);
     try {
@@ -162,6 +186,8 @@ export default function SurveysPage() {
         return;
       }
       setNewSurvey({ title: "", description: "", target_audience: "ALL", questions: [] });
+      setSurveyErrors({});
+      setQuestionErrors({});
       setCurrentQuestion({ question_text: "", question_type: "rating", options: "" });
       setShowCreateForm(false);
       await loadSurveysData();
@@ -283,19 +309,21 @@ export default function SurveysPage() {
                 type="text"
                 value={newSurvey.title}
                 onChange={(e) => setNewSurvey({ ...newSurvey, title: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${surveyErrors.title ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 placeholder={t.surveyTitlePlaceholder}
               />
+              {surveyErrors.title && <p className="mt-1 text-xs text-red-600">{surveyErrors.title}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.descriptionRequired}</label>
               <textarea
                 value={newSurvey.description}
                 onChange={(e) => setNewSurvey({ ...newSurvey, description: e.target.value })}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none resize-none"
+                className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none resize-none ${surveyErrors.description ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                 rows={2}
                 placeholder={t.surveyDescPlaceholder}
               />
+              {surveyErrors.description && <p className="mt-1 text-xs text-red-600">{surveyErrors.description}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.targetAudience}</label>
@@ -315,6 +343,7 @@ export default function SurveysPage() {
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">
                 {t.questionsLabel} ({newSurvey.questions.length})
               </h3>
+              {surveyErrors.questions && <p className="mb-2 text-xs text-red-600">{surveyErrors.questions}</p>}
               <div className="space-y-2.5">
                 {newSurvey.questions.map((question, idx) => (
                   <div key={question.question_id} className="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-900/50 rounded-xl border border-slate-200 dark:border-slate-700">
@@ -367,9 +396,10 @@ export default function SurveysPage() {
                         addQuestion();
                       }
                     }}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${questionErrors.question_text ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                     placeholder={t.questionPlaceholder}
                   />
+                  {questionErrors.question_text && <p className="mt-1 text-xs text-red-600">{questionErrors.question_text}</p>}
                 </div>
                 {currentQuestion.question_type === "multiple_choice" && (
                   <div>
@@ -378,9 +408,10 @@ export default function SurveysPage() {
                       type="text"
                       value={currentQuestion.options}
                       onChange={(e) => setCurrentQuestion({ ...currentQuestion, options: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:ring-2 focus:ring-teal-200 outline-none"
+                      className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 outline-none ${questionErrors.options ? "border-red-400 focus:border-red-500 focus:ring-red-200" : "border-slate-200 dark:border-slate-600 focus:border-teal-500 focus:ring-teal-200"}`}
                       placeholder={t.optionsPlaceholder}
                     />
+                    {questionErrors.options && <p className="mt-1 text-xs text-red-600">{questionErrors.options}</p>}
                   </div>
                 )}
                 <button

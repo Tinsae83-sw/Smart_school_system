@@ -49,11 +49,6 @@ const navigation: NavItem[] = [
     icon: <Icon><path d="M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></Icon>,
   },
   {
-    labelKey: "admissions",
-    href: "/principal/admissions",
-    icon: <Icon><path d="M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/><path d="M17 14l3 3 3-3"/></Icon>,
-  },
-  {
     labelKey: "departments",
     href: "/principal/departments",
     icon: <Icon><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></Icon>,
@@ -90,8 +85,8 @@ const navigation: NavItem[] = [
   },
 ];
 
-const mainNav = navigation.slice(0, 9);
-const systemNav = navigation.slice(9);
+const mainNav = navigation.slice(0, 8);
+const systemNav = navigation.slice(8);
 
 export default function PrincipalLayout({
   children,
@@ -180,10 +175,10 @@ export default function PrincipalLayout({
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-900">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="text-center">
           <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-teal-100 border-t-teal-700"/>
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
+          <p className="text-sm font-medium text-slate-600">
             {t.loadingPage}
           </p>
         </div>
@@ -192,7 +187,7 @@ export default function PrincipalLayout({
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
+    <div className="min-h-screen bg-slate-100 text-slate-800">
 
       {/* MOBILE BACKDROP */}
       {sidebarOpen && (
@@ -314,7 +309,7 @@ export default function PrincipalLayout({
         {/* HEADER */}
         <header
           data-app-navbar
-          className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/70 bg-white/85 px-4 shadow-sm backdrop-blur-xl dark:border-slate-700 dark:bg-slate-800/85 sm:px-6 lg:px-8"
+          className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/70 bg-white/85 px-4 shadow-sm backdrop-blur-xl sm:px-6 lg:px-8"
         >
           <div className="flex items-center gap-3">
             <button
@@ -322,7 +317,7 @@ export default function PrincipalLayout({
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation menu"
               aria-expanded={sidebarOpen}
-              className="rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700 lg:hidden"
+              className="rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 lg:hidden"
             >
               <Icon>
                 <path d="M4 6h16M4 12h16M4 18h16"/>
@@ -330,10 +325,10 @@ export default function PrincipalLayout({
             </button>
 
             <div>
-              <p className="text-sm font-bold text-slate-800 dark:text-white">
+              <p className="text-sm font-bold text-slate-800">
                 Principal Dashboard
               </p>
-              <p className="hidden text-xs text-slate-400 dark:text-slate-500 sm:block">
+              <p className="hidden text-xs text-slate-400 sm:block">
                 {new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
               </p>
             </div>
@@ -346,18 +341,17 @@ export default function PrincipalLayout({
               <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
                 Signed in as
               </p>
-              <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <p className="text-xs font-semibold text-slate-700">
                 {principalUser?.full_name || "Principal"}
               </p>
             </div>
 
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-teal-700 text-xs font-bold text-white shadow-sm ring-2 ring-teal-100 dark:ring-teal-800">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-teal-700 text-xs font-bold text-white shadow-sm ring-2 ring-teal-100">
               {principalUser?.full_name?.charAt(0)?.toUpperCase() || "P"}
             </div>
 
-            <div className="hidden h-8 w-px bg-slate-200 dark:bg-slate-700 sm:block"/>
+            <div className="hidden h-8 w-px bg-slate-200 sm:block"/>
 
-            <ThemeToggle />
             <LanguageToggle/>
           </div>
         </header>
@@ -370,10 +364,10 @@ export default function PrincipalLayout({
         </main>
 
         {/* FOOTER */}
-        <footer className="border-t border-slate-200 bg-white px-6 py-4 dark:border-slate-700 dark:bg-slate-800">
-          <div className="flex flex-col items-center justify-between gap-1 text-xs text-slate-400 dark:text-slate-500 sm:flex-row">
+        <footer className="border-t border-slate-200 bg-white px-6 py-4">
+          <div className="flex flex-col items-center justify-between gap-1 text-xs text-slate-400 sm:flex-row">
             <p>© {new Date().getFullYear()} Yekatit 25/67 Secondary School. All rights reserved.</p>
-            <p className="font-medium text-teal-700/70 dark:text-teal-400/70">Smart School Management System</p>
+            <p className="font-medium text-teal-700/70">Smart School Management System</p>
           </div>
         </footer>
       </div>

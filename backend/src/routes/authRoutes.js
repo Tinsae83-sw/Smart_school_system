@@ -4,28 +4,43 @@ const router = express.Router();
 const authController = require('../controllers/authController');
 const { authenticate } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
+const { getSetting } = require('../utils/systemSettings');
 
-const loginLimiter = rateLimit({
-  windowMs: 60 * 60 * 1000,
-  limit: 5,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  skipSuccessfulRequests: true,
-  keyGenerator: (req) => {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    return email ? `email:${email}` : `ip:${req.ip || 'unknown'}`;
-  },
-  handler: (req, res) => {
-    const unlockAt = new Date(Date.now() + 60 * 60 * 1000);
-    res.set('Retry-After', String(60 * 60));
+const loginAttempts = new Map();
+
+async function loginLimiter(req, res, next) {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const key = email ? `email:${email}` : `ip:${req.ip || 'unknown'}`;
+  const threshold = (await getSetting('lockout_threshold')).attempts;
+  const durationMinutes = (await getSetting('lockout_duration_minutes')).minutes;
+  const now = Date.now();
+  const active = loginAttempts.get(key);
+  if (active && active.resetAt <= now) loginAttempts.delete(key);
+  const entry = loginAttempts.get(key);
+  if (entry && entry.count >= threshold) {
+    const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+    res.set('Retry-After', String(retryAfter));
     return res.status(429).json({
       error: 'Too many failed login attempts. Your account is temporarily locked.',
       code: 'LOGIN_RATE_LIMITED',
-      retryAfter: 60 * 60,
-      unlockAt: unlockAt.toISOString()
+      retryAfter,
+      unlockAt: new Date(entry.resetAt).toISOString()
     });
   }
-});
+  const nextEntry = entry || { count: 0, resetAt: now + durationMinutes * 60 * 1000 };
+  nextEntry.count += 1;
+  loginAttempts.set(key, nextEntry);
+  res.on('finish', () => {
+    if (res.statusCode < 400) loginAttempts.delete(key);
+  });
+  next();
+}
+
+function resetLoginLimiter(email) {
+  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!normalizedEmail) return;
+  loginAttempts.delete(`email:${normalizedEmail}`);
+}
 
 const forgotPasswordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -77,11 +92,11 @@ const ensureJsonBody = (req, res, next) => {
 const verifyOtpValidation = validate({
   body: {
     fields: {
-      otp: { type: 'string', maxLength: 12, label: 'OTP' },
-      code: { type: 'string', maxLength: 12, label: 'Code' },
-      email: { type: 'email', maxLength: 100, label: 'Email' },
-      token: { type: 'string', maxLength: 4096, label: 'Token' }
-    }
+      otp: { type: 'string', required: true, pattern: /^\d{6}$/, label: 'OTP' },
+      email: { type: 'email', required: true, maxLength: 100, label: 'Email' },
+      password: { type: 'string', required: true, minLength: 1, maxLength: 128, label: 'Password' }
+    },
+    strict: true
   }
 });
 
@@ -150,3 +165,4 @@ router.get('/verify', authController.verifyToken);
 router.post('/logout', authenticate, authController.logout);
 
 module.exports = router;
+module.exports.resetLoginLimiter = resetLoginLimiter;

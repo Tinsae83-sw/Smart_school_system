@@ -1,30 +1,18 @@
 const express = require('express');
 const financeController = require('../controllers/financeController');
-const { authenticate, authorizeRoles } = require('../middleware/authMiddleware');
+const { authenticate, authorizeRoles, requirePermission } = require('../middleware/authMiddleware');
 const { validate, intParams, requiredShortText, requiredLongText, dateField } = require('../middleware/apiValidation');
 
 const router = express.Router();
 
-router.use(authenticate, authorizeRoles('FINANCIAL_OFFICER', 'VP_ADMINISTRATION', 'ADMIN'));
+router.use(authenticate, authorizeRoles('FINANCIAL_OFFICER', 'VP_ADMINISTRATION'));
 
-router.get('/announcements', financeController.getAnnouncements);
-
-router.get('/profile', financeController.getProfile);
-router.put('/profile',
-  validate({
-    body: {
-      fields: {
-        full_name: requiredShortText(3, 100),
-        email: { type: 'email', maxLength: 100 },
-        phone_number: { type: 'string', maxLength: 30 }
-      }
-    }
-  }),
-  financeController.updateProfile);
-router.get('/budgets', financeController.getBudgets);
-router.get('/expenditures', financeController.getExpenditures);
+router.get('/announcements', requirePermission('financial.manage'), financeController.getAnnouncements);
+router.get('/budgets', requirePermission('financial.manage'), financeController.getBudgets);
+router.get('/expenditures', requirePermission('financial.manage'), financeController.getExpenditures);
 
 router.post('/expenditures',
+  requirePermission('financial.manage'),
   validate({
     body: {
       fields: {
@@ -38,9 +26,10 @@ router.post('/expenditures',
   }),
   financeController.createExpenditure);
 
-router.get('/income', financeController.getIncome);
+router.get('/income', requirePermission('financial.manage'), financeController.getIncome);
 
 router.post('/income',
+  requirePermission('financial.manage'),
   validate({
     body: {
       fields: {
@@ -53,9 +42,10 @@ router.post('/income',
   }),
   financeController.createIncome);
 
-router.get('/purchase-requests', financeController.getPurchaseRequests);
+router.get('/purchase-requests', requirePermission('financial.manage'), financeController.getPurchaseRequests);
 
 router.post('/purchase-requests',
+  requirePermission('financial.manage'),
   validate({
     body: {
       fields: {
@@ -72,10 +62,12 @@ router.post('/purchase-requests',
   financeController.createPurchaseRequest);
 
 router.post('/purchase-requests/:id/approve',
+  requirePermission('financial.approve'),
   validate(intParams('id')),
   financeController.approvePurchaseRequest);
 
 router.post('/purchase-requests/:id/reject',
+  requirePermission('financial.approve'),
   validate(intParams('id')),
   financeController.rejectPurchaseRequest);
 

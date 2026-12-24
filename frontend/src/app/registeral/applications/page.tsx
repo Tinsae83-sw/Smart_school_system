@@ -143,7 +143,7 @@ export default function ApplicationsPage() {
 
   useEffect(() => {
     const role = getAuthenticatedRole();
-    setCanApprove(role === "ADMIN" || role === "PRINCIPAL");
+    setCanApprove(role === "PRINCIPAL");
   }, []);
 
   const authHeaders = useCallback((): Record<string, string> => {

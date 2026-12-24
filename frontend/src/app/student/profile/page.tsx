@@ -1,24 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
-import { useLanguage } from "@/contexts/LanguageContext";
-import { studentTranslations } from "@/translations/student";
-import { resolveFileUrl } from "@/lib/api";
 import { v, validateField, validateForm, normalizePhone } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
 export default function StudentProfile() {
   const { profile, authFetch, refreshProfile } = useStudent();
-  const { language } = useLanguage();
-  const t = studentTranslations[language === "am" ? "am" : "en"].profile;
   const [profileName, setProfileName] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profilePictureUrl, setProfilePictureUrl] = useState("");
-  const [pictureFile, setPictureFile] = useState<File | null>(null);
-  const [picturePreview, setPicturePreview] = useState("");
-  const [pictureUploading, setPictureUploading] = useState(false);
-  const pictureInputRef = useRef<HTMLInputElement>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -34,8 +25,6 @@ export default function StudentProfile() {
       setProfileName(profile.full_name || "");
       setProfilePhone(profile.phone_number || "");
       setProfilePictureUrl(profile.profile_picture_url || "");
-      setPictureFile(null);
-      setPicturePreview("");
       setLoading(false);
     }
   }, [profile]);
@@ -55,64 +44,31 @@ export default function StudentProfile() {
           phone_number: phoneUnchanged ? profilePhone : (normalizePhone(profilePhone) ?? profilePhone.trim()),
         }),
       });
-      setFeedback(t.profileUpdated);
+      setFeedback("Profile updated successfully!");
       refreshProfile();
     } catch (error) {
       setFeedback((error as Error).message);
     }
-  }
-
-  function handlePictureSelect(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0] || null;
-    setPictureError("");
-    setFeedback("");
-    if (!file) {
-      setPictureFile(null);
-      setPicturePreview("");
-      return;
-    }
-    if (!file.type.startsWith("image/")) {
-      setPictureError(t.chooseImageFile);
-      setPictureFile(null);
-      setPicturePreview("");
-      e.target.value = "";
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setPictureError(t.imageTooLarge);
-      setPictureFile(null);
-      setPicturePreview("");
-      e.target.value = "";
-      return;
-    }
-    setPictureFile(file);
-    setPicturePreview(URL.createObjectURL(file));
   }
 
   async function handleSavePicture() {
-    if (!pictureFile) {
-      setPictureError(t.chooseImageToUpload);
-      setFeedback(t.chooseImageToUpload);
+    const urlError = validateField(profilePictureUrl, [
+      v.pattern(/^https?:\/\/.+/i, "Profile picture URL must start with http:// or https://."),
+    ]);
+    setPictureError(urlError || "");
+    if (urlError) {
+      setFeedback(urlError);
       return;
     }
-    setPictureUploading(true);
     try {
-      const formData = new FormData();
-      formData.append("file", pictureFile);
-      const res = await authFetch("/api/student/profile/photo", {
-        method: "POST",
-        body: formData,
+      await authFetch("/api/student/profile/picture", {
+        method: "PUT",
+        body: JSON.stringify({ profile_picture_url: profilePictureUrl }),
       });
-      setProfilePictureUrl(res.profile_picture_url || "");
-      setPictureFile(null);
-      setPicturePreview("");
-      if (pictureInputRef.current) pictureInputRef.current.value = "";
-      setFeedback(t.pictureUpdated);
+      setFeedback("Profile picture updated!");
       refreshProfile();
     } catch (error) {
       setFeedback((error as Error).message);
-    } finally {
-      setPictureUploading(false);
     }
   }
 
@@ -130,15 +86,15 @@ export default function StudentProfile() {
     );
     setPasswordErrors(errors);
     if (!isValid) {
-      setPasswordMessage(t.correctPasswordFields);
+      setPasswordMessage("Please correct the highlighted password fields.");
       return;
     }
     if (newPassword === currentPassword) {
       setPasswordErrors((prev) => ({
         ...prev,
-        newPassword: t.passwordMustDiffer,
+        newPassword: "New password must be different from the current password.",
       }));
-      setPasswordMessage(t.passwordMustDiffer);
+      setPasswordMessage("New password must be different from the current password.");
       return;
     }
     try {
@@ -146,7 +102,7 @@ export default function StudentProfile() {
         method: "POST",
         body: JSON.stringify({ currentPassword, newPassword }),
       });
-      setPasswordMessage(t.passwordChanged);
+      setPasswordMessage("Password changed successfully!");
       setPasswordErrors({});
       setCurrentPassword("");
       setNewPassword("");
@@ -161,7 +117,7 @@ export default function StudentProfile() {
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-slate-600 dark:text-slate-400">{t.loading}</p>
+          <p className="text-slate-600 dark:text-slate-400">Loading profile...</p>
         </div>
       </div>
     );
@@ -170,8 +126,8 @@ export default function StudentProfile() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.title}</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.subtitle}</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Profile</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage your profile details and password.</p>
       </div>
 
       {feedback && (
@@ -183,12 +139,12 @@ export default function StudentProfile() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* FR-S04: Profile Details */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{t.personalInfo}</h2>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Personal Information</h2>
           <div className="space-y-4">
             <div className="flex items-center gap-4 mb-6">
               {profilePictureUrl ? (
                 <img
-                  src={resolveFileUrl(profilePictureUrl) || profilePictureUrl}
+                  src={profilePictureUrl}
                   alt="Profile"
                   className="w-20 h-20 rounded-2xl object-cover"
                   onError={(e) => (e.currentTarget.style.display = 'none')}
@@ -199,22 +155,22 @@ export default function StudentProfile() {
                 </div>
               )}
               <div>
-                <p className="font-semibold text-slate-900 dark:text-white">{profile?.full_name || t.student}</p>
+                <p className="font-semibold text-slate-900 dark:text-white">{profile?.full_name || "Student"}</p>
                 <p className="text-sm text-slate-500 dark:text-slate-400">{profile?.student_number || ""}</p>
                 {profile?.class && (
-                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t.classLabel}: {profile.class}</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Class: {profile.class}</p>
                 )}
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.studentId}</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Student ID</label>
               <input
                 value={profile?.student_id || ""}
                 disabled
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900"
               />
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t.studentIdLocked}</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Student ID cannot be changed.</p>
             </div>
 
             <div>
@@ -228,13 +184,13 @@ export default function StudentProfile() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email}</label>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Email</label>
               <input
                 value={profile?.email || ""}
                 disabled
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-600 px-4 py-2.5 text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900"
               />
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t.emailLocked}</p>
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Email cannot be changed.</p>
             </div>
 
             <div>
@@ -248,7 +204,7 @@ export default function StudentProfile() {
               onClick={handleSaveProfile}
               className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
             >
-              {t.saveChanges}
+              Save changes
             </button>
           </div>
         </div>
@@ -257,62 +213,57 @@ export default function StudentProfile() {
         <div className="space-y-6">
           {/* Profile Picture */}
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{t.profilePicture}</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Profile Picture</h2>
             <div className="space-y-3">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.profileImage}</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Image URL</label>
                 <input
-                  ref={pictureInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePictureSelect}
-                  className="hidden"
+                  value={profilePictureUrl}
+                  onChange={(e) => {
+                    setProfilePictureUrl(e.target.value);
+                    setPictureError("");
+                  }}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
+                    pictureError ? "border-red-500" : "border-slate-300 dark:border-slate-600"
+                  }`}
+                  placeholder="https://example.com/photo.jpg"
                 />
-                <button
-                  type="button"
-                  onClick={() => pictureInputRef.current?.click()}
-                  className="w-full rounded-xl border border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-4 py-3 text-sm font-medium text-slate-600 dark:text-slate-300 hover:border-orange-400 hover:text-orange-600 dark:hover:text-orange-400 transition text-center"
-                >
-                  {pictureFile ? pictureFile.name : t.chooseImage}
-                </button>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">{t.imageHint}</p>
                 {pictureError && (
                   <p className="text-xs text-red-600 dark:text-red-400 mt-1">{pictureError}</p>
                 )}
               </div>
-              {(picturePreview || profilePictureUrl) && (
+              {profilePictureUrl && (
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-700 p-4 flex items-center justify-center">
                   <img
-                    src={picturePreview || resolveFileUrl(profilePictureUrl) || profilePictureUrl}
-                    alt={t.preview}
+                    src={profilePictureUrl}
+                    alt="Preview"
                     className="w-24 h-24 rounded-xl object-cover"
-                    onError={(e) => (e.currentTarget.style.display = 'none')}
+                    onError={(e) => (e.currentTarget.src = "")}
                   />
                 </div>
               )}
               <button
                 onClick={handleSavePicture}
-                disabled={pictureUploading || !pictureFile}
-                className="w-full rounded-xl bg-slate-900 dark:bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 dark:hover:bg-slate-600 transition disabled:opacity-50"
+                className="w-full rounded-xl bg-slate-900 dark:bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 dark:hover:bg-slate-600 transition"
               >
-                {pictureUploading ? t.uploading : t.updatePicture}
+                Update picture
               </button>
             </div>
           </div>
 
           {/* FR-S05: Change Password */}
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{t.changePassword}</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Change Password</h2>
             {passwordMessage && (
               <div className={`rounded-xl p-3 text-sm mb-4 ${
-                passwordMessage === t.passwordChanged ? "bg-orange-50 dark:bg-orange-900/20 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800" : "bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                passwordMessage.includes("successfully") ? "bg-orange-50 dark:bg-orange-900/20 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800" : "bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
               }`}>
                 {passwordMessage}
               </div>
             )}
             <div className="space-y-3">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.currentPassword}</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Current password</label>
                 <input
                   type="password"
                   value={currentPassword}
@@ -329,7 +280,7 @@ export default function StudentProfile() {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.newPassword}</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">New password</label>
                 <input
                   type="password"
                   value={newPassword}
@@ -346,7 +297,7 @@ export default function StudentProfile() {
                 )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.confirmNewPassword}</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Confirm new password</label>
                 <input
                   type="password"
                   value={confirmPassword}
@@ -366,7 +317,7 @@ export default function StudentProfile() {
                 onClick={handleChangePassword}
                 className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
               >
-                {t.changePasswordButton}
+                Change password
               </button>
             </div>
           </div>

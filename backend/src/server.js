@@ -199,6 +199,9 @@ app.get('/api/test', authenticate, (req, res) => {
 const authRoutes = require('./routes/authRoutes');
 app.use('/api/auth', authRoutes);
 
+const sessionRoutes = require('./routes/sessionRoutes');
+app.use('/api/sessions', sessionRoutes);
+
 const notificationRoutes = require('./routes/notificationRoutes');
 app.use('/api/notifications', notificationRoutes);
 
@@ -213,6 +216,9 @@ const classRoutes = require('./routes/classRoutes');
 app.use('/api/admin/subjects', subjectRoutes);
 app.use('/api/admin/class-subject', classSubjectRoutes);
 app.use('/api/admin/classes', classRoutes);
+
+const adminRoutes = require('./routes/adminRoutes');
+app.use('/api/admin', adminRoutes);
 
 // Department Head routes
 const departmentHeadRoutes = require('./routes/departmentHeadRoutes');

@@ -5,6 +5,7 @@ export type SessionEndReason = 'logged-out' | 'expired';
 
 const PROTECTED_PREFIXES = [
   '/admin',
+  '/sessions',
   '/student',
   '/teacher',
   '/parent',

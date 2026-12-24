@@ -23,6 +23,7 @@ const navItems = [
   { href: "/parent/conferences", labelKey: "conferences", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" },
   { href: "/parent/support", labelKey: "support", icon: "M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" },
   { href: "/parent/profile", labelKey: "profile", icon: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" },
+  { href: "/parent/child-association", labelKey: "childAssociation", icon: "M12 4.5v15m7.5-7.5h-15" },
 ];
 
 export default function ParentLayout({ children }: { children: React.ReactNode }) {

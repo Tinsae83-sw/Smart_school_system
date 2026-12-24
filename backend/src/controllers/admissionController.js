@@ -8,9 +8,9 @@ const { logError } = require('../utils/safeLog');
 const { emitNewNotifications } = require('../utils/notificationEvents');
 const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../middleware/validators');
 
-const ADMISSION_ROLES = ['ADMIN', 'PRINCIPAL', 'REGISTRAR'];
-const APPROVER_ROLES = ['ADMIN', 'PRINCIPAL'];
-const DOCUMENT_ROLES = ['ADMIN', 'PRINCIPAL', 'VP_ADMINISTRATION', 'REGISTRAR'];
+const ADMISSION_ROLES = ['PRINCIPAL', 'REGISTRAR'];
+const APPROVER_ROLES = ['PRINCIPAL'];
+const DOCUMENT_ROLES = ['PRINCIPAL', 'VP_ADMINISTRATION', 'REGISTRAR'];
 const ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER'];
 const STORED_ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
 const DOCUMENT_TYPES = [
@@ -236,12 +236,12 @@ async function findOrCreateParent(guardian, tx) {
 
 /**
  * POST /api/admissions/applications
- * Create a student admission application (admin/principal only).
+ * Create a student admission application (principal/registrar only).
  */
 exports.createApplication = async (req, res) => {
   try {
     if (!isAdmissionAdmin(req)) {
-      return res.status(403).json({ error: 'Only administrators can create admission applications.' });
+      return res.status(403).json({ error: 'Only principals and registrars can create admission applications.' });
     }
     const registrationStatus = await getRegistrationWindowStatus();
     if (!registrationStatus.is_open) {
@@ -798,7 +798,7 @@ exports.listApplicationDocuments = async (req, res) => {
 
 /**
  * GET /api/admissions/documents/:documentId/download
- * Authenticated download; authorized for admins, linked parents, and the student.
+ * Authenticated download; authorized admission staff, linked parents, and the student.
  */
 exports.downloadDocument = async (req, res) => {
   try {
@@ -1205,7 +1205,7 @@ function missingRequiredDocuments(application, documents) {
 async function transitionApplication(req, res, action) {
   try {
     if (!APPROVER_ROLES.includes(req.user?.role)) {
-      return res.status(403).json({ error: 'Only a principal or administrator can approve or reject applications.' });
+      return res.status(403).json({ error: 'Only a principal can approve or reject applications.' });
     }
 
     const applicationId = parseInt(req.params.id, 10);

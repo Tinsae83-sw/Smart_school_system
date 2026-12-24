@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const classController = require('../controllers/classController');
-const { authenticate, authorizeRoles } = require('../middleware/authMiddleware');
+const { authenticate, authorizeRoles, requirePermission } = require('../middleware/authMiddleware');
 const { validate, combine, intParams, paginationQuery, shortText, requiredShortText } = require('../middleware/apiValidation');
 
 router.use(authenticate);
@@ -30,7 +30,8 @@ const autoGenerateBody = {
 };
 
 router.get('/',
-  authorizeRoles('ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  authorizeRoles('VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  requirePermission('academic.structure.read'),
   validate(combine(paginationQuery, {
     query: {
       fields: {
@@ -42,27 +43,32 @@ router.get('/',
   classController.getClasses);
 
 router.post('/auto-generate',
-  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('VP_ACADEMIC'),
+  requirePermission('academic.structure.manage'),
   validate({ body: autoGenerateBody }),
   classController.autoGenerateClasses);
 
 router.get('/:id/roster',
-  authorizeRoles('ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  authorizeRoles('VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  requirePermission('academic.structure.read'),
   validate(intParams('id')),
   classController.getClassRoster);
 
 router.post('/',
-  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('VP_ACADEMIC'),
+  requirePermission('academic.structure.manage'),
   validate({ body: classBody }),
   classController.createClass);
 
 router.put('/:id',
-  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('VP_ACADEMIC'),
+  requirePermission('academic.structure.manage'),
   validate(combine(intParams('id'), { body: classBody })),
   classController.updateClass);
 
 router.delete('/:id',
-  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('VP_ACADEMIC'),
+  requirePermission('academic.structure.manage'),
   validate(intParams('id')),
   classController.deleteClass);
 

@@ -89,7 +89,7 @@ async function main() {
       ...seedUserName('School Registrar'),
       phone_number: '+251911000005',
       password_hash,
-      role: 'ADMIN',
+      role: 'REGISTRAR',
       is_active: true,
       preferred_language: 'en'
     },
@@ -98,7 +98,7 @@ async function main() {
       email: 'registration@school.edu',
       phone_number: '+251911000005',
       password_hash,
-      role: 'ADMIN',
+      role: 'REGISTRAR',
       is_active: true,
       preferred_language: 'en'
     }

@@ -10,6 +10,10 @@ const PERMISSION_CATALOG = Object.freeze({
   'analytics.read': 'Read real system analytics.',
   'communications.manage': 'Create, archive, and review school communications.',
   'notifications.manage': 'Read and manage notifications owned by the signed-in administrator.',
+  'transcripts.manage': 'Generate, revoke, and view official student transcripts.',
+  'students.directory.manage': 'View and search the Registrar student directory.',
+  'students.enrollment.manage': 'Assign, change, and unenroll student class placements.',
+  'students.transfer.override': 'Approve clearance overrides for student transfers.',
   'guardianship.manage': 'Search, link, unlink, and review parent-student guardianship requests.',
   'academic.structure.read': 'Read subject, class, roster, and class-subject structure.',
   'academic.structure.manage': 'Create, update, and delete academic structure.',
@@ -60,6 +64,8 @@ const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'admissions.documents.review',
     'financial.approve',
     'audit.read',
+    'students.enrollment.manage',
+    'students.transfer.override',
     'sessions.self.manage',
   ],
   VP_ACADEMIC: [
@@ -96,6 +102,9 @@ const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
   REGISTRAR: [
     'admissions.manage',
     'admissions.documents.review',
+    'students.directory.manage',
+    'students.enrollment.manage',
+    'transcripts.manage',
     'sessions.self.manage',
   ],
 });

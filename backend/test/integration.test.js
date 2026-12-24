@@ -177,7 +177,7 @@ test('ADMIN can create account types and created accounts can log in', async () 
   const adminBody = await loginAdmin.json();
 
   const roles = [
-    'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
+    'ADMIN', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
     'DEPARTMENT_HEAD', 'TEACHER', 'STUDENT', 'PARENT',
     'PTSA_REPRESENTATIVE', 'SIC_MEMBER', 'FINANCIAL_OFFICER',
     'REGISTRAR', 'NON_ACADEMIC_STAFF'
@@ -245,6 +245,70 @@ test('ADMIN can create account types and created accounts can log in', async () 
     if (createdUserIds.length) {
       await prisma.user.deleteMany({ where: { user_id: { in: createdUserIds } } });
     }
+  }
+});
+
+test('ADMIN can create the sole active principal with profile and temporary password', async () => {
+  const activePrincipals = await prisma.user.findMany({
+    where: { role: 'PRINCIPAL', is_active: true },
+    select: { user_id: true },
+  });
+  await prisma.user.updateMany({
+    where: { user_id: { in: activePrincipals.map((principal) => principal.user_id) } },
+    data: { is_active: false },
+  });
+
+  const stamp = Date.now();
+  const token = await loginAdmin();
+  let createdUserId = null;
+  try {
+    const response = await fetch(`${BASE}/api/admin/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        first_name: 'Test',
+        middle_name: 'Active',
+        last_name: 'Principal',
+        email: `principal-${stamp}@example.test`,
+        role: 'PRINCIPAL',
+        employee_id: `PRI-${stamp}`,
+        appointment_date: '2026-01-01',
+      }),
+    });
+    if (response.status !== 201) throw new Error(`Principal creation failed: ${await response.text()}`);
+    const created = await response.json();
+    createdUserId = created.user_id;
+    assert.ok(created.temporary_password);
+    assert.ok(created.temporary_password_expires_at);
+    assert.ok(await prisma.principal.findUnique({ where: { user_id: createdUserId } }));
+
+    const login = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: `principal-${stamp}@example.test`, password: created.temporary_password }),
+    });
+    assert.strictEqual(login.status, 200);
+    assert.strictEqual((await login.json()).mustChangePassword, true);
+
+    const duplicate = await fetch(`${BASE}/api/admin/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        first_name: 'Second',
+        middle_name: 'Active',
+        last_name: 'Principal',
+        email: `principal-second-${stamp}@example.test`,
+        role: 'PRINCIPAL',
+        employee_id: `PRI2-${stamp}`,
+      }),
+    });
+    assert.strictEqual(duplicate.status, 409);
+  } finally {
+    if (createdUserId) await prisma.user.delete({ where: { user_id: createdUserId } });
+    await prisma.user.updateMany({
+      where: { user_id: { in: activePrincipals.map((principal) => principal.user_id) } },
+      data: { is_active: true },
+    });
   }
 });
 

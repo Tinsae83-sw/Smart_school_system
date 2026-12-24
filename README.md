@@ -107,6 +107,10 @@ After running `node seed.js`, use these credentials:
 - **Student**: `student@school.edu`
 - **Parent**: `parent@school.edu`
 
+These demo accounts are separate: the registrar account is seeded with the
+`REGISTRAR` role and routes to `/registeral`, while the admin account is seeded
+with the `ADMIN` role and routes to `/admin`.
+
 ## 📋 Features
 
 ### User Roles

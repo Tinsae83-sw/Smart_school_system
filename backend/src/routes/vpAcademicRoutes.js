@@ -166,25 +166,9 @@ router.get('/teachers/performance', vpAcademicController.getAllTeachersPerforman
 // GET /api/vp-academic/students/academic-options
 router.get('/students/academic-options', vpAcademicController.getAcademicOptions);
 
-// Register New Student
-// POST /api/vp-academic/students/register
-router.post('/students/register', V.registerStudent, vpAcademicController.registerStudent);
-
-// Bulk Import Students
-// POST /api/vp-academic/students/bulk-import
-router.post('/students/bulk-import', V.bulkImportStudents, vpAcademicController.bulkImportStudents);
-
-// Assign Student to Class
-// PUT /api/vp-academic/students/:id/class
-router.put('/students/:id/class', V.assignStudentToClass, vpAcademicController.assignStudentToClass);
-
 // View All Students
 // GET /api/vp-academic/students
 router.get('/students', vpAcademicController.getAllStudents);
-
-// Edit Student Details
-// PUT /api/vp-academic/students/:id
-router.put('/students/:id', V.editStudent, vpAcademicController.editStudent);
 
 // Promote Students
 // POST /api/vp-academic/students/promote
@@ -193,18 +177,6 @@ router.post('/students/promote', V.promoteStudents, vpAcademicController.promote
 // Get Parent-Student Relationships
 // GET /api/vp-academic/parent-student-relationships
 router.get('/parent-student-relationships', vpAcademicController.getParentStudentRelationships);
-
-// Transfer Student
-// PUT /api/vp-academic/students/:id/transfer
-router.put('/students/:id/transfer', V.transferStudent, vpAcademicController.transferStudent);
-
-// Archive Student
-// PUT /api/vp-academic/students/:id/archive
-router.put('/students/:id/archive', V.archiveStudent, vpAcademicController.archiveStudent);
-
-// Delete Student
-// DELETE /api/vp-academic/students/:id
-router.delete('/students/:id', validate(intParams('id')), vpAcademicController.deleteStudent);
 
 // View Student Academic History
 // GET /api/vp-academic/students/:id/history
@@ -293,10 +265,6 @@ router.get('/academic/at-risk', vpAcademicController.getAtRiskStudents);
 // Generate Academic Report
 // POST /api/vp-academic/academic/reports
 router.post('/academic/reports', V.academicReport, vpAcademicController.generateAcademicReport);
-
-// Generate Transcripts
-// POST /api/vp-academic/academic/transcripts
-router.post('/academic/transcripts', V.transcript, vpAcademicController.generateTranscript);
 
 // ==================== LESSON PLAN OVERSIGHT ====================
 

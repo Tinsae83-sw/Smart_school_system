@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const admissionController = require('../controllers/admissionController');
-const { authenticate } = require('../middleware/authMiddleware');
+const { authenticate, requirePermission } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
 
 // Enum values mirrored from admissionController.js (kept in sync manually —
@@ -200,18 +200,51 @@ const updateStudentValidation = validate({
   params: intParam('studentId', 'Student ID').params,
   body: {
     fields: {
-      first_name: { type: 'string', minLength: 1, maxLength: 50, label: 'First name' },
-      middle_name: { type: 'string', minLength: 1, maxLength: 50, label: 'Middle name' },
-      last_name: { type: 'string', minLength: 1, maxLength: 50, label: 'Last name' },
-      email: { type: 'email', normalize: 'lower', maxLength: 100, label: 'Email' },
-      phone_number: { type: 'phone', maxLength: 30, label: 'Phone number' },
       gender: {
         type: 'string', normalize: 'upper', maxLength: 10,
         custom: upperIn(['MALE', 'FEMALE', 'OTHER']), label: 'Gender'
       },
       grade_level: { type: 'integer', min: 1, max: 20, label: 'Grade level' },
-      student_number: { type: 'string', maxLength: 20, label: 'Student number' }
-    }
+      student_number: { type: 'string', maxLength: 20, label: 'Student number' },
+      current_class_id: { type: 'integer', min: 1, label: 'Current class' }
+    },
+    strict: true
+  }
+});
+
+const unenrollStudentValidation = validate({
+  params: intParam('studentId', 'Student ID').params,
+  body: {
+    fields: {
+      reason: { type: 'string', required: true, minLength: 3, maxLength: 1000, label: 'Reason' },
+      confirmation: { type: 'string', required: true, maxLength: 20, label: 'Confirmation' }
+    },
+    strict: true
+  }
+});
+
+const transferStudentValidation = validate({
+  params: intParam('studentId', 'Student ID').params,
+  body: {
+    fields: {
+      to_school: { type: 'string', required: true, minLength: 2, maxLength: 200, label: 'Destination school' },
+      reason: { type: 'string', required: true, minLength: 3, maxLength: 2000, label: 'Transfer reason' },
+      transfer_date: { type: 'date', required: true, label: 'Transfer date' },
+      override_requested: { type: 'boolean', label: 'Clearance override' },
+      override_reason: { type: 'string', maxLength: 2000, label: 'Override reason' }
+    },
+    strict: true
+  }
+});
+
+const assignStudentValidation = validate({
+  params: intParam('studentId', 'Student ID').params,
+  body: {
+    fields: {
+      current_class_id: { type: 'integer', required: true, min: 1, label: 'Current class' },
+      reason: { type: 'string', maxLength: 1000, label: 'Reason' }
+    },
+    strict: true
   }
 });
 
@@ -253,10 +286,19 @@ router.patch('/documents/:documentId/reject', ensureJsonBody, documentVerificati
 router.patch('/documents/:documentId/request-correction', ensureJsonBody, documentVerificationValidation, admissionController.requestDocumentCorrection);
 
 // Students grouped by class (sidebar listing)
-router.get('/students-by-class', admissionController.getStudentsByClass);
-router.get('/classes/:classId/students', validate(intParam('classId', 'Class ID')), admissionController.getClassStudents);
-router.put('/students/:studentId', ensureJsonBody, updateStudentValidation, admissionController.updateStudent);
-router.delete('/students/:studentId', validate(intParam('studentId', 'Student ID')), admissionController.deleteStudent);
+router.get('/students-by-class', requirePermission('students.directory.manage'), admissionController.getStudentsByClass);
+router.get('/classes/:classId/students', requirePermission('students.directory.manage'), validate(intParam('classId', 'Class ID')), admissionController.getClassStudents);
+router.put('/students/:studentId', requirePermission('students.enrollment.manage'), ensureJsonBody, updateStudentValidation, admissionController.updateStudent);
+router.post('/students/:studentId/enroll', requirePermission('students.enrollment.manage'), ensureJsonBody, assignStudentValidation, admissionController.assignStudentEnrollment);
+router.delete('/students/:studentId', requirePermission('students.enrollment.manage'), ensureJsonBody, unenrollStudentValidation, admissionController.deleteStudent);
+router.get('/students/:studentId/transfer-clearance', requirePermission('students.enrollment.manage'), validate(intParam('studentId', 'Student ID')), admissionController.getStudentTransferClearance);
+router.post('/students/:studentId/transfers', requirePermission('students.enrollment.manage'), ensureJsonBody, transferStudentValidation, admissionController.transferStudentOutOfSchool);
+router.get('/transfers', requirePermission('students.enrollment.manage'), admissionController.listStudentTransfers);
+router.get('/transfers/:transferId/certificate', validate(intParam('transferId', 'Transfer ID')), admissionController.downloadTransferCertificate);
+router.post('/students/:studentId/transcripts', requirePermission('transcripts.manage'), validate(intParam('studentId', 'Student ID')), admissionController.generateOfficialTranscript);
+router.get('/transcripts', requirePermission('transcripts.manage'), admissionController.listOfficialTranscripts);
+router.patch('/transcripts/:transcriptId/revoke', requirePermission('transcripts.manage'), ensureJsonBody, validate(intParam('transcriptId', 'Transcript ID')), admissionController.revokeOfficialTranscript);
+router.get('/transcripts/:transcriptId/download', validate(intParam('transcriptId', 'Transcript ID')), admissionController.downloadOfficialTranscript);
 
 // Parent search (for linking existing accounts)
 router.get('/parents/search', searchParentsValidation, admissionController.searchParents);

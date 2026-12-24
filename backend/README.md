@@ -2,6 +2,16 @@
 
 RESTful API for Smart School Connect system built with Express.js and Prisma ORM.
 
+## OTP recovery
+
+If email delivery is unavailable and OTP login cannot be completed, an administrator with server access can disable OTP so normal password login can recover:
+
+```sh
+npm run otp:disable
+```
+
+Run this on the deployed backend environment (or an environment with the same database) and restart/redeploy if required. Re-enable OTP only through the system settings API/UI after email delivery is restored.
+
 ## 📁 Project Structure
 
 ```

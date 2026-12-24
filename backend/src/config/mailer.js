@@ -198,6 +198,20 @@ async function sendOtpEmail(email, otp, expiresAt) {
   });
 }
 
+async function sendNotificationEmail({ to, subject, text, html }) {
+  if (!isEmailConfigured()) throw new Error('SMTP is not configured');
+  if (!to || !subject || !text || !html) {
+    throw new Error('Notification email is missing a required field');
+  }
+  return getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
+    to,
+    subject,
+    text,
+    html,
+  });
+}
+
 module.exports = {
   isEmailConfigured,
   sendPasswordResetEmail,
@@ -205,5 +219,6 @@ module.exports = {
   sendOtpEmail,
   sendCredentialsEmail,
   sendAdmissionApprovedEmail,
-  sendMeetingInvitationEmail
+  sendMeetingInvitationEmail,
+  sendNotificationEmail,
 };

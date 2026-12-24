@@ -46,6 +46,20 @@ enum NotificationType {
   EVALUATION
 }
 
+enum NotificationUrgency {
+  ROUTINE
+  IMPORTANT
+  URGENT
+}
+
+enum NotificationEmailStatus {
+  PENDING
+  PROCESSING
+  RETRY
+  SENT
+  FAILED
+}
+
 enum RiskLevel {
   LOW
   MEDIUM
@@ -135,38 +149,39 @@ model User {
   ptsa_representative            PTSARepresentative?
   sic_member                     SICMember?
   non_academic_staff             NonAcademicStaff?
-  sent_messages                  Message[]             @relation("SenderMessages")
-  received_messages              Message[]             @relation("ReceiverMessages")
+  sent_messages                  Message[]                 @relation("SenderMessages")
+  received_messages              Message[]                 @relation("ReceiverMessages")
   notifications                  Notification[]
   audit_logs                     AuditLog[]
   user_sessions                  UserSession[]
   reports                        Report[]
   dashboards                     Dashboard?
-  reviewed_lesson_plans          LessonPlan[]          @relation("LessonPlanReviewer")
-  resource_requests              ResourceRequest[]     @relation("ResourceRequester")
-  reviewed_resource_requests     ResourceRequest[]     @relation("ResourceRequestReviewer")
-  created_exams                  Exam[]                @relation("ExamCreator")
-  approved_exams                 Exam[]                @relation("ExamApprover")
-  evaluation_forms               PeerEvaluationForm[]  @relation("EvaluationFormCreator")
-  created_meetings               DepartmentMeeting[]   @relation("MeetingCreator")
-  meeting_attendances            MeetingAttendee[]     @relation("MeetingAttendee")
-  created_minutes                MeetingMinutes[]      @relation("MinutesCreator")
-  intervention_plans             InterventionPlan[]    @relation("InterventionCreator")
-  curriculum_maps                CurriculumMap[]       @relation("CurriculumCreator")
-  ptsa_meetings_created          PTSAMeeting[]         @relation("PTSAMeetingCreator")
-  ptsa_meetings_approved         PTSAMeeting[]         @relation("PTSAMeetingApprover")
-  ptsa_meeting_attendances       PTSAMeetingAttendee[] @relation("PTSAMeetingAttendee")
-  ptsa_feedback_submitted        PTSAFeedback[]        @relation("PTSAFeedbackSubmitter")
-  ptsa_feedback_responded        PTSAFeedback[]        @relation("PTSAFeedbackResponder")
-  budget_advisories_submitted    BudgetAdvisory[]      @relation("BudgetAdvisorySubmitter")
-  budget_advisories_reviewed     BudgetAdvisory[]      @relation("BudgetAdvisoryReviewer")
-  sip_feedback_submitted         SIPFeedback[]         @relation("SIPFeedbackSubmitter")
-  parent_surveys_created         ParentSurvey[]        @relation("ParentSurveyCreator")
-  grievances_submitted           Grievance[]           @relation("GrievanceSubmitter")
-  grievances_assigned            Grievance[]           @relation("GrievanceAssignee")
-  ptsa_fund_transactions_created PTSAFundTransaction[] @relation("PTSAFundTransactionCreator")
-  ptsa_announcements_created     PTSAAnnouncement[]    @relation("PTSAAnnouncementCreator")
-  purchase_requests_requested    PurchaseRequest[]     @relation("PurchaseRequester")
+  reviewed_lesson_plans          LessonPlan[]              @relation("LessonPlanReviewer")
+  resource_requests              ResourceRequest[]         @relation("ResourceRequester")
+  reviewed_resource_requests     ResourceRequest[]         @relation("ResourceRequestReviewer")
+  created_exams                  Exam[]                    @relation("ExamCreator")
+  approved_exams                 Exam[]                    @relation("ExamApprover")
+  evaluation_forms               PeerEvaluationForm[]      @relation("EvaluationFormCreator")
+  created_meetings               DepartmentMeeting[]       @relation("MeetingCreator")
+  meeting_attendances            MeetingAttendee[]         @relation("MeetingAttendee")
+  created_minutes                MeetingMinutes[]          @relation("MinutesCreator")
+  intervention_plans             InterventionPlan[]        @relation("InterventionCreator")
+  curriculum_maps                CurriculumMap[]           @relation("CurriculumCreator")
+  ptsa_meetings_created          PTSAMeeting[]             @relation("PTSAMeetingCreator")
+  ptsa_meetings_approved         PTSAMeeting[]             @relation("PTSAMeetingApprover")
+  ptsa_meeting_attendances       PTSAMeetingAttendee[]     @relation("PTSAMeetingAttendee")
+  ptsa_feedback_submitted        PTSAFeedback[]            @relation("PTSAFeedbackSubmitter")
+  ptsa_feedback_responded        PTSAFeedback[]            @relation("PTSAFeedbackResponder")
+  notification_email_outbox      NotificationEmailOutbox[]
+  budget_advisories_submitted    BudgetAdvisory[]          @relation("BudgetAdvisorySubmitter")
+  budget_advisories_reviewed     BudgetAdvisory[]          @relation("BudgetAdvisoryReviewer")
+  sip_feedback_submitted         SIPFeedback[]             @relation("SIPFeedbackSubmitter")
+  parent_surveys_created         ParentSurvey[]            @relation("ParentSurveyCreator")
+  grievances_submitted           Grievance[]               @relation("GrievanceSubmitter")
+  grievances_assigned            Grievance[]               @relation("GrievanceAssignee")
+  ptsa_fund_transactions_created PTSAFundTransaction[]     @relation("PTSAFundTransactionCreator")
+  ptsa_announcements_created     PTSAAnnouncement[]        @relation("PTSAAnnouncementCreator")
+  purchase_requests_requested    PurchaseRequest[]         @relation("PurchaseRequester")
 
   @@index([email])
   @@index([email, role])
@@ -369,6 +384,8 @@ model Student {
   admission_application     AdmissionApplication?
   student_documents         StudentDocument[]
   academic_records          StudentAcademicRecord[]
+  enrollment_history        StudentEnrollmentHistory[]
+  student_transfers         StudentTransfer[]
 
   @@index([user_id])
   @@index([current_class_id])
@@ -412,6 +429,8 @@ model SchoolClass {
   class_schedules        ClassSchedule[]
   attendance_sessions    AttendanceSession[]
   attendance_submissions StudentAttendanceSubmission[]
+  enrollment_history     StudentEnrollmentHistory[]
+  student_transfers      StudentTransfer[]
 
   @@index([class_id])
   @@index([homeroom_teacher_id])
@@ -419,6 +438,50 @@ model SchoolClass {
   @@index([academic_year])
   @@index([class_name, academic_year])
   @@map("school_classes")
+}
+
+model StudentEnrollmentHistory {
+  history_id Int       @id @default(autoincrement()) @map("history_id")
+  student_id Int       @map("student_id")
+  class_id   Int?      @map("class_id")
+  status     String    @db.VarChar(20)
+  reason     String?   @db.Text
+  start_date DateTime  @default(now()) @db.Timestamp(3)
+  end_date   DateTime? @db.Timestamp(3)
+  created_by Int?      @map("created_by")
+  created_at DateTime  @default(now()) @db.Timestamp(3)
+
+  student Student      @relation(fields: [student_id], references: [student_id], onDelete: Cascade)
+  class   SchoolClass? @relation(fields: [class_id], references: [class_id], onDelete: SetNull)
+
+  @@index([student_id, status])
+  @@index([class_id])
+  @@map("student_enrollment_history")
+}
+
+model StudentTransfer {
+  transfer_id          Int       @id @default(autoincrement()) @map("transfer_id")
+  student_id           Int       @map("student_id")
+  certificate_number   String    @unique @map("certificate_number") @db.VarChar(50)
+  from_class_id        Int?      @map("from_class_id")
+  to_school            String?   @map("to_school") @db.VarChar(200)
+  reason               String    @db.Text
+  transfer_date        DateTime  @map("transfer_date") @db.Date
+  status               String    @default("COMPLETED") @db.VarChar(20)
+  override_requested   Boolean   @default(false) @map("override_requested")
+  override_reason      String?   @map("override_reason") @db.Text
+  override_approved_by Int?      @map("override_approved_by")
+  override_approved_at DateTime? @map("override_approved_at") @db.Timestamp(3)
+  pdf_url              String?   @map("pdf_url") @db.Text
+  created_by           Int?      @map("created_by")
+  created_at           DateTime  @default(now()) @map("created_at") @db.Timestamp(3)
+
+  student    Student      @relation(fields: [student_id], references: [student_id], onDelete: Cascade)
+  from_class SchoolClass? @relation(fields: [from_class_id], references: [class_id], onDelete: SetNull)
+
+  @@index([student_id])
+  @@index([transfer_date])
+  @@map("student_transfers")
 }
 
 model Subject {
@@ -633,19 +696,57 @@ model Message {
 }
 
 model Notification {
-  notification_id Int              @id @default(autoincrement()) @map("notification_id")
-  user_id         Int              @map("user_id")
+  notification_id Int                 @id @default(autoincrement()) @map("notification_id")
+  user_id         Int                 @map("user_id")
   type            NotificationType
-  title           String?          @db.VarChar(200)
-  content         String           @db.VarChar(500)
-  is_read         Boolean          @default(false) @map("is_read")
-  is_sent         Boolean          @default(false) @map("is_sent")
-  sent_at         DateTime         @default(now())
+  title           String?             @db.VarChar(200)
+  content         String              @db.VarChar(500)
+  is_read         Boolean             @default(false) @map("is_read")
+  is_sent         Boolean             @default(false) @map("is_sent")
+  sent_at         DateTime            @default(now())
   metadata        Json?
+  event_key       String?             @db.VarChar(100)
+  urgency         NotificationUrgency @default(ROUTINE)
+  expires_at      DateTime?
+  link_url        String?             @db.Text
+  dedupe_key      String?             @db.VarChar(255)
 
-  user User @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  user         User                     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  email_outbox NotificationEmailOutbox?
 
+  @@unique([user_id, dedupe_key])
+  @@index([event_key, expires_at])
   @@map("notifications")
+}
+
+model NotificationEmailOutbox {
+  outbox_id         Int                     @id @default(autoincrement())
+  notification_id   Int?                    @unique
+  recipient_user_id Int?
+  recipient_key     String                  @db.VarChar(255)
+  recipient_email   String                  @db.VarChar(320)
+  recipient_name    String?                 @db.VarChar(200)
+  event_key         String                  @db.VarChar(100)
+  dedupe_key        String?                 @db.VarChar(255)
+  template_key      String                  @db.VarChar(100)
+  template_data     Json
+  language          String                  @default("en") @db.VarChar(10)
+  urgency           NotificationUrgency     @default(ROUTINE)
+  status            NotificationEmailStatus @default(PENDING)
+  attempts          Int                     @default(0)
+  last_error        String?                 @db.Text
+  next_retry_at     DateTime?
+  created_at        DateTime                @default(now())
+  updated_at        DateTime                @updatedAt
+  sent_at           DateTime?
+
+  notification Notification? @relation(fields: [notification_id], references: [notification_id], onDelete: SetNull)
+  recipient    User?         @relation(fields: [recipient_user_id], references: [user_id], onDelete: SetNull)
+
+  @@unique([recipient_key, dedupe_key])
+  @@index([status, next_retry_at])
+  @@index([recipient_user_id, created_at])
+  @@map("notification_email_outbox")
 }
 
 // ----------------------------
@@ -849,12 +950,20 @@ model SemesterEvent {
 }
 
 model Transcript {
-  transcript_id Int      @id @default(autoincrement()) @map("transcript_id")
-  student_id    Int      @map("student_id")
-  generated_by  Int?     @map("generated_by")
-  data          Json
-  pdf_url       String?  @db.Text
-  generated_at  DateTime @default(now())
+  transcript_id     Int       @id @default(autoincrement()) @map("transcript_id")
+  student_id        Int       @map("student_id")
+  generated_by      Int?      @map("generated_by")
+  serial_number     String?   @unique @map("serial_number") @db.VarChar(50)
+  issuer_user_id    Int?      @map("issuer_user_id")
+  issued_at         DateTime? @map("issued_at") @db.Timestamp(3)
+  content_hash      String?   @map("content_hash") @db.VarChar(64)
+  snapshot          Json?     @map("snapshot")
+  missing_items     Json?     @map("missing_items")
+  revoked_at        DateTime? @map("revoked_at") @db.Timestamp(3)
+  revocation_reason String?   @map("revocation_reason") @db.Text
+  data              Json
+  pdf_url           String?   @db.Text
+  generated_at      DateTime  @default(now())
 
   student Student @relation(fields: [student_id], references: [student_id], onDelete: Cascade)
 

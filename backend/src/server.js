@@ -18,6 +18,8 @@ const prisma = require('./config/prisma');
 const userRoutes = require('./routes/userRoutes');
 const { maintenanceMiddleware, isMaintenanceMode } = require('./utils/maintenanceMode');
 const { startScheduledBackups } = require('./utils/backupRestore');
+const admissionController = require('./controllers/admissionController');
+const notificationService = require('./services/notificationService');
 
 const app = express();
 startScheduledBackups();
@@ -32,6 +34,8 @@ const io = new Server(server, {
     credentials: true
   }
 });
+notificationService.setSocketServer(io);
+notificationService.startOutboxWorker();
 
 const PORT = process.env.PORT || 5000;
 
@@ -192,6 +196,8 @@ app.get('/', (req, res) => {
 app.get('/health', (req, res) => {
   res.json({ status: 'OK', timestamp: new Date().toISOString() });
 });
+
+app.get('/api/transcripts/verify/:serial', admissionController.verifyOfficialTranscript);
 
 // Test endpoint to verify backend is receiving requests
 app.get('/api/test', authenticate, (req, res) => {

@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userController');
 const userLifecycleController = require('../controllers/userLifecycleController');
-const { authenticate, requirePermission } = require('../middleware/authMiddleware');
+const { authenticate, authorizeRoles, requirePermission } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
 const multer = require('multer');
 const { rateLimit } = require('express-rate-limit');
@@ -260,7 +260,7 @@ const deleteUserValidation = validate({
 
 const unlockUserValidation = validate({ params: idParam.params });
 
-router.use(authenticate, requirePermission('users.manage'));
+router.use(authenticate, authorizeRoles('ADMIN'), requirePermission('users.manage'));
 
 // Register new user (Teacher, Student, or Parent)
 // POST /api/admin/users

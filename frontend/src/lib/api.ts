@@ -195,7 +195,10 @@ export const admissionsApi = {
     method: 'PUT',
     body: JSON.stringify(data),
   }),
-  delete: (endpoint: string) => apiFetch(`/admissions${endpoint}`, { method: 'DELETE' }),
+  delete: (endpoint: string, data?: unknown) => apiFetch(`/admissions${endpoint}`, {
+    method: 'DELETE',
+    body: data === undefined ? undefined : JSON.stringify(data),
+  }),
   upload: async (endpoint: string, formData: FormData) => {
     const token = getAuthToken();
     const headers: HeadersInit = {};

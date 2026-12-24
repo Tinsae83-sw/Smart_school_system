@@ -6,6 +6,7 @@ const { generateTemporaryPassword, getTemporaryPasswordExpiry } = require('../ut
 const { MAX_IMPORT_ROWS, parseCsv, csvTemplate } = require('../utils/userCsv');
 const { validatePhone, validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
 const { resetLoginLimiter } = require('../routes/authRoutes');
+const { isEmailConfigured, sendTemporaryPasswordEmail } = require('../config/mailer');
 
 const REGISTRABLE_ROLES = [
   'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION', 'DEPARTMENT_HEAD',
@@ -305,6 +306,14 @@ async function createUserInTransaction(tx, req, data, password) {
   if (errors.length) throw httpError(400, errors.join(' '));
   const conflict = await findIdentifierConflict(tx, data);
   if (conflict) throw httpError(409, conflict);
+  if (data.role === 'PRINCIPAL') {
+    if (req.user?.role !== 'ADMIN') throw httpError(403, 'Only an active administrator can register the principal.');
+    const activePrincipal = await tx.user.findFirst({
+      where: { role: 'PRINCIPAL', is_active: true },
+      select: { user_id: true },
+    });
+    if (activePrincipal) throw httpError(409, 'An active principal already exists.');
+  }
 
   const names = {
     first_name: normalizeNamePart(data.first_name),
@@ -351,8 +360,12 @@ async function createUser(req, res) {
     const password = generateTemporaryPassword();
     const result = await prisma.$transaction(
       (tx) => createUserInTransaction(tx, req, req.body, password),
-      { isolationLevel: 'Serializable' },
+      { isolationLevel: 'Serializable', timeout: 30000 },
     );
+    if (isEmailConfigured()) {
+      await sendTemporaryPasswordEmail(result.email, password, result.temporaryPasswordExpiresAt)
+        .catch((error) => logError('Temporary password email failed:', error));
+    }
     return res.status(201).json({
       message: `${result.role} account created.`,
       user_id: result.user_id,
@@ -624,6 +637,13 @@ async function toggleUserStatus(req, res) {
       if (!existing) throw httpError(404, 'User not found.');
       if (!isActive && userId === req.user.user_id) throw httpError(403, 'You cannot deactivate your own account.');
       if (!isActive) await assertAdminRemains(tx, existing);
+      if (isActive && existing.role === 'PRINCIPAL') {
+        const otherActivePrincipal = await tx.user.findFirst({
+          where: { role: 'PRINCIPAL', is_active: true, user_id: { not: userId } },
+          select: { user_id: true },
+        });
+        if (otherActivePrincipal) throw httpError(409, 'An active principal already exists.');
+      }
       const updated = await tx.user.update({
         where: { user_id: userId },
         data: {
@@ -914,7 +934,7 @@ async function importUsers(req, res) {
         const password = generateTemporaryPassword();
         const result = await prisma.$transaction(
           (tx) => createUserInTransaction(tx, req, normalizeCsvRow(row.values), password),
-          { isolationLevel: 'Serializable' },
+          { isolationLevel: 'Serializable', timeout: 30000 },
         );
         imported.push({
           rowNumber: row.rowNumber,

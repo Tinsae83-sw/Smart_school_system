@@ -8,6 +8,8 @@ const PERMISSION_CATALOG = Object.freeze({
   'backup.restore': 'Restore an approved system backup.',
   'settings.manage': 'View and update whitelisted system settings and gateway status.',
   'analytics.read': 'Read real system analytics.',
+  'communications.manage': 'Create, archive, and review school communications.',
+  'notifications.manage': 'Read and manage notifications owned by the signed-in administrator.',
   'guardianship.manage': 'Search, link, unlink, and review parent-student guardianship requests.',
   'academic.structure.read': 'Read subject, class, roster, and class-subject structure.',
   'academic.structure.manage': 'Create, update, and delete academic structure.',
@@ -48,6 +50,8 @@ const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     'guardianship.manage',
     'settings.manage',
     'analytics.read',
+    'communications.manage',
+    'notifications.manage',
     'sessions.self.manage',
   ],
   PRINCIPAL: [

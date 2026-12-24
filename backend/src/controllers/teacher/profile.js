@@ -333,7 +333,11 @@ async function getTeacherDashboard(req, res) {
         attendanceRate: parseFloat(attendanceRate)
       },
       todaySchedule,
-      recentActivity: recentSubmissions,
+      recentActivity: recentSubmissions.map((s) => ({
+        type: 'submission',
+        description: `${s.student?.user?.full_name || 'A student'} submitted "${s.assignment?.title || 'an assignment'}"`,
+        timestamp: s.submitted_at
+      })),
       upcomingDeadlines: upcomingAssignments
     });
   } catch (error) {

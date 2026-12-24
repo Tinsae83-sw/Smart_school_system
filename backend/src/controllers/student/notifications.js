@@ -120,7 +120,8 @@ async function getStudentNotifications(req, res) {
       body: n.content,
       type: n.type,
       read: Boolean(n.is_read),
-      created_at: n.sent_at
+      created_at: n.sent_at,
+      metadata: n.metadata
     })));
   } catch (error) {
     logError('Error fetching notifications:', error);

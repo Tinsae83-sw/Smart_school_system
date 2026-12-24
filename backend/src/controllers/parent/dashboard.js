@@ -353,7 +353,8 @@ exports.getQuickStats = async (req, res) => {
       where: {
         parent_id: parentId,
         student_id: parseInt(childId)
-      }
+      },
+      include: { student: true }
     });
 
     if (!studentParent) {

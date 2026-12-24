@@ -209,6 +209,28 @@ export const admissionsApi = {
 };
 
 /**
+ * Own-profile API helper - works for whichever role is signed in
+ */
+export const profileApi = {
+  get: () => apiFetch('/auth/profile', { method: 'GET' }),
+  update: (data: { first_name: string; middle_name: string; last_name: string; phone_number?: string }) => apiFetch('/auth/profile', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
+  uploadPhoto: (file: File) => {
+    const token = getAuthToken();
+    const headers: HeadersInit = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const formData = new FormData();
+    formData.append('file', file);
+    return fetch(`${API_BASE}/auth/profile/photo`, { method: 'POST', credentials: 'include', headers, body: formData });
+  },
+  removePhoto: () => apiFetch('/auth/profile/photo', { method: 'DELETE' }),
+  changePassword: (data: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
+    apiFetch('/auth/change-password', { method: 'POST', body: JSON.stringify(data) }),
+};
+
+/**
  * VP Academic API helper
  */
 export const vpAcademicApi = {

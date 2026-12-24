@@ -154,6 +154,7 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
 
       {isOpen && (
         <section
+          data-app-popover
           aria-label={text.title}
           className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
         >

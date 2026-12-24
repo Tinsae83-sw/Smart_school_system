@@ -22,6 +22,8 @@ const admissionController = require('./controllers/admissionController');
 const notificationService = require('./services/notificationService');
 
 const app = express();
+// Many queries include whole user rows, so strip password hashes from every JSON response.
+app.set('json replacer', (key, value) => (key === 'password_hash' ? undefined : value));
 startScheduledBackups();
 const server = http.createServer(app);
 const allowedOrigins = (process.env.CORS_ORIGIN || process.env.FRONTEND_URL || 'http://localhost:3000')

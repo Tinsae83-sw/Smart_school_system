@@ -581,25 +581,83 @@ test('CSV import preview flags formula injection and valid rows receive temporar
   }
 });
 
-async function loginAdmin() {
+async function loginAs(email) {
   const response = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@school.edu', password: 'Password123!' }),
+    body: JSON.stringify({ email, password: 'Password123!' }),
   });
   assert.strictEqual(response.status, 200);
   return (await response.json()).token;
 }
 
-async function loginPrincipal() {
-  const response = await fetch(`${BASE}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'principal@school.edu', password: 'Password123!' }),
+const loginAdmin = () => loginAs('admin@school.edu');
+const loginPrincipal = () => loginAs('principal@school.edu');
+
+test('own profile can be read and updated, but not role, email, or invalid names', async () => {
+  const token = await loginAs('registration@school.edu');
+  const request = (method, body) => fetch(`${BASE}/api/auth/profile`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: body && JSON.stringify(body),
   });
-  assert.strictEqual(response.status, 200);
-  return (await response.json()).token;
-}
+
+  const { data: original } = await (await request('GET')).json();
+  assert.strictEqual(original.role, 'REGISTRAR');
+  assert.ok(!Object.hasOwn(original, 'password_hash'));
+
+  const names = { first_name: ' Sara ', middle_name: 'Alemu', last_name: 'Bekele' };
+  const updated = await request('PUT', names);
+  assert.strictEqual(updated.status, 200);
+  assert.strictEqual((await updated.json()).data.full_name, 'Sara Alemu Bekele');
+
+  for (const extra of [{ role: 'ADMIN' }, { email: 'other@example.test' }, { user_id: 1 }, { first_name: 'S4ra' }, { last_name: ' ' }]) {
+    const rejected = await request('PUT', { ...names, ...extra });
+    assert.strictEqual(rejected.status, 400, JSON.stringify(extra));
+  }
+
+  const { first_name, middle_name, last_name } = original;
+  assert.strictEqual((await request('PUT', { first_name, middle_name, last_name })).status, 200);
+});
+
+test('responses that include user rows never contain password hashes', async () => {
+  for (const [url, email] of [
+    ['/api/teacher/dashboard', 'jane.doe@school.edu'],
+    ['/api/principal/staff/senior', 'principal@school.edu'],
+    ['/api/vp-academic/students', 'vp.academic@school.edu'],
+  ]) {
+    const response = await fetch(`${BASE}${url}`, { headers: { Authorization: `Bearer ${await loginAs(email)}` } });
+    assert.strictEqual(response.status, 200, url);
+    assert.ok(!(await response.text()).includes('password_hash'), url);
+  }
+});
+
+test('parent and vice principal read endpoints do not fail', async () => {
+  const parent = await prisma.studentParent.findFirst({
+    where: { parent: { user: { email: 'mary.parent@school.edu' } }, student: { current_class_id: { not: null } } },
+    include: { student: true },
+  });
+  const subject = await prisma.classSubject.findFirst({ where: { class_id: parent.student.current_class_id } });
+  const assignment = await prisma.assignment.findFirst();
+  const meeting = await prisma.pTSAMeeting.findFirst();
+  const child = `/api/parent/children/${parent.student_id}`;
+  const parentToken = await loginAs('mary.parent@school.edu');
+  const vpToken = await loginAs('vp.academic@school.edu');
+
+  for (const [url, token] of [
+    [`${child}/quick-stats`, parentToken],
+    [`${child}/subjects/${subject.subject_id}/performance`, parentToken],
+    [`${child}/transcript/cumulative`, parentToken],
+    [`${child}/assignments/${assignment.assignment_id}/files`, parentToken],
+    ['/api/parent/announcements/ptsa', parentToken],
+    ['/api/parent/ptsa/announcements', parentToken],
+    [`/api/parent/ptsa/meetings/${meeting.meeting_id}/minutes`, parentToken],
+    ['/api/vp-academic/reports', vpToken],
+  ]) {
+    const response = await fetch(`${BASE}${url}`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.strictEqual(response.status, 200, url);
+  }
+});
 
 test('admin dashboard is admin-only and existing admin user routes remain reachable', async () => {
   const adminToken = await loginAdmin();

@@ -37,7 +37,6 @@ const {
 } = require('./validators');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const ETHIOPIAN_PHONE_RE = /^\+251[79][0-9]{8}$/;
 const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u;
 
 function isEmpty(value) {
@@ -52,7 +51,17 @@ function isEmpty(value) {
  * Returns null when the input cannot be interpreted as a phone number.
  */
 function normalizePhone(raw) {
-  return typeof raw === 'string' && ETHIOPIAN_PHONE_RE.test(raw) ? raw : null;
+  if (typeof raw !== 'string') return null;
+  let digits = raw.trim().replace(/[\s().-]/g, '');
+  if (/^\+/.test(digits)) {
+    const normalized = digits.replace(/[^\d+]/g, '');
+    return /^\+[1-9]\d{7,14}$/.test(normalized) ? normalized : null;
+  }
+  digits = digits.replace(/\D/g, '');
+  if (/^251[79]\d{8}$/.test(digits)) return `+${digits}`;
+  if (/^0[79]\d{8}$/.test(digits)) return `+251${digits.slice(1)}`;
+  if (/^[79]\d{8}$/.test(digits)) return `+251${digits}`;
+  return null;
 }
 
 function normalizeValue(value, spec) {

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { API_ORIGIN } from "@/lib/api";
+import { useRegistrarTranslation, translateRegistrarText } from "@/translations/registrar";
 
 export type IdCardStudent = {
   student_id: number;
@@ -14,6 +15,8 @@ export type IdCardStudent = {
   dateOfBirth?: string | null;
   phone?: string | null;
   address?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
   validUntil?: string | null;
   photoUrl?: string | null;
 };
@@ -216,6 +219,7 @@ function GuillocheBackgroundSvg() {
 }
 
 export function StudentIdCard({ student, className, academicYear }: Props) {
+  const tr = useRegistrarTranslation();
   const [qrUrl, setQrUrl] = useState<string>("");
 
   useEffect(() => {
@@ -237,6 +241,7 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
   const initials = initialsOf(student.name);
   const photoSrc = resolvePhotoUrl(student.photoUrl);
   const contact = [student.phone, student.address].filter(Boolean).join(" • ");
+  const emergencyContact = `${student.emergencyContactName || "Name missing"} • ${student.emergencyContactPhone || "Phone missing"}`;
   const classValue =
     [className, academicYear].filter(Boolean).join(" ") ||
     (student.grade_level != null ? `Grade ${student.grade_level}` : "—");
@@ -262,7 +267,7 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
           <div className="flex -rotate-90 items-center gap-1.5 whitespace-nowrap text-[6.5px] leading-none">
             <span className="font-semibold text-[#b45b3e]">የተሰጠበት ቀን</span>
             <span className="font-bold text-slate-800">{issuedDate}</span>
-            <span className="font-semibold text-[#b45b3e]">Date of Issue</span>
+            <span className="font-semibold text-[#b45b3e]">{tr("Date of Issue")}</span>
           </div>
         </div>
 
@@ -292,7 +297,7 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
               </div>
               <div className="hidden text-right leading-[1.1] sm:block">
                 <p className="text-[7px] font-semibold text-emerald-800/80">የተማሪ መታወቂያ</p>
-                <p className="text-[7.5px] font-bold tracking-tight text-emerald-900">Student ID</p>
+                <p className="text-[7.5px] font-bold tracking-tight text-emerald-900">{tr("Student ID")}</p>
               </div>
             </div>
           </div>
@@ -309,7 +314,7 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
                   <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-slate-200 to-slate-300 text-slate-600">
                     <span className="text-xl font-bold tracking-tight sm:text-2xl">{initials || "?"}</span>
                     <span className="mt-0.5 text-[7px] font-semibold uppercase tracking-widest text-slate-500">
-                      Photo
+                      {tr("Photo")}
                     </span>
                   </div>
                 )}
@@ -374,6 +379,9 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
                     {contact}
                   </p>
                 )}
+                <p className="truncate text-[7.5px] font-semibold leading-tight text-slate-700">
+                  Emergency:                   {tr("Emergency:")} {emergencyContact.split(" • ").map(value => tr(value)).join(" • ")}
+                </p>
               </div>
 
               {/* Bottom ID Number + 1D Barcode + Verification QR */}
@@ -382,7 +390,7 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
                   <div className="flex items-center gap-1.5 rounded bg-white/85 px-1.5 py-0.5 ring-1 ring-slate-300/60">
                     <div className="shrink-0 leading-[1.05] text-[6px] font-bold text-[#b45b3e]">
                       <div>መታወቂያ</div>
-                      <div>ID NO</div>
+                      <div>{tr("ID NO")}</div>
                     </div>
                     <span className="truncate font-mono text-[9.5px] font-extrabold tracking-wider text-slate-900 sm:text-[10.5px]">
                       {student.student_number}
@@ -393,7 +401,7 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
                       viewBox={`0 0 ${totalBarWidth} 22`}
                       preserveAspectRatio="none"
                       className="h-3.5 w-full sm:h-4"
-                      aria-label={`Barcode ${student.student_number}`}
+                      aria-label={`${tr("ID NO")} ${student.student_number}`}
                     >
                       {barcodeBars.map((b, idx) => (
                         <rect key={idx} x={b.x} y={0} width={b.w} height={22} fill="#111827" />
@@ -406,7 +414,7 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
                 <div className="shrink-0 rounded border border-emerald-900/20 bg-white/95 p-0.5 shadow-xs">
                   {qrUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={qrUrl} alt="Student ID QR code" className="h-10 w-10 sm:h-11 sm:w-11" />
+                <img src={qrUrl} alt={tr("Student ID QR code")} className="h-10 w-10 sm:h-11 sm:w-11" />
                   ) : (
                     <div className="h-10 w-10 animate-pulse rounded bg-slate-200 sm:h-11 sm:w-11" />
                   )}
@@ -420,16 +428,18 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
   );
 }
 
-export function printIdCard(student: IdCardStudent, className?: string | null, academicYear?: string | null) {
+export function printIdCard(student: IdCardStudent, className?: string | null, academicYear?: string | null, language: "en" | "am" = "en") {
   QRCode.toDataURL(buildQrPayload(student, className, academicYear), {
     width: 400,
     margin: 1,
     color: { dark: "#0f172a", light: "#ffffff" },
   })
     .then((qrUrl) => {
+      const tr = (message: string) => translateRegistrarText(message, language);
       const initials = initialsOf(student.name);
       const photoSrc = resolvePhotoUrl(student.photoUrl);
       const contact = [student.phone, student.address].filter(Boolean).join(" • ");
+      const emergencyContact = `${tr(student.emergencyContactName || "Name missing")} • ${tr(student.emergencyContactPhone || "Phone missing")}`;
       const classValue =
         [className, academicYear].filter(Boolean).join(" ") ||
         (student.grade_level != null ? `Grade ${student.grade_level}` : "—");
@@ -480,6 +490,7 @@ export function printIdCard(student: IdCardStudent, className?: string | null, a
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.6mm; margin-top: 1mm; }
   .val { font-size: 2.25mm; font-weight: 700; color: #0f172a; line-height: 1.15; margin-top: 0.3mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .contact { font-size: 1.7mm; color: #475569; margin-top: 0.8mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .emergency-contact { font-size: 1.7mm; font-weight: 600; color: #334155; margin-top: 0.5mm; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.8mm; margin-top: 1mm; }
   .id-wrap { flex: 1; min-width: 0; }
   .id-strip { display: flex; align-items: center; gap: 1.4mm; background: rgba(255,255,255,0.88); border: 0.2mm solid rgba(148,163,184,0.6); border-radius: 0.8mm; padding: 0.45mm 1.3mm; }
@@ -510,7 +521,7 @@ export function printIdCard(student: IdCardStudent, className?: string | null, a
       <div class="side-text">
         <span class="terracotta">የተሰጠበት ቀን</span>
         <strong>${escapeHtml(issuedDate)}</strong>
-        <span class="terracotta">Date of Issue</span>
+        <span class="terracotta">${escapeHtml(tr("Date of Issue"))}</span>
       </div>
     </div>
 
@@ -533,7 +544,7 @@ export function printIdCard(student: IdCardStudent, className?: string | null, a
           <img src="${logoSrc}" alt="" class="seal" onerror="this.style.display='none'" />
           <div class="seal-label">
             <div class="seal-am">የተማሪ መታወቂያ</div>
-            <div class="seal-en">Student ID</div>
+            <div class="seal-en">${escapeHtml(tr("Student ID"))}</div>
           </div>
         </div>
       </div>
@@ -572,12 +583,13 @@ export function printIdCard(student: IdCardStudent, className?: string | null, a
               </div>
             </div>
             ${contact ? `<div class="contact">${escapeHtml(contact)}</div>` : ""}
+            <div class="emergency-contact">${escapeHtml(tr("Emergency:"))} ${escapeHtml(emergencyContact)}</div>
           </div>
 
           <div class="bottom">
             <div class="id-wrap">
               <div class="id-strip">
-                <div class="id-tag"><div>መታወቂያ</div><div>ID NO</div></div>
+                <div class="id-tag"><div>መታወቂያ</div><div>${escapeHtml(tr("ID NO"))}</div></div>
                 <span class="id-num">${escapeHtml(student.student_number)}</span>
               </div>
               <div class="barcode-box">

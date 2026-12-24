@@ -66,7 +66,7 @@ async function createSchoolEvent(req, res) {
         cleanLocation ? `@ ${cleanLocation}` : null,
       ].filter(Boolean).join(' — '),
       refId: event.event_id,
-    });
+    }, req.app.get('io'));
 
     return res.status(201).json(event);
   } catch (error) {
@@ -159,7 +159,7 @@ async function createSchoolPartnership(req, res) {
         cleanPerson ? `Contact: ${cleanPerson}` : null,
       ].filter(Boolean).join(' — '),
       refId: partnership.partnership_id,
-    });
+    }, req.app.get('io'));
 
     return res.status(201).json(partnership);
   } catch (error) {

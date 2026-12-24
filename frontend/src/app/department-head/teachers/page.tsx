@@ -5,6 +5,8 @@ import React, { useEffect, useState } from "react";
 import { ADMIN_API_BASE, DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
 import { toast } from "@/components/Toast";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 type Teacher = {
   teacher_id: number;
@@ -49,7 +51,9 @@ export default function TeachersPage() {
   const [expandedTeacherId, setExpandedTeacherId] = useState<number | null>(null);
   const [assignErrors, setAssignErrors] = useState<Record<string, string>>({});
   const [taForm, setTaForm] = useState({
-    full_name: "",
+    first_name: "",
+    middle_name: "",
+    last_name: "",
     email: "",
     phone_number: "",
     password: "",
@@ -124,10 +128,12 @@ export default function TeachersPage() {
     });
   }
 
-  function handleAddTaSubmit(e: React.FormEvent) {
+  async function handleAddTaSubmit(e: React.FormEvent) {
     e.preventDefault();
     const rules: ValidationRules = {
-      full_name: [v.required("Full name"), v.name("Full name"), v.noDigits("Full name"), v.maxLength(120, "Full name")],
+      first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+      middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+      last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
       email: [v.required("Email"), v.email("Email")],
       phone_number: [v.phone("Phone number")],
       password: [v.required("Password"), v.password("Password")],
@@ -138,7 +144,33 @@ export default function TeachersPage() {
       return;
     }
     setTaErrors({});
-    // No backend endpoint is wired for TA registration yet; keep values intact.
+    try {
+      const token = localStorage.getItem("dept_head_token");
+      const response = await fetch(`${API_BASE}/teachers/ta`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          first_name: taForm.first_name.trim(),
+          middle_name: taForm.middle_name.trim(),
+          last_name: taForm.last_name.trim(),
+          email: taForm.email.trim().toLowerCase(),
+          phone_number: taForm.phone_number || undefined,
+          password: taForm.password,
+          subjects: taForm.subjects.split(",").map(value => value.trim()).filter(Boolean),
+          grade_levels: taForm.grade_levels.split(",").map(Number).filter(value => Number.isInteger(value) && value >= 1 && value <= 12),
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setTaErrors({ form: data.error || "Failed to add teaching assistant." });
+        return;
+      }
+      setShowAddModal(false);
+      setTaForm({ first_name: "", middle_name: "", last_name: "", email: "", phone_number: "", password: "", subjects: "", grade_levels: "" });
+      await fetchTeachers();
+    } catch {
+      setTaErrors({ form: "Failed to add teaching assistant. Please try again." });
+    }
   }
 
   async function handleAssignCourse(e: React.FormEvent) {
@@ -350,18 +382,15 @@ export default function TeachersPage() {
             <h2 className="text-lg font-bold text-slate-900">Add Teaching Assistant</h2>
             <p className="mt-1 text-sm text-slate-500">Register a new teaching assistant for your department</p>
             <form onSubmit={handleAddTaSubmit} className="mt-6 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700">Full Name</label>
-                <input
-                  type="text"
-                  name="full_name"
-                  value={taForm.full_name}
-                  onChange={handleTaInputChange}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.full_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
-                  placeholder="Enter full name"
-                />
-                {taErrors.full_name && <p className="mt-1 text-xs text-red-600">{taErrors.full_name}</p>}
-              </div>
+              <PersonNameFields
+                value={taForm}
+                errors={taErrors}
+                onChange={(patch) => {
+                  setTaForm((prev) => ({ ...prev, ...patch }));
+                  setTaErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
+                }}
+              />
+              {taErrors.form && <p className="text-sm text-red-600">{taErrors.form}</p>}
               <div>
                 <label className="block text-sm font-medium text-slate-700">Email</label>
                 <input
@@ -376,14 +405,7 @@ export default function TeachersPage() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700">Phone Number</label>
-                <input
-                  type="tel"
-                  name="phone_number"
-                  value={taForm.phone_number}
-                  onChange={handleTaInputChange}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.phone_number ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
-                  placeholder="+251XXXXXXXXX"
-                />
+                <EthiopianPhoneField id="dept-head-ta-phone" label="Phone Number" value={taForm.phone_number} onChange={(phone_number) => setTaForm((prev) => ({ ...prev, phone_number }))} error={Boolean(taErrors.phone_number)} />
                 {taErrors.phone_number && <p className="mt-1 text-xs text-red-600">{taErrors.phone_number}</p>}
               </div>
               <div>

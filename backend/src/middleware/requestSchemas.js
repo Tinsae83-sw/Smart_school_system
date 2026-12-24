@@ -262,7 +262,7 @@ const teacher = {
 // ADMIN (routes/admin.js — raw SQL routes)
 // ==========================================================================
 
-const adminRoles = ['ADMIN', 'SUPER_ADMIN', 'TEACHER', 'STUDENT', 'PARENT'];
+const adminRoles = ['ADMIN', 'TEACHER', 'STUDENT', 'PARENT'];
 
 const admin = {
   createUser: validate({

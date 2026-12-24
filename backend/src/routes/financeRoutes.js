@@ -5,7 +5,7 @@ const { validate, intParams, requiredShortText, requiredLongText, dateField } = 
 
 const router = express.Router();
 
-router.use(authenticate, authorizeRoles('FINANCIAL_OFFICER', 'VP_ADMINISTRATION', 'ADMIN', 'SUPER_ADMIN'));
+router.use(authenticate, authorizeRoles('FINANCIAL_OFFICER', 'VP_ADMINISTRATION', 'ADMIN'));
 
 router.get('/announcements', financeController.getAnnouncements);
 

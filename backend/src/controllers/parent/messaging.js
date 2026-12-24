@@ -1,4 +1,5 @@
 const { prisma, logError, getParentId } = require('./shared');
+const { createMessageNotification } = require('../../utils/notificationEvents');
 
 // ============================================
 // 8. COMMUNICATION WITH TEACHERS (WRITE)
@@ -33,6 +34,11 @@ exports.sendMessageToTeacher = async (req, res) => {
         content,
         attachment: attachment_url
       }
+    });
+    await createMessageNotification(prisma, req.app.get('io'), {
+      userId: parseInt(receiver_id, 10),
+      content,
+      messageId: message.message_id,
     });
 
     res.json({
@@ -81,6 +87,11 @@ exports.sendMessageToVPAcademic = async (req, res) => {
         content: `${subject}: ${content}`
       }
     });
+    await createMessageNotification(prisma, req.app.get('io'), {
+      userId: vpAcademic.user_id,
+      content: `${subject}: ${content}`,
+      messageId: message.message_id,
+    });
 
     res.json({
       message_id: message.message_id,
@@ -112,7 +123,12 @@ exports.getParentContacts = async (req, res) => {
 
     // Get all children associated with this parent
     const studentParents = await prisma.studentParent.findMany({
-      where: { parent_id: parentId },
+      where: {
+        parent_id: parentId,
+        student: {
+          admission_application: { status: 'ACTIVE' }
+        }
+      },
       include: {
         student: {
           include: {
@@ -289,6 +305,11 @@ exports.sendParentMessage = async (req, res) => {
           }
         }
       }
+    });
+    await createMessageNotification(prisma, req.app.get('io'), {
+      userId: parseInt(receiver_id, 10),
+      content,
+      messageId: message.message_id,
     });
 
     // Emit Socket.IO event for real-time update
@@ -505,6 +526,11 @@ exports.replyToMessage = async (req, res) => {
         attachment: attachment_url,
         parent_message_id: parseInt(messageId)
       }
+    });
+    await createMessageNotification(prisma, req.app.get('io'), {
+      userId: receiver_id,
+      content,
+      messageId: message.message_id,
     });
 
     res.json({

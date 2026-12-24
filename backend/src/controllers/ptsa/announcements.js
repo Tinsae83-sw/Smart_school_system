@@ -332,7 +332,7 @@ async function escalateGrievance(req, res) {
     let principalUserId = grievance.assigned_to || null;
     if (!toWoreda) {
       const principal = await prisma.user.findFirst({
-        where: { role: { in: ['PRINCIPAL', 'ADMIN', 'SUPER_ADMIN'] }, is_active: true },
+        where: { role: { in: ['PRINCIPAL', 'ADMIN'] }, is_active: true },
         orderBy: { user_id: 'asc' },
         select: { user_id: true }
       });

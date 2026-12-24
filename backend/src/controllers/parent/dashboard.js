@@ -10,7 +10,12 @@ exports.getParentDashboard = async (req, res) => {
     
     // Get all children associated with this parent
     const studentParents = await prisma.studentParent.findMany({
-      where: { parent_id: parentId },
+      where: {
+        parent_id: parentId,
+        student: {
+          admission_application: { status: 'ACTIVE' }
+        }
+      },
       include: {
         student: {
           include: {

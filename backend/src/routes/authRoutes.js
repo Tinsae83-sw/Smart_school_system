@@ -15,7 +15,16 @@ const loginLimiter = rateLimit({
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     return email ? `email:${email}` : `ip:${req.ip || 'unknown'}`;
   },
-  message: { error: 'Too many login attempts. Please try again in 1 hour.' }
+  handler: (req, res) => {
+    const unlockAt = new Date(Date.now() + 60 * 60 * 1000);
+    res.set('Retry-After', String(60 * 60));
+    return res.status(429).json({
+      error: 'Too many failed login attempts. Your account is temporarily locked.',
+      code: 'LOGIN_RATE_LIMITED',
+      retryAfter: 60 * 60,
+      unlockAt: unlockAt.toISOString()
+    });
+  }
 });
 
 const forgotPasswordLimiter = rateLimit({

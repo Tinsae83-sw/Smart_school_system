@@ -1,5 +1,45 @@
 const { prisma, logError, getTeacherId, calculateLetterGrade } = require('./shared');
+const { emitNewNotifications } = require('../../utils/notificationEvents');
 
+async function notifyAssignmentStudents(req, assignments) {
+  try {
+    const data = [];
+    const uniqueTargets = new Set();
+    for (const assignment of assignments) {
+      let userIds = [];
+      if (assignment.student?.user_id) {
+        userIds = [assignment.student.user_id];
+      } else {
+        const students = await prisma.student.findMany({
+          where: { current_class_id: assignment.class_subject.school_class.class_id },
+          select: { user_id: true, user: { select: { is_active: true } } },
+        });
+        userIds = students.filter((student) => student.user?.is_active).map((student) => student.user_id);
+      }
+
+      for (const userId of userIds) {
+        const target = `${assignment.assignment_id}:${userId}`;
+        if (uniqueTargets.has(target)) continue;
+        uniqueTargets.add(target);
+        data.push({
+          user_id: userId,
+          type: 'ASSIGNMENT',
+          title: `New assignment: ${assignment.title}`.slice(0, 200),
+          content: `Due ${new Date(assignment.due_date).toLocaleString('en-US')}.`,
+          is_read: false,
+          is_sent: false,
+          metadata: { assignment_id: assignment.assignment_id },
+        });
+      }
+    }
+
+    if (data.length === 0) return;
+    await prisma.notification.createMany({ data });
+    emitNewNotifications(req.app.get('io'), [...new Set(data.map((item) => item.user_id))]);
+  } catch (error) {
+    logError('Assignment notification delivery failed:', error);
+  }
+}
 
 // ============================================================
 // ASSIGNMENT MANAGEMENT
@@ -181,6 +221,7 @@ async function createAssignment(req, res) {
         createdList.push(newAssign);
       }
 
+      await notifyAssignmentStudents(req, createdList);
       return res.status(201).json({
         message: `Successfully created ${createdList.length} individual assignments`,
         count: createdList.length,
@@ -289,6 +330,7 @@ async function createAssignment(req, res) {
       createdList.push(newAssign);
     }
 
+    await notifyAssignmentStudents(req, createdList);
     if (createdList.length === 1 && !Array.isArray(class_subject_ids)) {
       return res.status(201).json(createdList[0]);
     }

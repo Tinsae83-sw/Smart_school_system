@@ -8,6 +8,8 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
 import { v, validateForm, normalizePhone } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 type TabType = "account" | "notifications" | "security" | "appearance";
 
@@ -28,7 +30,9 @@ export default function SettingPage() {
 
   // Account settings form
   const [accountForm, setAccountForm] = useState({
-    full_name: "",
+    first_name: "",
+    middle_name: "",
+    last_name: "",
     email: "",
     phone_number: ""
   });
@@ -73,7 +77,9 @@ export default function SettingPage() {
 
       if (profileData) {
         setAccountForm({
-          full_name: profileData.full_name || "",
+          first_name: profileData.first_name || "",
+          middle_name: profileData.middle_name || "",
+          last_name: profileData.last_name || "",
           email: profileData.email || "",
           phone_number: profileData.phone_number || ""
         });
@@ -131,14 +137,13 @@ export default function SettingPage() {
   async function handleSaveAccount(e: React.FormEvent) {
     e.preventDefault();
 
+    const phoneUnchanged = settings && accountForm.phone_number === (settings.phone_number || "");
     const { isValid, errors } = validateForm(accountForm, {
-      full_name: [
-        v.required(t.fullNameField),
-        v.name(t.fullNameField),
-        v.noDigits(t.fullNameField),
-      ],
-      email: [v.required(t.emailField), v.email(t.emailField)],
-      phone_number: [v.phone(t.phoneField)],
+      first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+      middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+      last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
+      email: [v.required("Email"), v.email("Email")],
+      phone_number: phoneUnchanged ? [] : [v.phone("Phone number")],
     });
     setAccountErrors(errors);
     if (!isValid) {
@@ -150,7 +155,7 @@ export default function SettingPage() {
     setSaving(true);
     setMessage("");
     try {
-      const normalizedPhone = normalizePhone(accountForm.phone_number);
+      const normalizedPhone = phoneUnchanged ? accountForm.phone_number : normalizePhone(accountForm.phone_number);
       await authFetch("/api/teacher/profile", {
         method: "PUT",
         body: JSON.stringify({
@@ -342,25 +347,16 @@ export default function SettingPage() {
                 </div>
                 <form onSubmit={handleSaveAccount} className="space-y-6">
                   <div className="grid gap-6 md:grid-cols-2">
-                    <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t.fullName}</label>
-                      <input
-                        type="text"
-                        value={accountForm.full_name}
-                        onChange={(e) => {
-                          setAccountForm({ ...accountForm, full_name: e.target.value });
-                          setAccountErrors((prev) => ({ ...prev, full_name: "" }));
-                        }}
-                        className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:border-transparent transition ${
-                          accountErrors.full_name
-                            ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                            : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
-                        }`}
-                      />
-                      {accountErrors.full_name && (
-                        <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{accountErrors.full_name}</p>
-                      )}
-                    </div>
+                    <PersonNameFields
+                      value={accountForm}
+                      legacyFullName={settings?.full_name}
+                      errors={accountErrors}
+                      onChange={(patch) => {
+                        setAccountForm((prev) => ({ ...prev, ...patch }));
+                        setAccountErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
+                      }}
+                      className="md:col-span-2"
+                    />
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t.emailAddress}</label>
                       <input
@@ -382,19 +378,7 @@ export default function SettingPage() {
                     </div>
                     <div>
                       <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t.phoneNumber}</label>
-                      <input
-                        type="tel"
-                        value={accountForm.phone_number}
-                        onChange={(e) => {
-                          setAccountForm({ ...accountForm, phone_number: e.target.value });
-                          setAccountErrors((prev) => ({ ...prev, phone_number: "" }));
-                        }}
-                        className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:border-transparent transition ${
-                          accountErrors.phone_number
-                            ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                            : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
-                        }`}
-                      />
+                      <EthiopianPhoneField id="teacher-phone" label={t.phoneNumber} value={accountForm.phone_number} onChange={(phone_number) => { setAccountForm({ ...accountForm, phone_number }); setAccountErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(accountErrors.phone_number)} />
                       {accountErrors.phone_number && (
                         <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{accountErrors.phone_number}</p>
                       )}

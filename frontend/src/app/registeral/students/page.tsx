@@ -8,10 +8,16 @@ import { cardClass } from "../components/shared";
 import { StudentIdCard, printIdCard, IdCardStudent } from "../components/StudentIdCard";
 import { toast } from "@/components/Toast";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { useRegistrarTranslation } from "@/translations/registrar";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 const EDIT_RULES: ValidationRules = {
   student_number: [v.required("Student number"), v.maxLength(30, "Student number")],
-  name: [v.required("Full name"), v.name("Full name"), v.noDigits("Full name")],
+  first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+  middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+  last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
   email: [v.email()],
   phone_number: [v.phone("Phone")],
   grade_level: [v.number({ label: "Grade level", min: 1, max: 20, integer: true })],
@@ -23,14 +29,18 @@ function editInputClass(errors: Record<string, string>, field: string) {
 }
 
 function EditError({ message }: { message?: string }) {
+  const tr = useRegistrarTranslation();
   if (!message) return null;
-  return <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{message}</p>;
+  return <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{tr(message)}</p>;
 }
 
 type ClassStudent = {
   student_id: number;
   student_number: string;
   name: string;
+  first_name: string | null;
+  middle_name: string | null;
+  last_name: string | null;
   email: string | null;
   phone_number: string | null;
   grade_level: number | null;
@@ -46,6 +56,8 @@ type ClassDetail = {
 };
 
 function StudentsByClassContent() {
+  const { language } = useLanguage();
+  const tr = useRegistrarTranslation();
   const searchParams = useSearchParams();
   const classId = searchParams.get("class");
 
@@ -55,7 +67,9 @@ function StudentsByClassContent() {
   const [editing, setEditing] = useState<ClassStudent | null>(null);
   const [editForm, setEditForm] = useState({
     student_number: "",
-    name: "",
+    first_name: "",
+    middle_name: "",
+    last_name: "",
     email: "",
     phone_number: "",
     gender: "",
@@ -100,7 +114,9 @@ function StudentsByClassContent() {
     setEditErrors({});
     setEditForm({
       student_number: s.student_number,
-      name: s.name,
+      first_name: s.first_name || "",
+      middle_name: s.middle_name || "",
+      last_name: s.last_name || "",
       email: s.email || "",
       phone_number: s.phone_number || "",
       gender: s.gender || "",
@@ -115,17 +131,21 @@ function StudentsByClassContent() {
 
   async function saveEdit() {
     if (!editing) return;
-    const { isValid, errors } = validateForm(editForm, EDIT_RULES);
+    const rules = { ...EDIT_RULES };
+    if (editForm.phone_number === (editing.phone_number || "")) delete rules.phone_number;
+    const { isValid, errors } = validateForm(editForm, rules);
     setEditErrors(errors);
     if (!isValid) {
-      toast.error("Please correct the highlighted fields.");
+      toast.error(tr("Please correct the highlighted fields."));
       return;
     }
     setSaving(true);
     try {
       const res = await admissionsApi.put(`/students/${editing.student_id}`, {
         student_number: editForm.student_number,
-        full_name: editForm.name,
+        first_name: editForm.first_name,
+        middle_name: editForm.middle_name,
+        last_name: editForm.last_name,
         email: editForm.email || null,
         phone_number: editForm.phone_number || null,
         gender: editForm.gender || null,
@@ -133,13 +153,13 @@ function StudentsByClassContent() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(body.error || "Failed to update student.");
+        toast.error(tr(body.error || "Failed to update student."));
         return;
       }
       setEditing(null);
       await load();
     } catch {
-      toast.error("Failed to update student.");
+      toast.error(tr("Failed to update student."));
     } finally {
       setSaving(false);
     }
@@ -151,15 +171,15 @@ function StudentsByClassContent() {
       const res = await admissionsApi.delete(`/students/${s.student_id}`);
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(body.error || "Failed to delete student.");
+        toast.error(tr(body.error || "Failed to delete student."));
         return;
       }
       if (editing?.student_id === s.student_id) setEditing(null);
       setPendingDelete(null);
-      toast.success(`${s.name} has been removed.`);
+      toast.success(tr(`${s.name} has been removed.`));
       await load();
     } catch {
-      toast.error("Failed to delete student.");
+      toast.error(tr("Failed to delete student."));
     } finally {
       setDeletingId(null);
     }
@@ -172,14 +192,14 @@ function StudentsByClassContent() {
           href="/registeral"
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 transition dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
         >
-          ← Back
+          ← {tr("Back")}
         </Link>
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-            {detail ? `${detail.class_name} — Students` : "Class Students"}
+            {detail ? `${detail.class_name} — ${tr("Students")}` : tr("Class Students")}
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            {detail ? `${detail.academic_year} • ${detail.students.length} student${detail.students.length === 1 ? "" : "s"}` : "Select a class from the sidebar"}
+            {detail ? `${detail.academic_year} • ${detail.students.length} ${tr(detail.students.length === 1 ? "student" : "students")}` : tr("Select a class from the sidebar")}
           </p>
         </div>
       </div>
@@ -189,20 +209,20 @@ function StudentsByClassContent() {
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-teal-600" />
         </div>
       ) : error ? (
-        <div className={`${cardClass} p-6 text-center text-sm text-rose-600`}>{error}</div>
+        <div className={`${cardClass} p-6 text-center text-sm text-rose-600`}>{tr(error)}</div>
       ) : detail ? (
         <>
         {editing && (
           <div className={`${cardClass} p-6`}>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Edit Student</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{tr("Edit Student")}</h2>
               <button onClick={closeEdit} className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
-                Cancel
+                {tr("Cancel")}
               </button>
             </div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Student Number</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Student Number")}</label>
                 <input
                   value={editForm.student_number}
                   onChange={(e) => setEditForm({ ...editForm, student_number: e.target.value })}
@@ -210,17 +230,19 @@ function StudentsByClassContent() {
                 />
                 <EditError message={editErrors.student_number} />
               </div>
+              <PersonNameFields
+                value={editForm}
+                legacyFullName={editing?.name}
+                errors={editErrors}
+                labels={{
+                  first_name: tr("First name").replace(/ \*$/, ""),
+                  middle_name: tr("Middle name").replace(/ \*$/, ""),
+                  last_name: tr("Last name").replace(/ \*$/, ""),
+                }}
+                onChange={(patch) => setEditForm((prev) => ({ ...prev, ...patch }))}
+              />
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Full Name</label>
-                <input
-                  value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  className={editInputClass(editErrors, "name")}
-                />
-                <EditError message={editErrors.name} />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Email</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Email")}</label>
                 <input
                   type="email"
                   value={editForm.email}
@@ -230,28 +252,24 @@ function StudentsByClassContent() {
                 <EditError message={editErrors.email} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Phone</label>
-                <input
-                  value={editForm.phone_number}
-                  onChange={(e) => setEditForm({ ...editForm, phone_number: e.target.value })}
-                  className={editInputClass(editErrors, "phone_number")}
-                />
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Phone")}</label>
+                <EthiopianPhoneField id="registrar-student-phone" label={tr("Phone")} value={editForm.phone_number} onChange={(phone_number) => setEditForm({ ...editForm, phone_number })} error={Boolean(editErrors.phone_number)} />
                 <EditError message={editErrors.phone_number} />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Gender</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Gender")}</label>
                 <select
                   value={editForm.gender}
                   onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
                   className={editInputClass(editErrors, "gender")}
                 >
                   <option value="">—</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
+                  <option value="Male">{tr("Male")}</option>
+                  <option value="Female">{tr("Female")}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Grade Level</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Grade Level")}</label>
                 <input
                   type="number"
                   value={editForm.grade_level}
@@ -267,7 +285,7 @@ function StudentsByClassContent() {
                 disabled={saving}
                 className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
               >
-                {saving ? "Saving..." : "Save Changes"}
+                {tr(saving ? "Saving..." : "Save Changes")}
               </button>
             </div>
           </div>
@@ -278,12 +296,12 @@ function StudentsByClassContent() {
               <thead>
                 <tr className="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500 dark:border-slate-700 dark:text-slate-400">
                   <th className="px-4 py-3">#</th>
-                  <th className="px-4 py-3">Student Number</th>
-                  <th className="px-4 py-3">Full Name</th>
-                  <th className="px-4 py-3">Email</th>
-                  <th className="px-4 py-3">Phone</th>
-                  <th className="px-4 py-3">Gender</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3">{tr("Student Number")}</th>
+                  <th className="px-4 py-3">{tr("Full Name")}</th>
+                  <th className="px-4 py-3">{tr("Email")}</th>
+                  <th className="px-4 py-3">{tr("Phone")}</th>
+                  <th className="px-4 py-3">{tr("Gender")}</th>
+                  <th className="px-4 py-3 text-right">{tr("Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -294,27 +312,27 @@ function StudentsByClassContent() {
                     <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{s.name}</td>
                     <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{s.email || "—"}</td>
                     <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{s.phone_number || "—"}</td>
-                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{s.gender || "—"}</td>
+                    <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{tr(s.gender || "") || "—"}</td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-2">
                         <button
                           onClick={() => openEdit(s)}
                           className="rounded-lg bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600 hover:bg-slate-200 transition dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600"
                         >
-                          Edit
+                          {tr("Edit")}
                         </button>
                         <button
                           onClick={() => setIdCardStudent(s)}
                           className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 hover:bg-teal-100 transition dark:bg-teal-900/30 dark:text-teal-300"
                         >
-                          ID Card
+                          {tr("ID Card")}
                         </button>
                         <button
                           onClick={() => setPendingDelete(s)}
                           disabled={deletingId === s.student_id}
                           className="rounded-lg bg-rose-50 px-3 py-1 text-xs font-medium text-rose-600 hover:bg-rose-100 transition disabled:opacity-50 dark:bg-rose-900/30 dark:text-rose-300"
                         >
-                          {deletingId === s.student_id ? "Deleting..." : "Delete"}
+                          {tr(deletingId === s.student_id ? "Deleting..." : "Delete")}
                         </button>
                       </div>
                     </td>
@@ -323,7 +341,7 @@ function StudentsByClassContent() {
                 {detail.students.length === 0 && (
                   <tr>
                     <td colSpan={7} className="px-4 py-10 text-center text-slate-400">
-                      No students enrolled in this class.
+                      {tr("No students enrolled in this class.")}
                     </td>
                   </tr>
                 )}
@@ -344,12 +362,12 @@ function StudentsByClassContent() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Student ID Card</h2>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{tr("Student ID Card")}</h2>
               <button
                 onClick={() => setIdCardStudent(null)}
                 className="text-sm text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
               >
-                Close
+                {tr("Close")}
               </button>
             </div>
             <StudentIdCard
@@ -360,13 +378,13 @@ function StudentsByClassContent() {
             <div className="mt-4 flex justify-end gap-3">
               <button
                 type="button"
-                onClick={() => printIdCard(idCardStudent, detail?.class_name, detail?.academic_year)}
+                onClick={() => printIdCard(idCardStudent, detail?.class_name, detail?.academic_year, language)}
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700"
               >
                 <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
                 </svg>
-                Print Card
+                {tr("Print Card")}
               </button>
             </div>
           </div>
@@ -389,7 +407,7 @@ function StudentsByClassContent() {
                 </svg>
               </div>
               <div className="min-w-0">
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Delete student?</h2>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">{tr("Delete student?")}</h2>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                   <span className="font-semibold">{pendingDelete.name}</span>{" "}
                   <span className="font-mono text-xs text-slate-400">({pendingDelete.student_number})</span>
@@ -398,7 +416,7 @@ function StudentsByClassContent() {
             </div>
 
             <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/50 dark:bg-rose-900/20 dark:text-rose-300">
-              This will permanently remove the student record and their login account. This action cannot be undone.
+              {tr("This will permanently remove the student record and their login account. This action cannot be undone.")}
             </div>
 
             <div className="mt-6 flex justify-end gap-3">
@@ -408,7 +426,7 @@ function StudentsByClassContent() {
                 onClick={() => setPendingDelete(null)}
                 className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
               <button
                 type="button"
@@ -419,7 +437,7 @@ function StudentsByClassContent() {
                 {deletingId === pendingDelete.student_id && (
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                 )}
-                {deletingId === pendingDelete.student_id ? "Deleting..." : "Delete permanently"}
+                {tr(deletingId === pendingDelete.student_id ? "Deleting..." : "Delete permanently")}
               </button>
             </div>
           </div>

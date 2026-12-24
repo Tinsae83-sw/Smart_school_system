@@ -1,6 +1,30 @@
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
+const { createNotificationsForUsers } = require('../utils/notificationEvents');
+const {
+  validatePhone,
+  validateSplitName,
+  normalizeNamePart,
+  buildFullName
+} = require('../middleware/validators');
+
+async function notifyAdministrators(req, title, content, metadata) {
+  try {
+    const admins = await prisma.user.findMany({
+      where: { role: 'ADMIN', is_active: true },
+      select: { user_id: true },
+    });
+    await createNotificationsForUsers(
+      prisma,
+      req.app.get('io'),
+      admins.map((admin) => admin.user_id),
+      { type: 'SYSTEM', title, content, metadata }
+    );
+  } catch (error) {
+    logError('Administrator notification delivery failed:', error);
+  }
+}
 
 /**
  * Generate a secure random password
@@ -26,7 +50,7 @@ function isValidEmail(email) {
  * Validate Ethiopian phone format
  */
 function isValidPhone(phone) {
-  const phoneRegex = /^\+251[0-9]{9}$/;
+  const phoneRegex = /^\+251[79][0-9]{8}$/;
   return phoneRegex.test(phone);
 }
 
@@ -53,7 +77,9 @@ function getAcademicYearString() {
 async function registerUser(req, res) {
   try {
     const {
-      full_name,
+      first_name,
+      middle_name,
+      last_name,
       email,
       phone_number,
       password,
@@ -75,10 +101,27 @@ async function registerUser(req, res) {
       // Parent fields
       relationship,
       preferred_language,
-      address
+      address,
+      appointment_date,
+      access_level,
+      position,
+      sic_role,
+      term_start,
+      term_end,
+      staff_role
     } = req.body;
 
     // ==================== VALIDATION ====================
+    if (Object.prototype.hasOwnProperty.call(req.body, 'full_name')) {
+      return res.status(400).json({ error: 'Use first_name, middle_name, and last_name; full_name is read-only.' });
+    }
+    if (!validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must contain valid name characters.' });
+    }
+    const normalizedFirstName = normalizeNamePart(first_name);
+    const normalizedMiddleName = normalizeNamePart(middle_name);
+    const normalizedLastName = normalizeNamePart(last_name);
+    const full_name = buildFullName({ first_name: normalizedFirstName, middle_name: normalizedMiddleName, last_name: normalizedLastName });
 
     // Common validations
     if (!full_name || full_name.trim().length < 3) {
@@ -97,9 +140,14 @@ async function registerUser(req, res) {
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
     }
 
-    const validRoles = ['TEACHER', 'STUDENT', 'PARENT', 'ADMIN', 'SUPER_ADMIN', 'REGISTRAR'];
+    const validRoles = [
+      'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
+      'DEPARTMENT_HEAD', 'TEACHER', 'STUDENT', 'PARENT',
+      'PTSA_REPRESENTATIVE', 'SIC_MEMBER', 'FINANCIAL_OFFICER',
+      'REGISTRAR', 'NON_ACADEMIC_STAFF'
+    ];
     if (!role || !validRoles.includes(role)) {
-      return res.status(400).json({ error: 'Invalid role. Must be TEACHER, STUDENT, PARENT, ADMIN, or SUPER_ADMIN' });
+      return res.status(400).json({ error: 'Invalid role.' });
     }
 
     // Check if email already exists
@@ -121,6 +169,9 @@ async function registerUser(req, res) {
     const newUser = await prisma.user.create({
       data: {
         full_name: full_name.trim(),
+        first_name: normalizedFirstName,
+        middle_name: normalizedMiddleName,
+        last_name: normalizedLastName,
         email: email.toLowerCase().trim(),
         phone_number: phone_number || null,
         password_hash,
@@ -276,6 +327,9 @@ async function registerUser(req, res) {
       roleRecord = await prisma.student.create({
         data: {
           user_id: newUser.user_id,
+          first_name: normalizedFirstName,
+          middle_name: normalizedMiddleName,
+          last_name: normalizedLastName,
           student_number: student_number.trim(),
           enrollment_date: new Date(enrollment_date),
           current_class_id: schoolClass.class_id,
@@ -291,10 +345,10 @@ async function registerUser(req, res) {
         return res.status(400).json({ error: 'Relationship to student is required' });
       }
 
-      const validRelationships = ['Father', 'Mother', 'Guardian', 'Other'];
+      const validRelationships = ['Father', 'Mother', 'Guardian'];
       if (!validRelationships.includes(relationship)) {
         await prisma.user.delete({ where: { user_id: newUser.user_id } });
-        return res.status(400).json({ error: 'Relationship must be Father, Mother, Guardian, or Other' });
+        return res.status(400).json({ error: 'Relationship must be Father, Mother, or Guardian' });
       }
 
       // Create parent record
@@ -304,6 +358,70 @@ async function registerUser(req, res) {
           relationship: relationship.trim(),
           address: address ? address.trim() : null,
           preferred_language: preferred_language || 'English'
+        }
+      });
+    }
+
+    const employeeRoles = ['ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION', 'DEPARTMENT_HEAD', 'NON_ACADEMIC_STAFF'];
+    if (employeeRoles.includes(role) && (!employee_id || employee_id.trim().length < 3)) {
+      await prisma.user.delete({ where: { user_id: newUser.user_id } });
+      return res.status(400).json({ error: 'Employee ID is required for this role' });
+    }
+
+    if (role === 'ADMIN') {
+      roleRecord = await prisma.administrator.create({
+        data: {
+          user_id: newUser.user_id,
+          employee_id: employee_id.trim(),
+          access_level: ['SUPER', 'SCHOOL', 'DEPARTMENT'].includes(access_level) ? access_level : 'SCHOOL'
+        }
+      });
+    } else if (role === 'PRINCIPAL') {
+      roleRecord = await prisma.principal.create({
+        data: { user_id: newUser.user_id, employee_id: employee_id.trim(), appointment_date: appointment_date ? new Date(appointment_date) : null }
+      });
+    } else if (role === 'VP_ACADEMIC') {
+      roleRecord = await prisma.vPAcademic.create({
+        data: { user_id: newUser.user_id, employee_id: employee_id.trim(), appointment_date: appointment_date ? new Date(appointment_date) : null }
+      });
+    } else if (role === 'VP_ADMINISTRATION') {
+      roleRecord = await prisma.vPAdministration.create({
+        data: { user_id: newUser.user_id, employee_id: employee_id.trim(), appointment_date: appointment_date ? new Date(appointment_date) : null }
+      });
+    } else if (role === 'DEPARTMENT_HEAD') {
+      roleRecord = await prisma.departmentHead.create({
+        data: { user_id: newUser.user_id, employee_id: employee_id.trim(), department: department || null, appointment_date: appointment_date ? new Date(appointment_date) : null }
+      });
+    } else if (role === 'PTSA_REPRESENTATIVE') {
+      roleRecord = await prisma.pTSARepresentative.create({
+        data: {
+          user_id: newUser.user_id,
+          position: position || null,
+          term_start: term_start ? new Date(term_start) : null,
+          term_end: term_end ? new Date(term_end) : null
+        }
+      });
+    } else if (role === 'SIC_MEMBER') {
+      roleRecord = await prisma.sICMember.create({
+        data: {
+          user_id: newUser.user_id,
+          role: sic_role || null,
+          term_start: term_start ? new Date(term_start) : null,
+          term_end: term_end ? new Date(term_end) : null
+        }
+      });
+    } else if (role === 'NON_ACADEMIC_STAFF') {
+      if (!staff_role) {
+        await prisma.user.delete({ where: { user_id: newUser.user_id } });
+        return res.status(400).json({ error: 'Staff role is required for non-academic staff' });
+      }
+      roleRecord = await prisma.nonAcademicStaff.create({
+        data: {
+          user_id: newUser.user_id,
+          employee_id: employee_id.trim(),
+          role: staff_role,
+          department: department || null,
+          hire_date: hire_date ? new Date(hire_date) : null
         }
       });
     }
@@ -335,6 +453,13 @@ async function registerUser(req, res) {
       responseData.parent_id = roleRecord.parent_id;
       responseData.relationship = roleRecord.relationship;
     }
+
+    await notifyAdministrators(
+      req,
+      'New account created',
+      `${newUser.full_name} was registered with the ${newUser.role} role.`,
+      { kind: 'USER_ACCOUNT', user_id: newUser.user_id, role: newUser.role }
+    );
 
     return res.status(201).json(responseData);
 
@@ -627,7 +752,19 @@ async function getTeacherAssignedGrades(req, res) {
 async function updateUser(req, res) {
   try {
     const { id } = req.params;
-    const { full_name, email, phone_number, role, ...roleSpecificData } = req.body;
+    const { full_name, first_name, middle_name, last_name, email, phone_number, role, ...roleSpecificData } = req.body;
+    if (full_name !== undefined) {
+      return res.status(400).json({ error: 'Use first_name, middle_name, and last_name; full_name is read-only.' });
+    }
+
+    if (!validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name must all be provided and valid.' });
+    }
+    const normalizedNames = {
+      first_name: normalizeNamePart(first_name),
+      middle_name: normalizeNamePart(middle_name),
+      last_name: normalizeNamePart(last_name)
+    };
 
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
@@ -637,15 +774,31 @@ async function updateUser(req, res) {
     if (!existingUser) {
       return res.status(404).json({ error: 'User not found' });
     }
+    const cleanPhone = phone_number !== undefined ? (typeof phone_number === 'string' ? phone_number.trim() || null : phone_number) : existingUser.phone_number;
+    if (phone_number !== undefined && cleanPhone !== existingUser.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
+      return res.status(400).json({ error: 'Phone must match ^\\+251[79][0-9]{8}$.' });
+    }
 
     // Update base user data
-    const updatedUser = await prisma.user.update({
-      where: { user_id: parseInt(id) },
-      data: {
-        full_name: full_name || existingUser.full_name,
-        email: email || existingUser.email,
-        phone_number: phone_number !== undefined ? phone_number : existingUser.phone_number
+    const updatedUser = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { user_id: parseInt(id) },
+        data: {
+          first_name: normalizedNames.first_name,
+          middle_name: normalizedNames.middle_name,
+          last_name: normalizedNames.last_name,
+          full_name: buildFullName(normalizedNames),
+          email: email || existingUser.email,
+          phone_number: cleanPhone
+        }
+      });
+      if (existingUser.role === 'STUDENT') {
+        await tx.student.update({
+          where: { user_id: parseInt(id) },
+          data: normalizedNames
+        });
       }
+      return user;
     });
 
     // Update role-specific data if provided
@@ -765,6 +918,13 @@ async function toggleUserStatus(req, res) {
       if (io) io.to(`user_${userId}`).disconnectSockets(true);
     }
 
+    await notifyAdministrators(
+      req,
+      `Account ${is_active ? 'enabled' : 'disabled'}`,
+      `${updatedUser.full_name} (${updatedUser.role}) was ${is_active ? 'enabled' : 'disabled'}.`,
+      { kind: 'USER_ACCOUNT', user_id: updatedUser.user_id, is_active: updatedUser.is_active }
+    );
+
     return res.json({
       message: `User ${is_active ? 'enabled' : 'disabled'} successfully`,
       user_id: updatedUser.user_id,
@@ -838,6 +998,13 @@ async function deleteUser(req, res) {
       where: { user_id: parseInt(id) }
     });
 
+    await notifyAdministrators(
+      req,
+      'Account deleted',
+      `${user.full_name} (${user.role}) was deleted.`,
+      { kind: 'USER_ACCOUNT', user_id: user.user_id, role: user.role }
+    );
+
     return res.json({
       message: 'User deleted successfully',
       user_id: parseInt(id)
@@ -851,16 +1018,16 @@ async function deleteUser(req, res) {
 
 async function registerFinancialOfficer(req, res) {
   try {
-    const { full_name, email, phone_number, password } = req.body;
+    const { full_name, first_name, middle_name, last_name, email, phone_number, password } = req.body;
 
-    if (typeof full_name !== 'string' || full_name.trim().length < 3) {
-      return res.status(400).json({ error: 'Full name must be at least 3 characters' });
+    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
     }
     if (!email || !isValidEmail(email)) {
       return res.status(400).json({ error: 'Valid email is required' });
     }
-    if (phone_number && !isValidPhone(phone_number)) {
-      return res.status(400).json({ error: 'Phone must be in format: +251XXXXXXXXX' });
+    if (phone_number && !validatePhone(phone_number)) {
+      return res.status(400).json({ error: 'Phone must match +251[79]XXXXXXXX.' });
     }
     if (typeof password !== 'string' || password.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
@@ -874,7 +1041,10 @@ async function registerFinancialOfficer(req, res) {
 
     const user = await prisma.user.create({
       data: {
-        full_name: full_name.trim(),
+        full_name: buildFullName({ first_name, middle_name, last_name }),
+        first_name: normalizeNamePart(first_name),
+        middle_name: normalizeNamePart(middle_name),
+        last_name: normalizeNamePart(last_name),
         email: normalizedEmail,
         phone_number: phone_number || null,
         password_hash: await bcrypt.hash(password, 10),
@@ -885,12 +1055,22 @@ async function registerFinancialOfficer(req, res) {
       select: {
         user_id: true,
         full_name: true,
+        first_name: true,
+        middle_name: true,
+        last_name: true,
         email: true,
         phone_number: true,
         role: true,
         is_active: true,
       },
     });
+
+    await notifyAdministrators(
+      req,
+      'New account created',
+      `${user.full_name} was registered with the ${user.role} role.`,
+      { kind: 'USER_ACCOUNT', user_id: user.user_id, role: user.role }
+    );
 
     return res.status(201).json({ user });
   } catch (error) {

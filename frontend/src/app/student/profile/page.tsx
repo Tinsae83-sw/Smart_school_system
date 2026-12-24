@@ -6,6 +6,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { studentTranslations } from "@/translations/student";
 import { resolveFileUrl } from "@/lib/api";
 import { v, validateField, validateForm, normalizePhone } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
 export default function StudentProfile() {
   const { profile, authFetch, refreshProfile } = useStudent();
@@ -40,7 +41,8 @@ export default function StudentProfile() {
   }, [profile]);
 
   async function handleSaveProfile() {
-    const phoneErr = validateField(profilePhone, [v.phone("Phone number")]);
+    const phoneUnchanged = profilePhone === (profile?.phone_number || "");
+    const phoneErr = phoneUnchanged ? null : validateField(profilePhone, [v.phone("Phone number")]);
     setPhoneError(phoneErr || "");
     if (phoneErr) {
       setFeedback(phoneErr);
@@ -50,7 +52,7 @@ export default function StudentProfile() {
       await authFetch("/api/student/profile", {
         method: "PUT",
         body: JSON.stringify({
-          phone_number: normalizePhone(profilePhone) ?? profilePhone.trim(),
+          phone_number: phoneUnchanged ? profilePhone : (normalizePhone(profilePhone) ?? profilePhone.trim()),
         }),
       });
       setFeedback(t.profileUpdated);
@@ -236,17 +238,7 @@ export default function StudentProfile() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phone}</label>
-              <input
-                value={profilePhone}
-                onChange={(e) => {
-                  setProfilePhone(e.target.value);
-                  setPhoneError("");
-                }}
-                className={`w-full rounded-xl border px-4 py-2.5 text-sm text-slate-900 dark:text-white bg-white dark:bg-slate-900 ${
-                  phoneError ? "border-red-500" : "border-slate-300 dark:border-slate-600"
-                }`}
-              />
+              <EthiopianPhoneField id="student-profile-phone" label="Phone" value={profilePhone} onChange={(phone) => { setProfilePhone(phone); setPhoneError(""); }} error={Boolean(phoneError)} />
               {phoneError && (
                 <p className="text-xs text-red-600 dark:text-red-400 mt-1">{phoneError}</p>
               )}

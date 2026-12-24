@@ -1,4 +1,4 @@
-const { bcrypt, prisma, sendCredentialsEmail, isEmailConfigured, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseNonNegativeInt, normalizeTrimmedString, validateStaffBase, getVPAcademicId } = require('./shared');
+const { bcrypt, prisma, sendCredentialsEmail, isEmailConfigured, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseNonNegativeInt, normalizeTrimmedString, normalizeNamePart, validateSplitName, buildFullName, validatePhone, validateStaffBase, getVPAcademicId } = require('./shared');
 
 
 // ==================== TEACHER MANAGEMENT ====================
@@ -11,6 +11,9 @@ async function registerTeacher(req, res) {
   try {
     const {
       full_name,
+      first_name,
+      middle_name,
+      last_name,
       email,
       phone_number,
       password,
@@ -23,12 +26,15 @@ async function registerTeacher(req, res) {
       subjects
     } = req.body;
 
-    const baseErrors = validateStaffBase({ full_name, email, phone_number, password, isCreate: true });
+    const baseErrors = validateStaffBase({ full_name, first_name, middle_name, last_name, email, phone_number, password, isCreate: true });
     if (baseErrors.length > 0) {
       return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
     }
+    if (phone_number && !validatePhone(normalizeTrimmedString(phone_number))) {
+      return res.status(400).json({ error: 'Phone number must use the format +251[79]XXXXXXXX.' });
+    }
 
-    const cleanName = normalizeTrimmedString(full_name);
+    const cleanName = buildFullName({ first_name, middle_name, last_name });
     const cleanEmail = normalizeTrimmedString(email).toLowerCase();
     const cleanPhone = normalizeTrimmedString(phone_number) || null;
     const cleanDept = normalizeTrimmedString(department) || null;
@@ -75,6 +81,9 @@ async function registerTeacher(req, res) {
       const createdUser = await tx.user.create({
         data: {
           full_name: cleanName,
+          first_name: normalizeNamePart(first_name),
+          middle_name: normalizeNamePart(middle_name),
+          last_name: normalizeNamePart(last_name),
           email: cleanEmail,
           phone_number: cleanPhone,
           password_hash,
@@ -145,6 +154,9 @@ async function registerTeachingAssistant(req, res) {
   try {
     const {
       full_name,
+      first_name,
+      middle_name,
+      last_name,
       email,
       phone_number,
       password,
@@ -152,15 +164,21 @@ async function registerTeachingAssistant(req, res) {
       employee_id
     } = req.body;
 
-    if (!full_name || !email || !password) {
-      return res.status(400).json({ error: 'full_name, email, and password are required' });
+    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name }) || !email || !password) {
+      return res.status(400).json({ error: 'first_name, middle_name, last_name, email, and password are required' });
+    }
+    if (phone_number && !validatePhone(normalizeTrimmedString(phone_number))) {
+      return res.status(400).json({ error: 'Phone number must use the format +251[79]XXXXXXXX.' });
     }
 
     const password_hash = await bcrypt.hash(String(password), 10);
 
     const user = await prisma.user.create({
       data: {
-        full_name,
+        full_name: buildFullName({ first_name, middle_name, last_name }),
+        first_name: normalizeNamePart(first_name),
+        middle_name: normalizeNamePart(middle_name),
+        last_name: normalizeNamePart(last_name),
         email,
         phone_number,
         password_hash,
@@ -208,6 +226,9 @@ async function getAllTeachers(req, res) {
           select: {
             user_id: true,
             full_name: true,
+            first_name: true,
+            middle_name: true,
+            last_name: true,
             email: true,
             phone_number: true,
             is_active: true
@@ -274,6 +295,9 @@ async function editTeacher(req, res) {
     }
     const {
       full_name,
+      first_name,
+      middle_name,
+      last_name,
       email,
       phone_number,
       department,
@@ -293,9 +317,13 @@ async function editTeacher(req, res) {
       return res.status(404).json({ error: 'Teacher not found.' });
     }
 
-    const baseErrors = validateStaffBase({ full_name, email, phone_number, isCreate: false });
+    const baseErrors = validateStaffBase({ full_name, first_name, middle_name, last_name, email, phone_number, isCreate: false });
     if (baseErrors.length > 0) {
       return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
+    }
+    const cleanPhoneValue = phone_number !== undefined ? (normalizeTrimmedString(phone_number) || null) : existingTeacher.user.phone_number;
+    if (phone_number !== undefined && cleanPhoneValue !== existingTeacher.user.phone_number && cleanPhoneValue && !validatePhone(cleanPhoneValue)) {
+      return res.status(400).json({ error: 'Phone number must use the format +251[79]XXXXXXXX.' });
     }
 
     const cleanEmail = email !== undefined ? normalizeTrimmedString(email).toLowerCase() : undefined;
@@ -330,9 +358,12 @@ async function editTeacher(req, res) {
     }
 
     const userUpdate = {};
-    if (full_name !== undefined) userUpdate.full_name = normalizeTrimmedString(full_name);
+    userUpdate.first_name = normalizeNamePart(first_name);
+    userUpdate.middle_name = normalizeNamePart(middle_name);
+    userUpdate.last_name = normalizeNamePart(last_name);
+    userUpdate.full_name = buildFullName({ first_name, middle_name, last_name });
     if (cleanEmail !== undefined) userUpdate.email = cleanEmail;
-    if (phone_number !== undefined) userUpdate.phone_number = normalizeTrimmedString(phone_number) || null;
+    if (phone_number !== undefined) userUpdate.phone_number = cleanPhoneValue;
 
     if (Object.keys(userUpdate).length > 0) {
       await prisma.user.update({

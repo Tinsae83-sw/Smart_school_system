@@ -6,6 +6,7 @@ import { principalTranslations } from "@/translations/principal";
 import { principalApi } from "@/lib/api";
 import { isTimeAfter, isValidEmail, isValidPhone } from "@/lib/principalValidation";
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
 type Announcement = {
   announcement_id: number;
@@ -1172,17 +1173,7 @@ export default function CommunicationsPage() {
                   {partnershipErrors.contact_email && <p className="mt-1 text-xs text-rose-600">{partnershipErrors.contact_email}</p>}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1">Contact Phone</label>
-                  <input
-                    type="text"
-                    value={partnershipForm.contact_phone}
-                    onChange={(e) => {
-                      setPartnershipForm({ ...partnershipForm, contact_phone: e.target.value });
-                      if (partnershipErrors.contact_phone) setPartnershipErrors({ ...partnershipErrors, contact_phone: "" });
-                    }}
-                    onBlur={() => blurCheck(partnershipForm, partnershipValidators, setPartnershipErrors, "contact_phone")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
-                  />
+                  <EthiopianPhoneField id="partner-contact-phone" label="Contact Phone" value={partnershipForm.contact_phone} onChange={(contact_phone) => { setPartnershipForm({ ...partnershipForm, contact_phone }); if (partnershipErrors.contact_phone) setPartnershipErrors({ ...partnershipErrors, contact_phone: "" }); }} error={Boolean(partnershipErrors.contact_phone)} />
                   {partnershipErrors.contact_phone && <p className="mt-1 text-xs text-rose-600">{partnershipErrors.contact_phone}</p>}
                 </div>
               </div>

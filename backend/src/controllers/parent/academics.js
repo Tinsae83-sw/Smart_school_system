@@ -15,10 +15,18 @@ exports.getCurrentGrades = async (req, res) => {
       where: {
         parent_id: parentId,
         student_id: parseInt(childId)
+      },
+      include: {
+        student: {
+          include: {
+            admission_application: { select: { status: true } }
+          }
+        }
       }
     });
 
-    if (!studentParent) {
+    if (!studentParent ||
+        studentParent.student?.admission_application?.status !== 'ACTIVE') {
       return res.status(403).json({ error: 'Access denied' });
     }
 

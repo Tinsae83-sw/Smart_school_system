@@ -18,6 +18,7 @@ const {
   getStudentNotifications,
   markNotificationRead,
   getStudentProfile,
+  getStudentIdCard,
   updateStudentProfile,
   updateProfilePicture,
   uploadProfilePicture,
@@ -70,6 +71,9 @@ router.get('/dashboard', authenticateStudent, getStudentDashboard);
 
 // GET /api/student/profile - Get student profile
 router.get('/profile', authenticateStudent, getStudentProfile);
+
+// GET /api/student/id-card - Get the authenticated student's approved ID card data
+router.get('/id-card', authenticateStudent, getStudentIdCard);
 
 // PUT /api/student/profile - Update student profile
 router.put('/profile', authenticateStudent, validate({

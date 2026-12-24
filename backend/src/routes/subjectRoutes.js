@@ -21,22 +21,22 @@ const subjectBody = {
 };
 
 router.get('/',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
   validate(paginationQuery),
   subjectController.getSubjects);
 
 router.post('/',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
   validate({ body: subjectBody }),
   subjectController.createSubject);
 
 router.put('/:id',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
   validate(combine(intParams('id'), { body: subjectBody })),
   subjectController.updateSubject);
 
 router.delete('/:id',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
   validate(intParams('id')),
   subjectController.deleteSubject);
 

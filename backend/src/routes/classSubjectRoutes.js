@@ -7,12 +7,12 @@ const { validate, intParams, paginationQuery } = require('../middleware/apiValid
 router.use(authenticate);
 
 router.get('/',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
   validate(paginationQuery),
   classSubjectController.getAllClassSubjects);
 
 router.post('/',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC'),
   validate({
     body: {
       fields: {
@@ -26,7 +26,7 @@ router.post('/',
   classSubjectController.assignTeacherToClassSubject);
 
 router.delete('/:id',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  authorizeRoles('ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
   validate(intParams('id')),
   classSubjectController.deleteClassSubject);
 

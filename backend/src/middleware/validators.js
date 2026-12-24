@@ -40,12 +40,31 @@ function validateEmail(email) {
   return emailRegex.test(email);
 }
 
-/**
- * Validate Ethiopian phone format
- */
+const ETHIOPIAN_PHONE_RE = /^\+251[79][0-9]{8}$/;
+const PERSON_NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u;
+const MAX_NAME_PART_LENGTH = 50;
+
 function validatePhone(phone) {
-  const phoneRegex = /^\+251[0-9]{9}$/;
-  return phoneRegex.test(phone);
+  return typeof phone === 'string' && ETHIOPIAN_PHONE_RE.test(phone);
+}
+
+function normalizeNamePart(value) {
+  return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+}
+
+function validateNamePart(value) {
+  const normalized = normalizeNamePart(value);
+  return normalized.length > 0 &&
+    normalized.length <= MAX_NAME_PART_LENGTH &&
+    PERSON_NAME_RE.test(normalized);
+}
+
+function validateSplitName({ first_name, middle_name, last_name }) {
+  return [first_name, middle_name, last_name].every(validateNamePart);
+}
+
+function buildFullName({ first_name, middle_name, last_name }) {
+  return [first_name, middle_name, last_name].map(normalizeNamePart).join(' ');
 }
 
 /**
@@ -76,7 +95,7 @@ function validateDate(dateString) {
  * Validate relationship type
  */
 function validateRelationship(relationship) {
-  const validRelationships = ['Father', 'Mother', 'Guardian', 'Other'];
+  const validRelationships = ['Father', 'Mother', 'Guardian'];
   return validRelationships.includes(relationship);
 }
 
@@ -84,7 +103,7 @@ function validateRelationship(relationship) {
  * Validate role
  */
 function validateRole(role) {
-  const validRoles = ['TEACHER', 'STUDENT', 'PARENT', 'ADMIN', 'SUPER_ADMIN'];
+  const validRoles = ['TEACHER', 'STUDENT', 'PARENT', 'ADMIN'];
   return validRoles.includes(role);
 }
 
@@ -96,5 +115,11 @@ module.exports = {
   sanitizeString,
   validateDate,
   validateRelationship,
-  validateRole
+  validateRole,
+  ETHIOPIAN_PHONE_RE,
+  PERSON_NAME_RE,
+  normalizeNamePart,
+  validateNamePart,
+  validateSplitName,
+  buildFullName
 };

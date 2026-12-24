@@ -1,4 +1,5 @@
 const { prisma, logError, getTeacherId } = require('./shared');
+const { createMessageNotification } = require('../../utils/notificationEvents');
 
 
 // ============================================================
@@ -103,6 +104,11 @@ async function sendMessage(req, res) {
           }
         }
       }
+    });
+    await createMessageNotification(prisma, req.app.get('io'), {
+      userId: parseInt(receiver_id, 10),
+      content,
+      messageId: message.message_id,
     });
 
     // Emit Socket.IO event for real-time update

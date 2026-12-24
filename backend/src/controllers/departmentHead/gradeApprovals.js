@@ -1,6 +1,45 @@
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { getDepartmentHeadId } = require('./shared');
+const {
+  emitNewNotification,
+  createNotificationsForUsers,
+} = require('../../utils/notificationEvents');
+
+async function notifyApprovedGradeRecipients(req, metadata) {
+  if (metadata.type !== 'GRADE_APPROVAL' || !Number.isInteger(Number(metadata.class_id))) return;
+  try {
+    const students = await prisma.student.findMany({
+      where: { current_class_id: Number(metadata.class_id) },
+      select: {
+        user_id: true,
+        student_parents: {
+          select: { parent: { select: { user_id: true } } },
+        },
+      },
+    });
+    const userIds = students.flatMap((student) => [
+      student.user_id,
+      ...student.student_parents.map((relation) => relation.parent?.user_id),
+    ]);
+    const activeUsers = await prisma.user.findMany({
+      where: { user_id: { in: userIds }, is_active: true },
+      select: { user_id: true },
+    });
+    await createNotificationsForUsers(prisma, req.app.get('io'), activeUsers.map((user) => user.user_id), {
+      type: 'GRADE',
+      title: `Grades posted: ${metadata.class_name || 'Class'} - ${metadata.subject_name || 'Subject'}`,
+      content: `${metadata.assessment_type || 'Grade'} results are available.`,
+      metadata: {
+        kind: 'GRADE_PUBLISHED',
+        class_id: metadata.class_id,
+        class_subject_id: metadata.class_subject_id,
+      },
+    });
+  } catch (error) {
+    logError('Published grade notification delivery failed:', error);
+  }
+}
 
 // ==================== GRADE APPROVAL MANAGEMENT ====================
 
@@ -36,7 +75,7 @@ async function getGradeApprovalSubmissions(req, res) {
 
     const submissions = notifs.map(n => {
       const meta = n.metadata || {};
-      const subStatus = meta.status || (n.is_read ? 'APPROVED' : 'PENDING');
+      const subStatus = meta.status || (meta.reviewed_at ? 'APPROVED' : 'PENDING');
       const assessmentType = meta.assessment_type || (meta.type === 'ATTENDANCE_MARKS_APPROVAL' ? 'ATTENDANCE' : 'EXAM/CA');
 
       return {
@@ -245,7 +284,7 @@ async function reviewGradeApprovalSubmission(req, res) {
 
       if (teacher?.user_id) {
         const isApproved = newStatus === 'APPROVED';
-        await prisma.notification.create({
+        const notification = await prisma.notification.create({
           data: {
             user_id: teacher.user_id,
             type: 'GRADE',
@@ -265,7 +304,12 @@ async function reviewGradeApprovalSubmission(req, res) {
             }
           }
         });
+        emitNewNotification(req.app.get('io'), notification);
       }
+    }
+
+    if (newStatus === 'APPROVED') {
+      await notifyApprovedGradeRecipients(req, meta);
     }
 
     res.json({

@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
+const { emitNewNotification } = require('../../utils/notificationEvents');
 const { getDepartmentHeadId } = require('./shared');
 
 // ==================== PEER EVALUATION ====================
@@ -447,7 +448,7 @@ async function sendEvaluationToStudent(req, res) {
       const evaluationUrl = `${frontendUrl}/student/evaluations/${token}`;
 
       // Create notification for student with the link
-      await prisma.notification.create({
+      const notification = await prisma.notification.create({
         data: {
           user_id: student.user_id,
           title: 'Teacher Evaluation Request',
@@ -461,6 +462,7 @@ async function sendEvaluationToStudent(req, res) {
           }
         }
       });
+      emitNewNotification(req.app.get('io'), notification);
 
       results.push({
         student_id: student.student_id,

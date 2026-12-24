@@ -133,6 +133,18 @@ router.post('/settings/academic-year', V.academicYear, principalController.creat
 // GET /api/principal/settings/academic-year
 router.get('/settings/academic-year', principalController.getAcademicYears);
 
+// Registration window
+router.get('/settings/registration-window', principalController.getRegistrationWindow);
+router.put('/settings/registration-window', validate({
+  body: {
+    fields: {
+      opens_at: { type: 'string', maxLength: 40, label: 'Opening date' },
+      closes_at: { type: 'string', maxLength: 40, label: 'Closing date' },
+      close_now: { type: 'boolean', label: 'Close immediately' }
+    }
+  }
+}), principalController.updateRegistrationWindow);
+
 // Create Grading Scale
 // POST /api/principal/settings/grading-scale
 router.post('/settings/grading-scale', V.gradingScale, principalController.createGradingScale);

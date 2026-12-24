@@ -55,7 +55,7 @@ async function createAnnouncement(req, res) {
       title: cleanTitle,
       content: cleanContent,
       refId: announcement.announcement_id,
-    });
+    }, req.app.get('io'));
 
     await prisma.communicationLog.create({
       data: {
@@ -196,7 +196,7 @@ async function sendUrgentAlert(req, res) {
       title: `[${cleanSeverity}] ${cleanTitle}`,
       content: cleanMessage,
       refId: alert.alert_id,
-    });
+    }, req.app.get('io'));
 
     await prisma.communicationLog.create({
       data: {

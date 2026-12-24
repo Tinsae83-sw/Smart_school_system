@@ -6,6 +6,7 @@ import React, { useEffect, useState } from "react";
 import { isAuthenticated, getUser } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationCenter from "@/components/NotificationCenter";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ptsaTranslations } from "@/translations/ptsa";
@@ -267,6 +268,7 @@ export default function PTSARepresentativeLayout({ children }: { children: React
           </button>
           <div className="flex-1" />
           <div className="flex items-center gap-3">
+            <NotificationCenter role="PTSA_REPRESENTATIVE" />
             <ThemeToggle />
             <LanguageToggle />
             <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString(language === "am" ? "am-ET" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>

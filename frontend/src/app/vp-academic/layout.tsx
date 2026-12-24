@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { isAuthenticated, getUser } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
 import { vpAcademicApi } from "@/lib/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
+import NotificationCenter from "@/components/NotificationCenter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
 
@@ -42,8 +43,6 @@ export default function VPAcademicLayout({ children }: { children: React.ReactNo
   const [vpUser, setVpUser] = useState<{ full_name: string; role: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [notifData, setNotifData] = useState<VPNotifications | null>(null);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const notifRef = useRef<HTMLDivElement | null>(null);
 
   const navigationItems: NavItem[] = [
     {
@@ -190,17 +189,12 @@ export default function VPAcademicLayout({ children }: { children: React.ReactNo
 
     const timer = window.setInterval(fetchNotifications, 30000);
     const onProfileUpdated = () => loadUser();
-    const onOutside = (e: MouseEvent) => {
-      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
-    };
     window.addEventListener("vp-academic:profile-updated", onProfileUpdated);
     window.addEventListener("vp-academic:refresh-notifications", fetchNotifications);
-    document.addEventListener("mousedown", onOutside);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener("vp-academic:profile-updated", onProfileUpdated);
       window.removeEventListener("vp-academic:refresh-notifications", fetchNotifications);
-      document.removeEventListener("mousedown", onOutside);
     };
   }, [router, fetchNotifications]);
 
@@ -318,64 +312,7 @@ export default function VPAcademicLayout({ children }: { children: React.ReactNo
           </div>
           <div className="flex-1" />
           <div className="flex items-center gap-2.5">
-            {/* Notification Bell */}
-            <div ref={notifRef} className="relative">
-              <button
-                type="button"
-                onClick={() => setNotifOpen((p) => !p)}
-                aria-label="Academic notifications"
-                className="relative flex h-9 w-9 items-center justify-center rounded-lg bg-white/10 hover:bg-white/20 text-white transition"
-              >
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
-                </svg>
-                {(notifData?.unread_count || 0) > 0 && (
-                  <span className="absolute -top-1 -right-1 inline-flex min-w-[1.2rem] items-center justify-center rounded-full bg-amber-400 px-1 py-0.5 text-[10px] font-extrabold text-slate-900 shadow">
-                    {notifData!.unread_count! > 99 ? "99+" : notifData!.unread_count}
-                  </span>
-                )}
-              </button>
-
-              {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden z-50 text-slate-900 dark:text-slate-100">
-                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50">
-                    <div>
-                      <p className="text-sm font-semibold !text-slate-900 dark:!text-slate-100">Academic Notifications</p>
-                      <p className="text-xs !text-slate-500 dark:!text-slate-400">
-                        {notifData?.pending_lesson_plans || 0} lesson plans awaiting review
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => fetchNotifications()}
-                      className="text-xs font-medium px-2.5 py-1 rounded-md bg-teal-50 dark:bg-teal-900/40 !text-teal-700 dark:!text-teal-300"
-                    >
-                      Refresh
-                    </button>
-                  </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
-                    {(!notifData?.notifications || notifData.notifications.length === 0) ? (
-                      <div className="px-4 py-6 text-center text-xs !text-slate-500">
-                        No unread academic alerts.
-                      </div>
-                    ) : (
-                      notifData.notifications.map((n, idx) => (
-                        <Link
-                          key={n.id || idx}
-                          href={n.href || "/vp-academic/supervision"}
-                          onClick={() => setNotifOpen(false)}
-                          className="block px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700/60"
-                        >
-                          <p className="text-xs font-semibold !text-teal-700 dark:!text-teal-300">{n.type || "ACADEMIC"}</p>
-                          <p className="text-sm font-medium !text-slate-900 dark:!text-slate-100">{n.title}</p>
-                          <p className="text-xs !text-slate-500 dark:!text-slate-400">{n.message}</p>
-                        </Link>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
+            <NotificationCenter role="VP_ACADEMIC" />
             <LanguageToggle />
             <ThemeToggle />
             <span className="hidden lg:inline text-xs text-slate-300">

@@ -1,5 +1,6 @@
 const prisma = require('../config/prisma');
 const { logError } = require('./safeLog');
+const { emitNewNotifications } = require('./notificationEvents');
 
 /**
  * Shared helpers for school-wide communications created by the Principal
@@ -8,7 +9,7 @@ const { logError } = require('./safeLog');
  */
 
 // Maps the principal-facing target_audience values to UserRole lists.
-// ALL => every school role (platform SUPER_ADMIN excluded).
+// ALL => every school role (platform ADMIN excluded).
 const AUDIENCE_ROLES = {
   ALL: null,
   STUDENTS: ['STUDENT'],
@@ -42,11 +43,11 @@ function rolesForAudience(targetAudience) {
  * to every user matching the target audience via the Notification table.
  * Never throws — delivery must not break the originating request.
  */
-async function notifyAudience(targetAudience, { kind, title, content, refId = null }) {
+async function notifyAudience(targetAudience, { kind, title, content, refId = null }, io) {
   try {
     const roles = rolesForAudience(targetAudience);
     const users = await prisma.user.findMany({
-      where: roles ? { role: { in: roles } } : { role: { not: 'SUPER_ADMIN' } },
+      where: roles ? { role: { in: roles } } : { role: { not: 'ADMIN' } },
       select: { user_id: true },
     });
     if (users.length === 0) return { delivered: 0 };
@@ -69,6 +70,7 @@ async function notifyAudience(targetAudience, { kind, title, content, refId = nu
         },
       })),
     });
+    emitNewNotifications(io, users.map((user) => user.user_id));
 
     return { delivered: users.length };
   } catch (error) {

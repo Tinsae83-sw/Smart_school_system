@@ -7,6 +7,7 @@ import { ParentContext, authHeaders, resolveBackendUrl } from "./ParentContext";
 import { isAuthenticated, getUser, getToken } from "@/lib/auth";
 import { expireSession, logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationCenter from "@/components/NotificationCenter";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
@@ -215,6 +216,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
+              <NotificationCenter role="PARENT" />
               <ThemeToggle />
               <LanguageToggle />
               {token ? (

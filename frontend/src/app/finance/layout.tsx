@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowLeftRight, ArrowRight, ArrowUpRight, BadgeDollarSign, ClipboardList, FileText, LogOut, Settings, Wallet } from "lucide-react";
 import LanguageToggle from "@/components/LanguageToggle";
+import NotificationCenter from "@/components/NotificationCenter";
 import ThemeToggle from "@/components/ThemeToggle";
 import { getUser, isAuthenticated } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
@@ -124,6 +125,7 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
             {pathname === "/finance" ? t.financialOverview : t.workspace}
           </p>
           <div className="ml-auto flex items-center gap-2">
+            <NotificationCenter role="FINANCIAL_OFFICER" />
             <LanguageToggle />
             <ThemeToggle />
             <button

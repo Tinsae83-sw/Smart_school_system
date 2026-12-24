@@ -37,8 +37,8 @@ const {
 } = require('./validators');
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const INTL_PHONE_RE = /^\+\d{8,15}$/;
-const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s'.,-]*$/u;
+const ETHIOPIAN_PHONE_RE = /^\+251[79][0-9]{8}$/;
+const NAME_RE = /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u;
 
 function isEmpty(value) {
   return value === undefined || value === null ||
@@ -52,23 +52,7 @@ function isEmpty(value) {
  * Returns null when the input cannot be interpreted as a phone number.
  */
 function normalizePhone(raw) {
-  if (typeof raw !== 'string') return raw;
-  let digits = raw.replace(/[\s\-()]/g, '');
-  if (digits.startsWith('+')) {
-    if (!INTL_PHONE_RE.test(digits)) return null;
-    if (!digits.startsWith('+251')) return digits; // keep other intl numbers
-    digits = digits.slice(4);
-  } else if (digits.startsWith('00')) {
-    if (!digits.startsWith('00251')) return null;
-    digits = digits.slice(5);
-  } else if (digits.startsWith('0')) {
-    digits = digits.slice(1);
-  } else if (digits.startsWith('251')) {
-    digits = digits.slice(3);
-  }
-  // digits should now be 9XXXXXXXX (9 digits starting with 7 or 9)
-  if (!/^[79]\d{8}$/.test(digits)) return null;
-  return `+251${digits}`;
+  return typeof raw === 'string' && ETHIOPIAN_PHONE_RE.test(raw) ? raw : null;
 }
 
 function normalizeValue(value, spec) {
@@ -121,10 +105,9 @@ async function validateOne(value, spec, req, path, errors, pending, source) {
       }
       if (type === 'phone') {
         const normalized = normalizePhone(str);
-        const intl = INTL_PHONE_RE.test(str);
-        if (normalized === null && !intl) {
-          fail(spec.message || `${label} must be a valid phone number (e.g. +251912345678 or 0912345678)`);
-        } else if (normalized && source && spec.strip !== true) {
+        if (normalized === null) {
+          fail(spec.message || `${label} must match ^\\+251[79][0-9]{8}$`);
+        } else if (source && spec.strip !== true) {
           source[path] = normalized;
         }
       }

@@ -6,6 +6,7 @@ import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { translateVpAdministrationOperation } from "@/translations/vp-administration-operations";
 import { v, validateForm, normalizePhone, type ValidationRules } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
 type Facility = {
   facility_id: number;
@@ -136,6 +137,8 @@ export default function FacilitiesPage() {
       contact_phone: [v.phone("Contact phone")],
       status: [v.required("Status"), v.enum(statuses, "Status")],
     };
+    const phoneUnchanged = Boolean(editingFacility && formData.contact_phone === (editingFacility.contact_phone || ""));
+    if (phoneUnchanged) delete rules.contact_phone;
     const { isValid, errors } = validateForm(formData, rules);
     if (!isValid) {
       setFormErrors(errors);
@@ -150,7 +153,9 @@ export default function FacilitiesPage() {
       
       const payload = {
         ...formData,
-        contact_phone: formData.contact_phone ? (normalizePhone(formData.contact_phone) || formData.contact_phone) : formData.contact_phone,
+        contact_phone: phoneUnchanged
+          ? formData.contact_phone
+          : formData.contact_phone ? (normalizePhone(formData.contact_phone) || formData.contact_phone) : formData.contact_phone,
         capacity: parseInt(formData.capacity),
         floor: formData.floor ? parseInt(formData.floor) : null,
         area_sqft: formData.area_sqft ? parseFloat(formData.area_sqft) : null,
@@ -685,15 +690,7 @@ export default function FacilitiesPage() {
                     {formErrors.contact_person && <p className="mt-1 text-xs text-red-600">{formErrors.contact_person}</p>}
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Contact Phone")}</label>
-                    <input
-                      type="tel"
-                      name="contact_phone"
-                      value={formData.contact_phone}
-                      onChange={handleInputChange}
-                      placeholder={tr("e.g., +251 911 123 456")}
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.contact_phone ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500"}`}
-                    />
+                    <EthiopianPhoneField id="facility-contact-phone" label={tr("Contact Phone")} value={formData.contact_phone || ""} onChange={(contact_phone) => setFormData(prev => ({ ...prev, contact_phone }))} error={Boolean(formErrors.contact_phone)} />
                     {formErrors.contact_phone && <p className="mt-1 text-xs text-red-600">{formErrors.contact_phone}</p>}
                   </div>
                 </div>

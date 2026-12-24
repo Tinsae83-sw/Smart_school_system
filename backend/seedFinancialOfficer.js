@@ -9,7 +9,10 @@ async function main() {
   await prisma.user.upsert({
     where: { email: 'finance@school.edu' },
     update: {
-      full_name: 'Finance Officer',
+      full_name: 'Finance Alemu Officer',
+      first_name: 'Finance',
+      middle_name: 'Alemu',
+      last_name: 'Officer',
       phone_number: '+251911000004',
       password_hash,
       role: 'FINANCIAL_OFFICER',
@@ -17,7 +20,10 @@ async function main() {
       preferred_language: 'en',
     },
     create: {
-      full_name: 'Finance Officer',
+      full_name: 'Finance Alemu Officer',
+      first_name: 'Finance',
+      middle_name: 'Alemu',
+      last_name: 'Officer',
       email: 'finance@school.edu',
       phone_number: '+251911000004',
       password_hash,

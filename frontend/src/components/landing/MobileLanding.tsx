@@ -340,7 +340,7 @@ export default function MobileLanding({
           <div className="flex items-center gap-2 mb-3">
             {activeItem && <activeItem.icon className="w-5 h-5 text-teal-600 dark:text-teal-300" />}
             <h2 className="text-lg font-bold">{activeItem?.label}</h2>
-            {activeItem && view !== 'home' && (
+            {activeItem && (
               <span className="text-xs opacity-60 ml-auto">{activeItem.am}</span>
             )}
           </div>

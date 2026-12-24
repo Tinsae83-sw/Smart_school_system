@@ -50,11 +50,51 @@ export function normalizePhone(raw: unknown): string | null {
   return `+251${digits}`;
 }
 
+export const ETHIOPIAN_PHONE_PATTERN = /^\+251[79][0-9]{8}$/;
+export const PERSON_NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u;
+export const MAX_NAME_PART_LENGTH = 50;
+
+export function normalizeNamePart(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim().replace(/\s+/g, ' ') : '';
+}
+
+export function isValidNamePart(raw: unknown): boolean {
+  const value = normalizeNamePart(raw);
+  return value.length > 0 && value.length <= MAX_NAME_PART_LENGTH && PERSON_NAME_PATTERN.test(value);
+}
+
+export function buildFullName(parts: { first_name?: unknown; middle_name?: unknown; last_name?: unknown }): string {
+  return [parts.first_name, parts.middle_name, parts.last_name].map(normalizeNamePart).filter(Boolean).join(' ');
+}
+
+export function registrationDobMax(registrationDate = new Date(), minimumAge = 14): string {
+  const date = new Date(registrationDate);
+  date.setHours(0, 0, 0, 0);
+  date.setFullYear(date.getFullYear() - minimumAge);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function isAtLeastAgeOnDate(birthDate: string, registrationDate: Date, minimumAge: number): boolean {
+  const birth = new Date(`${birthDate}T00:00:00`);
+  if (Number.isNaN(birth.getTime())) return false;
+  const cutoff = new Date(registrationDate);
+  cutoff.setHours(0, 0, 0, 0);
+  cutoff.setFullYear(cutoff.getFullYear() - minimumAge);
+  return birth.getTime() <= cutoff.getTime();
+}
+
+export function isValidEthiopianPhone(raw: unknown): raw is string {
+  return typeof raw === 'string' && ETHIOPIAN_PHONE_PATTERN.test(raw);
+}
+
 export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-const NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M}\s'.,-]*$/u;
+const NAME_PATTERN = PERSON_NAME_PATTERN;
 const SPECIAL_CHARS = /[!@#$%^&*]/;
 
 export const v = {

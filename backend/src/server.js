@@ -199,6 +199,9 @@ app.get('/api/test', authenticate, (req, res) => {
 const authRoutes = require('./routes/authRoutes');
 app.use('/api/auth', authRoutes);
 
+const notificationRoutes = require('./routes/notificationRoutes');
+app.use('/api/notifications', notificationRoutes);
+
 // User management routes (all /api/admin/users/*)
 app.use('/api/admin/users', userRoutes);
 

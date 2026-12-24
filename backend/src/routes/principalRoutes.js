@@ -4,6 +4,7 @@ const principalController = require('../controllers/principalController');
 const { authenticatePrincipal } = require('../middleware/principalAuth');
 const { principal: V } = require('../middleware/requestSchemas');
 const { validate, intParams } = require('../middleware/apiValidation');
+const { requirePermission } = require('../middleware/authMiddleware');
 
 /**
  * PRINCIPAL ROUTES
@@ -361,7 +362,7 @@ router.get('/reports/academic', principalController.getAcademicReports);
 
 // Get Audit Logs
 // GET /api/principal/reports/audit-logs
-router.get('/reports/audit-logs', V.auditLogQuery, principalController.getAuditLogs);
+router.get('/reports/audit-logs', requirePermission('audit.read'), V.auditLogQuery, principalController.getAuditLogs);
 
 // Generate Report
 // POST /api/principal/reports/generate

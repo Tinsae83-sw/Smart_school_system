@@ -16,8 +16,11 @@ const { isAllowedExtension, wrapMulter } = require('./utils/uploadSecurity');
 const { logError } = require('./utils/safeLog');
 const prisma = require('./config/prisma');
 const userRoutes = require('./routes/userRoutes');
+const { maintenanceMiddleware, isMaintenanceMode } = require('./utils/maintenanceMode');
+const { startScheduledBackups } = require('./utils/backupRestore');
 
 const app = express();
+startScheduledBackups();
 const server = http.createServer(app);
 const allowedOrigins = (process.env.CORS_ORIGIN || process.env.FRONTEND_URL || 'http://localhost:3000')
   .split(',')
@@ -63,6 +66,7 @@ app.use(express.json({ limit: '10mb' }));
 
 // Parse URL-encoded bodies
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use('/api', maintenanceMiddleware);
 
 // Ensure uploads directory exists
 const uploadsDir = path.join(__dirname, '../uploads');
@@ -295,6 +299,7 @@ app.use((err, req, res, next) => {
 
 io.use(async (socket, next) => {
   try {
+    if (isMaintenanceMode()) return next(new Error('Maintenance mode'));
     const authHeader = socket.handshake.headers?.authorization;
     const candidates = [];
     if (socket.handshake.auth?.token) candidates.push(socket.handshake.auth.token);

@@ -6,6 +6,9 @@ const rolePermissionController = require('../controllers/rolePermissionControlle
 const userController = require('../controllers/userController');
 const guardianshipRoutes = require('./guardianshipRoutes');
 const systemSettingsController = require('../controllers/systemSettingsController');
+const auditViewerController = require('../controllers/auditViewerController');
+const adminCommunicationsController = require('../controllers/adminCommunicationsController');
+const backupController = require('../controllers/backupController');
 const { rateLimit } = require('express-rate-limit');
 
 const router = express.Router();
@@ -29,6 +32,15 @@ router.get('/roles/permissions', authenticate, requirePermission('roles.manage')
 router.put('/roles/:role/permissions', authenticate, requirePermission('roles.manage'), rolePermissionController.updateRolePermissions);
 router.get('/settings', authenticate, requirePermission('settings.manage'), systemSettingsController.getPublicStatus);
 router.put('/settings/:key', authenticate, requirePermission('settings.manage'), systemSettingsController.updateSetting);
+router.get('/audit-logs', authenticate, requirePermission('audit.read'), auditViewerController.listAuditLogs);
+router.get('/backups/status', authenticate, requirePermission('backup.restore'), backupController.status);
+router.post('/backups', authenticate, requirePermission('backup.restore'), backupController.manual);
+router.post('/backups/:id/restore', authenticate, backupController.restoreLimiter, requirePermission('backup.restore'), backupController.restore);
+router.get('/communications/history', authenticate, requirePermission('communications.manage'), adminCommunicationsController.history);
+router.post('/communications/announcements', authenticate, requirePermission('communications.manage'), adminCommunicationsController.createAnnouncement);
+router.patch('/communications/announcements/:id/archive', authenticate, requirePermission('communications.manage'), adminCommunicationsController.archiveAnnouncement);
+router.post('/communications/alerts', authenticate, requirePermission('communications.manage'), adminCommunicationsController.createAlert);
+router.patch('/communications/alerts/:id/cancel', authenticate, requirePermission('communications.manage'), adminCommunicationsController.cancelAlert);
 router.get('/sessions', authenticate, requirePermission('sessions.manage'), adminScope, sessionController.listSessions);
 router.delete('/sessions/:id', authenticate, revokeLimiter, requirePermission('sessions.manage'), adminScope, sessionController.revokeOne);
 router.delete('/users/:userId/sessions', authenticate, revokeLimiter, requirePermission('sessions.manage'), adminScope, sessionController.revokeUser);

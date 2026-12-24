@@ -1,6 +1,7 @@
 const { verifyAccessToken } = require('../utils/authSession');
 const { getRequestTokens } = require('../utils/authCookies');
 const { logError } = require('../utils/safeLog');
+const { hasPermission, isKnownPermission } = require('../utils/permissions');
 
 const PASSWORD_CHANGE_EXEMPT_PATHS = new Set([
   '/api/auth/change-password',
@@ -135,9 +136,35 @@ function authorizeRoles(...allowedRoles) {
   };
 }
 
+function requirePermission(permission) {
+  if (!isKnownPermission(permission)) {
+    throw new TypeError(`Unknown permission: ${permission}`);
+  }
+
+  return async (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+
+    try {
+      if (!(await hasPermission(req.user.role, permission))) {
+        return res.status(403).json({
+          error: 'Access denied. Required permission: ' + permission,
+          code: 'INSUFFICIENT_PERMISSION',
+        });
+      }
+      return next();
+    } catch (error) {
+      logError('Permission check failed:', error);
+      return res.status(500).json({ error: 'Unable to verify permission' });
+    }
+  };
+}
+
 module.exports = {
   authenticate,
   authenticateDepartmentHead,
   authorizeRoles,
-  createRoleAuth
+  createRoleAuth,
+  requirePermission
 };

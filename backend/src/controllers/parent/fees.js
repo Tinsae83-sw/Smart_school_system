@@ -1,4 +1,5 @@
 const { prisma, logError, getParentId } = require('./shared');
+const { createNotificationsForUsers } = require('../../utils/notificationEvents');
 
 // ============================================
 // 12. SCHOOL FEE & PAYMENT MANAGEMENT (MOCK / READ-ONLY)
@@ -183,6 +184,26 @@ exports.processPayment = async (req, res) => {
         receipt_url: `/api/parent/children/${childId}/payments/${transactionId}/receipt`
       }
     });
+
+    try {
+      const financeUsers = await prisma.user.findMany({
+        where: { role: 'FINANCIAL_OFFICER', is_active: true },
+        select: { user_id: true },
+      });
+      await createNotificationsForUsers(
+        prisma,
+        req.app.get('io'),
+        financeUsers.map((user) => user.user_id),
+        {
+          type: 'PAYMENT',
+          title: 'Payment received',
+          content: `A payment of ${amount} ETB was received for student #${childId}.`,
+          metadata: { payment_id: payment.payment_id, student_id: Number(childId) },
+        }
+      );
+    } catch (notificationError) {
+      logError('Payment notification delivery failed:', notificationError);
+    }
 
     res.json({
       success: true,

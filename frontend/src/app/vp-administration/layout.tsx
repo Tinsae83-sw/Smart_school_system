@@ -7,6 +7,7 @@ import { isAuthenticated, getUser } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
+import NotificationCenter from "@/components/NotificationCenter";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
 
@@ -265,6 +266,7 @@ export default function VPAdministrationLayout({ children }: { children: React.R
           </button>
           <div className="flex-1" />
           <div className="flex items-center gap-3">
+            <NotificationCenter role={isFinanceOfficer ? "FINANCIAL_OFFICER" : "VP_ADMINISTRATION"} />
             <LanguageToggle />
             <ThemeToggle />
             <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</span>

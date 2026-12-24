@@ -1,4 +1,5 @@
 const { prisma, logError, resolvePtsaUserId, normalizeSurveyQuestions, extractSurveyDescription, normalizeSurveyAnswers } = require('./shared');
+const { emitNewNotifications } = require('../../utils/notificationEvents');
 
 
 /**
@@ -193,6 +194,7 @@ async function sendSurvey(req, res) {
             type: 'SYSTEM'
           }))
         });
+        emitNewNotifications(req.app.get('io'), activeParents.map(parent => parent.user_id));
       }
 
       await prisma.communicationLog.create({

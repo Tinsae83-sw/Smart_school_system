@@ -107,7 +107,7 @@ export default function NotificationsPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">{n.title}</h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -117,7 +117,7 @@ export default function NotificationsPage() {
         {unreadCount > 0 && (
           <button
             onClick={handleMarkAllRead}
-            className="rounded-xl bg-emerald-50 border border-emerald-100 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 transition"
+            className="rounded-xl bg-orange-50 border border-orange-200 px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-100 transition"
           >
             {n.markAllRead}
           </button>
@@ -125,11 +125,11 @@ export default function NotificationsPage() {
       </div>
 
       {/* Filter */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setFilter("all")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            filter === "all" ? "bg-emerald-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            filter === "all" ? "bg-orange-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
           {n.all} ({notifications.length})
@@ -137,7 +137,7 @@ export default function NotificationsPage() {
         <button
           onClick={() => setFilter("unread")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            filter === "unread" ? "bg-emerald-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            filter === "unread" ? "bg-orange-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
           {n.unread} ({unreadCount})
@@ -150,17 +150,17 @@ export default function NotificationsPage() {
           {filteredNotifications.map((notification) => (
             <div
               key={notification.id}
-              className={`bg-white rounded-2xl border shadow-sm p-5 transition ${
-                notification.read ? "border-slate-200" : "border-emerald-200 bg-emerald-50/30"
+              className={`bg-white rounded-2xl border shadow-sm p-4 sm:p-5 transition ${
+                notification.read ? "border-slate-200" : "border-orange-200 bg-orange-50/30"
               }`}
             >
-              <div className="flex items-start gap-4">
+              <div className="flex flex-wrap items-start gap-3 sm:gap-4">
                 {getTypeIcon(notification.type)}
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold text-slate-900">{notification.title}</h3>
                     {!notification.read && (
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />
                     )}
                   </div>
                   <p className="text-sm text-slate-600 mt-1">{notification.body}</p>
@@ -172,7 +172,7 @@ export default function NotificationsPage() {
                 {!notification.read && (
                   <button
                     onClick={() => handleMarkRead(notification.id)}
-                    className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition flex-shrink-0"
+                    className="rounded-xl bg-orange-600 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-700 transition flex-shrink-0"
                   >
                     {n.markRead}
                   </button>

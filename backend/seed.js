@@ -1,6 +1,19 @@
 const bcrypt = require('bcrypt');
 const prisma = require('./src/config/prisma');
 
+function seedUserName(fullName) {
+  const parts = String(fullName).trim().replace(/^(Dr|Mr|Mrs|Prof)\.\s+/i, '').split(/\s+/);
+  const first_name = parts.shift() || 'Unknown';
+  const last_name = parts.pop() || 'Bekele';
+  const middle_name = parts.join(' ') || 'Alemu';
+  return {
+    full_name: [first_name, middle_name, last_name].join(' '),
+    first_name,
+    middle_name,
+    last_name
+  };
+}
+
 async function main() {
   console.log('Seeding sample data...');
 
@@ -10,19 +23,40 @@ async function main() {
   const adminUser = await prisma.user.upsert({
     where: { email: 'admin@school.edu' },
     update: {
-      full_name: 'Admin User',
+      ...seedUserName('Admin User'),
       phone_number: '+251911000001',
       password_hash,
-      role: 'SUPER_ADMIN',
+      role: 'ADMIN',
       is_active: true,
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Admin User',
+      ...seedUserName('Admin User'),
       email: 'admin@school.edu',
       phone_number: '+251911000001',
       password_hash,
-      role: 'SUPER_ADMIN',
+      role: 'ADMIN',
+      is_active: true,
+      preferred_language: 'en'
+    }
+  });
+
+  await prisma.user.upsert({
+    where: { email: 'admin1@school.edu' },
+    update: {
+      ...seedUserName('Admin One'),
+      phone_number: '+251911000006',
+      password_hash,
+      role: 'ADMIN',
+      is_active: true,
+      preferred_language: 'en'
+    },
+    create: {
+      ...seedUserName('Admin One'),
+      email: 'admin1@school.edu',
+      phone_number: '+251911000006',
+      password_hash,
+      role: 'ADMIN',
       is_active: true,
       preferred_language: 'en'
     }
@@ -31,7 +65,7 @@ async function main() {
   await prisma.user.upsert({
     where: { email: 'finance@school.edu' },
     update: {
-      full_name: 'Finance Officer',
+      ...seedUserName('Finance Officer'),
       phone_number: '+251911000004',
       password_hash,
       role: 'FINANCIAL_OFFICER',
@@ -39,7 +73,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Finance Officer',
+      ...seedUserName('Finance Officer'),
       email: 'finance@school.edu',
       phone_number: '+251911000004',
       password_hash,
@@ -52,7 +86,7 @@ async function main() {
   await prisma.user.upsert({
     where: { email: 'registration@school.edu' },
     update: {
-      full_name: 'School Registrar',
+      ...seedUserName('School Registrar'),
       phone_number: '+251911000005',
       password_hash,
       role: 'ADMIN',
@@ -60,7 +94,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'School Registrar',
+      ...seedUserName('School Registrar'),
       email: 'registration@school.edu',
       phone_number: '+251911000005',
       password_hash,
@@ -73,7 +107,7 @@ async function main() {
   const teacherUser = await prisma.user.upsert({
     where: { email: 'jane.doe@school.edu' },
     update: {
-      full_name: 'Jane Doe',
+      ...seedUserName('Jane Doe'),
       phone_number: '+251911000002',
       password_hash,
       role: 'TEACHER',
@@ -81,7 +115,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Jane Doe',
+      ...seedUserName('Jane Doe'),
       email: 'jane.doe@school.edu',
       phone_number: '+251911000002',
       password_hash,
@@ -110,7 +144,7 @@ async function main() {
   const samiTeacherUser = await prisma.user.upsert({
     where: { email: 'tinsaeabera02@gmail.com' },
     update: {
-      full_name: 'Sami',
+      ...seedUserName('Sami'),
       phone_number: '+251911000003',
       password_hash,
       role: 'TEACHER',
@@ -118,7 +152,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Sami',
+      ...seedUserName('Sami'),
       email: 'tinsaeabera02@gmail.com',
       phone_number: '+251911000003',
       password_hash,
@@ -159,7 +193,7 @@ async function main() {
   const tinsae04User = await prisma.user.upsert({
     where: { email: 'tinsaeabera04@gmail.com' },
     update: {
-      full_name: 'Tinsae Abera',
+      ...seedUserName('Tinsae Abera'),
       phone_number: '+251911000004',
       password_hash,
       role: 'TEACHER',
@@ -167,7 +201,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Tinsae Abera',
+      ...seedUserName('Tinsae Abera'),
       email: 'tinsaeabera04@gmail.com',
       phone_number: '+251911000004',
       password_hash,
@@ -378,50 +412,59 @@ async function main() {
     });
   }
 
-  const studentUser = await prisma.user.upsert({
-    where: { email: 'john.student@school.edu' },
-    update: {
-      full_name: 'John Student',
-      phone_number: '+251911000003',
-      password_hash,
-      role: 'STUDENT',
-      is_active: true,
-      preferred_language: 'en'
-    },
-    create: {
-      full_name: 'John Student',
-      email: 'john.student@school.edu',
-      phone_number: '+251911000003',
-      password_hash,
-      role: 'STUDENT',
-      is_active: true,
-      preferred_language: 'en'
-    }
-  });
+  const { studentUser, student } = await prisma.$transaction(async (tx) => {
+    const studentUser = await tx.user.upsert({
+      where: { email: 'john.student@school.edu' },
+      update: {
+        ...seedUserName('John Student'),
+        phone_number: '+251911000003',
+        password_hash,
+        role: 'STUDENT',
+        is_active: true,
+        preferred_language: 'en'
+      },
+      create: {
+        ...seedUserName('John Student'),
+        email: 'john.student@school.edu',
+        phone_number: '+251911000003',
+        password_hash,
+        role: 'STUDENT',
+        is_active: true,
+        preferred_language: 'en'
+      }
+    });
 
-  const student = await prisma.student.upsert({
-    where: { student_number: 'STU-2026-0001' },
-    update: {
-      user_id: studentUser.user_id,
-      enrollment_date: new Date('2026-06-01'),
-      current_class_id: schoolClass.class_id,
-      date_of_birth: new Date('2008-05-01'),
-      gender: 'M'
-    },
-    create: {
-      user_id: studentUser.user_id,
-      student_number: 'STU-2026-0001',
-      enrollment_date: new Date('2026-06-01'),
-      current_class_id: schoolClass.class_id,
-      date_of_birth: new Date('2008-05-01'),
-      gender: 'M'
-    }
+    const student = await tx.student.upsert({
+      where: { student_number: 'STU-2026-0001' },
+      update: {
+        user_id: studentUser.user_id,
+        first_name: studentUser.first_name,
+        middle_name: studentUser.middle_name,
+        last_name: studentUser.last_name,
+        enrollment_date: new Date('2026-06-01'),
+        current_class_id: schoolClass.class_id,
+        date_of_birth: new Date('2008-05-01'),
+        gender: 'M'
+      },
+      create: {
+        user_id: studentUser.user_id,
+        first_name: studentUser.first_name,
+        middle_name: studentUser.middle_name,
+        last_name: studentUser.last_name,
+        student_number: 'STU-2026-0001',
+        enrollment_date: new Date('2026-06-01'),
+        current_class_id: schoolClass.class_id,
+        date_of_birth: new Date('2008-05-01'),
+        gender: 'M'
+      }
+    });
+    return { studentUser, student };
   });
 
   const parentUser = await prisma.user.upsert({
     where: { email: 'mary.parent@school.edu' },
     update: {
-      full_name: 'Mary Parent',
+      ...seedUserName('Mary Parent'),
       phone_number: '+251911000004',
       password_hash,
       role: 'PARENT',
@@ -429,7 +472,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Mary Parent',
+      ...seedUserName('Mary Parent'),
       email: 'mary.parent@school.edu',
       phone_number: '+251911000004',
       password_hash,
@@ -485,20 +528,23 @@ async function main() {
 
   for (const s of amharicStudents) {
     const cls = createdClasses[s.className];
-    const sUser = await prisma.user.upsert({
-      where: { email: s.email },
-      update: { full_name: s.fullName, phone_number: s.phone, password_hash, role: 'STUDENT', is_active: true },
-      create: { full_name: s.fullName, email: s.email, phone_number: s.phone, password_hash, role: 'STUDENT', is_active: true }
-    });
-    const sStudent = await prisma.student.upsert({
-      where: { student_number: s.studentNumber },
-      update: { user_id: sUser.user_id, current_class_id: cls?.class_id, gender: s.gender, emergency_contact_name: s.parentName, emergency_contact_phone: s.parentPhone },
-      create: { user_id: sUser.user_id, student_number: s.studentNumber, enrollment_date: new Date('2026-09-01'), current_class_id: cls?.class_id, gender: s.gender, emergency_contact_name: s.parentName, emergency_contact_phone: s.parentPhone }
+    const { sUser, sStudent } = await prisma.$transaction(async (tx) => {
+      const sUser = await tx.user.upsert({
+        where: { email: s.email },
+        update: { ...seedUserName(s.fullName), phone_number: s.phone, password_hash, role: 'STUDENT', is_active: true },
+        create: { ...seedUserName(s.fullName), email: s.email, phone_number: s.phone, password_hash, role: 'STUDENT', is_active: true }
+      });
+      const sStudent = await tx.student.upsert({
+        where: { student_number: s.studentNumber },
+        update: { user_id: sUser.user_id, first_name: sUser.first_name, middle_name: sUser.middle_name, last_name: sUser.last_name, current_class_id: cls?.class_id, gender: s.gender, emergency_contact_name: s.parentName, emergency_contact_phone: s.parentPhone },
+        create: { user_id: sUser.user_id, first_name: sUser.first_name, middle_name: sUser.middle_name, last_name: sUser.last_name, student_number: s.studentNumber, enrollment_date: new Date('2026-09-01'), current_class_id: cls?.class_id, gender: s.gender, emergency_contact_name: s.parentName, emergency_contact_phone: s.parentPhone }
+      });
+      return { sUser, sStudent };
     });
     const pUser = await prisma.user.upsert({
       where: { email: s.parentEmail },
-      update: { full_name: s.parentName, phone_number: s.parentPhone, password_hash, role: 'PARENT', is_active: true },
-      create: { full_name: s.parentName, email: s.parentEmail, phone_number: s.parentPhone, password_hash, role: 'PARENT', is_active: true }
+      update: { ...seedUserName(s.parentName), phone_number: s.parentPhone, password_hash, role: 'PARENT', is_active: true },
+      create: { ...seedUserName(s.parentName), email: s.parentEmail, phone_number: s.parentPhone, password_hash, role: 'PARENT', is_active: true }
     });
     const pParent = await prisma.parent.upsert({
       where: { user_id: pUser.user_id },
@@ -519,7 +565,7 @@ async function main() {
   const principalUser = await prisma.user.upsert({
     where: { email: 'principal@school.edu' },
     update: {
-      full_name: 'Dr. Abraham Tekle',
+      ...seedUserName('Dr. Abraham Tekle'),
       phone_number: '+251911000010',
       password_hash,
       role: 'PRINCIPAL',
@@ -527,7 +573,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Dr. Abraham Tekle',
+      ...seedUserName('Dr. Abraham Tekle'),
       email: 'principal@school.edu',
       phone_number: '+251911000010',
       password_hash,
@@ -554,7 +600,7 @@ async function main() {
   const vpAcademicUser = await prisma.user.upsert({
     where: { email: 'vp.academic@school.edu' },
     update: {
-      full_name: 'Dr. Sara Mohammed',
+      ...seedUserName('Dr. Sara Mohammed'),
       phone_number: '+251911000011',
       password_hash,
       role: 'VP_ACADEMIC',
@@ -562,7 +608,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Dr. Sara Mohammed',
+      ...seedUserName('Dr. Sara Mohammed'),
       email: 'vp.academic@school.edu',
       phone_number: '+251911000011',
       password_hash,
@@ -589,7 +635,7 @@ async function main() {
   const vpAdminUser = await prisma.user.upsert({
     where: { email: 'vp.admin@school.edu' },
     update: {
-      full_name: 'Mr. Kebede Alemu',
+      ...seedUserName('Mr. Kebede Alemu'),
       phone_number: '+251911000012',
       password_hash,
       role: 'VP_ADMINISTRATION',
@@ -597,7 +643,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Mr. Kebede Alemu',
+      ...seedUserName('Mr. Kebede Alemu'),
       email: 'vp.admin@school.edu',
       phone_number: '+251911000012',
       password_hash,
@@ -624,7 +670,7 @@ async function main() {
   const deptHeadUser = await prisma.user.upsert({
     where: { email: 'dept.head@school.edu' },
     update: {
-      full_name: 'Mrs. Tirunesh Bekele',
+      ...seedUserName('Mrs. Tirunesh Bekele'),
       phone_number: '+251911000013',
       password_hash,
       role: 'DEPARTMENT_HEAD',
@@ -632,7 +678,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Mrs. Tirunesh Bekele',
+      ...seedUserName('Mrs. Tirunesh Bekele'),
       email: 'dept.head@school.edu',
       phone_number: '+251911000013',
       password_hash,
@@ -661,7 +707,7 @@ async function main() {
   const ptsaRepUser = await prisma.user.upsert({
     where: { email: 'ptsa.rep@school.edu' },
     update: {
-      full_name: 'Mr. Haile Gebreselassie',
+      ...seedUserName('Mr. Haile Gebreselassie'),
       phone_number: '+251911000014',
       password_hash,
       role: 'PTSA_REPRESENTATIVE',
@@ -669,7 +715,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Mr. Haile Gebreselassie',
+      ...seedUserName('Mr. Haile Gebreselassie'),
       email: 'ptsa.rep@school.edu',
       phone_number: '+251911000014',
       password_hash,
@@ -698,7 +744,7 @@ async function main() {
   const sicMemberUser = await prisma.user.upsert({
     where: { email: 'sic.member@school.edu' },
     update: {
-      full_name: 'Prof. Almaz Ayana',
+      ...seedUserName('Prof. Almaz Ayana'),
       phone_number: '+251911000015',
       password_hash,
       role: 'SIC_MEMBER',
@@ -706,7 +752,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Prof. Almaz Ayana',
+      ...seedUserName('Prof. Almaz Ayana'),
       email: 'sic.member@school.edu',
       phone_number: '+251911000015',
       password_hash,
@@ -2158,7 +2204,7 @@ async function main() {
   const nonAcademicStaffUser = await prisma.user.upsert({
     where: { email: 'librarian@school.edu' },
     update: {
-      full_name: 'Alemitu Bekele',
+      ...seedUserName('Alemitu Bekele'),
       phone_number: '+251911000020',
       password_hash,
       role: 'NON_ACADEMIC_STAFF',
@@ -2166,7 +2212,7 @@ async function main() {
       preferred_language: 'en'
     },
     create: {
-      full_name: 'Alemitu Bekele',
+      ...seedUserName('Alemitu Bekele'),
       email: 'librarian@school.edu',
       phone_number: '+251911000020',
       password_hash,

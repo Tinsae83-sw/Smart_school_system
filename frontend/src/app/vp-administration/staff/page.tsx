@@ -5,12 +5,17 @@ import { vpAdminApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
 import { v, validateForm, validateField, normalizePhone, type Validator } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 type StaffMember = {
   staff_id: number;
   user_id: number;
   employee_id: string;
   full_name: string;
+  first_name?: string | null;
+  middle_name?: string | null;
+  last_name?: string | null;
   email: string;
   phone_number?: string;
   role: string;
@@ -55,7 +60,9 @@ export default function StaffPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const fetchDataRef = useRef<{ isFetching: boolean }>({ isFetching: false });
   const [formData, setFormData] = useState({
-    full_name: "",
+    first_name: "",
+    middle_name: "",
+    last_name: "",
     email: "",
     phone_number: "",
     role: "LIBRARIAN",
@@ -73,7 +80,9 @@ export default function StaffPage() {
 
   function staffValidators(): Record<string, Validator[]> {
     return {
-      full_name: [v.required("Full name"), v.name("Full name"), v.minLength(3, "Full name"), v.maxLength(120, "Full name")],
+      first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+      middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+      last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
       email: [v.required("Email"), v.email("Email"), v.maxLength(150, "Email")],
       phone_number: [v.phone("Phone number")],
       role: [v.required("Role"), v.enum(roles, "Role")],
@@ -204,7 +213,10 @@ export default function StaffPage() {
     e.preventDefault();
     if (isSubmitting) return;
     setFormError("");
-    const validation = validateForm(formData as unknown as Record<string, unknown>, staffValidators());
+    const rules = staffValidators();
+    const phoneUnchanged = Boolean(editingStaff && formData.phone_number === (editingStaff.phone_number || ""));
+    if (phoneUnchanged) delete rules.phone_number;
+    const validation = validateForm(formData as unknown as Record<string, unknown>, rules);
     setFieldErrors(validation.errors);
     if (!validation.isValid) {
       setFormError(Object.values(validation.errors)[0]);
@@ -220,9 +232,13 @@ export default function StaffPage() {
       
       const payload = {
         ...formData,
-        full_name: formData.full_name.trim(),
+        first_name: formData.first_name.trim(),
+        middle_name: formData.middle_name.trim(),
+        last_name: formData.last_name.trim(),
         email: formData.email.trim().toLowerCase(),
-        phone_number: normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
+        phone_number: phoneUnchanged
+          ? formData.phone_number || null
+          : normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
         hire_date: formData.hire_date || null,
       };
 
@@ -270,7 +286,9 @@ export default function StaffPage() {
     setFieldErrors({});
     setFormError("");
     setFormData({
-      full_name: staffMember.full_name,
+      first_name: staffMember.first_name || "",
+      middle_name: staffMember.middle_name || "",
+      last_name: staffMember.last_name || "",
       email: staffMember.email,
       phone_number: staffMember.phone_number || "",
       role: staffMember.role,
@@ -286,7 +304,9 @@ export default function StaffPage() {
     setFieldErrors({});
     setFormError("");
     setFormData({
-      full_name: "",
+      first_name: "",
+      middle_name: "",
+      last_name: "",
       email: "",
       phone_number: "",
       role: "LIBRARIAN",
@@ -751,18 +771,16 @@ export default function StaffPage() {
                 <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.fullName} *</label>
-                  <input
-                    type="text"
-                    name="full_name"
-                    value={formData.full_name}
-                    onChange={handleInputChange}
-                    required
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
-                  />
-                  {fieldErrors.full_name && <p className="mt-1 text-xs text-rose-600">{fieldErrors.full_name}</p>}
-                </div>
+                <PersonNameFields
+                  value={formData}
+                  legacyFullName={editingStaff?.full_name}
+                  errors={fieldErrors}
+                  onChange={(patch) => {
+                    setFormData((prev) => ({ ...prev, ...patch }));
+                    setFieldErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
+                  }}
+                  className="sm:col-span-2"
+                />
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email} *</label>
                   <input
@@ -780,13 +798,7 @@ export default function StaffPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phone}</label>
-                  <input
-                    type="tel"
-                    name="phone_number"
-                    value={formData.phone_number}
-                    onChange={handleInputChange}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
-                  />
+                  <EthiopianPhoneField id="vp-admin-staff-phone" label={t.phone} value={formData.phone_number} onChange={(phone_number) => setFormData((prev) => ({ ...prev, phone_number }))} error={Boolean(fieldErrors.phone_number)} />
                   {fieldErrors.phone_number && <p className="mt-1 text-xs text-rose-600">{fieldErrors.phone_number}</p>}
                 </div>
                 <div>

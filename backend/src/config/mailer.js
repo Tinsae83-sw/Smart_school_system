@@ -128,6 +128,29 @@ async function sendCredentialsEmail(email, fullName, password, role, employeeId 
   });
 }
 
+async function sendAdmissionApprovedEmail(email, fullName, role) {
+  if (!isEmailConfigured()) {
+    throw new Error('SMTP is not configured');
+  }
+  const loginUrl = new URL('/login', getFrontendBaseUrl()).toString();
+  const roleLabel = String(role || '').replace(/_/g, ' ');
+  return getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
+    to: email,
+    subject: 'Your Smart School Connect registration is approved',
+    text: `Hello ${fullName},\n\nYour ${roleLabel} registration has been approved. You can now log in at ${loginUrl}.\n\nIf you have forgotten or not received your temporary password, use Forgot password or contact the registrar.`,
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#16233E;line-height:1.6">
+        <h2>Registration approved</h2>
+        <p>Hello ${fullName},</p>
+        <p>Your <strong>${roleLabel}</strong> registration has been approved.</p>
+        <p>You can now log in to Smart School Connect.</p>
+        <p><a href="${loginUrl}" style="display:inline-block;background:#F4B942;color:#16233E;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Log in</a></p>
+      </div>
+    `
+  });
+}
+
 async function sendMeetingInvitationEmail(email, details) {
   if (!isEmailConfigured()) {
     throw new Error('SMTP is not configured');
@@ -165,10 +188,22 @@ async function sendMeetingInvitationEmail(email, details) {
   });
 }
 
+async function sendOtpEmail(email, otp, expiresAt) {
+  if (!isEmailConfigured()) throw new Error('SMTP is not configured');
+  return getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
+    to: email,
+    subject: 'Your Smart School Connect login code',
+    text: `Your login code is ${otp}. It expires at ${expiresAt.toUTCString()}.`,
+  });
+}
+
 module.exports = {
   isEmailConfigured,
   sendPasswordResetEmail,
   sendTemporaryPasswordEmail,
+  sendOtpEmail,
   sendCredentialsEmail,
+  sendAdmissionApprovedEmail,
   sendMeetingInvitationEmail
 };

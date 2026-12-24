@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { AUTH_CONFIGS, setAuth, setPasswordChangeSession } from "@/lib/auth";
 import { API_BASE } from "@/lib/api";
 import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const LOGIN_RULES: ValidationRules = {
   email: [v.required("Email"), v.email()],
@@ -29,11 +30,26 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
   const [requiresOtp, setRequiresOtp] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [unlockAt, setUnlockAt] = useState<string | null>(null);
+  const [countdown, setCountdown] = useState(0);
+
+  useEffect(() => {
+    if (!unlockAt) return;
+    const update = () => {
+      const remaining = Math.max(0, Math.ceil((new Date(unlockAt).getTime() - Date.now()) / 1000));
+      setCountdown(remaining);
+      if (remaining === 0) setUnlockAt(null);
+    };
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [unlockAt]);
 
   function validateOnBlur(field: string, value: string, rules: ValidationRules, values: Record<string, string>) {
     const message = validateField(value, rules[field], values);
@@ -75,12 +91,16 @@ export default function LoginPage() {
       const response = await fetch(`${API_BASE}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password })
+        body: JSON.stringify({ email: email.trim(), password, ...(recoveryCode ? { recovery_code: recoveryCode } : {}) })
       });
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        setError(data.error || "Login failed. Please try again.");
+        if (data.unlockAt) setUnlockAt(data.unlockAt);
+        const attempts = typeof data.attemptsLeft === "number"
+          ? ` ${data.attemptsLeft} attempt${data.attemptsLeft === 1 ? "" : "s"} left.`
+          : "";
+        setError(`${data.error || "Login failed. Please try again."}${attempts}`);
         return;
       }
 
@@ -121,7 +141,7 @@ export default function LoginPage() {
       const response = await fetch(`${API_BASE}/auth/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), otp })
+        body: JSON.stringify({ email: email.trim(), password, otp })
       });
       const data = await response.json().catch(() => ({}));
 
@@ -139,7 +159,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-6 py-12">
+    <main className="relative min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-6 py-12">
+      <div className="absolute right-6 top-6"><ThemeToggle /></div>
       <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xl p-8">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-gradient-to-br from-navy-500 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg overflow-hidden">
@@ -178,7 +199,16 @@ export default function LoginPage() {
               />
               {fieldErrors.otp ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.otp}</p> : null}
             </div>
-            {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
+            {error ? (
+              <div role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {error}
+                {unlockAt && countdown > 0 ? (
+                  <span className="block mt-1 font-semibold">
+                    Unlocked in {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
             <button
               type="submit"
               className="w-full rounded-2xl bg-navy-600 px-5 py-3 text-white font-semibold transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-slate-400"
@@ -224,6 +254,10 @@ export default function LoginPage() {
                 required
               />
               {fieldErrors.password ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.password}</p> : null}
+            </div>
+            <div>
+              <label htmlFor="recovery-code" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Admin recovery code (optional)</label>
+              <input id="recovery-code" type="password" autoComplete="off" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} className={inputClass(false)} />
             </div>
             {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
             <button

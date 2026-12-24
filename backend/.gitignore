@@ -36,3 +36,6 @@ coverage/
 # Uploaded documents & generated reports
 private-documents/
 reports/
+
+# User-uploaded files
+uploads/

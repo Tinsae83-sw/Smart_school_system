@@ -24,7 +24,7 @@ const childAssignment = intParams('childId', 'assignmentId');
 const childPayment = intParams('childId', 'paymentId');
 const childEvaluation = intParams('childId', 'evaluationId');
 
-const RELATIONSHIP_VALUES = ['Father', 'Mother', 'Guardian', 'Other'];
+const RELATIONSHIP_VALUES = ['Father', 'Mother', 'Guardian'];
 const GRIEVANCE_CATEGORIES = ['ACADEMIC', 'DISCIPLINARY', 'ADMINISTRATIVE', 'SAFETY']; // per Grievance.category schema comment
 const GRIEVANCE_PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT']; // per Grievance.priority schema comment
 const PTSA_CATEGORIES = ['ACADEMIC', 'FACILITIES', 'STAFF', 'FINANCIAL', 'GENERAL']; // per PTSAFeedback.category schema comment

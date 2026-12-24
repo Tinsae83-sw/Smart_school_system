@@ -55,6 +55,8 @@ export default function MaterialPage() {
   });
   const [message, setMessage] = useState({ text: "", type: "" });
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [materialToDelete, setMaterialToDelete] = useState<{ id: number; title: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     const savedToken = getToken("TEACHER");
@@ -265,10 +267,15 @@ export default function MaterialPage() {
     }
   }
 
-  async function handleDeleteMaterial(materialId: number) {
-    if (!confirm(t.confirmDeleteMaterial)) return;
+  function handleDeleteMaterial(material: any) {
+    setMaterialToDelete({ id: material.material_id, title: material.title });
+  }
+
+  async function confirmDeleteMaterial() {
+    if (!materialToDelete) return;
+    setIsDeleting(true);
     try {
-      await authFetch(`/api/teacher/materials/${materialId}`, {
+      await authFetch(`/api/teacher/materials/${materialToDelete.id}`, {
         method: "DELETE"
       }, token);
       setMessage({ text: t.materialDeleted, type: "success" });
@@ -276,6 +283,9 @@ export default function MaterialPage() {
     } catch (e) {
       setMessage({ text: t.errDeleteMaterial, type: "error" });
       console.error(e);
+    } finally {
+      setIsDeleting(false);
+      setMaterialToDelete(null);
     }
   }
 
@@ -571,7 +581,7 @@ export default function MaterialPage() {
                       </div>
                       <div className="flex items-center gap-2">
                         <button
-                          onClick={() => handleDeleteMaterial(material.material_id)}
+                          onClick={() => handleDeleteMaterial(material)}
                           className="flex items-center gap-2 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 px-4 py-2 text-sm font-semibold hover:bg-red-100 dark:hover:bg-red-900/50 transition"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -586,6 +596,52 @@ export default function MaterialPage() {
           )}
         </div>
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {materialToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-100 dark:bg-red-900/30">
+                <Trash2 className="h-6 w-6 text-red-600 dark:text-red-400" />
+              </div>
+              <div>
+                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{t.delete}</h3>
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t.confirmDeleteMaterial}</p>
+              </div>
+            </div>
+            <p
+              className="mb-6 truncate rounded-xl bg-slate-50 dark:bg-slate-700 px-4 py-3 text-sm font-medium text-slate-700 dark:text-slate-200"
+              title={materialToDelete.title}
+            >
+              {materialToDelete.title}
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setMaterialToDelete(null)}
+                disabled={isDeleting}
+                className="flex-1 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition disabled:opacity-50"
+              >
+                {t.cancel}
+              </button>
+              <button
+                onClick={confirmDeleteMaterial}
+                disabled={isDeleting}
+                className="flex-1 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {isDeleting ? (
+                  <>
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                    {t.delete}
+                  </>
+                ) : (
+                  t.delete
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

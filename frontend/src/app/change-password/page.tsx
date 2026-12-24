@@ -16,6 +16,7 @@ import {
   type PasswordChangeSession
 } from "@/lib/auth";
 import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const RULES: ValidationRules = {
   currentPassword: [v.required("Current password")],
@@ -62,7 +63,7 @@ export default function ChangePasswordPage() {
     const role = getAuthenticatedRole();
     const token = role ? getToken(role) : null;
     const user = role ? getUser(role) : null;
-    if (role && token && user?.must_change_password) {
+    if (role && token && user) {
       setSession({ role, token, user });
     } else {
       setError("Your password change session is missing or expired. Please sign in again.");
@@ -119,16 +120,21 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-6 py-12">
+    <main className="relative min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-6 py-12">
+      <div className="absolute right-6 top-6"><ThemeToggle /></div>
       <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xl p-8">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-gradient-to-br from-navy-500 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg overflow-hidden">
             <Image src="/school-logo.jpg" alt="School Logo" width={64} height={64} className="w-full h-full object-cover" priority />
           </div>
           <p className="text-sm uppercase tracking-[0.3em] text-navy-600 dark:text-teal-400 font-semibold">Yekatit 25/67 Secondary School</p>
-          <h1 className="mt-4 text-3xl font-bold text-slate-900 dark:text-slate-100">Choose a new password</h1>
+          <h1 className="mt-4 text-3xl font-bold text-slate-900 dark:text-slate-100">
+            {session?.user?.must_change_password ? "Choose a new password" : "Reset password"}
+          </h1>
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            For your security, you must replace the temporary password before accessing your dashboard.
+            {session?.user?.must_change_password
+              ? "For your security, you must replace the temporary password before accessing your dashboard."
+              : "Enter your current password and choose a new password."}
           </p>
         </div>
 
@@ -142,7 +148,9 @@ export default function ChangePasswordPage() {
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
-              <label htmlFor="currentPassword" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Temporary password</label>
+              <label htmlFor="currentPassword" className="block text-sm font-medium text-slate-700 dark:text-slate-300">
+                {session?.user?.must_change_password ? "Temporary password" : "Current password"}
+              </label>
               <input
                 id="currentPassword"
                 type="password"
@@ -151,7 +159,7 @@ export default function ChangePasswordPage() {
                 onChange={(event) => setCurrentPassword(event.target.value)}
                 onBlur={() => validateOnBlur("currentPassword", currentPassword)}
                 className={inputClass(Boolean(fieldErrors.currentPassword))}
-                placeholder="Temporary password"
+                placeholder={session?.user?.must_change_password ? "Temporary password" : "Current password"}
                 required
               />
               {fieldErrors.currentPassword ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.currentPassword}</p> : null}

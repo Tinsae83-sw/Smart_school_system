@@ -1,4 +1,5 @@
 const { prisma, logError, getParentId } = require('./shared');
+const { validateSplitName, normalizeNamePart, buildFullName, validatePhone } = require('../../middleware/validators');
 
 // ============================================
 // 13. PARENT PROFILE & SETTINGS
@@ -22,6 +23,9 @@ exports.getParentProfile = async (req, res) => {
     res.json({
       user_id: parent.user_id,
       full_name: parent.user.full_name,
+      first_name: parent.user.first_name,
+      middle_name: parent.user.middle_name,
+      last_name: parent.user.last_name,
       email: parent.user.email,
       phone_number: parent.user.phone_number,
       address: parent.address,
@@ -37,29 +41,44 @@ exports.getParentProfile = async (req, res) => {
 
 exports.updateParentProfile = async (req, res) => {
   try {
-    const { full_name, phone_number, address, preferred_language, relationship } = req.body;
+    const { full_name, first_name, middle_name, last_name, phone_number, address, preferred_language, relationship } = req.body;
     const parentId = await getParentId(req);
     const parent = await prisma.parent.findUnique({
       where: { parent_id: parentId },
       include: { user: true }
     });
+    if (!parent) return res.status(404).json({ error: 'Parent profile not found' });
+    if (phone_number !== undefined && phone_number !== null && typeof phone_number !== 'string') {
+      return res.status(400).json({ error: 'Phone number must be a string.' });
+    }
+    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
+    }
+    const cleanPhone = phone_number !== undefined ? (phone_number?.trim() || null) : parent.user.phone_number;
+    if (phone_number !== undefined && cleanPhone !== parent.user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
+      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
+    }
 
-    await prisma.user.update({
-      where: { user_id: parent.user_id },
-      data: {
-        full_name,
-        phone_number
-      }
-    });
-
-    await prisma.parent.update({
-      where: { parent_id: parentId },
-      data: {
-        address,
-        preferred_language,
-        relationship
-      }
-    });
+    await prisma.$transaction([
+      prisma.user.update({
+        where: { user_id: parent.user_id },
+        data: {
+          full_name: buildFullName({ first_name, middle_name, last_name }),
+          first_name: normalizeNamePart(first_name),
+          middle_name: normalizeNamePart(middle_name),
+          last_name: normalizeNamePart(last_name),
+          phone_number: cleanPhone
+        }
+      }),
+      prisma.parent.update({
+        where: { parent_id: parentId },
+        data: {
+          address,
+          preferred_language,
+          relationship
+        }
+      })
+    ]);
 
     res.json({
       status: 'UPDATED',
@@ -163,7 +182,12 @@ exports.getAssociatedChildren = async (req, res) => {
     const parentId = await getParentId(req);
 
     const studentParents = await prisma.studentParent.findMany({
-      where: { parent_id: parentId },
+      where: {
+        parent_id: parentId,
+        student: {
+          admission_application: { status: 'ACTIVE' }
+        }
+      },
       include: {
         student: {
           include: {
@@ -203,24 +227,38 @@ exports.requestChildAssociation = async (req, res) => {
       return res.status(404).json({ error: 'Student not found' });
     }
 
-    // Create association request (using a message for simplicity)
     const parentId = await getParentId(req);
-    const parent = await prisma.parent.findUnique({
-      where: { parent_id: parentId },
-      include: { user: true }
+    const existingLink = await prisma.studentParent.findFirst({
+      where: { parent_id: parentId, student_id: student.student_id },
     });
-    const message = await prisma.message.create({
+    if (existingLink) return res.status(409).json({ error: 'A guardianship link already exists for this student.' });
+
+    const existingRequest = await prisma.parentChildAssociationRequest.findUnique({
+      where: { parent_id_student_id: { parent_id: parentId, student_id: student.student_id } },
+    });
+    if (existingRequest?.status === 'PENDING') {
+      return res.status(409).json({ error: 'A pending association request already exists.' });
+    }
+
+    const request = existingRequest
+      ? await prisma.parentChildAssociationRequest.update({
+          where: { request_id: existingRequest.request_id },
+          data: { relationship, reason, status: 'PENDING', requested_at: new Date(), reviewed_by: null, reviewed_at: null, rejection_reason: null },
+        })
+      : await prisma.parentChildAssociationRequest.create({
       data: {
-        sender_id: parent.user_id,
-        receiver_id: 1, // VP Academic
-        content: `[CHILD ASSOCIATION REQUEST] Student: ${student_number}, Relationship: ${relationship}, Reason: ${reason}`
-      }
-    });
+          parent_id: parentId,
+          student_id: student.student_id,
+          relationship,
+          reason,
+          status: 'PENDING',
+        },
+      });
 
     res.json({
-      request_id: message.message_id,
-      status: 'PENDING_APPROVAL',
-      submitted_at: message.timestamp
+      request_id: request.request_id,
+      status: request.status,
+      submitted_at: request.requested_at,
     });
   } catch (error) {
     logError('Error in requestChildAssociation:', error);

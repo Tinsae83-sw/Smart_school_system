@@ -41,7 +41,15 @@ jobs:
         run: npx prisma generate
       - name: Push schema to test database
         working-directory: backend
-        run: npx prisma db push --skip-generate
+        run: npx prisma db push
+      - name: Apply primary-contact partial index
+        working-directory: backend
+        run: npx prisma db execute --file prisma/student-parent-primary-index.sql
+      - name: Seed test data and permissions
+        working-directory: backend
+        run: |
+          npm run seed
+          npm run db:seed:permissions
       - name: Lint
         working-directory: backend
         run: npm run lint

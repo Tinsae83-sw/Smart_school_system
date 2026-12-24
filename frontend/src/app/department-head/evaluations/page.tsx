@@ -186,6 +186,7 @@ export default function EvaluationsPage() {
   const [sources, setSources] = useState<{ source: string; weight: string }[]>([]);
   const [additionalFields, setAdditionalFields] = useState("");
   const [deletingFormId, setDeletingFormId] = useState<number | null>(null);
+  const [togglingFormId, setTogglingFormId] = useState<number | null>(null);
   const [formToDelete, setFormToDelete] = useState<EvaluationForm | null>(null);
 
   async function fetchData() {
@@ -274,6 +275,28 @@ export default function EvaluationsPage() {
     } catch (error) {
       console.error("Error sending evaluation:", error);
       toast.error("Failed to send evaluation");
+    }
+  }
+
+  async function handleToggleForm(form: EvaluationForm) {
+    setTogglingFormId(form.form_id);
+    try {
+      const token = localStorage.getItem("dept_head_token");
+      const res = await fetch(`${API_BASE}/evaluations/forms/${form.form_id}/toggle`, {
+        method: "PUT",
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const result = await res.json();
+      if (res.ok) {
+        setForms(prev => prev.map(f => f.form_id === form.form_id ? { ...f, is_active: result.form?.is_active ?? !f.is_active } : f));
+        toast.success(result.message || (form.is_active ? "Form deactivated" : "Form activated for students"));
+      } else {
+        toast.error(result.error || "Failed to update form");
+      }
+    } catch {
+      toast.error("Failed to update form");
+    } finally {
+      setTogglingFormId(null);
     }
   }
 
@@ -888,12 +911,25 @@ export default function EvaluationsPage() {
                       Created {new Date(form.created_at).toLocaleDateString()}
                     </p>
                   </div>
-                  <button
-                    onClick={() => setFormToDelete(form)}
-                    disabled={deletingFormId === form.form_id}
-                    className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition disabled:opacity-50"
-                    title="Delete form"
-                  >
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleToggleForm(form)}
+                      disabled={togglingFormId === form.form_id}
+                      className={`rounded-lg px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                        form.is_active
+                          ? "bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100"
+                          : "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                      }`}
+                      title={form.is_active ? "Deactivate form (hide from students)" : "Activate form (show to students)"}
+                    >
+                      {togglingFormId === form.form_id ? "..." : form.is_active ? "Deactivate" : "Activate"}
+                    </button>
+                    <button
+                      onClick={() => setFormToDelete(form)}
+                      disabled={deletingFormId === form.form_id}
+                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition disabled:opacity-50"
+                      title="Delete form"
+                    >
                     {deletingFormId === form.form_id ? (
                       <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -904,7 +940,8 @@ export default function EvaluationsPage() {
                         <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
                       </svg>
                     )}
-                  </button>
+                    </button>
+                  </div>
                 </div>
                 
                 {form.criteria?.sections && (

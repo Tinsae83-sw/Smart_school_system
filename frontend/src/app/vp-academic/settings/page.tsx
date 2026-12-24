@@ -3,10 +3,15 @@
 import React, { useEffect, useState } from "react";
 import { vpAcademicApi } from "@/lib/api";
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 type ProfileData = {
   user_id: number;
   full_name: string;
+  first_name: string;
+  middle_name: string;
+  last_name: string;
   email: string;
   phone_number?: string | null;
   role: string;
@@ -23,7 +28,9 @@ export default function VPAcademicSettingsPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [form, setForm] = useState({
-    full_name: "",
+    first_name: "",
+    middle_name: "",
+    last_name: "",
     email: "",
     phone_number: "",
     current_password: "",
@@ -41,7 +48,9 @@ export default function VPAcademicSettingsPage() {
           setProfile(data);
           setForm((prev) => ({
             ...prev,
-            full_name: data.full_name || "",
+            first_name: data.first_name || "",
+            middle_name: data.middle_name || "",
+            last_name: data.last_name || "",
             email: data.email || "",
             phone_number: data.phone_number || "",
           }));
@@ -57,7 +66,9 @@ export default function VPAcademicSettingsPage() {
 
   // Shared validators for blur checks (password rules handled separately since they are conditional).
   const fieldValidators: Record<string, Validator[]> = {
-    full_name: [v.required("Full name"), v.minLength(2, "Full name"), v.name("Full name"), v.noDigits("Full name"), v.maxLength(100, "Full name")],
+    first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+    middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+    last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
     email: [v.required("Email"), v.email("Email")],
     phone_number: [v.phone("Phone number")],
     current_password: [v.currentPassword("Current password")],
@@ -66,6 +77,7 @@ export default function VPAcademicSettingsPage() {
   };
 
   function handleFieldBlur(field: string) {
+    if (field === "phone_number" && profile && form.phone_number === (profile.phone_number || "")) return;
     const rules = fieldValidators[field];
     if (!rules) return;
     const message = validateField(form[field as keyof typeof form], rules, form as unknown as Record<string, unknown>);
@@ -76,7 +88,8 @@ export default function VPAcademicSettingsPage() {
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
     // Shared validators for the always-required fields.
-    for (const field of ["full_name", "email", "phone_number"] as const) {
+    for (const field of ["first_name", "middle_name", "last_name", "email", "phone_number"] as const) {
+      if (field === "phone_number" && profile && form.phone_number === (profile.phone_number || "")) continue;
       const msg = validateField(form[field], fieldValidators[field], form as unknown as Record<string, unknown>);
       if (msg) nextErrors[field] = msg;
     }
@@ -97,9 +110,13 @@ export default function VPAcademicSettingsPage() {
     setStatusMessage(null);
     try {
       const payload: Record<string, string> = {
-        full_name: form.full_name.trim(),
+        first_name: form.first_name.trim(),
+        middle_name: form.middle_name.trim(),
+        last_name: form.last_name.trim(),
         email: form.email.trim().toLowerCase(),
-        phone_number: normalizePhone(form.phone_number.trim()) || form.phone_number.trim(),
+        phone_number: profile && form.phone_number === (profile.phone_number || "")
+          ? form.phone_number
+          : normalizePhone(form.phone_number.trim()) || form.phone_number.trim(),
       };
       if (form.new_password) {
         payload.current_password = form.current_password;
@@ -167,7 +184,7 @@ export default function VPAcademicSettingsPage() {
       <div className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-teal-600 text-white text-lg font-bold">
-            {(form.full_name || "V").charAt(0).toUpperCase()}
+            {([form.first_name, form.middle_name, form.last_name].join(" ").trim() || "V").charAt(0).toUpperCase()}
           </div>
           <div>
             <p className="text-base font-bold text-slate-900 dark:text-white">{profile?.full_name || "VP Academic"}</p>
@@ -186,20 +203,16 @@ export default function VPAcademicSettingsPage() {
         <div>
           <h2 className="text-slate-900 dark:text-white mb-3">Personal Information</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Full Name *</label>
-              <input
-                type="text"
-                value={form.full_name}
-                onChange={(e) => {
-                  setForm({ ...form, full_name: e.target.value });
-                  if (errors.full_name) setErrors({ ...errors, full_name: "" });
-                }}
-                onBlur={() => handleFieldBlur("full_name")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
-              />
-              {errors.full_name && <p className="mt-1 text-xs text-rose-600">{errors.full_name}</p>}
-            </div>
+            <PersonNameFields
+              value={form}
+              legacyFullName={profile?.full_name}
+              errors={errors}
+              onChange={(patch) => {
+                setForm({ ...form, ...patch });
+                setErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
+              }}
+              className="sm:col-span-2"
+            />
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Email Address *</label>
@@ -218,17 +231,7 @@ export default function VPAcademicSettingsPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
-              <input
-                type="text"
-                placeholder="+251911000000"
-                value={form.phone_number}
-                onChange={(e) => {
-                  setForm({ ...form, phone_number: e.target.value });
-                  if (errors.phone_number) setErrors({ ...errors, phone_number: "" });
-                }}
-                onBlur={() => handleFieldBlur("phone_number")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
-              />
+              <EthiopianPhoneField id="vp-academic-phone" label="Phone Number" value={form.phone_number} onChange={(phone_number) => { setForm({ ...form, phone_number }); if (errors.phone_number) setErrors({ ...errors, phone_number: "" }); }} error={Boolean(errors.phone_number)} />
               {errors.phone_number && <p className="mt-1 text-xs text-rose-600">{errors.phone_number}</p>}
             </div>
           </div>

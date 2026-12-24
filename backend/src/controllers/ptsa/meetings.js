@@ -1,4 +1,5 @@
 const { prisma, logError, sendMeetingInvitationEmail, isEmailConfigured, toTimeValue, buildMeetingLink, formatTime, encodeMeetingDescription, decodeMeetingDescription, resolvePtsaUserId } = require('./shared');
+const { emitNewNotification } = require('../../utils/notificationEvents');
 
 const ONLINE_LINK_MARKER = 'Online meeting link: ';
 
@@ -316,7 +317,7 @@ async function sendMeetingInvitations(req, res) {
 
       // Always post the invitation on the member's own page as a notification.
       try {
-        await prisma.notification.create({
+        const notification = await prisma.notification.create({
           data: {
             user_id: recipient.user_id,
             type: 'SYSTEM',
@@ -332,6 +333,7 @@ async function sendMeetingInvitations(req, res) {
             }
           }
         });
+        emitNewNotification(req.app.get('io'), notification);
       } catch (error) {
         console.error('Failed to create meeting notification:', error.message);
       }

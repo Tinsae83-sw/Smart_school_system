@@ -5,6 +5,8 @@ import { sicFetch } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { sicMemberTranslations } from "@/translations/sic-member";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 
 type Profile = {
   sic_member_id: number;
@@ -14,6 +16,9 @@ type Profile = {
   term_end: string | null;
   user: {
     full_name: string;
+    first_name: string;
+    middle_name: string;
+    last_name: string;
     email: string;
     phone_number: string | null;
     profile_picture_url: string | null;
@@ -55,7 +60,9 @@ export default function SettingsPage() {
   const [showEditForm, setShowEditForm] = useState(false);
   
   const [editProfile, setEditProfile] = useState({
-    full_name: "",
+    first_name: "",
+    middle_name: "",
+    last_name: "",
     phone_number: "",
     profile_picture_url: ""
   });
@@ -74,7 +81,9 @@ export default function SettingsPage() {
         const data = await profileRes.json();
         setProfile(data);
         setEditProfile({
-          full_name: data.user.full_name || "",
+          first_name: data.user.first_name || "",
+          middle_name: data.user.middle_name || "",
+          last_name: data.user.last_name || "",
           phone_number: data.user.phone_number || "",
           profile_picture_url: data.user.profile_picture_url || ""
         });
@@ -102,9 +111,12 @@ export default function SettingsPage() {
 
   async function updateProfile(e: React.FormEvent) {
     e.preventDefault();
+    const phoneUnchanged = profile && editProfile.phone_number === (profile.user.phone_number || "");
     const rules: ValidationRules = {
-      full_name: [v.required("Full name"), v.name("Full name")],
-      phone_number: [v.phone("Phone number")],
+      first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+      middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+      last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
+      phone_number: phoneUnchanged ? [] : [v.phone("Phone number")],
       profile_picture_url: [v.maxLength(500, "Profile picture URL"), (value) => {
         const s = typeof value === "string" ? value.trim() : "";
         if (!s) return null;
@@ -207,25 +219,16 @@ export default function SettingsPage() {
               <form onSubmit={updateProfile} className="mb-6 rounded-xl bg-rose-50 dark:bg-rose-900/30 p-4">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{st.updateProfile}</h3>
                 <div className="space-y-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{st.fullName}</label>
-                    <input
-                      type="text"
-                      value={editProfile.full_name}
-                      onChange={(e) => setEditProfile(prev => ({ ...prev, full_name: e.target.value }))}
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${profileErrors.full_name ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
-                      required
-                    />
-                    {profileErrors.full_name && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{profileErrors.full_name}</p>}
-                  </div>
+                  <PersonNameFields
+                    value={editProfile}
+                    legacyFullName={profile.user.full_name}
+                    errors={profileErrors}
+                    onChange={(patch) => setEditProfile(prev => ({ ...prev, ...patch }))}
+                    className="sm:col-span-2"
+                  />
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{st.phoneNumber}</label>
-                    <input
-                      type="tel"
-                      value={editProfile.phone_number}
-                      onChange={(e) => setEditProfile(prev => ({ ...prev, phone_number: e.target.value }))}
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${profileErrors.phone_number ? "border-red-500 focus:ring-red-500 dark:border-red-500" : "border-slate-300 dark:border-slate-600 focus:ring-rose-500"} dark:bg-slate-700 dark:text-white`}
-                    />
+                      <EthiopianPhoneField id="sic-phone" label={st.phoneNumber} value={editProfile.phone_number} onChange={(phone_number) => setEditProfile(prev => ({ ...prev, phone_number }))} error={Boolean(profileErrors.phone_number)} />
                     {profileErrors.phone_number && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{profileErrors.phone_number}</p>}
                   </div>
                   <div>

@@ -1,27 +1,80 @@
 const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userController');
-const { authenticate, authorizeRoles } = require('../middleware/authMiddleware');
+const userLifecycleController = require('../controllers/userLifecycleController');
+const { authenticate, requirePermission } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
+const multer = require('multer');
+const { rateLimit } = require('express-rate-limit');
+
+const csvUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 1024 * 1024 },
+  fileFilter: (req, file, callback) => {
+    if (!/\.csv$/i.test(file.originalname || '')) {
+      return callback(new Error('Upload a .csv file.'));
+    }
+    return callback(null, true);
+  },
+});
+const csvUploadWithErrors = (req, res, next) => csvUpload.single('file')(req, res, async (error) => {
+  if (error) {
+    const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    return res.status(status).json({ error: error.message || 'Invalid CSV upload.' });
+  }
+  try {
+    const { getSetting } = require('../utils/systemSettings');
+    const limit = (await getSetting('upload_limit_bytes')).bytes;
+    if (req.file && req.file.size > limit) return res.status(413).json({ error: 'CSV upload exceeds the configured limit.' });
+    return next();
+  } catch {
+    return res.status(500).json({ error: 'Unable to verify upload limit.' });
+  }
+});
+const sensitiveActionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many sensitive account actions. Try again later.' },
+});
+const accountCreationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 25,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many account creation requests. Try again later.' },
+});
+const importLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many import attempts. Try again later.' },
+});
 
 /**
  * USER MANAGEMENT ROUTES
  * All routes are prefixed with /api/admin/users
  */
 
-// Roles accepted by userController.registerUser (must stay in sync with its
-// validRoles list — the DB UserRole enum contains more, but this endpoint
-// intentionally restricts which roles an admin may create here).
-const REGISTRABLE_ROLES = ['TEACHER', 'STUDENT', 'PARENT', 'ADMIN', 'SUPER_ADMIN', 'REGISTRAR'];
+// The DB UserRole enum contains more values, but account creation intentionally
+// restricts administrators to this registrable role list.
+const REGISTRABLE_ROLES = [
+  'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
+  'DEPARTMENT_HEAD', 'TEACHER', 'STUDENT', 'PARENT',
+  'PTSA_REPRESENTATIVE', 'SIC_MEMBER', 'FINANCIAL_OFFICER',
+  'REGISTRAR', 'NON_ACADEMIC_STAFF'
+];
 // Full DB UserRole enum — used for the GET /?role= filter only.
 const ALL_USER_ROLES = [
-  'SUPER_ADMIN', 'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
+  'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
   'DEPARTMENT_HEAD', 'TEACHER', 'STUDENT', 'PARENT', 'PTSA_REPRESENTATIVE',
   'SIC_MEMBER', 'NON_ACADEMIC_STAFF', 'FINANCIAL_OFFICER', 'REGISTRAR'
 ];
 const GENDERS = ['MALE', 'FEMALE', 'OTHER'];
 const DEGREE_LEVELS = ['BACHELOR', 'MASTER', 'PHD', 'DIPLOMA', 'OTHER'];
-const RELATIONSHIPS = ['Father', 'Mother', 'Guardian', 'Other'];
+const RELATIONSHIPS = ['Father', 'Mother', 'Guardian'];
 
 // Case-insensitive enum check (controllers uppercase before comparing, so the
 // schema must accept any casing). Returns an error string or null.
@@ -49,7 +102,9 @@ const idParam = {
 
 // Shared optional field specs reused by registerUser and updateUser.
 const profileFields = {
-  full_name: { type: 'string', minLength: 3, maxLength: 100, label: 'Full name' },
+  first_name: { type: 'string', required: false, pattern: /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u, maxLength: 50, normalize: 'trim', label: 'First name' },
+  middle_name: { type: 'string', required: false, pattern: /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u, maxLength: 50, normalize: 'trim', label: 'Middle name' },
+  last_name: { type: 'string', required: false, pattern: /^[\p{L}\p{M}][\p{L}\p{M}\s'\u2010-\u2015-]*$/u, maxLength: 50, normalize: 'trim', label: 'Last name' },
   email: { type: 'email', normalize: 'lower', maxLength: 100, label: 'Email' },
   phone_number: { type: 'phone', maxLength: 30, label: 'Phone number' },
   // Teacher fields
@@ -70,16 +125,24 @@ const profileFields = {
   // Parent fields
   relationship: { type: 'string', maxLength: 40, label: 'Relationship' },
   preferred_language: { type: 'string', maxLength: 20, label: 'Preferred language' },
-  address: { type: 'string', maxLength: 1000, label: 'Address' }
+  address: { type: 'string', maxLength: 1000, label: 'Address' },
+  appointment_date: { type: 'date', label: 'Appointment date' },
+  access_level: { type: 'string', maxLength: 20, label: 'Access level' },
+  position: { type: 'string', maxLength: 50, label: 'Position' },
+  sic_role: { type: 'string', maxLength: 100, label: 'SIC role' },
+  term_start: { type: 'date', label: 'Term start' },
+  term_end: { type: 'date', label: 'Term end' },
+  staff_role: { type: 'string', maxLength: 50, label: 'Staff role' }
 };
 
 const registerUserValidation = validate({
   body: {
     fields: {
       ...profileFields,
-      full_name: { ...profileFields.full_name, required: true },
+      first_name: { ...profileFields.first_name, required: true },
+      middle_name: { ...profileFields.middle_name, required: true },
+      last_name: { ...profileFields.last_name, required: true },
       email: { ...profileFields.email, required: true },
-      password: { type: 'password', required: true, maxLength: 128, label: 'Password' },
       role: { type: 'string', required: true, values: REGISTRABLE_ROLES, label: 'Role' },
       // Only meaningful for PARENT registrations; the controller enforces
       // presence + exact list there, so only check the enum when it is sent.
@@ -89,19 +152,20 @@ const registerUserValidation = validate({
           ? `must be one of: ${RELATIONSHIPS.join(', ')}`
           : null
       }
-    }
-    // Not strict: many optional role-specific fields; the controller picks
-    // explicit fields, but extra keys are ignored rather than rejected.
+    },
+    strict: true
   }
 });
 
 const registerFinancialOfficerValidation = validate({
   body: {
     fields: {
-      full_name: { type: 'string', required: true, minLength: 3, maxLength: 100, label: 'Full name' },
+      first_name: { ...profileFields.first_name, required: true },
+      middle_name: { ...profileFields.middle_name, required: true },
+      last_name: { ...profileFields.last_name, required: true },
       email: { type: 'email', required: true, normalize: 'lower', maxLength: 100, label: 'Email' },
       phone_number: { type: 'phone', maxLength: 30, label: 'Phone number' },
-      password: { type: 'password', required: true, maxLength: 128, label: 'Password' }
+      preferred_language: { type: 'string', maxLength: 20, label: 'Preferred language' }
     },
     strict: true
   }
@@ -135,7 +199,16 @@ const getUsersValidation = validate({
         custom: (v) => ['active', 'inactive'].includes(String(v).trim().toLowerCase())
           ? null
           : 'must be one of: active, inactive'
-      }
+      },
+      search: { type: 'string', maxLength: 100, normalize: 'trim', label: 'Search' },
+      page: { type: 'integer', min: 1, max: 100000, label: 'Page' },
+      pageSize: { type: 'integer', min: 1, max: 100, label: 'Page size' },
+      locked: {
+        type: 'string', normalize: 'lower', label: 'Locked status',
+        custom: (v) => ['locked', 'unlocked'].includes(String(v).trim().toLowerCase())
+          ? null
+          : 'must be one of: locked, unlocked'
+      },
     }
   }
 });
@@ -145,10 +218,12 @@ const updateUserValidation = validate({
   body: {
     fields: {
       ...profileFields,
+      role: { type: 'string', values: ALL_USER_ROLES, label: 'Role' },
       // Extra fields only meaningful on update:
       subjects: { type: 'array', maxLength: 50, each: { type: 'string', maxLength: 100 }, label: 'Subjects' },
       grade_levels: { type: 'array', maxLength: 30, each: { type: 'integer', min: 1, max: 20 }, label: 'Grade levels' }
-    }
+    },
+    strict: true
   }
 });
 
@@ -174,17 +249,29 @@ const resetPasswordValidation = validate({
 });
 
 const deleteUserValidation = validate({
-  params: idParam.params
+  params: idParam.params,
+  body: {
+    fields: {
+      confirmation_email: { type: 'email', required: true, normalize: 'lower', maxLength: 100, label: 'Confirmation email' }
+    },
+    strict: true
+  }
 });
 
-router.use(authenticate, authorizeRoles('ADMIN', 'SUPER_ADMIN'));
+const unlockUserValidation = validate({ params: idParam.params });
+
+router.use(authenticate, requirePermission('users.manage'));
 
 // Register new user (Teacher, Student, or Parent)
 // POST /api/admin/users
-router.post('/', registerUserValidation, userController.registerUser);
+router.post('/', accountCreationLimiter, registerUserValidation, userLifecycleController.createUser);
 
 // Register a financial officer (administrator only)
-router.post('/financial-officers', registerFinancialOfficerValidation, userController.registerFinancialOfficer);
+router.post('/financial-officers', accountCreationLimiter, registerFinancialOfficerValidation, userLifecycleController.createFinancialOfficer);
+
+router.get('/import/template', userLifecycleController.getImportTemplate);
+router.post('/import/preview', importLimiter, csvUploadWithErrors, userLifecycleController.importPreview);
+router.post('/import', importLimiter, csvUploadWithErrors, userLifecycleController.importUsers);
 
 // Link parent to student
 // POST /api/admin/users/link-parent
@@ -192,34 +279,28 @@ router.post('/link-parent', linkParentValidation, userController.linkParentToStu
 
 // Get all users (with optional filters)
 // GET /api/admin/users?role=STUDENT&status=active
-router.get('/', getUsersValidation, userController.getUsers);
+router.get('/', getUsersValidation, userLifecycleController.getUsers);
 
 // Get user by ID
 // GET /api/admin/users/:id
-router.get('/:id', validate(idParam), userController.getUserById);
+router.get('/:id', validate(idParam), userLifecycleController.getUserById);
 
 // Update user
 // PUT /api/admin/users/:id
-router.put('/:id', ensureJsonBody, updateUserValidation, userController.updateUser);
+router.put('/:id', sensitiveActionLimiter, ensureJsonBody, updateUserValidation, userLifecycleController.updateUser);
 
 // Toggle user status (enable/disable)
 // PATCH /api/admin/users/:id/status
-router.patch('/:id/status', toggleStatusValidation, userController.toggleUserStatus);
+router.patch('/:id/status', sensitiveActionLimiter, toggleStatusValidation, userLifecycleController.toggleUserStatus);
 
 // Reset user password
 // POST /api/admin/users/:id/reset-password
-router.post('/:id/reset-password', resetPasswordValidation, userController.resetPassword);
+router.post('/:id/reset-password', sensitiveActionLimiter, resetPasswordValidation, userLifecycleController.resetPassword);
 
-// Get grades for a student by user id
-// GET /api/admin/users/:id/grades
-router.get('/:id/grades', validate(idParam), userController.getStudentGrades);
-
-// Get grades assigned by a teacher (by user id)
-// GET /api/admin/users/:id/assigned-grades
-router.get('/:id/assigned-grades', validate(idParam), userController.getTeacherAssignedGrades);
+router.post('/:id/unlock', sensitiveActionLimiter, unlockUserValidation, userLifecycleController.unlockUser);
 
 // Delete user
 // DELETE /api/admin/users/:id
-router.delete('/:id', deleteUserValidation, userController.deleteUser);
+router.delete('/:id', sensitiveActionLimiter, deleteUserValidation, userLifecycleController.deleteUser);
 
 module.exports = router;

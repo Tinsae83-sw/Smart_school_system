@@ -3,8 +3,8 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/prisma');
 const { JWT_SECRET, JWT_EXPIRES_IN } = require('../config/jwt');
-const { isEmailConfigured, sendTemporaryPasswordEmail } = require('../config/mailer');
-const { validateEmail, validatePassword } = require('../middleware/validators');
+const { isEmailConfigured, sendTemporaryPasswordEmail, sendOtpEmail } = require('../config/mailer');
+const { validateEmail } = require('../middleware/validators');
 const {
   createLoginSession,
   verifyAccessToken,
@@ -12,13 +12,8 @@ const {
 } = require('../utils/authSession');
 const { logError } = require('../utils/safeLog');
 const { setSessionCookie, clearSessionCookie, getRequestTokens } = require('../utils/authCookies');
-
-const configuredTemporaryPasswordTtl = Number(process.env.TEMPORARY_PASSWORD_EXPIRES_MINUTES || 30);
-const TEMPORARY_PASSWORD_TTL_MINUTES = Number.isFinite(configuredTemporaryPasswordTtl) && configuredTemporaryPasswordTtl > 0
-  ? configuredTemporaryPasswordTtl
-  : 30;
-const MAX_FAILED_LOGIN_ATTEMPTS = 5;
-const LOGIN_BLOCK_DURATION_MS = 60 * 60 * 1000;
+const { getTemporaryPasswordExpiry } = require('../utils/temporaryPassword');
+const { getSetting } = require('../utils/systemSettings');
 
 /**
  * Generate JWT token
@@ -36,33 +31,66 @@ function generateToken(user) {
   );
 }
 
+function otpHash(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex');
+}
+
+async function validateConfiguredPassword(password) {
+  const policy = await getSetting('password_policy');
+  const errors = [];
+  if (password.length < policy.min_length) errors.push(`Password must be at least ${policy.min_length} characters.`);
+  if (policy.require_uppercase && !/[A-Z]/.test(password)) errors.push('Password must contain an uppercase letter.');
+  if (policy.require_lowercase && !/[a-z]/.test(password)) errors.push('Password must contain a lowercase letter.');
+  if (policy.require_digit && !/\d/.test(password)) errors.push('Password must contain a digit.');
+  if (policy.require_symbol && !/[^\w\s]/.test(password)) errors.push('Password must contain a symbol.');
+  return { isValid: errors.length === 0, errors };
+}
+
+async function issueOtp(email) {
+  const policy = await getSetting('otp_policy');
+  const otp = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+  const expiresAt = new Date(Date.now() + policy.ttl_minutes * 60 * 1000);
+  await prisma.otpVerification.create({
+    data: { email, otp_code: 'HASHED', otp_hash: otpHash(otp), attempts: 0, expires_at: expiresAt, is_verified: false },
+  });
+  await sendOtpEmail(email, otp, expiresAt);
+}
+
 function sendLoginBlocked(res, blockedUntil) {
   const retryAfter = Math.max(1, Math.ceil((blockedUntil.getTime() - Date.now()) / 1000));
   res.set('Retry-After', String(retryAfter));
   return res.status(429).json({
-    error: 'Too many failed login attempts. Please try again in 1 hour.',
+    error: 'Too many failed login attempts. Your account is temporarily locked.',
     code: 'LOGIN_BLOCKED',
-    retryAfter
+    retryAfter,
+    unlockAt: blockedUntil.toISOString()
   });
 }
 
 async function recordFailedLoginAttempt(userId) {
+  const thresholdSetting = await getSetting('lockout_threshold');
+  const durationSetting = await getSetting('lockout_duration_minutes');
+  const maxFailedLoginAttempts = thresholdSetting.attempts;
+  const loginBlockDurationMs = durationSetting.minutes * 60 * 1000;
   const updatedUser = await prisma.user.update({
     where: { user_id: userId },
     data: { login_failed_attempts: { increment: 1 } },
     select: { login_failed_attempts: true }
   });
 
-  if (updatedUser.login_failed_attempts < MAX_FAILED_LOGIN_ATTEMPTS) {
-    return null;
+  if (updatedUser.login_failed_attempts < maxFailedLoginAttempts) {
+    return {
+      blockedUntil: null,
+      attemptsLeft: Math.max(0, maxFailedLoginAttempts - updatedUser.login_failed_attempts)
+    };
   }
 
-  const blockedUntil = new Date(Date.now() + LOGIN_BLOCK_DURATION_MS);
+  const blockedUntil = new Date(Date.now() + loginBlockDurationMs);
   await prisma.user.update({
     where: { user_id: userId },
     data: { login_blocked_until: blockedUntil }
   });
-  return blockedUntil;
+  return { blockedUntil, attemptsLeft: 0 };
 }
 
 /**
@@ -101,11 +129,6 @@ async function login(req, res) {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    // Check if user is active
-    if (!user.is_active) {
-      return res.status(403).json({ error: 'Account is disabled. Please contact administrator.' });
-    }
-
     const now = Date.now();
     let blockedUntil = user.login_blocked_until;
     if (blockedUntil && blockedUntil.getTime() <= now) {
@@ -124,11 +147,93 @@ async function login(req, res) {
     const isValidPassword = await bcrypt.compare(password, user.password_hash);
     
     if (!isValidPassword) {
-      const newBlockedUntil = await recordFailedLoginAttempt(user.user_id);
-      if (newBlockedUntil) {
-        return sendLoginBlocked(res, newBlockedUntil);
+      const failedAttempt = await recordFailedLoginAttempt(user.user_id);
+      await prisma.auditLog.create({
+        data: { user_id: user.user_id, action: 'LOGIN_FAILED', ip_address: req.ip || null, user_agent: req.get('user-agent') || null },
+      }).catch(() => null);
+      if (failedAttempt.blockedUntil) {
+        return sendLoginBlocked(res, failedAttempt.blockedUntil);
       }
-      return res.status(401).json({ error: 'Invalid email or password' });
+      return res.status(401).json({
+        error: 'Invalid email or password',
+        attemptsLeft: failedAttempt.attemptsLeft
+      });
+    }
+
+    if (!user.is_active) {
+      let admissionStatus = null;
+      if (user.role === 'STUDENT') {
+        const student = await prisma.student.findUnique({
+          where: { user_id: user.user_id },
+          select: { admission_application: { select: { status: true, rejection_reason: true } } }
+        });
+        admissionStatus = student?.admission_application?.status || null;
+        const reason = student?.admission_application?.rejection_reason;
+        if (admissionStatus === 'INCOMPLETE' && reason) {
+          return res.status(403).json({
+            code: 'ADMISSION_INFORMATION_REQUIRED',
+            error: `More information is required for your registration. Principal's message: ${reason}`
+          });
+        }
+        if (admissionStatus === 'PENDING_APPROVAL' || admissionStatus === 'INCOMPLETE') {
+          return res.status(403).json({
+            code: 'ADMISSION_PENDING',
+            error: "Your registration is waiting for the principal's approval. You can log in after it is approved."
+          });
+        }
+        if (admissionStatus === 'REJECTED') {
+          return res.status(403).json({
+            code: 'ADMISSION_REJECTED',
+            error: `Your registration was rejected.${reason ? ` Reason: ${reason}` : ''}`
+          });
+        }
+      }
+      if (user.role === 'PARENT') {
+        const parent = await prisma.parent.findUnique({
+          where: { user_id: user.user_id },
+          select: {
+            student_parents: {
+              include: {
+                student: {
+                  include: { admission_application: { select: { status: true, rejection_reason: true } } }
+                }
+              }
+            }
+          }
+        });
+        const applications = (parent?.student_parents || [])
+          .map(relation => relation.student?.admission_application)
+          .filter(Boolean);
+        const rejected = applications.find(app => app.status === 'REJECTED');
+        const informationRequired = applications.find(app =>
+          app.status === 'INCOMPLETE' && app.rejection_reason
+        );
+        const pending = applications.find(app =>
+          ['PENDING_APPROVAL', 'INCOMPLETE'].includes(app.status)
+        );
+        if (rejected) {
+          return res.status(403).json({
+            code: 'ADMISSION_REJECTED',
+            error: `Your registration was rejected.${rejected.rejection_reason ? ` Reason: ${rejected.rejection_reason}` : ''}`
+          });
+        }
+        if (informationRequired) {
+          return res.status(403).json({
+            code: 'ADMISSION_INFORMATION_REQUIRED',
+            error: `More information is required for your registration. Principal's message: ${informationRequired.rejection_reason}`
+          });
+        }
+        if (pending) {
+          return res.status(403).json({
+            code: 'ADMISSION_PENDING',
+            error: "Your registration is waiting for the principal's approval. You can log in after it is approved."
+          });
+        }
+      }
+      return res.status(403).json({
+        code: 'ACCOUNT_DISABLED',
+        error: 'Account is disabled. Please contact administrator.'
+      });
     }
 
     if (
@@ -139,9 +244,26 @@ async function login(req, res) {
       return res.status(401).json({ error: 'Temporary password expired. Please request a new one.' });
     }
 
+    const otpPolicy = await getSetting('otp_policy');
+    const recoveryCodes = (process.env.ADMIN_OTP_RECOVERY_CODES || '').split(',').map((code) => code.trim()).filter(Boolean);
+    const recoveryCode = typeof req.body.recovery_code === 'string' ? req.body.recovery_code : '';
+    const validRecoveryCode = recoveryCodes.includes(recoveryCode);
+    if (otpPolicy.enabled && !(validRecoveryCode || req.body.otp_verified)) {
+      await issueOtp(user.email);
+      return res.status(200).json({
+        requiresOtp: true,
+        email: user.email,
+        expiresAt: new Date(Date.now() + otpPolicy.ttl_minutes * 60 * 1000).toISOString(),
+        recoveryAvailable: recoveryCodes.length > 0,
+      });
+    }
+
     // Generate a unique token and persist its server-side session
     const token = generateToken(user);
     await createLoginSession(user, token, req);
+    await prisma.auditLog.create({
+      data: { user_id: user.user_id, action: 'LOGIN_SUCCESS', ip_address: req.ip || null, user_agent: req.get('user-agent') || null },
+    }).catch(() => null);
 
     // httpOnly cookie lets browser clients authenticate without exposing
     // the JWT to JavaScript. The token is still returned in the body for
@@ -172,8 +294,43 @@ async function login(req, res) {
  * VERIFY OTP - Verify OTP code (optional feature)
  * POST /api/auth/verify-otp
  */
-function verifyOtp(req, res) {
-  res.status(501).json({ error: 'OTP verification is not enabled' });
+async function verifyOtp(req, res) {
+  const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  const code = typeof req.body.otp === 'string' ? req.body.otp : '';
+  if (!email || !password || !code) return res.status(400).json({ error: 'Email, password, and OTP are required.' });
+  try {
+    const policy = await getSetting('otp_policy');
+    if (!policy.enabled) return res.status(400).json({ error: 'OTP login is not enabled.' });
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { user_id: true, email: true, full_name: true, phone_number: true, password_hash: true, role: true, is_active: true, must_change_password: true },
+    });
+    if (!user || !(await bcrypt.compare(password, user.password_hash)) || !user.is_active) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+    const otp = await prisma.otpVerification.findFirst({
+      where: { email, otp_hash: { not: null }, is_verified: false, used_at: null, expires_at: { gt: new Date() } },
+      orderBy: { created_at: 'desc' },
+    });
+    if (!otp) return res.status(400).json({ error: 'OTP expired or unavailable.' });
+    if (otp.attempts >= policy.attempts) return res.status(429).json({ error: 'OTP attempts exceeded.' });
+    if (otpHash(code) !== otp.otp_hash) {
+      await prisma.otpVerification.update({ where: { otp_id: otp.otp_id }, data: { attempts: { increment: 1 } } });
+      return res.status(401).json({ error: 'Invalid OTP.' });
+    }
+    await prisma.otpVerification.update({ where: { otp_id: otp.otp_id }, data: { is_verified: true, used_at: new Date() } });
+    const token = generateToken(user);
+    await createLoginSession(user, token, req);
+    await prisma.auditLog.create({
+      data: { user_id: user.user_id, action: 'LOGIN_SUCCESS', ip_address: req.ip || null, user_agent: req.get('user-agent') || null },
+    }).catch(() => null);
+    setSessionCookie(res, token);
+    res.json({ token, user: { user_id: user.user_id, email: user.email, full_name: user.full_name, role: user.role, phone_number: user.phone_number, must_change_password: Boolean(user.must_change_password) }, mustChangePassword: Boolean(user.must_change_password), requiresOtp: false });
+  } catch (error) {
+    logError('OTP verification error', error);
+    res.status(500).json({ error: 'Unable to verify OTP.' });
+  }
 }
 
 /**
@@ -281,18 +438,23 @@ async function forgotPassword(req, res) {
         email: true,
         password_hash: true,
         is_active: true,
+        login_blocked_until: true,
         must_change_password: true,
         temporary_password_expires_at: true
       }
     });
 
-    if (!user || !user.is_active) {
+    if (
+      !user ||
+      !user.is_active ||
+      (user.login_blocked_until && user.login_blocked_until.getTime() > Date.now())
+    ) {
       return res.json({ success: true, message: genericMessage });
     }
 
     const temporaryPassword = generateTemporaryPassword();
     const passwordHash = await bcrypt.hash(temporaryPassword, 10);
-    const expiresAt = new Date(Date.now() + TEMPORARY_PASSWORD_TTL_MINUTES * 60 * 1000);
+    const expiresAt = getTemporaryPasswordExpiry();
 
     const updated = await prisma.$transaction(async (tx) => {
       const result = await tx.user.updateMany({
@@ -365,7 +527,7 @@ async function resetPassword(req, res) {
       return res.status(400).json({ error: 'Passwords do not match.' });
     }
 
-    const validation = validatePassword(password);
+    const validation = await validateConfiguredPassword(password);
     if (!validation.isValid) {
       return res.status(400).json({ error: validation.errors.join(' ') });
     }
@@ -383,12 +545,13 @@ async function resetPassword(req, res) {
 
     const user = await prisma.user.findUnique({
       where: { user_id: decoded.userId },
-      select: { user_id: true, password_hash: true, is_active: true }
+      select: { user_id: true, password_hash: true, is_active: true, login_blocked_until: true }
     });
 
     if (
       !user ||
       !user.is_active ||
+      (user.login_blocked_until && user.login_blocked_until.getTime() > Date.now()) ||
       !decoded.passwordFingerprint ||
       decoded.passwordFingerprint !== passwordFingerprint(user.password_hash)
     ) {
@@ -454,7 +617,7 @@ async function changePassword(req, res) {
       return res.status(400).json({ error: 'New password must be different from the current password.' });
     }
 
-    const validation = validatePassword(newPassword);
+    const validation = await validateConfiguredPassword(newPassword);
     if (!validation.isValid) {
       return res.status(400).json({ error: validation.errors.join(' ') });
     }

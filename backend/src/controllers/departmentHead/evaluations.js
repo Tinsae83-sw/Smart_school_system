@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
+const { emitNewNotification } = require('../../utils/notificationEvents');
 const { getDepartmentHeadId } = require('./shared');
 
 // ==================== PEER EVALUATION ====================
@@ -85,6 +86,46 @@ async function deleteEvaluationForm(req, res) {
   } catch (error) {
     logError('Error deleting evaluation form:', error);
     res.status(500).json({ error: 'Failed to delete evaluation form' });
+  }
+}
+
+/**
+ * Toggle Evaluation Form Active Status
+ * PUT /api/department-head/evaluations/forms/:id/toggle
+ */
+async function toggleEvaluationForm(req, res) {
+  try {
+    const user_id = await getDepartmentHeadId(req);
+    const form_id = parseInt(req.params.id);
+
+    if (!form_id || isNaN(form_id)) {
+      return res.status(400).json({ error: 'Invalid form ID' });
+    }
+
+    const form = await prisma.peerEvaluationForm.findUnique({
+      where: { form_id }
+    });
+
+    if (!form) {
+      return res.status(404).json({ error: 'Form not found' });
+    }
+
+    if (form.created_by !== user_id) {
+      return res.status(403).json({ error: 'You can only modify forms you created' });
+    }
+
+    const updated = await prisma.peerEvaluationForm.update({
+      where: { form_id },
+      data: { is_active: !form.is_active }
+    });
+
+    res.json({
+      message: updated.is_active ? 'Form activated for students' : 'Form deactivated',
+      form: updated
+    });
+  } catch (error) {
+    logError('Error toggling evaluation form:', error);
+    res.status(500).json({ error: 'Failed to update form status' });
   }
 }
 
@@ -404,10 +445,10 @@ async function sendEvaluationToStudent(req, res) {
         }
       });
 
-      const evaluationUrl = `${frontendUrl}/student/evaluation/${token}`;
+      const evaluationUrl = `${frontendUrl}/student/evaluations/${token}`;
 
       // Create notification for student with the link
-      await prisma.notification.create({
+      const notification = await prisma.notification.create({
         data: {
           user_id: student.user_id,
           title: 'Teacher Evaluation Request',
@@ -421,6 +462,7 @@ async function sendEvaluationToStudent(req, res) {
           }
         }
       });
+      emitNewNotification(req.app.get('io'), notification);
 
       results.push({
         student_id: student.student_id,
@@ -456,6 +498,7 @@ module.exports = {
   getEvaluationForms,
   createEvaluationForm,
   deleteEvaluationForm,
+  toggleEvaluationForm,
   getPeerEvaluations,
   getDepartmentHeadEvaluations,
   submitDirectEvaluation,

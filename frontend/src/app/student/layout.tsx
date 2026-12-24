@@ -7,6 +7,7 @@ import { StudentContext, authHeaders, BACKEND_URL } from "./StudentContext";
 import { isAuthenticated, getUser, getToken } from "@/lib/auth";
 import { expireSession, logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
+import NotificationCenter from "@/components/NotificationCenter";
 import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { studentTranslations } from "@/translations/student";
@@ -24,6 +25,7 @@ const navItems = [
   { href: "/student/notifications", labelKey: "notifications", icon: "M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.058-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" },
   { href: "/student/notes", labelKey: "notes", icon: "M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" },
   { href: "/student/profile", labelKey: "profile", icon: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" },
+  { href: "/student/id-card", labelKey: "idCard", icon: "M2.25 6.75A2.25 2.25 0 014.5 4.5h15a2.25 2.25 0 012.25 2.25v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75zm4.5 3.75h3m-3 3h6m3-4.5h3m-3 3h3" },
 ];
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
@@ -34,7 +36,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState<number>(0);
-  const isPublicEvaluationPage = pathname?.startsWith("/student/evaluation/") ?? false;
+  const isPublicEvaluationPage = pathname?.startsWith("/student/evaluations/") ?? false;
   const { language } = useLanguage();
   const t = studentTranslations[language === "am" ? "am" : "en"];
 
@@ -187,6 +189,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
             </div>
 
             <div className="flex items-center gap-3">
+              <NotificationCenter role="STUDENT" />
               <ThemeToggle />
               <LanguageToggle />
               <div className="hidden sm:block text-right">
@@ -199,11 +202,6 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
                 className="relative flex items-center justify-center w-9 h-9 rounded-full bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 font-bold text-sm hover:ring-2 hover:ring-orange-500 transition shadow-sm"
               >
                 {profile?.full_name?.charAt(0) || "S"}
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 flex min-w-[18px] h-[18px] px-1 items-center justify-center rounded-full bg-red-600 text-[10px] font-black text-white shadow ring-2 ring-white dark:ring-slate-800 animate-pulse">
-                    {unreadCount > 99 ? "99+" : unreadCount}
-                  </span>
-                )}
               </Link>
               <button
                 onClick={logout}

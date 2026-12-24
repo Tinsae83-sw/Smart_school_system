@@ -17,6 +17,7 @@
     "setup": "node setup-database.js",
     "db:setup": "node setup-database.js",
     "db:push": "npx prisma db push",
+    "db:seed:permissions": "node src/seedRolePermissions.js",
     "db:transport": "npx prisma db execute --file prisma/transport-schema.sql",
     "db:ptsa-settings": "npx prisma db execute --file prisma/ptsa-settings-migration.sql",
     "db:ptsa-meeting-mode": "npx prisma db execute --file prisma/ptsa-meeting-mode.sql",

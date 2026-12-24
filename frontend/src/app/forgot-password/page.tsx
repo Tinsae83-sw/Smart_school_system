@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { API_BASE } from "@/lib/api";
 import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
+import ThemeToggle from "@/components/ThemeToggle";
 
 const RULES: ValidationRules = {
   email: [v.required("Email"), v.email()],
@@ -51,7 +52,8 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-6 py-12">
+    <main className="relative min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-6 py-12">
+      <div className="absolute right-6 top-6"><ThemeToggle /></div>
       <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xl p-8">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-gradient-to-br from-navy-500 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg overflow-hidden">

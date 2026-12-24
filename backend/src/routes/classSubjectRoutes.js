@@ -1,18 +1,20 @@
 const express = require('express');
 const router = express.Router();
 const classSubjectController = require('../controllers/classSubjectController');
-const { authenticate, authorizeRoles } = require('../middleware/authMiddleware');
+const { authenticate, authorizeRoles, requirePermission } = require('../middleware/authMiddleware');
 const { validate, intParams, paginationQuery } = require('../middleware/apiValidation');
 
 router.use(authenticate);
 
 router.get('/',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  authorizeRoles('VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  requirePermission('academic.structure.read'),
   validate(paginationQuery),
   classSubjectController.getAllClassSubjects);
 
 router.post('/',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC'),
+  authorizeRoles('VP_ACADEMIC'),
+  requirePermission('academic.structure.manage'),
   validate({
     body: {
       fields: {
@@ -26,7 +28,8 @@ router.post('/',
   classSubjectController.assignTeacherToClassSubject);
 
 router.delete('/:id',
-  authorizeRoles('ADMIN', 'SUPER_ADMIN', 'VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  authorizeRoles('VP_ACADEMIC', 'DEPARTMENT_HEAD'),
+  requirePermission('academic.class_subject.delete'),
   validate(intParams('id')),
   classSubjectController.deleteClassSubject);
 

@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
+const { notifyFinanceOfficerOfPurchaseDecision } = require('../../utils/notificationEvents');
 
 
 // Budget
@@ -119,6 +120,7 @@ exports.approvePurchaseRequest = async (req, res) => {
       where: { request_id: parseInt(id) },
       data: { status: 'APPROVED', approved_by: req.user?.id || 1, approved_at: new Date() },
     });
+    await notifyFinanceOfficerOfPurchaseDecision(prisma, req.app.get('io'), request);
     res.json(request);
   } catch (error) {
     logError('Approve purchase request error:', error);
@@ -134,6 +136,7 @@ exports.rejectPurchaseRequest = async (req, res) => {
       where: { request_id: parseInt(id) },
       data: { status: 'REJECTED' },
     });
+    await notifyFinanceOfficerOfPurchaseDecision(prisma, req.app.get('io'), request);
     res.json(request);
   } catch (error) {
     logError('Reject purchase request error:', error);

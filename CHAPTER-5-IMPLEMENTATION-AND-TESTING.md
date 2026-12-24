@@ -12,7 +12,7 @@ Smart School Connect is a multi-role school management platform. It has three co
 | `frontend/` | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS 4 | Web dashboards for every role |
 | `mobile/` | Expo SDK 58 / React Native (Expo Router) | Mobile app (Android/iOS/Web) |
 
-The database is modelled in `backend/prisma/schema.prisma`. It contains more than 150 models and 14 role enums (`SUPER_ADMIN`, `ADMIN`, `PRINCIPAL`, `VP_ACADEMIC`, `VP_ADMINISTRATION`, `DEPARTMENT_HEAD`, `TEACHER`, `STUDENT`, `PARENT`, `PTSA_REPRESENTATIVE`, `SIC_MEMBER`, `NON_ACADEMIC_STAFF`, `FINANCIAL_OFFICER`, `REGISTRAR`).
+The database is modelled in `backend/prisma/schema.prisma`. It contains more than 150 models and 14 role enums (`ADMIN`, `ADMIN`, `PRINCIPAL`, `VP_ACADEMIC`, `VP_ADMINISTRATION`, `DEPARTMENT_HEAD`, `TEACHER`, `STUDENT`, `PARENT`, `PTSA_REPRESENTATIVE`, `SIC_MEMBER`, `NON_ACADEMIC_STAFF`, `FINANCIAL_OFFICER`, `REGISTRAR`).
 
 The major functional modules are:
 
@@ -270,7 +270,7 @@ datasource db {
 }
 
 enum UserRole {
-  SUPER_ADMIN
+  ADMIN
   ADMIN
   PRINCIPAL
   VP_ACADEMIC

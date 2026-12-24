@@ -33,6 +33,15 @@ const AUDIENCE_ROLES = {
 function rolesForAudience(targetAudience) {
   const key = String(targetAudience || 'ALL').toUpperCase();
   if (key === 'ALL') return null;
+  const exactRole = [
+    'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION', 'DEPARTMENT_HEAD',
+    'TEACHER', 'STUDENT', 'PARENT', 'PTSA_REPRESENTATIVE', 'SIC_MEMBER',
+    'NON_ACADEMIC_STAFF', 'FINANCIAL_OFFICER', 'REGISTRAR',
+  ].includes(key);
+  if (exactRole) return [key];
+  if (key === 'STUDENTS') return ['STUDENT'];
+  if (key === 'TEACHERS') return ['TEACHER'];
+  if (key === 'PARENTS') return ['PARENT'];
   // Unknown audiences resolve to an empty role list (deliver to nobody)
   // rather than accidentally broadcasting to every user.
   return AUDIENCE_ROLES[key] || [];

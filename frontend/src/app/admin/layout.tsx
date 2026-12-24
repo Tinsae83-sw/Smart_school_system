@@ -117,6 +117,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <Link href="/admin/analytics" className={`mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${pathname.startsWith("/admin/analytics") ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300" : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700"}`}>
             {tr("analytics")}
           </Link>
+          <Link href="/admin/audit-logs" className={`mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${pathname.startsWith("/admin/audit-logs") ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300" : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700"}`}>
+            {tr("auditLogs")}
+          </Link>
+          <Link href="/admin/communications" className={`mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${pathname.startsWith("/admin/communications") ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300" : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700"}`}>
+            {tr("communications")}
+          </Link>
+          <Link href="/admin/notifications" className={`mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${pathname.startsWith("/admin/notifications") ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300" : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700"}`}>
+            {tr("notifications")}
+          </Link>
+          <Link href="/admin/backups" className={`mt-1 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${pathname.startsWith("/admin/backups") ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300" : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700"}`}>
+            {tr("backups")}
+          </Link>
         </nav>
         <div className="border-t border-slate-200 px-4 py-4 dark:border-slate-700">
           <SidebarProfileCard

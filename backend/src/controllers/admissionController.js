@@ -927,11 +927,10 @@ exports.submitApplication = async (req, res) => {
       });
     }
 
-    const previousYear = await previousAcademicYear();
-    const transcript = application.documents.find(d => d.document_type === 'TRANSCRIPT');
-    if (!transcript?.academic_year || transcript.academic_year !== previousYear) {
+    const previousYear = application.previous_academic_year || await previousAcademicYear();
+    if (application.previous_academic_year && application.previous_academic_year !== previousYear) {
       return res.status(400).json({
-        error: `Transcript must be for the previous academic year (${previousYear}).`,
+        error: `Application previous academic year (${application.previous_academic_year}) does not match the current previous academic year (${previousYear}).`,
         previous_academic_year: previousYear
       });
     }

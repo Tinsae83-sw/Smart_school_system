@@ -90,6 +90,46 @@ async function deleteEvaluationForm(req, res) {
 }
 
 /**
+ * Toggle Evaluation Form Active Status
+ * PUT /api/department-head/evaluations/forms/:id/toggle
+ */
+async function toggleEvaluationForm(req, res) {
+  try {
+    const user_id = await getDepartmentHeadId(req);
+    const form_id = parseInt(req.params.id);
+
+    if (!form_id || isNaN(form_id)) {
+      return res.status(400).json({ error: 'Invalid form ID' });
+    }
+
+    const form = await prisma.peerEvaluationForm.findUnique({
+      where: { form_id }
+    });
+
+    if (!form) {
+      return res.status(404).json({ error: 'Form not found' });
+    }
+
+    if (form.created_by !== user_id) {
+      return res.status(403).json({ error: 'You can only modify forms you created' });
+    }
+
+    const updated = await prisma.peerEvaluationForm.update({
+      where: { form_id },
+      data: { is_active: !form.is_active }
+    });
+
+    res.json({
+      message: updated.is_active ? 'Form activated for students' : 'Form deactivated',
+      form: updated
+    });
+  } catch (error) {
+    logError('Error toggling evaluation form:', error);
+    res.status(500).json({ error: 'Failed to update form status' });
+  }
+}
+
+/**
  * Get Peer Evaluations
  * GET /api/department-head/evaluations
  */
@@ -405,7 +445,7 @@ async function sendEvaluationToStudent(req, res) {
         }
       });
 
-      const evaluationUrl = `${frontendUrl}/student/evaluation/${token}`;
+      const evaluationUrl = `${frontendUrl}/student/evaluations/${token}`;
 
       // Create notification for student with the link
       const notification = await prisma.notification.create({
@@ -458,6 +498,7 @@ module.exports = {
   getEvaluationForms,
   createEvaluationForm,
   deleteEvaluationForm,
+  toggleEvaluationForm,
   getPeerEvaluations,
   getDepartmentHeadEvaluations,
   submitDirectEvaluation,

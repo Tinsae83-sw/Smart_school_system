@@ -37,6 +37,7 @@ const {
   getStudentConductHistory,
   getStudentMaterials,
   getStudentPeerEvaluations,
+  getStudentClassmates,
   getPeerEvaluationResults,
   submitPeerEvaluation,
   getStudentNotes,
@@ -47,6 +48,9 @@ const {
   accessBook,
   getBookAccessLog,
   getStudentEvaluationLinks,
+  getStudentTeachers,
+  getActiveEvaluationForms,
+  submitFormEvaluation,
   getTeacherEvaluationByToken,
   submitTeacherEvaluation,
   getStudentContacts,
@@ -199,6 +203,9 @@ router.get('/conduct/history', authenticateStudent, getStudentConductHistory);
 // GET /api/student/materials - Get student materials
 router.get('/materials', authenticateStudent, getStudentMaterials);
 
+// GET /api/student/classmates - Get classmates in the student's class
+router.get('/classmates', authenticateStudent, getStudentClassmates);
+
 // GET /api/student/peer-evaluations - Get student peer evaluations
 router.get('/peer-evaluations', authenticateStudent, getStudentPeerEvaluations);
 
@@ -283,6 +290,25 @@ router.get('/exams/results', authenticateStudent, getStudentExamResults);
 
 // GET /api/student/evaluations - List evaluation links assigned to the student
 router.get('/evaluations', authenticateStudent, getStudentEvaluationLinks);
+
+// GET /api/student/teachers - Teachers of the student's class (for evaluations)
+router.get('/teachers', authenticateStudent, getStudentTeachers);
+
+// GET /api/student/evaluation-forms - Active evaluation forms activated by department head
+router.get('/evaluation-forms', authenticateStudent, getActiveEvaluationForms);
+
+// POST /api/student/evaluation-forms/:formId/submit - Submit an activated evaluation form
+router.post('/evaluation-forms/:formId/submit', authenticateStudent,
+  validate(combine(intParams('formId'), {
+    body: {
+      fields: {
+        teacher_id: { type: 'number', required: true, min: 1, label: 'Teacher' },
+        scores: { type: 'object', required: false },
+        comments: longText(2000)
+      }
+    }
+  })),
+  submitFormEvaluation);
 
 const tokenParam = {
   params: { fields: { token: { type: 'string', required: true, minLength: 8, maxLength: 200, label: 'token' } } }

@@ -21,46 +21,67 @@ async function getStudentPeerEvaluations(req, res) {
       return res.status(404).json({ error: 'Student not found' });
     }
 
-    // Get peer evaluation forms assigned to the student's class
-    // Since there's no direct assignment table, we'll return available forms for the class
-    const evaluations = await prisma.studentPeerEvaluation.findMany({
-      where: {
-        evaluator_id: studentId
-      },
-      include: {
-        evaluated_student: {
-          include: {
-            user: true
-          }
-        },
-        evaluator_student: {
-          include: {
-            user: true
-          }
-        }
-      },
-      orderBy: {
-        submitted_at: 'desc'
-      }
+    if (!student.current_class_id) {
+      return res.json([]);
+    }
+
+    // Peer review is open for the student's class. Results are "released"
+    // once the student has received at least one evaluation.
+    const receivedCount = await prisma.studentPeerEvaluation.count({
+      where: { student_id: studentId }
     });
 
-    const formattedEvaluations = evaluations.map(peerEval => ({
-      evaluation_id: peerEval.evaluation_id,
-      title: `Peer Evaluation - ${peerEval.term}`,
-      due_date: peerEval.submitted_at,
-      status: 'COMPLETED',
+    res.json([{
+      evaluation_id: student.current_class_id,
+      title: 'Peer Evaluation',
+      due_date: null,
+      status: 'OPEN',
       questions: ['Teamwork', 'Participation', 'Collaboration', 'Respect'],
-      released: true,
-      results: [{
-        reviewee_id: peerEval.student_id,
-        reviewee_name: peerEval.evaluated_student.user.full_name
-      }]
-    }));
-
-    res.json(formattedEvaluations);
+      released: receivedCount > 0,
+      results: []
+    }]);
   } catch (error) {
     logError('Error fetching student peer evaluations:', error);
     res.status(500).json({ error: 'Failed to fetch peer evaluations' });
+  }
+}
+
+
+/**
+ * Get Student Classmates (for peer evaluation reviewee picker)
+ * GET /api/student/classmates
+ */
+async function getStudentClassmates(req, res) {
+  try {
+    const studentId = await getStudentId(req);
+
+    const student = await prisma.student.findUnique({
+      where: { student_id: studentId },
+      select: { current_class_id: true }
+    });
+
+    if (!student || !student.current_class_id) {
+      return res.json([]);
+    }
+
+    const classmates = await prisma.student.findMany({
+      where: {
+        current_class_id: student.current_class_id,
+        student_id: { not: studentId }
+      },
+      include: {
+        user: { select: { full_name: true } }
+      },
+      orderBy: { student_id: 'asc' }
+    });
+
+    res.json(classmates.map(c => ({
+      id: c.student_id,
+      name: c.user?.full_name || `Student #${c.student_id}`
+    })));
+  } catch (error) {
+    logError('Error fetching classmates:', error);
+    res.status(500).json({ error: 'Failed to fetch classmates' });
   }
 }
 
@@ -399,8 +420,186 @@ async function submitTeacherEvaluation(req, res) {
   }
 }
 
+/**
+ * Get Teachers of the Student's Class (for evaluation teacher picker)
+ * GET /api/student/teachers
+ */
+async function getStudentTeachers(req, res) {
+  try {
+    const studentId = await getStudentId(req);
+
+    const student = await prisma.student.findUnique({
+      where: { student_id: studentId },
+      select: { current_class_id: true }
+    });
+
+    if (!student || !student.current_class_id) {
+      return res.json([]);
+    }
+
+    const classSubjects = await prisma.classSubject.findMany({
+      where: { class_id: student.current_class_id },
+      include: {
+        teacher: { include: { user: { select: { full_name: true } } } },
+        subject: true
+      }
+    });
+
+    const teachers = classSubjects
+      .filter(cs => cs.teacher && cs.teacher.user)
+      .map(cs => ({
+        teacher_id: cs.teacher.teacher_id,
+        name: cs.teacher.user.full_name,
+        subject_name: cs.subject?.subject_name || null
+      }));
+
+    // Deduplicate by teacher_id
+    const seen = new Set();
+    res.json(teachers.filter(t => {
+      if (seen.has(t.teacher_id)) return false;
+      seen.add(t.teacher_id);
+      return true;
+    }));
+  } catch (error) {
+    logError('Error fetching student teachers:', error);
+    res.status(500).json({ error: 'Failed to fetch teachers' });
+  }
+}
+
+
+/**
+ * Get Active Evaluation Forms (activated by department head)
+ * GET /api/student/evaluation-forms
+ */
+async function getActiveEvaluationForms(req, res) {
+  try {
+    const studentId = await getStudentId(req);
+
+    const forms = await prisma.peerEvaluationForm.findMany({
+      where: { is_active: true },
+      include: {
+        creator: { select: { full_name: true } }
+      },
+      orderBy: { created_at: 'desc' }
+    });
+
+    // Which teachers has this student already evaluated per form?
+    const myEvals = await prisma.teacherEvaluation.findMany({
+      where: { student_id: studentId },
+      select: { form_id: true, teacher_id: true }
+    });
+    const submittedByForm = {};
+    for (const e of myEvals) {
+      if (!submittedByForm[e.form_id]) submittedByForm[e.form_id] = [];
+      submittedByForm[e.form_id].push(e.teacher_id);
+    }
+
+    res.json(forms.map(f => ({
+      form_id: f.form_id,
+      title: f.title,
+      description: f.description,
+      criteria: f.criteria,
+      created_by_name: f.creator?.full_name || null,
+      created_at: f.created_at,
+      submitted_teacher_ids: submittedByForm[f.form_id] || []
+    })));
+  } catch (error) {
+    logError('Error fetching active evaluation forms:', error);
+    res.status(500).json({ error: 'Failed to fetch evaluation forms' });
+  }
+}
+
+
+/**
+ * Submit an Activated Evaluation Form for a Teacher
+ * POST /api/student/evaluation-forms/:formId/submit
+ */
+async function submitFormEvaluation(req, res) {
+  try {
+    const studentId = await getStudentId(req);
+    const formId = parseInt(req.params.formId);
+    const { teacher_id, scores, comments } = req.body;
+
+    if (!formId || isNaN(formId)) {
+      return res.status(400).json({ error: 'Invalid form ID' });
+    }
+    if (!teacher_id) {
+      return res.status(400).json({ error: 'Teacher is required' });
+    }
+
+    const form = await prisma.peerEvaluationForm.findUnique({
+      where: { form_id: formId }
+    });
+    if (!form || !form.is_active) {
+      return res.status(404).json({ error: 'Evaluation form not found or not active' });
+    }
+
+    const teacher = await prisma.teacher.findUnique({
+      where: { teacher_id: parseInt(teacher_id) },
+      include: { user: { select: { full_name: true } } }
+    });
+    if (!teacher) {
+      return res.status(404).json({ error: 'Teacher not found' });
+    }
+
+    // Prevent duplicate submissions for the same form + teacher
+    const existing = await prisma.teacherEvaluation.findFirst({
+      where: {
+        student_id: studentId,
+        teacher_id: teacher.teacher_id,
+        form_id: formId
+      }
+    });
+    if (existing) {
+      return res.status(400).json({ error: 'You have already submitted this evaluation for this teacher' });
+    }
+
+    const scoreValues = Object.values(scores || {}).map(s => Number(s)).filter(n => !isNaN(n));
+    const overallScore = scoreValues.length > 0
+      ? scoreValues.reduce((sum, s) => sum + s, 0) / scoreValues.length
+      : 0;
+
+    const evaluation = await prisma.teacherEvaluation.create({
+      data: {
+        teacher_id: teacher.teacher_id,
+        student_id: studentId,
+        form_id: formId,
+        scores: scores || {},
+        comments: comments || null,
+        overall_score: overallScore,
+        submitted_at: new Date()
+      }
+    });
+
+    // Notify the department head who created the form
+    if (form.created_by) {
+      await prisma.notification.create({
+        data: {
+          user_id: form.created_by,
+          title: 'Teacher Evaluation Submitted',
+          content: `A student has submitted the "${form.title}" evaluation for ${teacher.user?.full_name || 'a teacher'}.`,
+          type: 'EVALUATION',
+          is_read: false
+        }
+      }).catch(() => {});
+    }
+
+    res.status(201).json({
+      message: 'Evaluation submitted successfully',
+      evaluation_id: evaluation.evaluation_id
+    });
+  } catch (error) {
+    logError('Error submitting form evaluation:', error);
+    res.status(500).json({ error: 'Failed to submit evaluation' });
+  }
+}
+
 module.exports = {
   getStudentPeerEvaluations,
+  getStudentClassmates,
+  getStudentTeachers,
+  getActiveEvaluationForms,
+  submitFormEvaluation,
   getPeerEvaluationResults,
   submitPeerEvaluation,
   getStudentEvaluationLinks,

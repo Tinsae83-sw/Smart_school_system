@@ -159,9 +159,9 @@ export default function ProfilePage() {
           <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-bold text-2xl">
             {profile?.full_name?.charAt(0) || "P"}
           </div>
-          <div>
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{profile?.full_name || getUser('PARENT')?.full_name || p.parent}</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400">{profile?.email || getUser('PARENT')?.email || ""}</p>
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white break-words">{profile?.full_name || getUser('PARENT')?.full_name || p.parent}</h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 break-all">{profile?.email || getUser('PARENT')?.email || ""}</p>
             <p className="text-xs text-emerald-600 dark:text-emerald-400 uppercase font-medium">{profile?.relationship || getUser('PARENT')?.relationship || ""}</p>
           </div>
         </div>
@@ -192,7 +192,7 @@ export default function ProfilePage() {
               <select
                 value={profileLanguage}
                 onChange={(e) => setProfileLanguage(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
               >
                 <option value="English">{p.languageNames.English}</option>
                 <option value="Amharic">{p.languageNames.Amharic}</option>
@@ -206,7 +206,7 @@ export default function ProfilePage() {
               <select
                 value={profileRelationship}
                 onChange={(e) => setProfileRelationship(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
               >
                 <option value="Father">{p.relationshipNames.Father}</option>
                 <option value="Mother">{p.relationshipNames.Mother}</option>
@@ -226,7 +226,7 @@ export default function ProfilePage() {
               className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
                 profileErrors.address
                   ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
               }`}
               placeholder={p.addressPlaceholder}
             />
@@ -243,7 +243,7 @@ export default function ProfilePage() {
             )}
             <button
               type="submit"
-              className="ml-auto rounded-xl bg-emerald-600 px-6 py-3 text-white font-semibold hover:bg-emerald-700 transition"
+              className="ml-auto rounded-xl bg-orange-600 px-6 py-3 text-white font-semibold hover:bg-orange-700 transition"
             >
               {p.saveChanges}
             </button>
@@ -258,7 +258,7 @@ export default function ProfilePage() {
           <div className="space-y-3">
             {children.map((child: any) => (
               <div key={child.student_id} className="flex items-center gap-4 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800">
-                <div className="w-12 h-12 rounded-full bg-emerald-200 dark:bg-emerald-800 flex items-center justify-center text-emerald-800 dark:text-emerald-200 font-bold text-lg">
+                <div className="w-12 h-12 rounded-full bg-orange-200 dark:bg-orange-800 flex items-center justify-center text-orange-800 dark:text-orange-200 font-bold text-lg">
                   {child.full_name?.charAt(0) || "S"}
                 </div>
                 <div className="flex-1">
@@ -300,7 +300,7 @@ export default function ProfilePage() {
               className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
                 passwordErrors.currentPassword
                   ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
               }`}
               required
             />
@@ -320,7 +320,7 @@ export default function ProfilePage() {
               className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
                 passwordErrors.newPassword
                   ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
               }`}
               required
             />
@@ -340,7 +340,7 @@ export default function ProfilePage() {
               className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
                 passwordErrors.confirmPassword
                   ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-emerald-500"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
               }`}
               required
             />

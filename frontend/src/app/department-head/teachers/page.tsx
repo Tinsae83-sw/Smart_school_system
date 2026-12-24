@@ -4,6 +4,7 @@ import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { ADMIN_API_BASE, DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
+import { toast } from "@/components/Toast";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
 
@@ -46,6 +47,7 @@ export default function TeachersPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [selectedClasses, setSelectedClasses] = useState<number[]>([]);
   const [selectedSubject, setSelectedSubject] = useState<number | null>(null);
+  const [creditHour, setCreditHour] = useState("3");
   const [expandedTeacherId, setExpandedTeacherId] = useState<number | null>(null);
   const [assignErrors, setAssignErrors] = useState<Record<string, string>>({});
   const [taForm, setTaForm] = useState({
@@ -179,9 +181,10 @@ export default function TeachersPage() {
         (value) => (Array.isArray(value) && value.length > 0 ? null : "Select at least one class."),
       ],
       selectedSubject: [v.required("Subject")],
+      creditHour: [v.required("Credit hour"), v.number({ label: "Credit hour", min: 1, max: 10, integer: true })],
     };
     const { isValid, errors } = validateForm(
-      { selectedClasses, selectedSubject },
+      { selectedClasses, selectedSubject, creditHour },
       rules
     );
     if (!isValid) {
@@ -204,7 +207,8 @@ export default function TeachersPage() {
           body: JSON.stringify({
             teacher_id: selectedTeacher.teacher_id,
             class_id: classId,
-            subject_id: selectedSubject
+            subject_id: selectedSubject,
+            credit_hour: parseInt(creditHour)
           })
         });
 
@@ -214,16 +218,17 @@ export default function TeachersPage() {
         }
       }
 
-      alert("Course assigned successfully!");
+      toast.success("Course assigned successfully!");
       setShowAssignModal(false);
       setSelectedTeacher(null);
       setSelectedClasses([]);
       setSelectedSubject(null);
+      setCreditHour("3");
       setAssignErrors({});
       fetchTeachers();
     } catch (error) {
       console.error("Error assigning course:", error);
-      alert(error instanceof Error ? error.message : "Failed to assign course. Please try again.");
+      toast.error(error instanceof Error ? error.message : "Failed to assign course. Please try again.");
     }
   }
 
@@ -349,7 +354,7 @@ export default function TeachersPage() {
                     <td className="px-6 py-4">
                       <div className="flex gap-2">
                         <button
-                          onClick={() => { setSelectedTeacher(teacher); setShowAssignModal(true); }}
+                          onClick={() => { setSelectedTeacher(teacher); setSelectedClasses([]); setSelectedSubject(null); setCreditHour("3"); setAssignErrors({}); setShowAssignModal(true); }}
                           className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-200 transition"
                         >
                           Assign Course
@@ -509,14 +514,29 @@ export default function TeachersPage() {
                 </select>
                 {assignErrors.selectedSubject && <p className="mt-1 text-xs text-red-600">{assignErrors.selectedSubject}</p>}
               </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700">Credit Hours</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={10}
+                  step={1}
+                  value={creditHour}
+                  onChange={(e) => setCreditHour(e.target.value)}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${assignErrors.creditHour ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                />
+                {assignErrors.creditHour && <p className="mt-1 text-xs text-red-600">{assignErrors.creditHour}</p>}
+              </div>
               <div className="flex gap-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => { 
-                    setShowAssignModal(false); 
-                    setSelectedTeacher(null); 
+                  onClick={() => {
+                    setShowAssignModal(false);
+                    setSelectedTeacher(null);
                     setSelectedClasses([]);
                     setSelectedSubject(null);
+                    setCreditHour("3");
+                    setAssignErrors({});
                   }}
                   className="flex-1 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
                 >

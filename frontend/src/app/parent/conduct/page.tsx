@@ -57,11 +57,11 @@ export default function ConductPage() {
       </div>
 
       {/* Tab Toggle */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setActiveTab("conduct")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeTab === "conduct" ? "bg-emerald-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
+            activeTab === "conduct" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
           {co.conductGrade}
@@ -69,7 +69,7 @@ export default function ConductPage() {
         <button
           onClick={() => setActiveTab("peer")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeTab === "peer" ? "bg-emerald-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
+            activeTab === "peer" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
           {co.peerEvaluations}
@@ -81,13 +81,13 @@ export default function ConductPage() {
         <div className="space-y-4">
           {conduct.length > 0 ? (
             conduct.map((record) => (
-              <div key={`${record.student_id}-${record.class_id}`} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
+              <div key={`${record.student_id}-${record.class_id}`} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-6 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                   <div>
                     <h3 className="font-semibold text-slate-900 dark:text-white">{record.student_name}</h3>
                     <p className="text-sm text-slate-500 dark:text-slate-400">{co.classId} {record.class_id}</p>
                   </div>
-                  <div className={`rounded-xl px-5 py-3 text-2xl font-bold border ${getConductColor(record.conduct)}`}>
+                  <div className={`rounded-xl px-4 py-2 sm:px-5 sm:py-3 text-xl sm:text-2xl font-bold border ${getConductColor(record.conduct)}`}>
                     {record.conduct}
                   </div>
                 </div>
@@ -115,11 +115,11 @@ export default function ConductPage() {
         <div className="space-y-4">
           {peerEvaluations.length > 0 ? (
             peerEvaluations.map((evaluation) => (
-              <div key={evaluation.evaluation_id} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-white">{evaluation.title}</h3>
-                    <div className="flex items-center gap-3 mt-1">
+              <div key={evaluation.evaluation_id} className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-6 shadow-sm">
+                <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+                  <div className="min-w-0">
+                    <h3 className="font-semibold text-slate-900 dark:text-white break-words">{evaluation.title}</h3>
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-1">
                       {evaluation.due_date && (
                         <span className="text-sm text-slate-500 dark:text-slate-400">
                           {co.due} {new Date(evaluation.due_date).toLocaleDateString()}
@@ -133,9 +133,9 @@ export default function ConductPage() {
                     </div>
                   </div>
                   {evaluation.released ? (
-                    <span className="rounded-xl bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 text-xs font-bold">{co.resultsReleased}</span>
+                    <span className="flex-shrink-0 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 px-3 py-1.5 text-xs font-bold">{co.resultsReleased}</span>
                   ) : (
-                    <span className="rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-3 py-1.5 text-xs font-bold">{co.pendingRelease}</span>
+                    <span className="flex-shrink-0 rounded-xl bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-3 py-1.5 text-xs font-bold">{co.pendingRelease}</span>
                   )}
                 </div>
 
@@ -156,17 +156,17 @@ export default function ConductPage() {
                     <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-3">{co.peerFeedback}</p>
                     <div className="space-y-3">
                       {evaluation.results.map((result: any, i: number) => (
-                        <div key={i} className="rounded-xl bg-slate-50 dark:bg-slate-700 p-4">
-                          <div className="flex items-center justify-between">
-                            <div>
-                              <p className="text-sm font-medium text-slate-900 dark:text-white">
+                        <div key={i} className="rounded-xl bg-slate-50 dark:bg-slate-700 p-3 sm:p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium text-slate-900 dark:text-white break-words">
                                 {co.reviewBy} <span className="text-emerald-600 dark:text-emerald-400">{result.reviewer_name}</span>
                               </p>
                               {result.comments && (
-                                <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">&ldquo;{result.comments}&rdquo;</p>
+                                <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 break-words">&ldquo;{result.comments}&rdquo;</p>
                               )}
                             </div>
-                            <div className="rounded-xl bg-emerald-100 dark:bg-emerald-900/30 px-3 py-2 text-center min-w-[60px]">
+                            <div className="flex-shrink-0 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 px-3 py-2 text-center min-w-[60px]">
                               <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{result.score}</p>
                               <p className="text-xs text-emerald-600 dark:text-emerald-400">/10</p>
                             </div>

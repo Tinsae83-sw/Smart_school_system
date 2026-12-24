@@ -28,6 +28,7 @@ export default function StudentConduct() {
     loadConduct();
     loadConductHistory();
     loadPeerEvaluations();
+    loadClassmates();
   }, []);
 
   async function loadConduct() {
@@ -58,6 +59,15 @@ export default function StudentConduct() {
       }
     } catch {
       setPeerEvaluations([]);
+    }
+  }
+
+  async function loadClassmates() {
+    try {
+      const data = await authFetch("/api/student/classmates");
+      setClassmates(Array.isArray(data) ? data : []);
+    } catch {
+      setClassmates([]);
     }
   }
 

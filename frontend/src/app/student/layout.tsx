@@ -36,7 +36,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState<number>(0);
-  const isPublicEvaluationPage = pathname?.startsWith("/student/evaluation/") ?? false;
+  const isPublicEvaluationPage = pathname?.startsWith("/student/evaluations/") ?? false;
   const { language } = useLanguage();
   const t = studentTranslations[language === "am" ? "am" : "en"];
 

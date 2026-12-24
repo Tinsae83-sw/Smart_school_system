@@ -358,13 +358,17 @@ async function deleteMaterial(req, res) {
     const material = await prisma.courseMaterial.findFirst({
       where: {
         material_id: parseInt(materialId),
-        uploaded_by: teacherId
+        created_by: teacherId
       }
     });
 
     if (!material) {
       return res.status(404).json({ error: 'Material not found' });
     }
+
+    await prisma.materialProgress.deleteMany({
+      where: { material_id: parseInt(materialId) }
+    });
 
     await prisma.courseMaterial.delete({
       where: { material_id: parseInt(materialId) }

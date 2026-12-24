@@ -20,7 +20,7 @@ const PROTECTED_PREFIXES = [
 ];
 
 const PUBLIC_PREFIXES = [
-  '/student/evaluation/'
+  '/student/evaluations/'
 ];
 
 let redirecting = false;

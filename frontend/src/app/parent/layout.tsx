@@ -20,6 +20,8 @@ const navItems = [
   { href: "/parent/conduct", labelKey: "conduct", icon: "M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" },
   { href: "/parent/messages", labelKey: "messages", icon: "M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" },
   { href: "/parent/notifications", labelKey: "notifications", icon: "M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.058-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" },
+  { href: "/parent/conferences", labelKey: "conferences", icon: "M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" },
+  { href: "/parent/support", labelKey: "support", icon: "M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" },
   { href: "/parent/profile", labelKey: "profile", icon: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" },
   { href: "/parent/child-association", labelKey: "childAssociation", icon: "M12 4.5v15m7.5-7.5h-15" },
 ];
@@ -168,7 +170,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-navy-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-slate-600 dark:text-slate-400">{t.common.loading}</p>
         </div>
       </div>
@@ -203,7 +205,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
                 </svg>
               </button>
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-gradient-to-br from-navy-500 to-teal-700 rounded-lg flex items-center justify-center shadow overflow-hidden">
+                <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-700 rounded-lg flex items-center justify-center shadow overflow-hidden">
                   <img src="/school-logo.jpg" alt="School Logo" className="w-full h-full object-cover" />
                   <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
@@ -214,7 +216,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
               <NotificationCenter role="PARENT" />
               <ThemeToggle />
               <LanguageToggle />
@@ -224,7 +226,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
                     <select
                       value={selectedChildId || ""}
                       onChange={(e) => setSelectedChildId(Number(e.target.value))}
-                      className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                      className="max-w-[7.5rem] sm:max-w-none rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-2 sm:px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
                     >
                       {linkedChildren.map((child) => (
                         <option key={child.student_id} value={child.student_id}>
@@ -237,20 +239,23 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
                     <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{profile?.full_name || t.profile.parent}</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{profile?.relationship || ""}</p>
                   </div>
-                  <div className="w-9 h-9 rounded-full bg-teal-100 dark:bg-teal-900 flex items-center justify-center text-teal-700 dark:text-teal-300 font-bold text-sm">
+                  <div className="w-9 h-9 rounded-full bg-orange-100 dark:bg-orange-900 flex items-center justify-center text-orange-700 dark:text-orange-300 font-bold text-sm">
                     {profile?.full_name?.charAt(0) || "P"}
                   </div>
                   <button
                     onClick={logout}
-                    className="rounded-xl bg-slate-100 dark:bg-slate-700 px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition"
+                    className="flex items-center gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 px-2 sm:px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition"
                   >
-                    {t.common.logout}
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                    <span className="hidden sm:inline">{t.common.logout}</span>
                   </button>
                 </>
               ) : (
                 <button
                   onClick={() => router.push('/login')}
-                  className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 transition"
+                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
                 >
                   {t.common.login}
                 </button>
@@ -272,15 +277,15 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
         >
           {token && selectedChild && (
             <div className="p-4 border-b border-slate-100 dark:border-slate-700">
-              <div className="rounded-2xl bg-teal-50 dark:bg-teal-900/30 border border-teal-100 dark:border-teal-800 p-4">
+              <div className="rounded-2xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 p-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-teal-200 dark:bg-teal-800 flex items-center justify-center text-teal-800 dark:text-teal-200 font-bold text-sm">
+                  <div className="w-10 h-10 rounded-full bg-orange-200 dark:bg-orange-800 flex items-center justify-center text-orange-800 dark:text-orange-200 font-bold text-sm">
                     {selectedChild.full_name.charAt(0)}
                   </div>
                   <div>
                     <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm">{selectedChild.full_name}</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{selectedChild.class_name}</p>
-                    <p className="text-xs text-teal-600 dark:text-teal-400">{selectedChild.school_name}</p>
+                    <p className="text-xs text-orange-600 dark:text-orange-400">{selectedChild.school_name}</p>
                   </div>
                 </div>
               </div>
@@ -297,7 +302,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
                   onClick={() => setSidebarOpen(false)}
                   className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition ${
                     isActive
-                      ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border border-teal-100 dark:border-teal-800"
+                      ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border border-orange-100 dark:border-orange-800"
                       : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
                   }`}
                 >

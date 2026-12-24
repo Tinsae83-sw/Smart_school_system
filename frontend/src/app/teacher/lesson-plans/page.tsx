@@ -183,7 +183,7 @@ export default function LessonPlansPage() {
       ]);
       if (titleError) errors.push(titleError);
     }
-    if (!form.class_subject_id) errors.push(t.errSelectClassSubject);
+    if (!form.class_subject_id) errors.push(classes.length === 0 ? t.noClassesAssigned : t.errSelectClassSubject);
 
     if (isCreateWeekly) {
       if (weeklyEntries.length === 0) {
@@ -573,14 +573,24 @@ export default function LessonPlansPage() {
                   <select
                     value={form.class_subject_id}
                     onChange={(e) => setForm({ ...form, class_subject_id: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    disabled={classes.length === 0}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    {classes.map((cls) => (
-                      <option key={cls.class_subject_id} value={cls.class_subject_id}>
-                        {cls.school_class?.class_name} — {cls.subject?.subject_name}
-                      </option>
-                    ))}
+                    {classes.length === 0 ? (
+                      <option value="">{t.noClassesAssigned}</option>
+                    ) : (
+                      classes.map((cls) => (
+                        <option key={cls.class_subject_id} value={cls.class_subject_id}>
+                          {cls.school_class?.class_name} — {cls.subject?.subject_name}
+                        </option>
+                      ))
+                    )}
                   </select>
+                  {classes.length === 0 && (
+                    <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                      {t.noClassesAssignedDesc}
+                    </p>
+                  )}
                 </div>
 
                 <div>

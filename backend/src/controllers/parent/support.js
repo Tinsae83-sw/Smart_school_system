@@ -39,19 +39,49 @@ exports.submitHelpRequest = async (req, res) => {
       where: { parent_id: parentId },
       include: { user: true }
     });
+    if (!parent) {
+      return res.status(404).json({ error: 'Parent not found' });
+    }
 
-    const message = await prisma.message.create({
-      data: {
-        sender_id: parent.user_id,
-        receiver_id: 1,
-        content: `[HELP REQUEST - ${category}] ${subject}: ${description}`
-      }
+    const admin = await prisma.user.findFirst({
+      where: {
+        role: { in: ['ADMIN', 'PRINCIPAL'] },
+        is_active: true
+      },
+      orderBy: { user_id: 'asc' },
+      select: { user_id: true }
+    });
+    if (!admin) {
+      return res.status(404).json({ error: 'Support recipient not found' });
+    }
+
+    const { message, grievance } = await prisma.$transaction(async (tx) => {
+      const createdMessage = await tx.message.create({
+        data: {
+          sender_id: parent.user_id,
+          receiver_id: admin.user_id,
+          content: `[HELP REQUEST - ${category || 'GENERAL'}] [${priority || 'MEDIUM'}] ${subject}: ${description}`
+        }
+      });
+      const createdGrievance = await tx.grievance.create({
+        data: {
+          submitted_by: parent.user_id,
+          category: 'SUPPORT',
+          subject: `[${category || 'GENERAL'}] ${subject}`,
+          description: `[${priority || 'MEDIUM'}] ${description}`,
+          priority: priority || 'MEDIUM',
+          status: 'PENDING',
+          assigned_to: admin.user_id
+        }
+      });
+      return { message: createdMessage, grievance: createdGrievance };
     });
 
-    res.json({
+    res.status(201).json({
       request_id: message.message_id,
+      grievance_id: grievance.grievance_id,
+      reference_number: `GRV-${grievance.grievance_id}`,
       status: 'SUBMITTED',
-      reference_number: `SUP-2025-${message.message_id}`,
       submitted_at: message.timestamp
     });
   } catch (error) {

@@ -73,6 +73,7 @@ router.put('/exams/:id', V.updateExam, departmentHeadController.updateExam);
 router.get('/evaluations/forms', departmentHeadController.getEvaluationForms);
 router.post('/evaluations/forms', V.createEvaluationForm, departmentHeadController.createEvaluationForm);
 router.delete('/evaluations/forms/:id', validate(intParams('id')), departmentHeadController.deleteEvaluationForm);
+router.put('/evaluations/forms/:id/toggle', validate(intParams('id')), departmentHeadController.toggleEvaluationForm);
 router.get('/evaluations', departmentHeadController.getPeerEvaluations);
 router.get('/evaluations/direct', departmentHeadController.getDepartmentHeadEvaluations);
 router.post('/evaluations/submit', V.submitEvaluationForm, departmentHeadController.submitEvaluationForm);

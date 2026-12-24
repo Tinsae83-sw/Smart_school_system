@@ -3,7 +3,7 @@ import type { vpAdministrationTranslations } from "@/translations/vp-administrat
 type EnFinancePage = (typeof vpAdministrationTranslations)["en"]["financePage"];
 
 export type FinancePageTranslations = {
-  [K in keyof EnFinancePage]: string;
+  [K in keyof EnFinancePage as EnFinancePage[K] extends string ? K : never]: string;
 };
 
 export type Budget = {

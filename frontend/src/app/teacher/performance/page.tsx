@@ -11,6 +11,8 @@ export default function PerformancePage() {
   const router = useRouter();
   const { language } = useLanguage();
   const t = teacherTranslations[language];
+  const fmt = (s: string, vars: Record<string, string | number>) =>
+    Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), s);
   const [token, setToken] = useState("");
   const [classes, setClasses] = useState<any[]>([]);
   const [selectedClass, setSelectedClass] = useState<number | null>(null);
@@ -73,7 +75,7 @@ export default function PerformancePage() {
   }, [selectedClass]);
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white">Loading...</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white">{t.loading}</div>;
   }
 
   const rawStudentList = performanceData?.student_marks || [];
@@ -120,29 +122,29 @@ export default function PerformancePage() {
               </svg>
             </div>
             <div>
-              <h1 className="text-4xl font-bold text-slate-900 dark:text-white">Performance Analytics</h1>
-              <p className="text-slate-600 dark:text-slate-300">Track student performance and class metrics</p>
+              <h1 className="text-4xl font-bold text-slate-900 dark:text-white">{t.performanceAnalytics}</h1>
+              <p className="text-slate-600 dark:text-slate-300">{t.performanceSubtitle}</p>
             </div>
           </div>
         </div>
         
         {/* Class Selection Card */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 mb-6">
+        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 mb-6">
           <div className="flex items-center gap-3 mb-4">
-            <div className="p-2 bg-emerald-100 dark:bg-emerald-900/30 rounded-lg">
-              <svg className="w-5 h-5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
               </svg>
             </div>
             <div>
-              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Select Class</label>
-              <p className="text-xs text-slate-500 dark:text-slate-400">Choose the class to view performance</p>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">{t.selectClass}</label>
+              <p className="text-xs text-slate-500 dark:text-slate-400">{t.chooseClassPerformance}</p>
             </div>
           </div>
           <select
             value={selectedClass || ''}
             onChange={(e) => setSelectedClass(Number(e.target.value))}
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+            className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
           >
             {classes.map((cls: any) => (
               <option key={cls.class_subject_id} value={cls.class_id}>
@@ -154,93 +156,93 @@ export default function PerformancePage() {
 
         {/* Performance Metrics */}
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-6">
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 hover:shadow-md transition">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
               <div className="p-2 bg-navy-100 dark:bg-navy-900/30 rounded-lg">
                 <svg className="w-5 h-5 text-navy-600 dark:text-navy-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                 </svg>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Average</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.averageLabel}</span>
             </div>
-            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Class Average</h3>
+            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.classAverage}</h3>
             <p className="text-3xl font-bold text-navy-600 dark:text-navy-400">{performanceData?.average_grade || performanceData?.average || "N/A"}</p>
           </div>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 hover:shadow-md transition">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
-              <div className="p-2 bg-emerald-100 dark:bg-emerald-900/30 rounded-lg">
-                <svg className="w-5 h-5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+                <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
                 </svg>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Top</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.topLabel}</span>
             </div>
-            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Top Performer</h3>
-            <p className="text-xl font-semibold text-emerald-600 dark:text-emerald-400 truncate">{performanceData?.top_student || "N/A"}</p>
+            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.topPerformer}</h3>
+            <p className="text-xl font-semibold text-orange-600 dark:text-orange-400 truncate">{performanceData?.top_student || "N/A"}</p>
           </div>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 hover:shadow-md transition">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
               <div className="p-2 bg-red-100 dark:bg-red-900/30 rounded-lg">
                 <svg className="w-5 h-5 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                 </svg>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Alert</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.alertLabel}</span>
             </div>
-            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">At Risk Students</h3>
+            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.atRiskStudents}</h3>
             <p className="text-3xl font-bold text-red-600 dark:text-red-400">{atRiskStudents.length}</p>
           </div>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 hover:shadow-md transition">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
               <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
                 <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.totalLabel}</span>
             </div>
-            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Total Students</h3>
+            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.totalStudents}</h3>
             <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">{performanceData?.total_students || 0}</p>
           </div>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 hover:shadow-md transition">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
-              <div className="p-2 bg-emerald-100 dark:bg-emerald-900/30 rounded-lg">
-                <svg className="w-5 h-5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
+                <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Rate</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.rateLabel}</span>
             </div>
-            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Pass Rate</h3>
-            <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">{performanceData?.pass_rate || "N/A"}%</p>
+            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.passRate}</h3>
+            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{performanceData?.pass_rate || "N/A"}%</p>
           </div>
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6 hover:shadow-md transition">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
               <div className="p-2 bg-amber-100 dark:bg-amber-900/30 rounded-lg">
                 <svg className="w-5 h-5 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Graded</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.gradedLabel}</span>
             </div>
-            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">Assignments Graded</h3>
+            <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.assignmentsGraded}</h3>
             <p className="text-3xl font-bold text-amber-600 dark:text-amber-400">{performanceData?.assignments_graded || 0}</p>
           </div>
         </div>
 
         {/* At-Risk Students Early Intervention Alert */}
         {atRiskStudents.length > 0 && (
-          <div className="bg-gradient-to-r from-red-50 to-orange-50 dark:from-red-950/40 dark:to-orange-950/30 border-2 border-red-200 dark:border-red-800 rounded-2xl p-6 shadow-sm">
+          <div className="bg-gradient-to-r from-red-50 to-orange-50 dark:from-red-950/40 dark:to-orange-950/30 border-2 border-red-200 dark:border-red-800 rounded-2xl p-6 shadow-none">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/50 flex items-center justify-center text-red-600 dark:text-red-400 font-bold">
                 ⚠️
               </div>
               <div>
                 <h2 className="text-lg font-bold text-red-900 dark:text-red-200">
-                  Academic Intervention Alert ({atRiskStudents.length} Students At Risk)
+                  {fmt(t.interventionAlert, { count: atRiskStudents.length })}
                 </h2>
                 <p className="text-xs text-red-700 dark:text-red-300">
-                  The following students have an overall average below 60% or receiving failing marks (D/F) and require immediate support.
+                  {t.interventionDesc}
                 </p>
               </div>
             </div>
@@ -249,30 +251,30 @@ export default function PerformancePage() {
               {atRiskStudents.map((st: any) => (
                 <div
                   key={st.student_id}
-                  className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-red-200 dark:border-red-900/50 shadow-sm flex items-start justify-between"
+                  className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-red-200 dark:border-red-900/50 shadow-none flex items-start justify-between"
                 >
                   <div>
                     <p className="font-bold text-sm text-slate-900 dark:text-white">
-                      {st.student?.user?.full_name || st.student?.full_name || `Student #${st.student_id}`}
+                      {st.student?.user?.full_name || st.student?.full_name || `${t.student} #${st.student_id}`}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
-                      {st.student?.student_number || `ID: ${st.student_id}`}
+                      {st.student?.student_number || `${t.idLabel}: ${st.student_id}`}
                     </p>
                     <div className="flex items-center gap-2 mt-2">
                       <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300">
-                        Avg: {st.average.toFixed(1)}% ({st.letterGrade})
+                        {t.avgLabel}: {st.average.toFixed(1)}% ({st.letterGrade})
                       </span>
                       <span className="text-[11px] font-semibold text-red-600 dark:text-red-400">
-                        {st.average < 50 ? "High Risk" : "Moderate Risk"}
+                        {st.average < 50 ? t.highRisk : t.moderateRisk}
                       </span>
                     </div>
                   </div>
                   <button
                     onClick={() => router.push("/teacher/messages")}
                     className="text-xs px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 dark:bg-red-900/30 dark:hover:bg-red-900/50 text-red-700 dark:text-red-300 font-semibold transition"
-                    title="Send message to parent/guardian"
+                    title={t.contactParentTitle}
                   >
-                    Contact Parent
+                    {t.contactParent}
                   </button>
                 </div>
               ))}
@@ -282,7 +284,7 @@ export default function PerformancePage() {
 
         {/* Student Marks Table */}
         {performanceData?.student_marks && (
-          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-6">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
@@ -291,8 +293,8 @@ export default function PerformancePage() {
                   </svg>
                 </div>
                 <div>
-                  <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Student Academic Performance</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Track scores, letter grades, and identify students at risk</p>
+                  <h2 className="text-xl font-semibold text-slate-900 dark:text-white">{t.studentPerformance}</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.trackScoresDesc}</p>
                 </div>
               </div>
 
@@ -303,44 +305,44 @@ export default function PerformancePage() {
                   onClick={() => setRiskFilter("ALL")}
                   className={`px-3 py-1.5 rounded-lg transition ${
                     riskFilter === "ALL"
-                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-none"
                       : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  All ({evaluatedStudents.length})
+                  {t.all} ({evaluatedStudents.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setRiskFilter("AT_RISK")}
                   className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1 ${
                     riskFilter === "AT_RISK"
-                      ? "bg-red-600 text-white shadow-sm"
+                      ? "bg-red-600 text-white shadow-none"
                       : "text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
                   }`}
                 >
-                  ⚠️ At Risk ({atRiskStudents.length})
+                  ⚠️ {t.atRisk} ({atRiskStudents.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setRiskFilter("AVERAGE")}
                   className={`px-3 py-1.5 rounded-lg transition ${
                     riskFilter === "AVERAGE"
-                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-none"
                       : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  Average ({evaluatedStudents.filter((s: any) => s.isAverage).length})
+                  {t.averageLabel} ({evaluatedStudents.filter((s: any) => s.isAverage).length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setRiskFilter("TOP")}
                   className={`px-3 py-1.5 rounded-lg transition ${
                     riskFilter === "TOP"
-                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm"
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-none"
                       : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  Top ({evaluatedStudents.filter((s: any) => s.isTop).length})
+                  {t.topLabel} ({evaluatedStudents.filter((s: any) => s.isTop).length})
                 </button>
               </div>
             </div>
@@ -349,15 +351,15 @@ export default function PerformancePage() {
               <table className="w-full">
                 <thead>
                   <tr className="bg-slate-50 dark:bg-slate-700 border-b-2 border-slate-200 dark:border-slate-600">
-                    <th className="text-left py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 sticky left-0 bg-slate-50 dark:bg-slate-700 z-10">Student</th>
-                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Test</th>
-                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Mid</th>
-                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Final</th>
-                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Assignment</th>
-                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Other</th>
-                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">Total</th>
-                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-20">Grade</th>
-                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-28">Standing</th>
+                    <th className="text-left py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 sticky left-0 bg-slate-50 dark:bg-slate-700 z-10">{t.student}</th>
+                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{t.testLabel}</th>
+                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{t.midLabel}</th>
+                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{t.finalLabel}</th>
+                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{t.assignmentLabel}</th>
+                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{t.otherLabel}</th>
+                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-24">{t.totalLabel}</th>
+                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-20">{t.grade}</th>
+                    <th className="text-center py-4 px-4 text-sm font-semibold text-slate-700 dark:text-slate-300 w-28">{t.standingLabel}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -365,7 +367,7 @@ export default function PerformancePage() {
                     const marks = markData.marks;
                     const total = markData.total;
                     const letterGrade = markData.letterGrade;
-                    const gradeColor = markData.average >= 90 ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400' : markData.average >= 80 ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : markData.average >= 70 ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' : markData.average >= 60 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400' : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400';
+                    const gradeColor = markData.average >= 90 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400' : markData.average >= 80 ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : markData.average >= 70 ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' : markData.average >= 60 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400' : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400';
 
                     return (
                       <tr key={markData.student_id} className="border-b border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
@@ -378,7 +380,7 @@ export default function PerformancePage() {
                               <p className="text-sm font-medium text-slate-900 dark:text-white">
                                 {markData.student?.user?.full_name || markData.student?.full_name}
                               </p>
-                              <p className="text-xs text-slate-500 dark:text-slate-400">{markData.student?.student_number || `ID: ${markData.student_id}`}</p>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">{markData.student?.student_number || `${t.idLabel}: ${markData.student_id}`}</p>
                             </div>
                           </div>
                         </td>
@@ -404,15 +406,15 @@ export default function PerformancePage() {
                         <td className="py-4 px-4 text-center">
                           {markData.isAtRisk ? (
                             <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold bg-red-100 text-red-700 dark:bg-red-950/50 dark:text-red-400">
-                              ⚠️ At Risk
+                              ⚠️ {t.atRisk}
                             </span>
                           ) : markData.isTop ? (
-                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
-                              ★ Top
+                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-400">
+                              ★ {t.topLabel}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                              On Track
+                              {t.onTrack}
                             </span>
                           )}
                         </td>

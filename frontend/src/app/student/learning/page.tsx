@@ -2,10 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { studentTranslations } from "@/translations/student";
 import { resolveFileUrl } from "@/lib/api";
 
 export default function StudentLearningPage() {
   const { profile, authFetch } = useStudent();
+  const { language } = useLanguage();
+  const t = studentTranslations[language === "am" ? "am" : "en"].learning;
   const [activeTab, setActiveTab] = useState<"classes" | "materials" | "books">("classes");
   
   // Virtual Classes
@@ -103,13 +107,13 @@ export default function StudentLearningPage() {
   const getSessionStatusBadge = (status: string) => {
     switch (status) {
       case "SCHEDULED":
-        return <span className="text-xs font-medium text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 px-2 py-1 rounded-full">Scheduled</span>;
+        return <span className="text-xs font-medium text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 px-2 py-1 rounded-full">{t.scheduled}</span>;
       case "LIVE":
-        return <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-2 py-1 rounded-full animate-pulse">Live Now</span>;
+        return <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-2 py-1 rounded-full animate-pulse">{t.liveNow}</span>;
       case "ENDED":
-        return <span className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-full">Ended</span>;
+        return <span className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-full">{t.ended}</span>;
       case "CANCELLED":
-        return <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-2 py-1 rounded-full">Cancelled</span>;
+        return <span className="text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 px-2 py-1 rounded-full">{t.cancelled}</span>;
       default:
         return <span className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded-full">{status}</span>;
     }
@@ -119,8 +123,8 @@ export default function StudentLearningPage() {
     <div className="space-y-6">
       {/* Page Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Learning Center</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Access online classes, course materials, and AI books</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.title}</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.subtitle}</p>
       </div>
 
       {/* Tabs */}
@@ -137,7 +141,7 @@ export default function StudentLearningPage() {
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
             </svg>
-            Online Classes
+            {t.onlineClasses}
           </span>
         </button>
         <button
@@ -152,7 +156,7 @@ export default function StudentLearningPage() {
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
             </svg>
-            Course Materials
+            {t.courseMaterials}
           </span>
         </button>
         <button
@@ -167,7 +171,7 @@ export default function StudentLearningPage() {
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
             </svg>
-            AI Books
+            {t.aiBooks}
           </span>
         </button>
       </div>
@@ -177,7 +181,7 @@ export default function StudentLearningPage() {
         <div className="space-y-6">
           {/* Virtual Classes */}
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Virtual Classes</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{t.virtualClasses}</h2>
             {virtualClasses.length > 0 ? (
               <div className="grid gap-4 md:grid-cols-2">
                 {virtualClasses.map((vc) => (
@@ -189,7 +193,7 @@ export default function StudentLearningPage() {
                         {vc.is_active && (
                           <span className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/20 px-2 py-1 rounded-full">
                             <span className="w-2 h-2 bg-orange-500 rounded-full animate-pulse"></span>
-                            Active
+                            {t.active}
                           </span>
                         )}
                       </div>
@@ -203,20 +207,20 @@ export default function StudentLearningPage() {
                           <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                           <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
-                        Join Class
+                        {t.joinClass}
                       </a>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">No virtual classes available.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t.noVirtualClasses}</p>
             )}
           </div>
 
           {/* Live Sessions */}
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Session Schedule</h2>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{t.sessionSchedule}</h2>
             {liveSessions.length > 0 ? (
               <div className="space-y-3">
                 {liveSessions.map((session) => (
@@ -251,7 +255,7 @@ export default function StudentLearningPage() {
                             <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                             <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
-                          Join Now
+                          {t.joinNow}
                         </a>
                       )}
                       {session.status === "ENDED" && session.recording_url && (
@@ -265,7 +269,7 @@ export default function StudentLearningPage() {
                             <path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                             <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
-                          Watch Recording
+                          {t.watchRecording}
                         </a>
                       )}
                     </div>
@@ -273,7 +277,7 @@ export default function StudentLearningPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">No sessions scheduled.</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t.noSessions}</p>
             )}
           </div>
         </div>
@@ -281,7 +285,7 @@ export default function StudentLearningPage() {
 
       {activeTab === "materials" && (
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Course Materials</h2>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{t.courseMaterials}</h2>
           {courseMaterials.length > 0 ? (
             <div className="space-y-3">
               {courseMaterials.map((material) => {
@@ -317,7 +321,7 @@ export default function StudentLearningPage() {
                               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                               </svg>
-                              {progress.completed ? "Review" : "Open"}
+                              {progress.completed ? t.review : t.open}
                             </a>
                           </div>
                         </div>
@@ -338,14 +342,14 @@ export default function StudentLearningPage() {
               })}
             </div>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">No course materials available.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t.noMaterials}</p>
           )}
         </div>
       )}
 
       {activeTab === "books" && (
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">AI Books</h2>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{t.aiBooks}</h2>
           {aiBooks.length > 0 ? (
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {aiBooks.map((book) => {
@@ -362,10 +366,10 @@ export default function StudentLearningPage() {
                       )}
                     </div>
                     <h3 className="font-semibold text-slate-900 dark:text-white text-sm">{book.title}</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{book.subject} • Grade {book.grade_level}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{book.subject} • {t.grade} {book.grade_level}</p>
                     <div className="mt-3">
                       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1">
-                        <span>Progress</span>
+                        <span>{t.progress}</span>
                         <span>{progress.completion_percentage}%</span>
                       </div>
                       <div className="h-2 bg-orange-200 dark:bg-orange-900/50 rounded-full overflow-hidden">
@@ -375,18 +379,18 @@ export default function StudentLearningPage() {
                         />
                       </div>
                       <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                        Page {progress.current_page} of {progress.total_pages}
+                        {t.page} {progress.current_page} {t.of} {progress.total_pages}
                       </p>
                     </div>
                     <button className="mt-4 w-full px-4 py-2 bg-orange-600 text-white text-sm font-medium rounded-lg hover:bg-orange-700 transition">
-                      Continue Reading
+                      {t.continueReading}
                     </button>
                   </div>
                 );
               })}
             </div>
           ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">No AI books available.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">{t.noBooks}</p>
           )}
         </div>
       )}

@@ -2,12 +2,16 @@
 
 import { ChangeEvent, useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { studentTranslations } from "@/translations/student";
 import { resolveFileUrl } from "@/lib/api";
 
 const allowedExtensions = ["pdf", "docx", "doc", "jpg", "jpeg", "png"];
 
 export default function StudentAssignments() {
   const { authFetch } = useStudent();
+  const { language } = useLanguage();
+  const t = studentTranslations[language === "am" ? "am" : "en"].assignments;
   const [assignments, setAssignments] = useState<any[]>([]);
   const [filter, setFilter] = useState<"ALL" | "OPEN" | "OVERDUE" | "SUBMITTED" | "GRADED">("ALL");
   const [selectedFiles, setSelectedFiles] = useState<Record<number, File | null>>({});
@@ -35,17 +39,17 @@ export default function StudentAssignments() {
   async function handleSubmitAssignment(assignmentId: number) {
     const file = selectedFiles[assignmentId];
     if (!file) {
-      setFeedback("Please choose a file before submitting.");
+      setFeedback(t.chooseFile);
       return;
     }
 
     const extension = file.name.split(".").pop()?.toLowerCase() || "";
     if (!allowedExtensions.includes(extension)) {
-      setFeedback(`Invalid file format. Allowed: ${allowedExtensions.join(", ")}.`);
+      setFeedback(t.invalidFormat.replace("{allowed}", allowedExtensions.join(", ")));
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setFeedback("File size must be 10MB or smaller.");
+      setFeedback(t.fileTooLarge);
       return;
     }
 
@@ -59,7 +63,7 @@ export default function StudentAssignments() {
         method: "POST",
         body: formData,
       });
-      setFeedback("Submission successful!");
+      setFeedback(t.submitSuccess);
       setSelectedFiles((current) => ({ ...current, [assignmentId]: null }));
       loadAssignments();
     } catch (error) {
@@ -81,12 +85,12 @@ export default function StudentAssignments() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Assignments</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">View open work and submit before deadlines.</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.title}</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">{t.subtitle}</p>
       </div>
 
       {feedback && (
-        <div className={`rounded-2xl p-4 text-sm ${feedback.includes("successful") ? "bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
+        <div className={`rounded-2xl p-4 text-sm ${feedback === t.submitSuccess ? "bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
           {feedback}
         </div>
       )}
@@ -103,7 +107,7 @@ export default function StudentAssignments() {
                 : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             }`}
           >
-            {status} ({counts[status]})
+            {t.statuses[status]} ({counts[status]})
           </button>
         ))}
       </div>
@@ -123,10 +127,10 @@ export default function StudentAssignments() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{assignment.subject || `Class ${assignment.class_id}`}</p>
+                      <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{assignment.subject || `${t.classLabel} ${assignment.class_id}`}</p>
                       {assignment.is_individual && (
                         <span className="rounded-full bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 px-2 py-0.5 text-xs font-semibold border border-orange-200 dark:border-orange-800">
-                          🎯 Individual Task
+                          🎯 {t.individualTask}
                         </span>
                       )}
                     </div>
@@ -139,22 +143,22 @@ export default function StudentAssignments() {
                     assignment.status === "GRADED" ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border border-orange-100 dark:border-orange-800" :
                     "bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-600"
                   }`}>
-                    {assignment.status}
+                    {t.statuses[assignment.status as keyof typeof t.statuses] || assignment.status}
                   </span>
                 </div>
 
                 {/* FR-S11: Assignment Details */}
                 <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{assignment.description}</p>
                 <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-500 dark:text-slate-400">
-                  <span>Due {dueDate.toLocaleDateString()}</span>
-                  <span>Max {assignment.max_score} pts</span>
-                  {isOverdue && <span className="text-red-600 dark:text-red-400 font-medium">Overdue</span>}
+                  <span>{t.due} {dueDate.toLocaleDateString()}</span>
+                  <span>{t.max} {assignment.max_score} {t.pts}</span>
+                  {isOverdue && <span className="text-red-600 dark:text-red-400 font-medium">{t.overdue}</span>}
                 </div>
 
                 {/* FR-S11: Downloadable Attachments */}
                 {assignment.attachments?.length > 0 && (
                   <div className="mt-4">
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Resources</p>
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{t.resources}</p>
                     <div className="flex flex-wrap gap-2">
                       {assignment.attachments.map((attachment: string) => (
                         <span key={attachment} className="rounded-lg bg-slate-100 dark:bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
@@ -180,11 +184,11 @@ export default function StudentAssignments() {
                         disabled={loading}
                         className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-slate-400 whitespace-nowrap"
                       >
-                        {loading ? "Submitting..." : assignment.submission ? "Update submission" : "Submit"}
+                        {loading ? t.submitting : assignment.submission ? t.updateSubmission : t.submit}
                       </button>
                     </div>
                     {file && (
-                      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Selected: {file.name} ({(file.size / 1024).toFixed(1)} KB)</p>
+                      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{t.selected}: {file.name} ({(file.size / 1024).toFixed(1)} KB)</p>
                     )}
                   </div>
                 )}
@@ -192,23 +196,23 @@ export default function StudentAssignments() {
                 {/* FR-S16: Submitted Files & Timestamp */}
                 {assignment.submission && (
                   <div className="mt-4 rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 p-4">
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">Submission</p>
+                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{t.submission}</p>
                     <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
-                      <p>File: {assignment.submission.file_url ? (
+                      <p>{t.file}: {assignment.submission.file_url ? (
                         <a href={resolveFileUrl(assignment.submission.file_url) || '#'} target="_blank" rel="noreferrer" className="font-medium text-orange-600 dark:text-orange-400 hover:underline">
                           {assignment.submission.file_url.split("/").pop() || assignment.submission.file_url}
                         </a>
                       ) : '—'}</p>
-                      <p>Submitted: {new Date(assignment.submission.submitted_at).toLocaleString()}</p>
-                      <p>Status: <span className="font-medium">{assignment.submission.is_late ? "Late" : "On time"}</span></p>
+                      <p>{t.submittedAt}: {new Date(assignment.submission.submitted_at).toLocaleString()}</p>
+                      <p>{t.statusLabel}: <span className="font-medium">{assignment.submission.is_late ? t.late : t.onTime}</span></p>
                     </div>
                     {/* FR-S18: Feedback for graded */}
                     {assignment.submission.score != null && (
                       <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-600 space-y-1 text-sm">
-                        <p>Score: <span className="font-bold text-slate-900 dark:text-white">{assignment.submission.score}/{assignment.max_score}</span></p>
-                        <p>Grade: <span className="font-bold text-orange-700 dark:text-orange-400">{assignment.submission.grade}</span></p>
+                        <p>{t.score}: <span className="font-bold text-slate-900 dark:text-white">{assignment.submission.score}/{assignment.max_score}</span></p>
+                        <p>{t.grade}: <span className="font-bold text-orange-700 dark:text-orange-400">{assignment.submission.grade}</span></p>
                         {assignment.submission.feedback && (
-                          <p>Feedback: <span className="text-slate-600 dark:text-slate-300">{assignment.submission.feedback}</span></p>
+                          <p>{t.feedback}: <span className="text-slate-600 dark:text-slate-300">{assignment.submission.feedback}</span></p>
                         )}
                       </div>
                     )}
@@ -219,7 +223,7 @@ export default function StudentAssignments() {
           })
         ) : (
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
-            <p className="text-slate-500 dark:text-slate-400">No assignments match the selected filter.</p>
+            <p className="text-slate-500 dark:text-slate-400">{t.empty}</p>
           </div>
         )}
       </div>

@@ -116,6 +116,10 @@ export const financeApi = {
     method: 'POST',
     body: JSON.stringify(data),
   }),
+  put: (endpoint: string, data: unknown) => apiFetch(`/finance${endpoint}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
 };
 
 /**

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { studentTranslations } from "@/translations/student";
 import { io, Socket } from "socket.io-client";
 import { API_ORIGIN } from "@/lib/api";
 
@@ -18,6 +20,8 @@ interface AttendanceSessionState {
 
 export default function StudentAttendance() {
   const { authFetch, token } = useStudent();
+  const { language } = useLanguage();
+  const t = studentTranslations[language === "am" ? "am" : "en"].attendance;
   const [attendance, setAttendance] = useState<any[]>([]);
   const [summary, setSummary] = useState<any[]>([]);
   const [viewMode, setViewMode] = useState<"daily" | "summary">("daily");
@@ -85,7 +89,7 @@ export default function StudentAttendance() {
       const res = await authFetch("/api/student/attendance/mark", {
         method: "POST",
       });
-      setSessionMessage(res.message || "Attendance marked successfully! Awaiting teacher approval.");
+      setSessionMessage(res.message || t.markSuccess);
       setSession((prev) =>
         prev
           ? {
@@ -97,7 +101,7 @@ export default function StudentAttendance() {
           : null
       );
     } catch (e: any) {
-      setSessionError(e.message || "Failed to mark attendance.");
+      setSessionError(e.message || t.markFailed);
     } finally {
       setMarking(false);
     }
@@ -129,41 +133,41 @@ export default function StudentAttendance() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Attendance</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.title}</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Mark self-attendance when permitted by your teacher and review your attendance record.
+          {t.subtitle}
         </p>
       </div>
 
       {/* Feature: Student Self-Attendance Section */}
       {session && session.isOpen && (
-        <div className="bg-gradient-to-r from-orange-500 to-orange-600 rounded-2xl p-6 text-white shadow-lg shadow-orange-500/20">
+        <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-none">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white backdrop-blur-sm mb-2">
-                <span className="w-2 h-2 rounded-full bg-orange-300 animate-pulse" />
-                Live Self-Attendance Open
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-50 border border-orange-200 text-orange-700 dark:bg-orange-900/30 dark:border-orange-800 dark:text-orange-300 mb-2">
+                <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+                {t.liveOpen}
               </span>
-              <h2 className="text-xl font-bold">
-                {session.class_name ? `${session.class_name} Attendance` : "Today's Attendance"}
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                {session.class_name ? `${session.class_name} ${t.attendanceSuffix}` : t.todayAttendance}
               </h2>
-              <p className="text-orange-100 text-sm mt-1">
-                Your teacher has permitted students to fill attendance for today.
+              <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
+                {t.teacherPermitted}
               </p>
             </div>
 
             <div>
               {session.hasMarked ? (
-                <div className="bg-white/20 backdrop-blur-md rounded-xl px-4 py-3 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-white text-orange-600 flex items-center justify-center font-bold">
+                <div className="bg-slate-50 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 rounded-xl px-4 py-3 flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-300 flex items-center justify-center font-bold">
                     ✓
                   </div>
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-orange-100">
-                      Attendance Submitted
+                    <p className="text-xs font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                      {t.submitted}
                     </p>
-                    <p className="text-xs text-white">
-                      Marked Present · Pending teacher approval & final save
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
+                      {t.markedPresentPending}
                     </p>
                   </div>
                 </div>
@@ -172,19 +176,19 @@ export default function StudentAttendance() {
                   type="button"
                   disabled={marking}
                   onClick={handleMarkAttendance}
-                  className="px-6 py-3 bg-white text-orange-700 font-bold text-sm rounded-xl hover:bg-orange-50 transition shadow-md disabled:opacity-50 flex items-center gap-2"
+                  className="px-6 py-3 bg-orange-600 text-white font-bold text-sm rounded-xl hover:bg-orange-700 transition shadow-none disabled:opacity-50 flex items-center gap-2"
                 >
                   {marking ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-orange-600 border-t-transparent rounded-full animate-spin" />
-                      Submitting...
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      {t.submitting}
                     </>
                   ) : (
                     <>
-                      <svg className="w-5 h-5 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                       </svg>
-                      Mark Myself Present
+                      {t.markMyselfPresent}
                     </>
                   )}
                 </button>
@@ -214,7 +218,7 @@ export default function StudentAttendance() {
             </svg>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300">
-            Today&apos;s attendance for your class has been finalized and saved by the teacher.
+            {t.finalized}
           </p>
         </div>
       )}
@@ -222,19 +226,19 @@ export default function StudentAttendance() {
       {/* Overall Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Overall Rate</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.overallRate}</p>
           <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">{overallPercentage}%</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Present</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.statuses.PRESENT}</p>
           <p className="mt-2 text-3xl font-bold text-orange-600 dark:text-orange-400">{totalPresent}</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Absent</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.statuses.ABSENT}</p>
           <p className="mt-2 text-3xl font-bold text-red-600 dark:text-red-400">{totalAbsent}</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Late</p>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.statuses.LATE}</p>
           <p className="mt-2 text-3xl font-bold text-amber-600 dark:text-amber-400">{totalLate}</p>
         </div>
       </div>
@@ -249,7 +253,7 @@ export default function StudentAttendance() {
               : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
-          Daily Record
+          {t.dailyRecord}
         </button>
         <button
           onClick={() => setViewMode("summary")}
@@ -259,7 +263,7 @@ export default function StudentAttendance() {
               : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
-          Monthly Summary
+          {t.monthlySummary}
         </button>
       </div>
 
@@ -286,7 +290,7 @@ export default function StudentAttendance() {
                     </div>
                     <div>
                       <p className="font-medium text-slate-900 dark:text-white text-sm">{entry.date}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Class {entry.class_id}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{t.classLabel} {entry.class_id}</p>
                     </div>
                   </div>
                   <span
@@ -298,19 +302,19 @@ export default function StudentAttendance() {
                         : "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-800"
                     }`}
                   >
-                    {entry.status}
+                    {t.statuses[entry.status as keyof typeof t.statuses] || entry.status}
                   </span>
                 </div>
                 {entry.remark && (
                   <div className="mt-3 pl-13 text-sm text-slate-500 dark:text-slate-400">
-                    <span className="font-medium">Remark:</span> {entry.remark}
+                    <span className="font-medium">{t.remark}:</span> {entry.remark}
                   </div>
                 )}
               </div>
             ))
           ) : (
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
-              <p className="text-slate-500 dark:text-slate-400">No attendance records available.</p>
+              <p className="text-slate-500 dark:text-slate-400">{t.noRecords}</p>
             </div>
           )}
         </div>
@@ -334,20 +338,20 @@ export default function StudentAttendance() {
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
                   <div className="rounded-lg bg-orange-50 dark:bg-orange-900/20 py-2">
-                    <span className="font-bold text-orange-700 dark:text-orange-400">{month.present}</span> Present
+                    <span className="font-bold text-orange-700 dark:text-orange-400">{month.present}</span> {t.statuses.PRESENT}
                   </div>
                   <div className="rounded-lg bg-red-50 dark:bg-red-900/20 py-2">
-                    <span className="font-bold text-red-600 dark:text-red-400">{month.absent}</span> Absent
+                    <span className="font-bold text-red-600 dark:text-red-400">{month.absent}</span> {t.statuses.ABSENT}
                   </div>
                   <div className="rounded-lg bg-amber-50 dark:bg-amber-900/20 py-2">
-                    <span className="font-bold text-amber-600 dark:text-amber-400">{month.late}</span> Late
+                    <span className="font-bold text-amber-600 dark:text-amber-400">{month.late}</span> {t.statuses.LATE}
                   </div>
                 </div>
               </div>
             ))
           ) : (
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
-              <p className="text-slate-500 dark:text-slate-400">No attendance summary available.</p>
+              <p className="text-slate-500 dark:text-slate-400">{t.noSummary}</p>
             </div>
           )}
         </div>

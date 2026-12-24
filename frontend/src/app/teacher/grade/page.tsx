@@ -43,6 +43,16 @@ export default function GradePage() {
   const router = useRouter();
   const { language } = useLanguage();
   const t = teacherTranslations[language];
+  const fmt = (s: string, vars: Record<string, string | number>) =>
+    Object.entries(vars).reduce((acc, [k, v]) => acc.replace(`{${k}}`, String(v)), s);
+  const typeLabels: Record<string, string> = {
+    QUIZ: t.quizTypeLabel,
+    MID: t.midtermTypeLabel,
+    ASSIGNMENT: t.assignmentLabel,
+    FINAL: t.finalExamTypeLabel,
+    ATTENDANCE: t.attendanceMarkTypeLabel,
+  };
+  const assessmentLabel = (id: string) => typeLabels[id] || id;
   const [token, setToken] = useState("");
   const [classes, setClasses] = useState<ClassSubject[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
@@ -93,7 +103,7 @@ export default function GradePage() {
         setSelectedClassId(firstClassId);
       }
     } catch (e: any) {
-      showToast(e.message || "Failed to load classes", "error");
+      showToast(e.message || t.errLoadClasses, "error");
     } finally {
       setLoading(false);
     }
@@ -156,7 +166,7 @@ export default function GradePage() {
       });
       setScores(initialScores);
     } catch (e: any) {
-      showToast(e.message || "Failed to load class grades and students", "error");
+      showToast(e.message || t.errLoadGrades, "error");
     } finally {
       setStudentsLoading(false);
     }
@@ -196,8 +206,8 @@ export default function GradePage() {
 
   function validateGrades(): boolean {
     const errors: string[] = [];
-    if (!selectedClassId) errors.push("Please select a class.");
-    if (students.length === 0) errors.push("No students enrolled in this class.");
+    if (!selectedClassId) errors.push(t.errSelectClass);
+    if (students.length === 0) errors.push(t.noStudentsEnrolled);
 
     let filledCount = 0;
     let hasOutOfRange = false;
@@ -205,7 +215,7 @@ export default function GradePage() {
     // Validate each editable type maximum (1-100, matches backend expectation)
     ASSESSMENT_TYPES.forEach((type) => {
       const maxErr = validateField(typeMaxScores[type.id], [
-        v.number({ label: `${type.label} maximum`, min: 1, max: 100 }),
+        v.number({ label: `${assessmentLabel(type.id)} ${t.maximumSuffix}`, min: 1, max: 100 }),
       ]);
       if (maxErr) {
         errors.push(maxErr);
@@ -219,7 +229,7 @@ export default function GradePage() {
         filledCount++;
         const max = typeMaxScores[type.id] || type.defaultMax;
         const cellError = validateField(val, [
-          v.number({ label: "Score", min: 0, max }),
+          v.number({ label: t.score, min: 0, max }),
         ]);
         if (cellError) {
           hasOutOfRange = true;
@@ -228,10 +238,10 @@ export default function GradePage() {
     });
 
     if (filledCount === 0) {
-      errors.push("Enter at least one score before saving.");
+      errors.push(t.errNoScores);
     }
     if (hasOutOfRange) {
-      errors.push("Some scores are invalid — each must be a number within its type's maximum.");
+      errors.push(t.errInvalidScores);
     }
 
     setValidationErrors(errors);
@@ -282,9 +292,9 @@ export default function GradePage() {
 
       if (submitForApproval) {
         setGradeStatus("SUBMITTED");
-        showToast(`Grades for ${savedTypes} assessment type(s) submitted to Department Head for approval!`, "success");
+        showToast(fmt(t.gradesSubmitted, { count: savedTypes }), "success");
       } else {
-        showToast(`Grades saved as draft for ${savedTypes} assessment type(s)!`, "success");
+        showToast(fmt(t.gradesDraftSaved, { count: savedTypes }), "success");
       }
 
       // Reload updated marks
@@ -293,7 +303,7 @@ export default function GradePage() {
         setExistingMarks(gradesData?.student_marks || []);
       }
     } catch (e: any) {
-      showToast(e.message || "Failed to save grades", "error");
+      showToast(e.message || t.errSaveGrades, "error");
     } finally {
       setSaving(false);
       setSubmittingApproval(false);
@@ -309,8 +319,8 @@ export default function GradePage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-emerald-200 dark:border-slate-600 border-t-emerald-600 dark:border-t-emerald-400 rounded-full animate-spin" />
-          <p className="text-slate-500 dark:text-slate-400 font-medium">Loading classes & grading portal...</p>
+          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingGrades}</p>
         </div>
       </div>
     );
@@ -342,14 +352,14 @@ export default function GradePage() {
             </div>
             <div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                Submit Grades for Approval?
+                {t.submitGradesTitle}
               </h3>
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                You are about to submit the entered assessment grades (Quiz, Midterm, Assignment, Final, Attendance) for{" "}
+                {t.submitGradesDescA}{" "}
                 <span className="font-semibold text-slate-800 dark:text-slate-200">
-                  {selectedClass?.school_class?.class_name || "selected class"}
+                  {selectedClass?.school_class?.class_name || t.selectedClassFallback}
                 </span>{" "}
-                to the Department Head. Once approved, grades become final and cannot be modified without departmental authorization.
+                {t.submitGradesDescB}
               </p>
             </div>
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -358,15 +368,15 @@ export default function GradePage() {
                 onClick={() => setShowConfirmModal(false)}
                 className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
               >
-                Cancel
+                {t.cancel}
               </button>
               <button
                 type="button"
                 disabled={submittingApproval}
                 onClick={() => handleSaveGrades(true)}
-                className="px-5 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-md shadow-emerald-600/20"
+                className="px-5 py-2 rounded-xl text-sm font-semibold bg-orange-600 text-white hover:bg-orange-700 transition shadow-none shadow-orange-600/20"
               >
-                {submittingApproval ? "Submitting..." : "Confirm & Submit"}
+                {submittingApproval ? t.submitting : t.confirmSubmit}
               </button>
             </div>
           </div>
@@ -377,48 +387,48 @@ export default function GradePage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white">
-            Grade Management
+            {t.gradeManagement}
           </h1>
           <p className="text-slate-500 dark:text-slate-400 mt-1">
-            Continuous Assessment (CA) & Exam Entry with Department Head Approval
+            {t.gradePageSubtitle}
           </p>
         </div>
 
         {/* Status Badge */}
         <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Status:</span>
+          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t.statusLabel}</span>
           <span
             className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
               gradeStatus === "APPROVED"
-                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-400"
+                ? "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400"
                 : gradeStatus === "SUBMITTED"
                 ? "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400"
                 : "bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300"
             }`}
           >
-            {gradeStatus}
+            {gradeStatus === "APPROVED" ? t.statusApproved : gradeStatus === "SUBMITTED" ? t.submitted : t.statusDraft}
           </span>
         </div>
       </div>
 
       {/* Step 1: Class Selection Card */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-none">
         <div>
           {/* Step 1: Select Class */}
           <div>
             <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
-              Select Class *
+              {t.selectClass} *
             </label>
             <select
               value={selectedClassId || ""}
               onChange={(e) => setSelectedClassId(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500 transition"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
             >
               {classes.map((cls) => {
                 const cid = cls.class_id || cls.school_class?.class_id || cls.class_subject_id;
                 return (
                   <option key={cid} value={cid}>
-                    {cls.school_class?.class_name || "Class"} — {cls.subject?.subject_name || "Subject"}
+                    {cls.school_class?.class_name || t.classLabel} — {cls.subject?.subject_name || t.subjectLabel}
                   </option>
                 );
               })}
@@ -441,15 +451,15 @@ export default function GradePage() {
       )}
 
       {/* Step 3: Enter Scores Table */}
-      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none overflow-hidden">
         {/* Table Actions Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 p-5 border-b border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
           <div>
             <h2 className="font-bold text-slate-900 dark:text-white text-lg">
-              Enter Student Scores
+              {t.enterStudentScores}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              Enter scores for each assessment type — every type is saved separately · {students.length} students
+              {fmt(t.scoresDesc, { count: students.length })}
             </p>
           </div>
 
@@ -460,7 +470,7 @@ export default function GradePage() {
               onClick={() => handleSaveGrades(false)}
               className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition"
             >
-              {saving ? "Saving Draft..." : "Save Draft"}
+              {saving ? t.savingDraft : t.saveDraft}
             </button>
             <button
               type="button"
@@ -470,9 +480,9 @@ export default function GradePage() {
                   setShowConfirmModal(true);
                 }
               }}
-              className="rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition shadow-md shadow-emerald-600/20"
+              className="rounded-xl bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-none shadow-orange-600/20"
             >
-              Submit for Approval
+              {t.submitForApproval}
             </button>
           </div>
         </div>
@@ -481,13 +491,13 @@ export default function GradePage() {
         {studentsLoading ? (
           <div className="flex items-center justify-center py-20">
             <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 border-3 border-emerald-200 border-t-emerald-600 rounded-full animate-spin" />
-              <p className="text-sm text-slate-500 dark:text-slate-400">Loading student roster...</p>
+              <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin" />
+              <p className="text-sm text-slate-500 dark:text-slate-400">{t.loadingRoster}</p>
             </div>
           </div>
         ) : students.length === 0 ? (
           <div className="py-20 text-center">
-            <p className="text-slate-500 dark:text-slate-400 font-medium">No students found in this class.</p>
+            <p className="text-slate-500 dark:text-slate-400 font-medium">{t.noStudentsFound}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -495,27 +505,27 @@ export default function GradePage() {
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-700/50 text-left border-b border-slate-200 dark:border-slate-700">
                   <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">#</th>
-                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Student Name</th>
-                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Student ID</th>
+                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.studentName}</th>
+                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.studentIdLabel}</th>
                   {ASSESSMENT_TYPES.map((type) => (
                     <th key={type.id} className="px-3 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center min-w-[110px]">
                       <div className="flex flex-col items-center gap-1">
-                        <span>{type.label}</span>
+                        <span>{assessmentLabel(type.id)}</span>
                         <span className="inline-flex items-center gap-1 text-[10px] normal-case font-medium text-slate-400">
-                          max
+                          {t.maxInline}
                           <input
                             type="number"
                             min="1"
                             max="100"
                             value={typeMaxScores[type.id] || type.defaultMax}
                             onChange={(e) => handleMaxScoreChange(type.id, e.target.value)}
-                            className="w-12 text-center rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-1 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            className="w-12 text-center rounded-md border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-1 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-orange-500"
                           />
                         </span>
                       </div>
                     </th>
                   ))}
-                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">Grade to Date (from 100)</th>
+                  <th className="px-5 py-3.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-center">{t.gradeToDate}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-700">
@@ -549,7 +559,7 @@ export default function GradePage() {
                       <td className="px-5 py-4 text-sm text-slate-400 font-medium">{idx + 1}</td>
                       <td className="px-5 py-4">
                         <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {st.user?.full_name || st.full_name || "Student"}
+                          {st.user?.full_name || st.full_name || t.student}
                         </p>
                         <p className="text-xs text-slate-400">{st.user?.email || ""}</p>
                       </td>
@@ -565,7 +575,7 @@ export default function GradePage() {
                         const letter = hasValue ? computeLetterGrade(numScore, max) : "-";
                         const letterColor =
                           letter === "A"
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400"
+                            ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400"
                             : letter === "B"
                             ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
                             : letter === "C"
@@ -591,7 +601,7 @@ export default function GradePage() {
                                 placeholder="—"
                                 title={
                                   type.id === "ATTENDANCE" && attInfo && attInfo.total > 0
-                                    ? `Auto-filled: ${attInfo.attended}/${attInfo.total} attendance days = ${attInfo.rate}%`
+                                    ? fmt(t.autoFilledTitle, { attended: attInfo.attended, total: attInfo.total, rate: attInfo.rate })
                                     : undefined
                                 }
                                 className={`w-20 text-center rounded-xl border px-2 py-1.5 text-sm font-semibold focus:outline-none focus:ring-2 transition ${
@@ -599,15 +609,15 @@ export default function GradePage() {
                                     ? "border-red-400 bg-red-50 text-red-700 focus:ring-red-500"
                                     : type.id === "ATTENDANCE" && attInfo && attInfo.total > 0
                                     ? "border-sky-200 dark:border-sky-700 bg-sky-50 dark:bg-sky-900/20 text-sky-900 dark:text-sky-100 focus:ring-sky-500"
-                                    : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-emerald-500"
+                                    : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-900 dark:text-white focus:ring-orange-500"
                                 }`}
                               />
                               <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[10px] font-bold ${letterColor}`}>
                                 {letter}
                               </span>
                               {type.id === "ATTENDANCE" && attInfo && attInfo.total > 0 && (
-                                <span className="text-[9px] font-medium text-sky-500 dark:text-sky-400" title={`${attInfo.attended}/${attInfo.total} days recorded`}>
-                                  auto · {attInfo.attended}/{attInfo.total}d
+                                <span className="text-[9px] font-medium text-sky-500 dark:text-sky-400" title={fmt(t.daysRecordedTitle, { attended: attInfo.attended, total: attInfo.total })}>
+                                  {fmt(t.autoBadge, { attended: attInfo.attended, total: attInfo.total })}
                                 </span>
                               )}
                             </div>
@@ -619,7 +629,7 @@ export default function GradePage() {
                           <div className="inline-flex flex-col items-center gap-1">
                             <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
                               gradeToDateFrom100 >= 80
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+                                ? "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300"
                                 : gradeToDateFrom100 >= 65
                                 ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
                                 : gradeToDateFrom100 >= 50
@@ -632,7 +642,7 @@ export default function GradePage() {
                               <div
                                 className={`h-full rounded-full ${
                                   gradeToDateFrom100 >= 80
-                                    ? "bg-emerald-500"
+                                    ? "bg-orange-500"
                                     : gradeToDateFrom100 >= 65
                                     ? "bg-blue-500"
                                     : gradeToDateFrom100 >= 50

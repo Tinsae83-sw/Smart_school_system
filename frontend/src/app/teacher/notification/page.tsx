@@ -9,6 +9,8 @@ import { teacherTranslations } from "@/translations/teacher";
 
 export default function NotificationPage() {
   const router = useRouter();
+  const { language } = useLanguage();
+  const t = teacherTranslations[language];
   const [token, setToken] = useState("");
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -84,13 +86,13 @@ export default function NotificationPage() {
     : notifications;
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white">Loading...</div>;
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white">{t.loading}</div>;
   }
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-slate-900 p-8">
       <div className="max-w-4xl mx-auto">
-        <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-6">Notifications</h1>
+        <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-6">{t.notifications}</h1>
 
         {/* Filter Tabs */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-2 mb-6 inline-flex gap-2">
@@ -98,21 +100,21 @@ export default function NotificationPage() {
             onClick={() => setFilter("all")}
             className={`px-4 py-2 rounded-xl font-medium transition ${
               filter === "all"
-                ? "bg-emerald-600 text-white"
+                ? "bg-orange-600 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
-            All ({notifications.length})
+            {t.all} ({notifications.length})
           </button>
           <button
             onClick={() => setFilter("unread")}
             className={`px-4 py-2 rounded-xl font-medium transition ${
               filter === "unread"
-                ? "bg-emerald-600 text-white"
+                ? "bg-orange-600 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
-            Unread ({notifications.filter(n => !n.is_sent).length})
+            {t.unread} ({notifications.filter(n => !n.is_sent).length})
           </button>
         </div>
 
@@ -121,9 +123,9 @@ export default function NotificationPage() {
           <div className="mb-6">
             <button
               onClick={handleMarkAllAsRead}
-              className="text-sm text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-300 font-medium"
+              className="text-sm text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium"
             >
-              Mark all as read
+              {t.markAllAsRead}
             </button>
           </div>
         )}
@@ -132,7 +134,7 @@ export default function NotificationPage() {
         <div className="space-y-4">
           {filteredNotifications.length === 0 ? (
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-12 text-center">
-              <p className="text-slate-500 dark:text-slate-400">No notifications found</p>
+              <p className="text-slate-500 dark:text-slate-400">{t.noNotificationsFound}</p>
             </div>
           ) : (
             filteredNotifications.map((notification: any) => (
@@ -140,7 +142,7 @@ export default function NotificationPage() {
                 key={notification.notification_id}
                 className={`bg-white dark:bg-slate-800 rounded-2xl border p-6 transition ${
                   !notification.is_sent
-                    ? "border-emerald-200 dark:border-emerald-700 bg-emerald-50/50 dark:bg-emerald-900/30"
+                    ? "border-orange-200 dark:border-orange-700 bg-orange-50/50 dark:bg-orange-900/30"
                     : "border-slate-200 dark:border-slate-700"
                 }`}
               >
@@ -152,7 +154,7 @@ export default function NotificationPage() {
                     <div className="flex items-start justify-between">
                       <div>
                         <h3 className="text-lg font-semibold text-slate-900 dark:text-white">
-                          {notification.content.split(':')[0] || 'Notification'}
+                          {notification.content.split(':')[0] || t.notificationFallback}
                         </h3>
                         <p className="text-slate-600 dark:text-slate-300 mt-1">{notification.content}</p>
                         <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
@@ -162,9 +164,9 @@ export default function NotificationPage() {
                       {!notification.is_sent && (
                         <button
                           onClick={() => handleMarkAsRead(notification.notification_id)}
-                          className="ml-4 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-3 py-1 text-sm font-semibold hover:bg-emerald-200 dark:hover:bg-emerald-900/50 transition"
+                          className="ml-4 rounded-lg bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 px-3 py-1 text-sm font-semibold hover:bg-orange-200 dark:hover:bg-orange-900/50 transition"
                         >
-                          Mark as read
+                          {t.markAsRead}
                         </button>
                       )}
                     </div>

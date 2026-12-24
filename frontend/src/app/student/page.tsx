@@ -81,12 +81,12 @@ export default function StudentDashboard() {
   return (
     <div className="space-y-8">
       {/* Page Header with Gradient */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-orange-600 via-orange-700 to-orange-800 p-8 text-white shadow-xl">
-        <div className="absolute top-0 right-0 -mt-4 -mr-4 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
-        <div className="absolute bottom-0 left-0 -mb-4 -ml-4 w-24 h-24 bg-white/10 rounded-full blur-2xl"></div>
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-8 shadow-none dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute top-0 right-0 -mt-4 -mr-4 w-32 h-32 bg-orange-100/70 rounded-full blur-2xl dark:bg-orange-900/20"></div>
+        <div className="absolute bottom-0 left-0 -mb-4 -ml-4 w-24 h-24 bg-amber-100/70 rounded-full blur-2xl dark:bg-amber-900/20"></div>
         <div className="relative z-10">
-          <h1 className="text-3xl font-bold mb-2">{getGreeting()}, {profile?.full_name?.split(' ')[0] || t.common.student}!</h1>
-          <p className="text-orange-100 text-lg">{d.subtitle}</p>
+          <h1 className="text-3xl font-bold mb-2 text-slate-900 dark:text-white">{getGreeting()}, {profile?.full_name?.split(' ')[0] || t.common.student}!</h1>
+          <p className="text-slate-500 dark:text-slate-400 text-lg">{d.subtitle}</p>
         </div>
       </div>
 

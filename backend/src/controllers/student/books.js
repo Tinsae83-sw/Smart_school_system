@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { getStudentId } = require('./shared');
+const { chatCompletion } = require('../../utils/aiClient');
 
 
 /**
@@ -22,10 +23,11 @@ async function getStudentBooks(req, res) {
       return res.status(404).json({ error: 'Student not found' });
     }
 
-    // Get books for the student's grade level
+    // Get books for the student's grade level (fall back to all active books)
     const books = await prisma.aIBook.findMany({
       where: {
-        is_active: true
+        is_active: true,
+        ...(student.grade_level ? { grade_level: student.grade_level } : {})
       },
       include: {
         subject: true
@@ -159,7 +161,44 @@ async function aiQueryBook(req, res) {
     const subject = book.subject?.subject_name || 'General Studies';
     const bookTitle = book.title;
 
-    const aiResponse = `In **${bookTitle}** (${subject}), regarding your question: *"${query}"*\n\nThis topic is an important part of the ${subject} curriculum. Here is a structured explanation:\n\n1. **Core Concept**: Break down the problem into manageable parts and apply the fundamental principles.\n2. **Key Principles**: Review the relevant rules and definitions from the text carefully.\n3. **Application**: Work through examples step by step to reinforce understanding.\n4. **Practice Tip**: Attempt similar exercises at the end of this chapter to test your comprehension.\n\nWould you like a worked example or clarification on a specific part?`;
+    // Gather real book context: chapters, description, and existing quizzes
+    const content = book.content && typeof book.content === 'object' ? book.content : {};
+    const chapters = Array.isArray(content.chapters) ? content.chapters : [];
+    const quizzes = await prisma.bookQuiz.findMany({
+      where: { book_id: parseInt(bookId) },
+      select: { title: true, questions: true, passing_score: true }
+    }).catch(() => []);
+
+    const chapterList = chapters
+      .map((c, i) => `${i + 1}. ${c.title || c.name || 'Chapter'}${c.pages ? ` (${c.pages} pages)` : ''}`)
+      .join('\n');
+
+    const contextLines = [
+      `Title: ${bookTitle}`,
+      `Subject: ${subject}`,
+      `Grade level: ${book.grade_level}`,
+      book.author ? `Author: ${book.author}` : null,
+      book.description ? `Description: ${book.description}` : null,
+      chapterList ? `Chapters:\n${chapterList}` : null,
+      quizzes.length
+        ? `Available quizzes in this book: ${quizzes.map(q => q.title).join(', ')}`
+        : null
+    ].filter(Boolean).join('\n');
+
+    // Try a real LLM first (requires AI_API_KEY); otherwise fall back to a
+    // response grounded in the actual book data below.
+    const aiText = await chatCompletion([
+      {
+        role: 'system',
+        content: `You are a helpful AI study companion for ${subject}. Answer the student's question about the book using ONLY the provided book context. Be accurate, clear, and educational. Use Amharic if the question is in Amharic; otherwise answer in English. Keep answers well-structured with headings and bullet points where helpful.`
+      },
+      {
+        role: 'user',
+        content: `Book context:\n${contextLines}\n\nStudent question: ${query}`
+      }
+    ]);
+
+    const aiResponse = aiText || buildLocalBookResponse({ bookTitle, subject, query, chapters, quizzes, description: book.description });
 
     await prisma.bookProgress.upsert({
       where: { book_id_student_id: { book_id: parseInt(bookId), student_id: studentId } },
@@ -172,6 +211,55 @@ async function aiQueryBook(req, res) {
     logError('Error processing AI book query:', error);
     res.status(500).json({ error: 'Failed to process AI query' });
   }
+}
+
+/**
+ * Offline fallback: build a study response grounded in the book's real
+ * chapters, description and quizzes (used when no AI provider is configured).
+ */
+function buildLocalBookResponse({ bookTitle, subject, query, chapters, quizzes, description }) {
+  const q = (query || '').toLowerCase();
+  const wantsQuiz = /(quiz|test|practice|question|exam)/.test(q);
+  const wantsSummary = /(summary|summar|overview|chapter|contents|syllabus)/.test(q);
+
+  const parts = [`Regarding **${bookTitle}** (${subject}): *"${query}"*\n`];
+
+  if (description) {
+    parts.push(`**About this book:** ${description}\n`);
+  }
+
+  if (chapters.length) {
+    parts.push('**Chapters in this book:**');
+    chapters.forEach((c, i) => {
+      parts.push(`${i + 1}. ${c.title || c.name || 'Chapter'}${c.pages ? ` — ${c.pages} pages` : ''}`);
+    });
+    parts.push('');
+  }
+
+  if (wantsQuiz && quizzes.length) {
+    const quiz = quizzes[0];
+    const questions = Array.isArray(quiz.questions) ? quiz.questions : [];
+    parts.push(`**Practice questions from "${quiz.title}"** (passing score: ${quiz.passing_score}%)\n`);
+    questions.slice(0, 5).forEach((item, i) => {
+      const opts = Array.isArray(item.options) ? item.options : [];
+      const correctIdx = typeof item.correct === 'number' ? item.correct : item.correct_index;
+      parts.push(`${i + 1}. ${item.question || item.q || ''}`);
+      opts.forEach((opt, j) => {
+        parts.push(`   ${String.fromCharCode(65 + j)}) ${opt}${j === correctIdx ? ' ✓' : ''}`);
+      });
+      parts.push('');
+    });
+  } else if (wantsQuiz) {
+    parts.push('No quizzes are available for this book yet. Try asking for a chapter summary or a specific topic explanation.\n');
+  }
+
+  if (wantsSummary || (!wantsQuiz && chapters.length)) {
+    parts.push(`**Study tip:** Work through each chapter in order, take notes on key definitions, and use the "Save to My Notes" button to keep useful explanations for revision.`);
+  } else {
+    parts.push('For a deeper explanation, try asking about a specific chapter (e.g. "Summarize the Quadratic Equations chapter") or request practice quiz questions.');
+  }
+
+  return parts.join('\n');
 }
 
 module.exports = {

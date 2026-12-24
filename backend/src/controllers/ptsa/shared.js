@@ -53,7 +53,14 @@ async function resolveSIP() {
  * Convert a "HH:MM" string into the Date value used by TIME columns.
  */
 function toTimeValue(time) {
-  const [hours, minutes] = String(time || '00:00').split(':').map((part) => Number(part));
+  const text = String(time || '00:00').trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
+    const date = new Date(text);
+    if (!Number.isNaN(date.getTime())) {
+      return new Date(Date.UTC(1970, 0, 1, date.getUTCHours(), date.getUTCMinutes(), 0));
+    }
+  }
+  const [hours, minutes] = text.split(':').map((part) => Number(part));
   return new Date(Date.UTC(1970, 0, 1, hours || 0, minutes || 0, 0));
 }
 

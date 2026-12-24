@@ -139,6 +139,46 @@ async function updateProfilePicture(req, res) {
 
 
 /**
+ * Upload Profile Picture (multipart file)
+ * POST /api/student/profile/photo
+ */
+async function uploadProfilePicture(req, res) {
+  try {
+    const studentId = await getStudentId(req);
+
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+    if (!req.file.mimetype || !req.file.mimetype.startsWith('image/')) {
+      return res.status(400).json({ error: 'Only image files are allowed' });
+    }
+
+    const student = await prisma.student.findUnique({
+      where: { student_id: studentId },
+      select: { user_id: true }
+    });
+
+    if (!student) {
+      return res.status(404).json({ error: 'Student not found' });
+    }
+
+    // Store a relative /uploads path so resolveFileUrl() can append the auth token
+    const fileUrl = `/uploads/photos/${req.file.filename}`;
+
+    const updatedUser = await prisma.user.update({
+      where: { user_id: student.user_id },
+      data: { profile_picture_url: fileUrl }
+    });
+
+    res.json({ profile_picture_url: updatedUser.profile_picture_url });
+  } catch (error) {
+    logError('Error uploading profile picture:', error);
+    res.status(500).json({ error: 'Failed to upload profile picture' });
+  }
+}
+
+
+/**
  * Change Password
  * POST /api/student/change-password
  */
@@ -182,5 +222,6 @@ module.exports = {
   getStudentProfile,
   updateStudentProfile,
   updateProfilePicture,
+  uploadProfilePicture,
   changePassword,
 };

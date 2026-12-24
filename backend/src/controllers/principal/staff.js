@@ -1194,11 +1194,63 @@ async function deleteTeacher(req, res) {
   }
 }
 
+/**
+ * Update Staff Status (activate / deactivate)
+ * PATCH /api/principal/staff/senior/:id/status
+ * PATCH /api/principal/staff/teachers/:id/status
+ */
+async function updateStaffStatus(req, res) {
+  try {
+    const userId = parsePositiveInt(req.params.id);
+    if (!userId) {
+      return res.status(400).json({ error: 'Invalid staff user ID' });
+    }
+
+    const { is_active } = req.body;
+
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId }
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const allowed = user.role === 'TEACHER' || PRINCIPAL_STAFF_ROLES.includes(user.role);
+    if (!allowed) {
+      return res.status(403).json({ error: 'Can only update staff managed by the principal' });
+    }
+
+    const active = Boolean(is_active);
+    await prisma.user.update({
+      where: { user_id: userId },
+      data: { is_active: active }
+    });
+
+    const principalId = await getPrincipalId(req).catch(() => null);
+    await recordAuditLog(principalId, active ? 'ACTIVATE_STAFF' : 'DEACTIVATE_STAFF', {
+      target_user_id: userId,
+      role: user.role,
+      email: user.email
+    }, req);
+
+    return res.json({
+      message: active ? 'Staff member activated successfully' : 'Staff member deactivated successfully',
+      user_id: userId,
+      status: active ? 'ACTIVE' : 'INACTIVE'
+    });
+  } catch (error) {
+    logError('Update staff status error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
 module.exports = {
   registerSeniorStaff,
   getSeniorStaff,
   updateSeniorStaff,
   terminateSeniorStaff,
+  updateStaffStatus,
   getStaffPerformance,
   getDepartments,
   createDepartment,

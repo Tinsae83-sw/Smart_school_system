@@ -110,12 +110,21 @@ export default function MessagePage() {
       const newSocket = io(socketUrl, { auth: { token }, withCredentials: true });
       setSocket(newSocket);
 
-      // Get user ID from token and join room
-      const decodedToken = JSON.parse(atob(token.split('.')[1]));
-      const currentUserId = decodedToken.userId;
-      setUserId(currentUserId);
+      // Get user ID from token and join room (token may be a cookie-session
+      // sentinel rather than a JWT, and the server joins the room itself)
+      try {
+        const payload = token.split('.')[1];
+        if (payload) {
+          const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+          const decodedToken = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '=')));
+          setUserId(decodedToken.userId);
+        }
+      } catch {
+        // Not a decodable JWT (e.g. cookie-session sentinel) — socket auth
+        // still works via the httpOnly session cookie.
+      }
 
-      newSocket.emit('join', currentUserId);
+      newSocket.emit('join');
 
       // Listen for new messages
       newSocket.on('new_message', (message) => {

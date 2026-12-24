@@ -64,7 +64,10 @@ export default function StaffManagementPage() {
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deactivatingId, setDeactivatingId] = useState<number | null>(null);
+  const [activatingId, setActivatingId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ staff: StaffMember; tab: "senior" | "teachers" } | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<{ staff: StaffMember; tab: "senior" | "teachers" } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
@@ -160,18 +163,20 @@ export default function StaffManagementPage() {
     setShowModal(true);
   }
 
-  async function handleDeactivate(staff: StaffMember) {
-    if (!confirm(language === "am"
-      ? `${staff.full_name}ን ከስራ ማገድ ይፈልጋሉ? ይህ ወደ ስርዓቱ እንዳይገቡ ያደርጋል።`
-      : `Are you sure you want to deactivate ${staff.full_name}? This will prevent them from accessing the system.`)) return;
+  function handleDeactivate(staff: StaffMember) {
+    setDeactivateTarget({ staff, tab: activeTab });
+  }
 
+  async function confirmDeactivate() {
+    if (!deactivateTarget || deactivatingId !== null) return;
+    const { staff, tab } = deactivateTarget;
     setDeactivatingId(staff.user_id);
 
-    const endpoint = activeTab === "senior" ? `/staff/senior/${staff.user_id}` : `/staff/teachers/${staff.user_id}`;
+    const endpoint = tab === "senior" ? `/staff/senior/${staff.user_id}` : `/staff/teachers/${staff.user_id}`;
 
     // Optimistically update local state
     const deactivatedStaff = { ...staff, status: "INACTIVE" };
-    if (activeTab === "senior") {
+    if (tab === "senior") {
       setSeniorStaff(prev => prev.map(s => s.user_id === staff.user_id ? deactivatedStaff : s));
     } else {
       setTeachers(prev => prev.map(s => s.user_id === staff.user_id ? deactivatedStaff : s));
@@ -185,9 +190,10 @@ export default function StaffManagementPage() {
 
       if (res.ok) {
         setStatusMessage({ type: "success", message: language === "am" ? "ሰራተኛው ከስራ ታግዷል።" : "Staff member deactivated successfully." });
+        setDeactivateTarget(null);
       } else {
         // Revert optimistic update on failure
-        if (activeTab === "senior") {
+        if (tab === "senior") {
           setSeniorStaff(prev => prev.map(s => s.user_id === staff.user_id ? staff : s));
         } else {
           setTeachers(prev => prev.map(s => s.user_id === staff.user_id ? staff : s));
@@ -196,7 +202,7 @@ export default function StaffManagementPage() {
       }
     } catch (error) {
       // Revert optimistic update on error
-      if (activeTab === "senior") {
+      if (tab === "senior") {
         setSeniorStaff(prev => prev.map(s => s.user_id === staff.user_id ? staff : s));
       } else {
         setTeachers(prev => prev.map(s => s.user_id === staff.user_id ? staff : s));
@@ -204,6 +210,55 @@ export default function StaffManagementPage() {
       setStatusMessage({ type: "error", message: language === "am" ? "ሰራተኛውን ከስራ ማገድ አልተቻለም።" : "Failed to deactivate staff member." });
     } finally {
       setDeactivatingId(null);
+    }
+  }
+
+  async function handleActivate(staff: StaffMember) {
+    if (activatingId !== null) return;
+    setActivatingId(staff.user_id);
+
+    const endpoint = activeTab === "senior" ? `/staff/senior/${staff.user_id}` : `/staff/teachers/${staff.user_id}`;
+
+    // Optimistically update local state
+    const activatedStaff = { ...staff, status: "ACTIVE" };
+    if (activeTab === "senior") {
+      setSeniorStaff(prev => prev.map(s => s.user_id === staff.user_id ? activatedStaff : s));
+    } else {
+      setTeachers(prev => prev.map(s => s.user_id === staff.user_id ? activatedStaff : s));
+    }
+
+    try {
+      const res = await fetch(`${PRINCIPAL_API_BASE}${endpoint}/status`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken('PRINCIPAL')}`,
+        },
+        body: JSON.stringify({ is_active: true }),
+      });
+
+      if (res.ok) {
+        setStatusMessage({ type: "success", message: language === "am" ? "ሰራተኛው ተመልሷል።" : "Staff member activated successfully." });
+      } else {
+        // Revert optimistic update on failure
+        if (activeTab === "senior") {
+          setSeniorStaff(prev => prev.map(s => s.user_id === staff.user_id ? staff : s));
+        } else {
+          setTeachers(prev => prev.map(s => s.user_id === staff.user_id ? staff : s));
+        }
+        const errorData = await res.json().catch(() => null);
+        setStatusMessage({ type: "error", message: errorData?.error || (language === "am" ? "ሰራተኛውን ማንቃት አልተቻለም።" : "Failed to activate staff member.") });
+      }
+    } catch (error) {
+      // Revert optimistic update on error
+      if (activeTab === "senior") {
+        setSeniorStaff(prev => prev.map(s => s.user_id === staff.user_id ? staff : s));
+      } else {
+        setTeachers(prev => prev.map(s => s.user_id === staff.user_id ? staff : s));
+      }
+      setStatusMessage({ type: "error", message: language === "am" ? "ሰራተኛውን ማንቃት አልተቻለም።" : "Failed to activate staff member." });
+    } finally {
+      setActivatingId(null);
     }
   }
 
@@ -271,14 +326,16 @@ export default function StaffManagementPage() {
     return Object.keys(errors).length === 0;
   }
 
-  async function handleDelete(staff: StaffMember) {
-    if (!confirm(language === "am"
-      ? `${staff.full_name}ን በቋሚነት መሰረዝ ይፈልጋሉ? ይህ እርምጃ መቀልበስ አይቻልም።`
-      : `Permanently delete ${staff.full_name}? This action cannot be undone.`)) return;
+  function handleDelete(staff: StaffMember) {
+    setDeleteTarget({ staff, tab: activeTab });
+  }
 
+  async function confirmDelete() {
+    if (!deleteTarget || deletingId !== null) return;
+    const { staff, tab } = deleteTarget;
     setDeletingId(staff.user_id);
 
-    const endpoint = activeTab === "senior" ? `/staff/senior/${staff.user_id}` : `/staff/teachers/${staff.user_id}`;
+    const endpoint = tab === "senior" ? `/staff/senior/${staff.user_id}` : `/staff/teachers/${staff.user_id}`;
 
     try {
       const res = await fetch(`${PRINCIPAL_API_BASE}${endpoint}?permanent=true`, {
@@ -287,12 +344,13 @@ export default function StaffManagementPage() {
       });
 
       if (res.ok) {
-        if (activeTab === "senior") {
+        if (tab === "senior") {
           setSeniorStaff(prev => prev.filter(s => s.user_id !== staff.user_id));
         } else {
           setTeachers(prev => prev.filter(s => s.user_id !== staff.user_id));
         }
         setStatusMessage({ type: "success", message: language === "am" ? "ሰራተኛው በቋሚነት ተሰርዟል።" : "Staff member deleted permanently." });
+        setDeleteTarget(null);
       } else {
         const errorData = await res.json().catch(() => null);
         setStatusMessage({ type: "error", message: errorData?.error || (language === "am" ? "ሰራተኛውን መሰረዝ አልተቻለም።" : "Failed to delete staff member.") });
@@ -645,13 +703,25 @@ export default function StaffManagementPage() {
                       >
                         {t.edit}
                       </button>
-                      <button
-                        onClick={() => handleDeactivate(staff)}
-                        disabled={deactivatingId === staff.user_id}
-                        className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {deactivatingId === staff.user_id ? t.deactivating : t.deactivate}
-                      </button>
+                      {staff.status === "ACTIVE" ? (
+                        <button
+                          onClick={() => handleDeactivate(staff)}
+                          disabled={deactivatingId === staff.user_id}
+                          className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {deactivatingId === staff.user_id ? t.deactivating : t.deactivate}
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => handleActivate(staff)}
+                          disabled={activatingId === staff.user_id}
+                          className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/30 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          {activatingId === staff.user_id
+                            ? (language === "am" ? "በማንቃት ላይ…" : "Activating…")
+                            : (language === "am" ? "አንቃ" : "Activate")}
+                        </button>
+                      )}
                       <button
                         onClick={() => handleDelete(staff)}
                         disabled={deletingId === staff.user_id}
@@ -957,6 +1027,204 @@ export default function StaffManagementPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Deactivate Confirmation Modal */}
+      {deactivateTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/40">
+                <svg className="h-6 w-6 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                </svg>
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {language === "am" ? "ከስራ ማገድ?" : "Deactivate staff member?"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                  {language === "am"
+                    ? `${deactivateTarget.staff.full_name}ን ከስራ ማገድ ይፈልጋሉ?`
+                    : `Are you sure you want to deactivate ${deactivateTarget.staff.full_name}?`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeactivateTarget(null)}
+                disabled={deactivatingId !== null}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-300 disabled:opacity-50"
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 px-4 py-3">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                <div>
+                  <dt className="font-medium text-slate-500 dark:text-slate-400">{t.name}</dt>
+                  <dd className="font-semibold text-slate-800 dark:text-slate-200">{deactivateTarget.staff.full_name}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-500 dark:text-slate-400">{t.employeeId}</dt>
+                  <dd className="font-mono font-semibold text-slate-800 dark:text-slate-200">{deactivateTarget.staff.employee_id}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-500 dark:text-slate-400">{t.role}</dt>
+                  <dd className="font-semibold text-slate-800 dark:text-slate-200">{formatRole(deactivateTarget.staff.role)}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-500 dark:text-slate-400">{language === "am" ? "ክፍል" : "Department"}</dt>
+                  <dd className="font-semibold text-slate-800 dark:text-slate-200">{deactivateTarget.staff.department || t.notAvailable}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-4 py-3">
+              <svg className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+              <p className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                {language === "am"
+                  ? "ይህ ሰራተኛው ወደ ስርዓቱ እንዳይገባ ያደርገዋል። መለያው እና መዝገቦቹ ይቆያሉ።"
+                  : "This will prevent them from accessing the system. Their account and records are kept and can be reactivated later."}
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setDeactivateTarget(null)}
+                disabled={deactivatingId !== null}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={confirmDeactivate}
+                disabled={deactivatingId !== null}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {deactivatingId !== null ? (
+                  <>
+                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    {language === "am" ? "በማገድ ላይ…" : "Deactivating…"}
+                  </>
+                ) : (
+                  <>
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                    </svg>
+                    {language === "am" ? "ከስራ አግድ" : "Deactivate"}
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Permanent Delete Confirmation Modal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-900/40">
+                <svg className="h-6 w-6 text-rose-600 dark:text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                </svg>
+              </div>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {language === "am" ? "በቋሚነት ማጥፋት?" : "Permanently delete?"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                  {language === "am"
+                    ? `${deleteTarget.staff.full_name}ን ከስርዓቱ ማጥፋት ይፈልጋሉ?`
+                    : `Are you sure you want to permanently delete ${deleteTarget.staff.full_name}?`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deletingId !== null}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-300 disabled:opacity-50"
+                aria-label="Close"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/50 px-4 py-3">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+                <div>
+                  <dt className="font-medium text-slate-500 dark:text-slate-400">{t.name}</dt>
+                  <dd className="font-semibold text-slate-800 dark:text-slate-200">{deleteTarget.staff.full_name}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-500 dark:text-slate-400">{t.employeeId}</dt>
+                  <dd className="font-mono font-semibold text-slate-800 dark:text-slate-200">{deleteTarget.staff.employee_id}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-500 dark:text-slate-400">{t.role}</dt>
+                  <dd className="font-semibold text-slate-800 dark:text-slate-200">{formatRole(deleteTarget.staff.role)}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-slate-500 dark:text-slate-400">{language === "am" ? "ክፍል" : "Department"}</dt>
+                  <dd className="font-semibold text-slate-800 dark:text-slate-200">{deleteTarget.staff.department || t.notAvailable}</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/20 px-4 py-3">
+              <svg className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+              <p className="text-xs font-medium text-rose-700 dark:text-rose-300">
+                {language === "am"
+                  ? "ይህ እርምጃ መቀልበስ አይቻልም። የሰራተኛው መዝገብ እና የመግቢያ መለያው ሙሉ በሙሉ ይሰረዛል።"
+                  : "This action cannot be undone. The staff record and their login account will be permanently removed."}
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deletingId !== null}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                disabled={deletingId !== null}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {deletingId !== null ? (
+                  <>
+                    <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    {language === "am" ? "በመሰረዝ ላይ…" : "Deleting…"}
+                  </>
+                ) : (
+                  <>
+                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                    </svg>
+                    {language === "am" ? "በቋሚነት ሰርዝ" : "Delete permanently"}
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

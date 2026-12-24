@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { studentTranslations } from "@/translations/student";
 import {
   Calendar,
   Clock,
@@ -53,15 +55,6 @@ type ExamResult = {
   graded_at: string;
 };
 
-function getTypeLabel(type: string) {
-  const labels: Record<string, string> = {
-    FINAL: "Final Exam",
-    MID: "Midterm",
-    TEST: "Test",
-    QUIZ: "Quiz",
-  };
-  return labels[type] || type;
-}
 
 function getTypeBadgeColor(type: string) {
   switch (type) {
@@ -92,6 +85,10 @@ function isUpcoming(dateStr: string) {
 
 export default function StudentExamsPage() {
   const { authFetch } = useStudent();
+  const { language } = useLanguage();
+  const t = studentTranslations[language === "am" ? "am" : "en"].exams;
+  const typeLabel = (type: string) =>
+    t.types[type as keyof typeof t.types] || type;
   const [activeTab, setActiveTab] = useState<"schedule" | "results">("schedule");
   const [schedule, setSchedule] = useState<ExamSchedule[]>([]);
   const [results, setResults] = useState<ExamResult[]>([]);
@@ -137,7 +134,7 @@ export default function StudentExamsPage() {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
           <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-slate-500 dark:text-slate-400">Loading exam data...</p>
+          <p className="text-slate-500 dark:text-slate-400">{t.loading}</p>
         </div>
       </div>
     );
@@ -146,20 +143,20 @@ export default function StudentExamsPage() {
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-orange-600 via-orange-600 to-orange-600 p-6 text-white shadow-xl">
-        <div className="absolute top-0 right-0 -mt-4 -mr-4 w-32 h-32 bg-white/10 rounded-full blur-2xl" />
+      <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-none dark:border-slate-700 dark:bg-slate-800">
+        <div className="absolute top-0 right-0 -mt-4 -mr-4 w-32 h-32 bg-orange-100/70 rounded-full blur-2xl dark:bg-orange-900/20" />
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-              <BookOpen className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-orange-100 flex items-center justify-center dark:bg-orange-900/40">
+              <BookOpen className="w-5 h-5 text-orange-600 dark:text-orange-400" />
             </div>
-            <h1 className="text-2xl font-bold">Exams</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t.title}</h1>
           </div>
-          <p className="text-orange-100">View your exam schedule and personal results.</p>
+          <p className="text-slate-500 dark:text-slate-400">{t.subtitle}</p>
           {upcomingExams.length > 0 && (
-            <div className="mt-3 inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-lg px-3 py-1.5 text-sm font-medium">
+            <div className="mt-3 inline-flex items-center gap-2 bg-orange-50 border border-orange-200 rounded-lg px-3 py-1.5 text-sm font-medium text-orange-700 dark:bg-orange-900/30 dark:border-orange-800 dark:text-orange-300">
               <AlertCircle className="w-4 h-4" />
-              {upcomingExams.length} upcoming exam{upcomingExams.length !== 1 ? "s" : ""}
+              {t.upcomingCount.replace("{count}", String(upcomingExams.length))}
             </div>
           )}
         </div>
@@ -177,7 +174,7 @@ export default function StudentExamsPage() {
                 : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
-            {tab === "schedule" ? "📅 Exam Schedule" : "📊 My Results"}
+            {tab === "schedule" ? t.scheduleTab : t.resultsTab}
           </button>
         ))}
       </div>
@@ -189,7 +186,7 @@ export default function StudentExamsPage() {
           <section>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
-              Upcoming Exams ({upcomingExams.length})
+              {t.upcomingExams} ({upcomingExams.length})
             </h2>
             {upcomingExams.length > 0 ? (
               <div className="space-y-3">
@@ -208,11 +205,11 @@ export default function StudentExamsPage() {
                           <div className="flex-1">
                             <div className="flex items-center gap-2 flex-wrap mb-1">
                               <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${getTypeBadgeColor(exam.type)}`}>
-                                {getTypeLabel(exam.type)}
+                                {typeLabel(exam.type)}
                               </span>
                               {daysLeft <= 3 && (
                                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 border border-red-100 dark:border-red-800 animate-pulse">
-                                  {daysLeft === 0 ? "Today!" : `${daysLeft}d left`}
+                                  {daysLeft === 0 ? t.today : `${daysLeft}${t.daysLeft}`}
                                 </span>
                               )}
                             </div>
@@ -243,7 +240,7 @@ export default function StudentExamsPage() {
                           )}
                           {exam.total_marks && (
                             <span className="flex items-center gap-1">
-                              <FileText className="w-4 h-4" /> {exam.total_marks} marks
+                              <FileText className="w-4 h-4" /> {exam.total_marks} {t.marks}
                             </span>
                           )}
                           {exam.venue && (
@@ -259,7 +256,7 @@ export default function StudentExamsPage() {
                             className="mt-3 flex items-center gap-1 text-sm text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium"
                           >
                             {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                            {isExpanded ? "Hide" : "Show"} instructions
+                            {isExpanded ? `${t.hideInstructions}` : `${t.showInstructions}`}
                           </button>
                         )}
                       </div>
@@ -268,7 +265,7 @@ export default function StudentExamsPage() {
                         <div className="px-5 pb-5">
                           <div className="rounded-xl bg-orange-50 dark:bg-orange-900/20 border border-orange-100 dark:border-orange-800 p-4">
                             <p className="text-xs font-semibold text-orange-600 dark:text-orange-400 uppercase tracking-wider mb-2">
-                              Instructions
+                              {t.instructionsLabel}
                             </p>
                             <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line">
                               {exam.instructions}
@@ -283,8 +280,8 @@ export default function StudentExamsPage() {
             ) : (
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-10 text-center">
                 <CheckCircle className="w-12 h-12 mx-auto text-orange-300 dark:text-orange-600 mb-3" />
-                <p className="text-slate-500 dark:text-slate-400 font-medium">No upcoming exams scheduled.</p>
-                <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">You're all clear for now!</p>
+                <p className="text-slate-500 dark:text-slate-400 font-medium">{t.noUpcoming}</p>
+                <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">{t.allClear}</p>
               </div>
             )}
           </section>
@@ -294,7 +291,7 @@ export default function StudentExamsPage() {
             <section>
               <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
                 <Calendar className="w-5 h-5 text-slate-400 dark:text-slate-500" />
-                Past Exams ({pastExams.length})
+                {t.pastExams} ({pastExams.length})
               </h2>
               <div className="space-y-2">
                 {pastExams.map((exam) => (
@@ -306,7 +303,7 @@ export default function StudentExamsPage() {
                       <div>
                         <div className="flex items-center gap-2 mb-1">
                           <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${getTypeBadgeColor(exam.type)}`}>
-                            {getTypeLabel(exam.type)}
+                            {typeLabel(exam.type)}
                           </span>
                         </div>
                         <p className="font-semibold text-slate-700 dark:text-slate-300">{exam.title}</p>
@@ -325,9 +322,9 @@ export default function StudentExamsPage() {
           {schedule.length === 0 && (
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-12 text-center">
               <Calendar className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-              <h3 className="font-semibold text-slate-700 dark:text-slate-300 mb-2">No Exam Schedule Available</h3>
+              <h3 className="font-semibold text-slate-700 dark:text-slate-300 mb-2">{t.noScheduleTitle}</h3>
               <p className="text-sm text-slate-500 dark:text-slate-400">
-                Your exam schedule will appear here once it's published by school administration.
+                {t.noScheduleText}
               </p>
             </div>
           )}
@@ -342,24 +339,24 @@ export default function StudentExamsPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-                  Total Results
+                  {t.totalResults}
                 </p>
                 <p className="text-4xl font-bold text-slate-900 dark:text-white">{results.length}</p>
-                <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Exams recorded</p>
+                <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">{t.examsRecorded}</p>
               </div>
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-                  Average Score
+                  {t.averageScore}
                 </p>
                 <p className="text-4xl font-bold text-orange-600 dark:text-orange-400">{avgPercentage}%</p>
-                <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Across all exams</p>
+                <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">{t.acrossAllExams}</p>
               </div>
               <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
                 <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-                  Best Score
+                  {t.bestScore}
                 </p>
                 <p className="text-4xl font-bold text-orange-600 dark:text-orange-400">{highestScore}%</p>
-                <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">Highest achieved</p>
+                <p className="text-sm text-slate-400 dark:text-slate-500 mt-1">{t.highestAchieved}</p>
               </div>
             </div>
           )}
@@ -376,7 +373,7 @@ export default function StudentExamsPage() {
                     : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
                 }`}
               >
-                {type === "ALL" ? "All" : getTypeLabel(type)} ({type === "ALL" ? results.length : results.filter(r => r.type === type).length})
+                {type === "ALL" ? t.all : typeLabel(type)} ({type === "ALL" ? results.length : results.filter(r => r.type === type).length})
               </button>
             ))}
           </div>
@@ -393,11 +390,11 @@ export default function StudentExamsPage() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1 flex-wrap">
                         <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${getTypeBadgeColor(result.type)}`}>
-                          {getTypeLabel(result.type)}
+                          {typeLabel(result.type)}
                         </span>
                         {result.academic_year && (
                           <span className="text-xs text-slate-400 dark:text-slate-500">
-                            {result.academic_year} {result.term && `• Term ${result.term}`}
+                            {result.academic_year} {result.term && `• ${t.termLabel} ${result.term}`}
                           </span>
                         )}
                       </div>
@@ -464,11 +461,11 @@ export default function StudentExamsPage() {
           ) : (
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-12 text-center">
               <TrendingUp className="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-              <h3 className="font-semibold text-slate-700 dark:text-slate-300 mb-2">No Results Yet</h3>
+              <h3 className="font-semibold text-slate-700 dark:text-slate-300 mb-2">{t.noResultsTitle}</h3>
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 {filterType === "ALL"
-                  ? "Your exam results will appear here once your teachers post them."
-                  : `No ${getTypeLabel(filterType)} results available. Try a different filter.`}
+                  ? t.noResultsText
+                  : t.noResultsFiltered.replace("{type}", typeLabel(filterType))}
               </p>
             </div>
           )}

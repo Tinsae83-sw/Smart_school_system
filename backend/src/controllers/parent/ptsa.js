@@ -41,7 +41,7 @@ exports.getPTSAMeetingSchedule = async (req, res) => {
 
     res.json({
       meetings: meetings.map(m => ({
-        meeting_id: m.ptsa_meeting_id,
+        meeting_id: m.meeting_id,
         title: m.title,
         date: m.scheduled_date.toISOString().split('T')[0],
         time: `${m.scheduled_time.toTimeString().slice(0, 5)}`,
@@ -60,7 +60,7 @@ exports.getPTSAMeetingMinutes = async (req, res) => {
     const { meetingId } = req.params;
 
     const meeting = await prisma.pTSAMeeting.findUnique({
-      where: { ptsa_meeting_id: parseInt(meetingId) },
+      where: { meeting_id: parseInt(meetingId) },
       include: {
         minutes: true
       }
@@ -72,7 +72,7 @@ exports.getPTSAMeetingMinutes = async (req, res) => {
 
     res.json({
       minutes: {
-        meeting_id: meeting.ptsa_meeting_id,
+        meeting_id: meeting.meeting_id,
         title: meeting.title,
         date: meeting.scheduled_date.toISOString().split('T')[0],
         content: meeting.minutes?.content || 'Minutes not yet available',
@@ -121,16 +121,16 @@ exports.getPTSAAnnouncementsRoute = async (req, res) => {
       where: {
         is_active: true
       },
-      orderBy: { created_at: 'desc' },
+      orderBy: { published_at: 'desc' },
       take: 10
     });
 
     res.json({
       announcements: announcements.map(a => ({
-        announcement_id: a.ptsa_announcement_id,
+        announcement_id: a.announcement_id,
         title: a.title,
         message: a.content,
-        published_at: a.created_at
+        published_at: a.published_at
       }))
     });
   } catch (error) {

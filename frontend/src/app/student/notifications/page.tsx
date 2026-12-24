@@ -115,8 +115,8 @@ export default function StudentNotifications() {
                   </div>
                   <div className="flex-1">
                     <p className="font-semibold text-slate-900 dark:text-white text-sm">{notification.title}</p>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{notification.content}</p>
-                    <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{new Date(notification.sent_at).toLocaleString()}</p>
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{notification.body}</p>
+                    <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{new Date(notification.created_at).toLocaleString()}</p>
                     {notification.type === "EVALUATION" && notification.metadata?.evaluation_url && (
                       <a
                         href={notification.metadata.evaluation_url}

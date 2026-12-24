@@ -2,8 +2,9 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { API_BASE, financeApi } from "@/lib/api";
-import { getAuthenticatedRole, getToken, getUser, isAuthenticated, setAuth } from "@/lib/auth";
+import { API_BASE, profileApi } from "@/lib/api";
+import { getAuthenticatedRole, getToken, isAuthenticated, updateStoredUser } from "@/lib/auth";
+import PersonNameFields from "@/components/PersonNameFields";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
@@ -14,11 +15,13 @@ type TabType = "account" | "security" | "appearance";
 type Profile = {
   user_id: number;
   full_name: string;
+  first_name: string | null;
+  middle_name: string | null;
+  last_name: string | null;
   email: string;
   phone_number?: string | null;
   profile_picture_url?: string | null;
   role: string;
-  preferred_language?: string;
 };
 
 const inputBase =
@@ -60,7 +63,7 @@ export default function FinanceSettingsPage() {
   const [activeTab, setActiveTab] = useState<TabType>("account");
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
-  const [accountForm, setAccountForm] = useState({ full_name: "", email: "", phone_number: "" });
+  const [accountForm, setAccountForm] = useState({ first_name: "", middle_name: "", last_name: "", phone_number: "" });
   const [accountErrors, setAccountErrors] = useState<Record<string, string>>({});
 
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
@@ -79,17 +82,18 @@ export default function FinanceSettingsPage() {
 
   async function loadProfile() {
     try {
-      const res = await financeApi.get("/profile");
+      const res = await profileApi.get();
       if (res.ok) {
-        const data: Profile = await res.json();
+        const data: Profile = (await res.json()).data;
         setProfile(data);
         setAccountForm({
-          full_name: data.full_name || "",
-          email: data.email || "",
+          first_name: data.first_name || "",
+          middle_name: data.middle_name || "",
+          last_name: data.last_name || "",
           phone_number: data.phone_number || "",
         });
         setAppearanceForm({
-          language: data.preferred_language === "am" ? "am" : "en",
+          language,
           theme,
         });
       } else {
@@ -110,8 +114,9 @@ export default function FinanceSettingsPage() {
   async function handleSaveAccount(e: FormEvent) {
     e.preventDefault();
     const { isValid, errors } = validateForm(accountForm, {
-      full_name: [v.required(t.fullName), v.name(t.fullName), v.noDigits(t.fullName)],
-      email: [v.required(t.emailAddress), v.email(t.emailAddress)],
+      first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+      middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+      last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
       phone_number: [v.phone(t.phoneNumber)],
     });
     setAccountErrors(errors);
@@ -122,24 +127,22 @@ export default function FinanceSettingsPage() {
 
     setSaving(true);
     try {
-      const res = await financeApi.put("/profile", {
-        full_name: accountForm.full_name.trim(),
-        email: accountForm.email.trim(),
+      const res = await profileApi.update({
+        first_name: accountForm.first_name.trim(),
+        middle_name: accountForm.middle_name.trim(),
+        last_name: accountForm.last_name.trim(),
         phone_number: accountForm.phone_number.trim(),
       });
-      const data = await res.json().catch(() => ({}));
+      const payload = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showMessage(data.error || t.updateProfileFailed, "error");
+        showMessage(payload.error || t.updateProfileFailed, "error");
         return;
       }
-      setProfile((prev) => (prev ? { ...prev, ...data } : prev));
+      const data: Profile = payload.data;
+      setProfile(data);
       // Keep the locally stored user in sync so the sidebar shows the new name
       const role = getAuthenticatedRole();
-      const token = role ? getToken(role) : null;
-      const stored = role ? getUser(role) : null;
-      if (role && token) {
-        setAuth(role, token, { ...(stored || {}), full_name: data.full_name, email: data.email });
-      }
+      if (role) updateStoredUser(role, { full_name: data.full_name });
       showMessage(t.profileUpdated, "success");
     } catch {
       showMessage(t.networkError, "error");
@@ -281,28 +284,18 @@ export default function FinanceSettingsPage() {
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">{t.accountInfo}</h2>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.accountInfoDesc}</p>
               </div>
+              <PersonNameFields
+                value={accountForm}
+                onChange={(patch) => {
+                  setAccountForm({ ...accountForm, ...patch });
+                  setAccountErrors({});
+                }}
+                errors={accountErrors}
+                legacyFullName={profile?.full_name}
+              />
               <div className="grid gap-6 md:grid-cols-2">
-                <Field label={t.fullName} error={accountErrors.full_name}>
-                  <input
-                    type="text"
-                    value={accountForm.full_name}
-                    onChange={(e) => {
-                      setAccountForm({ ...accountForm, full_name: e.target.value });
-                      setAccountErrors((p) => ({ ...p, full_name: "" }));
-                    }}
-                    className={inputBase}
-                  />
-                </Field>
-                <Field label={t.emailAddress} error={accountErrors.email}>
-                  <input
-                    type="email"
-                    value={accountForm.email}
-                    onChange={(e) => {
-                      setAccountForm({ ...accountForm, email: e.target.value });
-                      setAccountErrors((p) => ({ ...p, email: "" }));
-                    }}
-                    className={inputBase}
-                  />
+                <Field label={t.emailAddress}>
+                  <input type="email" value={profile?.email || ""} disabled className={`${inputBase} opacity-60`} />
                 </Field>
                 <Field label={t.phoneNumber} error={accountErrors.phone_number}>
                   <input

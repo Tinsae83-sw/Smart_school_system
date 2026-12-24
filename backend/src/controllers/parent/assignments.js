@@ -387,14 +387,7 @@ exports.downloadAssignmentFiles = async (req, res) => {
     }
 
     const assignment = await prisma.assignment.findUnique({
-      where: { assignment_id: parseInt(assignmentId) },
-      include: {
-        class_subject: {
-          include: {
-            class: true
-          }
-        }
-      }
+      where: { assignment_id: parseInt(assignmentId) }
     });
 
     if (!assignment) {

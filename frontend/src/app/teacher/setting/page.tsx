@@ -375,13 +375,8 @@ export default function SettingPage() {
                       )}
                     </div>
                     <div>
-<<<<<<< HEAD
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Phone Number</label>
-                      <EthiopianPhoneField id="teacher-phone" label="Phone Number" value={accountForm.phone_number} onChange={(phone_number) => { setAccountForm({ ...accountForm, phone_number }); setAccountErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(accountErrors.phone_number)} />
-=======
                       <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t.phoneNumber}</label>
                       <EthiopianPhoneField id="teacher-phone" label={t.phoneNumber} value={accountForm.phone_number} onChange={(phone_number) => { setAccountForm({ ...accountForm, phone_number }); setAccountErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(accountErrors.phone_number)} />
->>>>>>> origin/main
                       {accountErrors.phone_number && (
                         <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{accountErrors.phone_number}</p>
                       )}

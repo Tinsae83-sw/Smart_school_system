@@ -151,11 +151,11 @@ export default function AttendancePage() {
       </div>
 
       {/* View Toggle */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setActiveView("daily")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeView === "daily" ? "bg-emerald-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
+            activeView === "daily" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
           {a.dailyRecord}
@@ -163,7 +163,7 @@ export default function AttendancePage() {
         <button
           onClick={() => setActiveView("summary")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeView === "summary" ? "bg-emerald-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
+            activeView === "summary" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
           {a.monthlySummary}
@@ -179,7 +179,7 @@ export default function AttendancePage() {
           {attendance.length > 0 ? (
             <div className="divide-y divide-slate-100 dark:divide-slate-700">
               {attendance.map((entry, index) => (
-                <div key={`${entry.attendance_id}-${entry.date}-${index}`} className="px-6 py-4 flex items-center justify-between hover:bg-slate-50 dark:hover:bg-slate-700 transition">
+                <div key={`${entry.attendance_id}-${entry.date}-${index}`} className="px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
                   <div className="flex items-center gap-4">
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center border ${getStatusStyle(entry.status)}`}>
                       {getStatusIcon(entry.status)}
@@ -233,7 +233,7 @@ export default function AttendancePage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-4 text-center">
+                <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
                   <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/30 p-3">
                     <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">{c.present}</p>
                     <p className="text-lg font-bold text-emerald-700 dark:text-emerald-300">{month.present}</p>

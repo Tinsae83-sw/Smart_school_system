@@ -60,6 +60,7 @@ function StudentsByClassContent() {
   const tr = useRegistrarTranslation();
   const searchParams = useSearchParams();
   const classId = searchParams.get("class");
+  const unassignedOnly = searchParams.get("unassigned") === "1";
 
   const [detail, setDetail] = useState<ClassDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,12 +80,28 @@ function StudentsByClassContent() {
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ClassStudent | null>(null);
+  const [unenrollReason, setUnenrollReason] = useState("");
   const [idCardStudent, setIdCardStudent] = useState<ClassStudent | null>(null);
+  const [directorySearch, setDirectorySearch] = useState("");
 
   async function load() {
     setLoading(true);
     setError("");
     try {
+      if (unassignedOnly) {
+        const res = await admissionsApi.get(`/students-by-class?q=${encodeURIComponent(directorySearch)}`);
+        if (!res.ok) throw new Error();
+        const payload = await res.json();
+        const unassigned = payload.data?.unassigned || [];
+        setDetail({
+          class_id: 0,
+          class_name: tr("Unassigned"),
+          academic_year: "",
+          grade_level: null,
+          students: unassigned,
+        });
+        return;
+      }
       if (!classId) {
         setError("No class selected.");
         return;
@@ -96,7 +113,15 @@ function StudentsByClassContent() {
         return;
       }
       const payload = await res.json();
-      setDetail(payload.data || null);
+      const nextDetail = payload.data || null;
+      if (nextDetail && directorySearch.trim()) {
+        const needle = directorySearch.trim().toLowerCase();
+        nextDetail.students = nextDetail.students.filter((student: ClassStudent) =>
+          student.name.toLowerCase().includes(needle) ||
+          student.student_number.toLowerCase().includes(needle)
+        );
+      }
+      setDetail(nextDetail);
     } catch {
       setError("Failed to load class students.");
     } finally {
@@ -143,13 +168,9 @@ function StudentsByClassContent() {
     try {
       const res = await admissionsApi.put(`/students/${editing.student_id}`, {
         student_number: editForm.student_number,
-        first_name: editForm.first_name,
-        middle_name: editForm.middle_name,
-        last_name: editForm.last_name,
-        email: editForm.email || null,
-        phone_number: editForm.phone_number || null,
         gender: editForm.gender || null,
         grade_level: editForm.grade_level === "" ? null : Number(editForm.grade_level),
+        current_class_id: detail?.class_id || null,
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -166,9 +187,16 @@ function StudentsByClassContent() {
   }
 
   async function performDelete(s: ClassStudent) {
+    if (unenrollReason.trim().length < 3) {
+      toast.error(tr("A reason is required."));
+      return;
+    }
     setDeletingId(s.student_id);
     try {
-      const res = await admissionsApi.delete(`/students/${s.student_id}`);
+      const res = await admissionsApi.delete(`/students/${s.student_id}`, {
+        reason: unenrollReason.trim(),
+        confirmation: "UNENROLL",
+      });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         toast.error(tr(body.error || "Failed to delete student."));
@@ -202,6 +230,18 @@ function StudentsByClassContent() {
             {detail ? `${detail.academic_year} • ${detail.students.length} ${tr(detail.students.length === 1 ? "student" : "students")}` : tr("Select a class from the sidebar")}
           </p>
         </div>
+      </div>
+      <div className="flex gap-2">
+        <input
+          value={directorySearch}
+          onChange={(event) => setDirectorySearch(event.target.value)}
+          onKeyDown={(event) => event.key === "Enter" && void load()}
+          placeholder={tr("Search by name, student number, or guardian")}
+          className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm dark:border-slate-600 dark:bg-slate-800"
+        />
+        <button type="button" onClick={() => void load()} className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white">
+          {tr("Search")}
+        </button>
       </div>
 
       {loading ? (
@@ -416,8 +456,16 @@ function StudentsByClassContent() {
             </div>
 
             <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900/50 dark:bg-rose-900/20 dark:text-rose-300">
-              {tr("This will permanently remove the student record and their login account. This action cannot be undone.")}
+              {tr("This will unenroll the student and keep all academic and financial history. The parent accounts will remain unchanged.")}
             </div>
+            <label className="mt-4 block text-sm font-semibold text-slate-700 dark:text-slate-300">
+              {tr("Unenrollment reason")}
+              <textarea
+                value={unenrollReason}
+                onChange={(event) => setUnenrollReason(event.target.value)}
+                className="mt-2 min-h-24 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800"
+              />
+            </label>
 
             <div className="mt-6 flex justify-end gap-3">
               <button
@@ -437,7 +485,7 @@ function StudentsByClassContent() {
                 {deletingId === pendingDelete.student_id && (
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                 )}
-                {tr(deletingId === pendingDelete.student_id ? "Deleting..." : "Delete permanently")}
+                {tr(deletingId === pendingDelete.student_id ? "Unenrolling..." : "Confirm unenrollment")}
               </button>
             </div>
           </div>

@@ -245,16 +245,12 @@ async function login(req, res) {
     }
 
     const otpPolicy = await getSetting('otp_policy');
-    const recoveryCodes = (process.env.ADMIN_OTP_RECOVERY_CODES || '').split(',').map((code) => code.trim()).filter(Boolean);
-    const recoveryCode = typeof req.body.recovery_code === 'string' ? req.body.recovery_code : '';
-    const validRecoveryCode = recoveryCodes.includes(recoveryCode);
-    if (otpPolicy.enabled && !(validRecoveryCode || req.body.otp_verified)) {
+    if (otpPolicy.enabled) {
       await issueOtp(user.email);
       return res.status(200).json({
         requiresOtp: true,
         email: user.email,
         expiresAt: new Date(Date.now() + otpPolicy.ttl_minutes * 60 * 1000).toISOString(),
-        recoveryAvailable: recoveryCodes.length > 0,
       });
     }
 

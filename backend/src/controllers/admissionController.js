@@ -6,7 +6,11 @@ const prisma = require('../config/prisma');
 const { sendCredentialsEmail, sendAdmissionApprovedEmail, isEmailConfigured } = require('../config/mailer');
 const { logError } = require('../utils/safeLog');
 const { emitNewNotifications } = require('../utils/notificationEvents');
+const { writeAuditLog } = require('../utils/auditLog');
+const { clearanceForStudent, transferOutOfSchool } = require('../services/studentTransferService');
+const { generateOfficialTranscript, revokeTranscript, verifyTranscriptBySerial } = require('../services/officialTranscriptService');
 const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../middleware/validators');
+const { assignStudentToClass, enrollApprovedStudent, unassignStudent } = require('../services/studentEnrollmentService');
 
 const ADMISSION_ROLES = ['PRINCIPAL', 'REGISTRAR'];
 const APPROVER_ROLES = ['PRINCIPAL'];
@@ -303,7 +307,8 @@ exports.createApplication = async (req, res) => {
       return res.status(400).json({ error: 'The declaration must be accepted.' });
     }
 
-    // Resolve target class: either explicit current_class_id, or grade+stream auto-assignment
+    // The approved application is enrolled later through the shared enrollment
+    // service. Draft creation intentionally does not reserve class capacity.
     let schoolClass = null;
     if (academic.current_class_id) {
       schoolClass = await prisma.schoolClass.findUnique({
@@ -312,6 +317,7 @@ exports.createApplication = async (req, res) => {
       if (!schoolClass) {
         return res.status(400).json({ error: 'The selected class does not exist.' });
       }
+      schoolClass = null;
     } else if (academic.grade_level && academic.stream) {
       const gradeLevel = parseInt(academic.grade_level, 10);
       if (![9, 10, 11, 12].includes(gradeLevel)) {
@@ -319,42 +325,6 @@ exports.createApplication = async (req, res) => {
       }
       if (!['NATURAL_SCIENCE', 'SOCIAL_SCIENCE'].includes(academic.stream)) {
         return res.status(400).json({ error: 'stream must be NATURAL_SCIENCE or SOCIAL_SCIENCE.' });
-      }
-
-      // Use the current academic year; fall back to the most recently named year in classes
-      const currentYear = await prisma.academicYear.findFirst({ where: { is_current: true } });
-      const academicYearName = currentYear?.year_name;
-
-      const allClasses = await prisma.schoolClass.findMany({
-        include: { _count: { select: { students: true } } },
-        orderBy: { class_id: 'asc' }
-      });
-
-      // Some classes store the grade only in the class name (for example "Grade 9A")
-      // and leave grade_level/stream empty. Accept those too.
-      const gradeClasses = allClasses.filter(c => {
-        const nameGrade = Number((String(c.class_name || '').match(/grade\s*(\d+)/i) || [])[1]) || null;
-        const classGrade = c.grade_level != null ? Number(c.grade_level) : nameGrade;
-        return classGrade === gradeLevel;
-      });
-
-      // Prefer classes of the requested stream. If this grade has no class labeled
-      // with that stream, use any class of the grade (its stream may be empty).
-      const streamClasses = gradeClasses.filter(c => c.stream === academic.stream);
-      const candidates = streamClasses.length > 0 ? streamClasses : gradeClasses;
-
-      // Prefer classes in the current academic year, then any year
-      const ordered = [...candidates].sort((a, b) => {
-        const aCur = academicYearName && a.academic_year === academicYearName ? 0 : 1;
-        const bCur = academicYearName && b.academic_year === academicYearName ? 0 : 1;
-        return aCur - bCur || a.class_id - b.class_id;
-      });
-
-      schoolClass = ordered.find(c => c._count.students < (c.capacity || 40)) || null;
-      if (!schoolClass) {
-        return res.status(409).json({
-          error: `No available ${academic.stream === 'NATURAL_SCIENCE' ? 'Natural Science' : 'Social Science'} class for Grade ${gradeLevel} (all classes are full or none exist for the current academic year).`
-        });
       }
     } else {
       return res.status(400).json({ error: 'Provide either current_class_id or both grade_level and stream.' });
@@ -430,7 +400,8 @@ exports.createApplication = async (req, res) => {
           user_id: user.user_id,
           student_number: studentNumber,
           enrollment_date: new Date(),
-          current_class_id: schoolClass.class_id,
+          current_class_id: null,
+          grade_level: academic.grade_level ? Number(academic.grade_level) : null,
           date_of_birth: dob,
           gender,
           nationality: student.nationality || null,
@@ -1266,6 +1237,20 @@ async function transitionApplication(req, res, action) {
             data: { is_active: true }
           });
         }
+        const enrollment = await enrollApprovedStudent(tx, {
+          application,
+          studentId: application.student_id,
+          createdBy: reviewerId,
+          io: req.app.get('io'),
+        });
+        await writeAuditLog({
+          client: tx,
+          req,
+          action: 'ADMISSION_APPROVED',
+          targetType: 'ADMISSION_APPLICATION',
+          targetId: String(applicationId),
+          details: { student_id: application.student_id, enrollment },
+        });
       }, { timeout: 15000 });
 
       if (isEmailConfigured()) {
@@ -1471,17 +1456,30 @@ exports.getStudentsByClass = async (req, res) => {
     if (!isAdmissionAdmin(req)) {
       return res.status(403).json({ error: 'Forbidden.' });
     }
+    const q = String(req.query.q || '').trim();
+    const classFilter = String(req.query.class || '').trim();
 
     const studentSelect = {
       student_id: true,
       student_number: true,
-      user: { select: { full_name: true } }
+      user: { select: { full_name: true } },
+      student_parents: {
+        include: { parent: { include: { user: { select: { full_name: true } } } } }
+      }
     };
 
     const classes = await prisma.schoolClass.findMany({
+      ...(classFilter ? { where: { class_name: { contains: classFilter, mode: 'insensitive' } } } : {}),
       orderBy: [{ academic_year: 'desc' }, { class_name: 'asc' }],
       include: {
         students: {
+          ...(q ? { where: {
+            OR: [
+              { student_number: { contains: q, mode: 'insensitive' } },
+              { user: { full_name: { contains: q, mode: 'insensitive' } } },
+              { student_parents: { some: { parent: { user: { full_name: { contains: q, mode: 'insensitive' } } } } } }
+            ]
+          } } : {}),
           orderBy: { student_number: 'asc' },
           select: studentSelect
         }
@@ -1489,7 +1487,14 @@ exports.getStudentsByClass = async (req, res) => {
     });
 
     const unassigned = await prisma.student.findMany({
-      where: { current_class_id: null },
+      where: {
+        current_class_id: null,
+        ...(q ? { OR: [
+          { student_number: { contains: q, mode: 'insensitive' } },
+          { user: { full_name: { contains: q, mode: 'insensitive' } } },
+          { student_parents: { some: { parent: { user: { full_name: { contains: q, mode: 'insensitive' } } } } } }
+        ] } : {})
+      },
       orderBy: { student_number: 'asc' },
       select: studentSelect
     });
@@ -1497,7 +1502,12 @@ exports.getStudentsByClass = async (req, res) => {
     const mapStudent = (s) => ({
       student_id: s.student_id,
       name: s.user?.full_name || s.student_number,
-      student_number: s.student_number
+      student_number: s.student_number,
+      guardians: (s.student_parents || []).map((relation) => ({
+        name: relation.parent?.user?.full_name || null,
+        relationship: relation.relationship,
+        is_primary_contact: relation.is_primary_contact,
+      }))
     });
 
     res.json({
@@ -1587,7 +1597,7 @@ exports.getClassStudents = async (req, res) => {
 
 /**
  * PUT /api/admissions/students/:studentId
- * Update a student's profile fields (name, contact, gender, grade level, student number).
+ * Update Registrar-owned enrollment fields (student number, gender, grade level, class).
  */
 exports.updateStudent = async (req, res) => {
   try {
@@ -1600,10 +1610,7 @@ exports.updateStudent = async (req, res) => {
       return res.status(400).json({ error: 'Invalid student id.' });
     }
 
-    const { full_name, first_name, middle_name, last_name, email, phone_number, gender, grade_level, student_number } = req.body || {};
-    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
-      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
-    }
+    const { gender, grade_level, student_number, current_class_id } = req.body || {};
 
     const student = await prisma.student.findUnique({
       where: { student_id: studentId },
@@ -1612,19 +1619,6 @@ exports.updateStudent = async (req, res) => {
 
     if (!student) {
       return res.status(404).json({ error: 'Student not found.' });
-    }
-
-    if (email && email !== student.user.email) {
-      const emailTaken = await prisma.user.findFirst({
-        where: { email, NOT: { user_id: student.user_id } },
-        select: { user_id: true }
-      });
-      if (emailTaken) {
-        return res.status(409).json({ error: 'Email is already in use by another account.' });
-      }
-    }
-    if (email !== undefined && email !== null && email !== '' && !validateEmail(String(email).trim())) {
-      return res.status(400).json({ error: 'A valid email address is required.' });
     }
 
     if (student_number && student_number !== student.student_number) {
@@ -1637,29 +1631,23 @@ exports.updateStudent = async (req, res) => {
       }
     }
 
-    const cleanPhone = phone_number !== undefined ? (String(phone_number).trim() || null) : student.user.phone_number;
-    if (phone_number !== undefined && cleanPhone !== student.user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
-      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
-    }
-
     const updated = await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { user_id: student.user_id },
-        data: {
-          first_name: normalizeNamePart(first_name),
-          middle_name: normalizeNamePart(middle_name),
-          last_name: normalizeNamePart(last_name),
-          full_name: buildFullName({ first_name, middle_name, last_name }),
-          ...(email !== undefined && email !== null && email !== '' && { email: String(email).trim().toLowerCase() }),
-          phone_number: cleanPhone
+      if (current_class_id !== undefined) {
+        if (current_class_id === null || current_class_id === '') {
+          await unassignStudent(tx, { studentId, reason: 'Enrollment changed by registrar', createdBy: req.user?.user_id });
+        } else {
+          await assignStudentToClass(tx, {
+            studentId,
+            classId: Number(current_class_id),
+            gradeLevel: grade_level !== undefined ? Number(grade_level) : student.grade_level,
+            createdBy: req.user?.user_id,
+            reason: 'Enrollment changed by registrar',
+          });
         }
-      });
-      return tx.student.update({
+      }
+      const nextStudent = await tx.student.update({
         where: { student_id: studentId },
         data: {
-          first_name: normalizeNamePart(first_name),
-          middle_name: normalizeNamePart(middle_name),
-          last_name: normalizeNamePart(last_name),
           ...(student_number !== undefined && { student_number }),
           ...(gender !== undefined && { gender: gender || null }),
           ...(grade_level !== undefined && {
@@ -1670,7 +1658,16 @@ exports.updateStudent = async (req, res) => {
           user: { select: { full_name: true, first_name: true, middle_name: true, last_name: true, email: true, phone_number: true } }
         }
       });
-    });
+      await writeAuditLog({
+        client: tx,
+        req,
+        action: 'STUDENT_ENROLLMENT_UPDATED',
+        targetType: 'STUDENT',
+        targetId: String(studentId),
+        details: { student_number, grade_level, current_class_id },
+      });
+      return nextStudent;
+    }, { isolationLevel: 'Serializable', timeout: 30000 });
 
     res.json({
       success: true,
@@ -1690,9 +1687,41 @@ exports.updateStudent = async (req, res) => {
   }
 };
 
+exports.assignStudentEnrollment = async (req, res) => {
+  try {
+    if (!isAdmissionAdmin(req)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+    const studentId = parseInt(req.params.studentId, 10);
+    const classId = Number(req.body.current_class_id);
+    const reason = String(req.body.reason || 'Enrollment assigned by registrar').trim();
+    await prisma.$transaction(async (tx) => {
+      await assignStudentToClass(tx, {
+        studentId,
+        classId,
+        createdBy: req.user?.user_id,
+        reason,
+      });
+      await writeAuditLog({
+        client: tx,
+        req,
+        action: 'STUDENT_ENROLLED',
+        targetType: 'STUDENT',
+        targetId: String(studentId),
+        details: { class_id: classId, reason },
+      });
+    }, { isolationLevel: 'Serializable', timeout: 30000 });
+    res.json({ success: true, message: 'Student enrolled successfully.' });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    logError('Assign student enrollment error:', error);
+    res.status(500).json({ error: 'Unable to assign student enrollment.' });
+  }
+};
+
 /**
  * DELETE /api/admissions/students/:studentId
- * Delete a student record and their linked user account.
+ * Confirmed unenrollment: keep all history and never delete the student or parent.
  */
 exports.deleteStudent = async (req, res) => {
   try {
@@ -1704,6 +1733,14 @@ exports.deleteStudent = async (req, res) => {
     if (Number.isNaN(studentId)) {
       return res.status(400).json({ error: 'Invalid student id.' });
     }
+    const reason = String(req.body?.reason || '').trim();
+    if (reason.length < 3) {
+      return res.status(400).json({ error: 'A reason is required for unenrollment.' });
+    }
+    const confirmation = String(req.body?.confirmation || '').trim();
+    if (confirmation !== 'UNENROLL') {
+      return res.status(400).json({ error: 'Typed confirmation must be UNENROLL.' });
+    }
 
     const student = await prisma.student.findUnique({
       where: { student_id: studentId },
@@ -1714,14 +1751,305 @@ exports.deleteStudent = async (req, res) => {
       return res.status(404).json({ error: 'Student not found.' });
     }
 
-    await prisma.$transaction([
-      prisma.student.delete({ where: { student_id: studentId } }),
-      prisma.user.delete({ where: { user_id: student.user_id } })
-    ]);
+    await prisma.$transaction(async (tx) => {
+      await unassignStudent(tx, { studentId, reason, createdBy: req.user?.user_id });
+      await tx.user.update({
+        where: { user_id: student.user_id },
+        data: { is_active: false },
+      });
+      await writeAuditLog({
+        client: tx,
+        req,
+        action: 'STUDENT_UNENROLLED',
+        targetType: 'STUDENT',
+        targetId: String(studentId),
+        details: { reason },
+      });
+    }, { isolationLevel: 'Serializable', timeout: 30000 });
 
-    res.json({ success: true, message: 'Student deleted successfully.' });
+    const recipients = await prisma.studentParent.findMany({
+      where: { student_id: studentId },
+      include: { parent: { select: { user_id: true } } },
+    });
+    const studentRecipient = await prisma.student.findUnique({
+      where: { student_id: studentId },
+      select: { user_id: true },
+    });
+    const userIds = [...new Set([
+      ...(studentRecipient?.user_id ? [studentRecipient.user_id] : []),
+      ...recipients.map((relation) => relation.parent?.user_id).filter(Boolean),
+    ])];
+    if (userIds.length) {
+      await prisma.notification.createMany({
+        data: userIds.map((userId) => ({
+          user_id: userId,
+          type: 'SYSTEM',
+          title: 'Student unenrolled',
+          content: `The student was unenrolled. Reason: ${reason}`,
+          metadata: { kind: 'STUDENT_UNENROLLMENT', student_id: studentId },
+        })),
+      });
+      emitNewNotifications(req.app.get('io'), userIds);
+    }
+
+    const io = req.app.get('io');
+    if (io) io.to(`user_${student.user_id}`).disconnectSockets(true);
+    res.json({ success: true, message: 'Student unenrolled successfully. History and parent links were preserved.' });
   } catch (error) {
     logError('Delete student error:', error);
     res.status(500).json({ error: 'Unable to delete student.' });
+  }
+};
+
+exports.getStudentTransferClearance = async (req, res) => {
+  try {
+    if (!isAdmissionAdmin(req)) return res.status(403).json({ error: 'Forbidden.' });
+    const studentId = parseInt(req.params.studentId, 10);
+    if (!Number.isInteger(studentId) || studentId <= 0) return res.status(400).json({ error: 'Invalid student ID.' });
+    const result = await prisma.$transaction(async (tx) => clearanceForStudent(tx, studentId));
+    res.json({
+      success: true,
+      data: {
+        student: {
+          student_id: result.student.student_id,
+          student_number: result.student.student_number,
+          name: result.student.user.full_name,
+          current_class: result.student.current_class?.class_name || null,
+        },
+        blockers: result.blockers,
+        canTransfer: result.blockers.length === 0,
+      },
+    });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    logError('Get transfer clearance error:', error);
+    res.status(500).json({ error: 'Unable to check transfer clearance.' });
+  }
+};
+
+exports.transferStudentOutOfSchool = async (req, res) => {
+  try {
+    if (!['PRINCIPAL', 'REGISTRAR'].includes(req.user?.role)) {
+      return res.status(403).json({ error: 'Only the Principal or Registrar can transfer a student.' });
+    }
+    const studentId = parseInt(req.params.studentId, 10);
+    const toSchool = String(req.body?.to_school || '').trim();
+    const reason = String(req.body?.reason || '').trim();
+    const transferDate = req.body?.transfer_date;
+    const overrideRequested = Boolean(req.body?.override_requested);
+    const overrideReason = String(req.body?.override_reason || '').trim();
+    if (!Number.isInteger(studentId) || studentId <= 0) return res.status(400).json({ error: 'Invalid student ID.' });
+    if (toSchool.length < 2) return res.status(400).json({ error: 'Destination school is required.' });
+    if (reason.length < 3) return res.status(400).json({ error: 'A transfer reason is required.' });
+    if (!transferDate || Number.isNaN(new Date(transferDate).getTime())) return res.status(400).json({ error: 'A valid transfer date is required.' });
+
+    const result = await prisma.$transaction(async (tx) => {
+      const transfer = await transferOutOfSchool(tx, {
+        studentId,
+        toSchool,
+        reason,
+        transferDate,
+        overrideRequested,
+        overrideReason,
+        actor: req.user,
+        req,
+      });
+      await writeAuditLog({
+        client: tx,
+        req,
+        action: 'STUDENT_TRANSFERRED_OUT',
+        targetType: 'STUDENT_TRANSFER',
+        targetId: String(transfer.transfer_id),
+        details: {
+          student_id: studentId,
+          certificate_number: transfer.certificate_number,
+          to_school: toSchool,
+          override_requested: overrideRequested,
+        },
+      });
+      return transfer;
+    }, { isolationLevel: 'Serializable', timeout: 30000 });
+
+    const student = await prisma.student.findUnique({
+      where: { student_id: studentId },
+      include: { user: { select: { user_id: true } }, student_parents: { include: { parent: { include: { user: { select: { user_id: true } } } } } } },
+    });
+    const recipients = new Set();
+    if (student?.user?.user_id) recipients.add(student.user.user_id);
+    for (const relation of student?.student_parents || []) {
+      if (relation.parent?.user?.user_id) recipients.add(relation.parent.user.user_id);
+    }
+    if (recipients.size) {
+      await prisma.notification.createMany({
+        data: [...recipients].map((userId) => ({
+          user_id: userId,
+          type: 'SYSTEM',
+          title: 'Student transfer completed',
+          content: `Transfer certificate ${result.certificate_number} was issued for ${toSchool}.`,
+          metadata: { kind: 'STUDENT_TRANSFER', transfer_id: result.transfer_id, certificate_number: result.certificate_number },
+        })),
+      });
+      emitNewNotifications(req.app.get('io'), [...recipients]);
+    }
+    res.status(201).json({ success: true, data: result });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message, blockers: error.blockers });
+    logError('Transfer student out error:', error);
+    res.status(500).json({ error: 'Unable to complete student transfer.' });
+  }
+};
+
+exports.listStudentTransfers = async (req, res) => {
+  try {
+    if (!isAdmissionAdmin(req)) return res.status(403).json({ error: 'Forbidden.' });
+    const studentId = req.query.studentId ? Number(req.query.studentId) : null;
+    const transfers = await prisma.studentTransfer.findMany({
+      where: studentId ? { student_id: studentId } : undefined,
+      include: { student: { select: { student_id: true, student_number: true, user: { select: { full_name: true } } } } },
+      orderBy: { transfer_date: 'desc' },
+    });
+    res.json({ success: true, data: transfers });
+  } catch (error) {
+    logError('List student transfers error:', error);
+    res.status(500).json({ error: 'Unable to list student transfers.' });
+  }
+};
+
+exports.downloadTransferCertificate = async (req, res) => {
+  try {
+    const transferId = parseInt(req.params.transferId, 10);
+    const transfer = await prisma.studentTransfer.findUnique({
+      where: { transfer_id: transferId },
+      include: {
+        student: {
+          select: {
+            user_id: true,
+            student_parents: { include: { parent: { select: { user_id: true } } } },
+          },
+        },
+      },
+    });
+    if (!transfer) return res.status(404).json({ error: 'Transfer certificate not found.' });
+
+    const role = req.user?.role;
+    const isAuthorizedStaff = ['REGISTRAR', 'PRINCIPAL', 'ADMIN'].includes(role);
+    const isStudent = transfer.student.user_id === req.user?.user_id;
+    const isParent = transfer.student.student_parents.some((relation) => relation.parent.user_id === req.user?.user_id);
+    if (!isAuthorizedStaff && !isStudent && !isParent) return res.status(403).json({ error: 'Forbidden.' });
+    if (!transfer.pdf_url) return res.status(404).json({ error: 'Certificate PDF is not available.' });
+
+    const filePath = path.resolve(__dirname, '../..', transfer.pdf_url.replace(/^\/private-documents\//, 'private-documents/'));
+    if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Certificate PDF file not found.' });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${transfer.certificate_number}.pdf"`);
+    res.sendFile(filePath);
+  } catch (error) {
+    logError('Download transfer certificate error:', error);
+    res.status(500).json({ error: 'Unable to download transfer certificate.' });
+  }
+};
+
+exports.generateOfficialTranscript = async (req, res) => {
+  try {
+    if (req.user?.role !== 'REGISTRAR') return res.status(403).json({ error: 'Only the Registrar can issue transcripts.' });
+    const studentId = Number(req.params.studentId);
+    if (!Number.isInteger(studentId) || studentId <= 0) return res.status(400).json({ error: 'Invalid student ID.' });
+    const transcript = await generateOfficialTranscript({ studentId, actorId: req.user.user_id });
+    await writeAuditLog({
+      req,
+      action: 'TRANSCRIPT_ISSUED',
+      targetType: 'Transcript',
+      targetId: String(transcript.transcript_id),
+      details: { student_id: studentId, serial_number: transcript.serial_number, missing_items: transcript.missing_items },
+    });
+    res.status(201).json({ success: true, data: transcript });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    logError('Generate official transcript error:', error);
+    res.status(500).json({ error: 'Unable to generate transcript.' });
+  }
+};
+
+exports.listOfficialTranscripts = async (req, res) => {
+  try {
+    const role = req.user?.role;
+    const isStaff = ['REGISTRAR', 'PRINCIPAL', 'ADMIN'].includes(role);
+    const studentId = req.query.studentId ? Number(req.query.studentId) : null;
+    if (!isStaff && !studentId) return res.status(403).json({ error: 'Forbidden.' });
+    const records = await prisma.transcript.findMany({
+      where: studentId ? { student_id: studentId } : undefined,
+      include: { student: { select: { student_id: true, student_number: true, user: { select: { full_name: true } } } } },
+      orderBy: { generated_at: 'desc' },
+    });
+    res.json({ success: true, data: records });
+  } catch (error) {
+    logError('List official transcripts error:', error);
+    res.status(500).json({ error: 'Unable to list transcripts.' });
+  }
+};
+
+exports.revokeOfficialTranscript = async (req, res) => {
+  try {
+    if (req.user?.role !== 'REGISTRAR') return res.status(403).json({ error: 'Only the Registrar can revoke transcripts.' });
+    const transcriptId = Number(req.params.transcriptId);
+    const reason = String(req.body?.reason || '').trim();
+    const transcript = await revokeTranscript(transcriptId, reason, req.user.user_id);
+    await writeAuditLog({
+      req,
+      action: 'TRANSCRIPT_REVOKED',
+      targetType: 'Transcript',
+      targetId: String(transcriptId),
+      details: { serial_number: transcript.serial_number, reason },
+    });
+    res.json({ success: true, data: transcript });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    logError('Revoke official transcript error:', error);
+    res.status(500).json({ error: 'Unable to revoke transcript.' });
+  }
+};
+
+exports.downloadOfficialTranscript = async (req, res) => {
+  try {
+    const transcriptId = Number(req.params.transcriptId);
+    const transcript = await prisma.transcript.findUnique({
+      where: { transcript_id: transcriptId },
+      include: {
+        student: {
+          select: {
+            user_id: true,
+            student_parents: { include: { parent: { select: { user_id: true } } } },
+          },
+        },
+      },
+    });
+    if (!transcript) return res.status(404).json({ error: 'Transcript not found.' });
+    const role = req.user?.role;
+    const authorizedStaff = ['REGISTRAR', 'PRINCIPAL', 'ADMIN'].includes(role);
+    const authorizedStudent = transcript.student.user_id === req.user?.user_id;
+    const authorizedParent = transcript.student.student_parents.some((relation) => relation.parent.user_id === req.user?.user_id);
+    if (!authorizedStaff && !authorizedStudent && !authorizedParent) return res.status(403).json({ error: 'Forbidden.' });
+    if (transcript.revoked_at) return res.status(409).json({ error: 'This transcript has been revoked.' });
+    if (!transcript.pdf_url) return res.status(404).json({ error: 'Transcript PDF is not available.' });
+    const filePath = path.resolve(__dirname, '../..', transcript.pdf_url.replace(/^\/private-documents\//, 'private-documents/'));
+    if (!fs.existsSync(filePath)) return res.status(404).json({ error: 'Transcript PDF file not found.' });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${transcript.serial_number || 'transcript'}.pdf"`);
+    res.sendFile(filePath);
+  } catch (error) {
+    logError('Download official transcript error:', error);
+    res.status(500).json({ error: 'Unable to download transcript.' });
+  }
+};
+
+exports.verifyOfficialTranscript = async (req, res) => {
+  try {
+    const serial = String(req.params.serial || '').trim();
+    const result = await verifyTranscriptBySerial(serial);
+    if (!result) return res.status(404).json({ error: 'Transcript not found.' });
+    res.json({ success: true, data: result });
+  } catch (error) {
+    logError('Verify official transcript error:', error);
+    res.status(500).json({ error: 'Unable to verify transcript.' });
   }
 };

@@ -30,7 +30,6 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
-  const [recoveryCode, setRecoveryCode] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
@@ -91,7 +90,7 @@ export default function LoginPage() {
       const response = await fetch(`${API_BASE}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), password, ...(recoveryCode ? { recovery_code: recoveryCode } : {}) })
+        body: JSON.stringify({ email: email.trim(), password })
       });
       const data = await response.json().catch(() => ({}));
 
@@ -254,10 +253,6 @@ export default function LoginPage() {
                 required
               />
               {fieldErrors.password ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.password}</p> : null}
-            </div>
-            <div>
-              <label htmlFor="recovery-code" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Admin recovery code (optional)</label>
-              <input id="recovery-code" type="password" autoComplete="off" value={recoveryCode} onChange={(event) => setRecoveryCode(event.target.value)} className={inputClass(false)} />
             </div>
             {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
             <button

@@ -5,7 +5,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export const adminTranslations = {
   en: {
-    adminPanel: "Registrar Panel",
+    adminPanel: "System Administrator Panel",
     systemAdministratorPanel: "System Administrator Panel",
     systemAdministrator: "System Administrator",
     adminDashboardHeading: "System Administrator dashboard",
@@ -80,8 +80,8 @@ export const adminTranslations = {
     loading: "Loading...",
     signOut: "Sign out",
     // Dashboard
-    dashboardTitle: "Registrar Dashboard",
-    dashboardSubtitle: "Register new members of the school community and manage their accounts.",
+    dashboardTitle: "System Administrator Dashboard",
+    dashboardSubtitle: "Manage system accounts and administrator operations.",
     totalStudents: "Students",
     totalTeachers: "Teachers",
     totalParents: "Parents",
@@ -261,7 +261,7 @@ export const adminTranslations = {
     requestFailed: "Request failed. Please try again.",
   },
   am: {
-    adminPanel: "የሬጅስትራር ፓነል",
+    adminPanel: "የስርዓት አስተዳዳሪ ፓነል",
     systemAdministratorPanel: "የስርዓት አስተዳዳሪ ፓነል",
     systemAdministrator: "የስርዓት አስተዳዳሪ",
     adminDashboardHeading: "የስርዓት አስተዳዳሪ ዳሽቦርድ",
@@ -335,7 +335,7 @@ export const adminTranslations = {
     linkParent: "ወላጅ ማገናኘት",
     loading: "በመጫን ላይ...",
     signOut: "ውጣ",
-    dashboardTitle: "የሬጅስትራር ዳሽቦርድ",
+    dashboardTitle: "የስርዓት አስተዳዳሪ ዳሽቦርድ",
     dashboardSubtitle: "አዲስ የትምህርት ቤት ማህበረሰብ አባላትን ይመዝግቡ እና መለያዎቻቸውን ያስተዳድሩ።",
     totalStudents: "ተማሪዎች",
     totalTeachers: "አስተማሪዎች",

@@ -77,7 +77,7 @@ export default function DetailsForm({ profile }: { profile: Profile }) {
     <form onSubmit={handleSubmit} noValidate>
       <PersonNameFields value={values} onChange={change} errors={errors} legacyFullName={profile.full_name} />
 
-      <div className="mt-5 grid gap-5 sm:grid-cols-3">
+      <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <div>
           <EthiopianPhoneField
             id="phone_number"

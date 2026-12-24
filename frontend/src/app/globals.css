@@ -597,14 +597,26 @@ textarea {
   backdrop-filter: saturate(1.15) blur(10px);
 }
 
-[data-app-navbar] [class*="text-slate-"],
-[data-app-navbar] [class*="text-gray-"] {
+/* Light text for the dark bar only: popovers opened from it keep their own colors. */
+[data-app-navbar] [class*="text-slate-"]:not([data-app-popover], [data-app-popover] *),
+[data-app-navbar] [class*="text-gray-"]:not([data-app-popover], [data-app-popover] *) {
   color: #D6DCE8;
 }
 
-[data-app-navbar] a:hover,
-[data-app-navbar] button:hover {
+[data-app-navbar] a:hover:not([data-app-popover], [data-app-popover] *),
+[data-app-navbar] button:hover:not([data-app-popover], [data-app-popover] *) {
   color: #FFFFFF;
+}
+
+/* Light fills would hide the light text in the navbar and sidebar. */
+[data-app-navbar] button[class~="bg-slate-100"],
+[data-app-navbar] button[class~="hover:bg-slate-100"]:hover,
+[data-app-sidebar] [class~="bg-slate-100"] {
+  background-color: rgb(255 255 255 / 14%);
+}
+
+[data-app-navbar] button[class~="hover:bg-slate-200"]:hover {
+  background-color: rgb(255 255 255 / 22%);
 }
 
 [data-app-sidebar] {

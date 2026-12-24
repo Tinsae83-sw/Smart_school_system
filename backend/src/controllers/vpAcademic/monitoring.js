@@ -32,7 +32,7 @@ async function getReportsOverview(req, res) {
 
     // Get compliance reports
     const complianceReports = await prisma.complianceReport.findMany({
-      orderBy: { generated_at: 'desc' },
+      orderBy: { created_at: 'desc' },
       take: 20
     });
 

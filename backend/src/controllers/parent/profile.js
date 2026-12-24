@@ -227,24 +227,38 @@ exports.requestChildAssociation = async (req, res) => {
       return res.status(404).json({ error: 'Student not found' });
     }
 
-    // Create association request (using a message for simplicity)
     const parentId = await getParentId(req);
-    const parent = await prisma.parent.findUnique({
-      where: { parent_id: parentId },
-      include: { user: true }
+    const existingLink = await prisma.studentParent.findFirst({
+      where: { parent_id: parentId, student_id: student.student_id },
     });
-    const message = await prisma.message.create({
+    if (existingLink) return res.status(409).json({ error: 'A guardianship link already exists for this student.' });
+
+    const existingRequest = await prisma.parentChildAssociationRequest.findUnique({
+      where: { parent_id_student_id: { parent_id: parentId, student_id: student.student_id } },
+    });
+    if (existingRequest?.status === 'PENDING') {
+      return res.status(409).json({ error: 'A pending association request already exists.' });
+    }
+
+    const request = existingRequest
+      ? await prisma.parentChildAssociationRequest.update({
+          where: { request_id: existingRequest.request_id },
+          data: { relationship, reason, status: 'PENDING', requested_at: new Date(), reviewed_by: null, reviewed_at: null, rejection_reason: null },
+        })
+      : await prisma.parentChildAssociationRequest.create({
       data: {
-        sender_id: parent.user_id,
-        receiver_id: 1, // VP Academic
-        content: `[CHILD ASSOCIATION REQUEST] Student: ${student_number}, Relationship: ${relationship}, Reason: ${reason}`
-      }
-    });
+          parent_id: parentId,
+          student_id: student.student_id,
+          relationship,
+          reason,
+          status: 'PENDING',
+        },
+      });
 
     res.json({
-      request_id: message.message_id,
-      status: 'PENDING_APPROVAL',
-      submitted_at: message.timestamp
+      request_id: request.request_id,
+      status: request.status,
+      submitted_at: request.requested_at,
     });
   } catch (error) {
     logError('Error in requestChildAssociation:', error);

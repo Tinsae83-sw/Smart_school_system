@@ -12,7 +12,7 @@ import LanguageToggle from "@/components/LanguageToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRegistrarTranslation } from "@/translations/registrar";
 
-const ALLOWED_ROLES: UserRole[] = ["ADMIN", "PRINCIPAL", "REGISTRAR"];
+const ALLOWED_ROLES: UserRole[] = ["PRINCIPAL", "REGISTRAR"];
 
 type NavItem = { label: string; href: string; icon: React.ReactNode };
 

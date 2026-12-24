@@ -7,7 +7,7 @@ import AdmissionForm from "../components/AdmissionForm";
 import { admissionsApi } from "@/lib/api";
 import { useRegistrarTranslation } from "@/translations/registrar";
 
-const ALLOWED: UserRole[] = ["ADMIN", "PRINCIPAL", "REGISTRAR"];
+const ALLOWED: UserRole[] = ["PRINCIPAL", "REGISTRAR"];
 
 export default function RegisterPage() {
   const tr = useRegistrarTranslation();
@@ -45,7 +45,7 @@ export default function RegisterPage() {
       <div className="max-w-md mx-auto mt-16 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xl p-8 text-center">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{tr("Access Restricted")}</h1>
         <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-          {tr("Student admission registration is restricted to registrar and administrator accounts.")}
+          {tr("Student admission registration is restricted to principal and registrar accounts.")}
         </p>
         <Link href="/login" className="mt-6 inline-block rounded-2xl bg-navy-600 px-6 py-3 text-white font-semibold hover:bg-navy-700">
           {tr("Go to sign in")}

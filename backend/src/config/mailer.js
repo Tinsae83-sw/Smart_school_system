@@ -188,10 +188,21 @@ async function sendMeetingInvitationEmail(email, details) {
   });
 }
 
+async function sendOtpEmail(email, otp, expiresAt) {
+  if (!isEmailConfigured()) throw new Error('SMTP is not configured');
+  return getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
+    to: email,
+    subject: 'Your Smart School Connect login code',
+    text: `Your login code is ${otp}. It expires at ${expiresAt.toUTCString()}.`,
+  });
+}
+
 module.exports = {
   isEmailConfigured,
   sendPasswordResetEmail,
   sendTemporaryPasswordEmail,
+  sendOtpEmail,
   sendCredentialsEmail,
   sendAdmissionApprovedEmail,
   sendMeetingInvitationEmail

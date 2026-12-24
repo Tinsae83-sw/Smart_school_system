@@ -252,11 +252,11 @@ model Department {
 }
 
 model PTSARepresentative {
-  ptsa_rep_id             Int       @id @default(autoincrement()) @map("ptsa_rep_id")
-  user_id                 Int       @unique @map("user_id")
-  term_start              DateTime? @db.Date
-  term_end                DateTime? @db.Date
-  position                String?   @db.VarChar(50)
+  ptsa_rep_id              Int       @id @default(autoincrement()) @map("ptsa_rep_id")
+  user_id                  Int       @unique @map("user_id")
+  term_start               DateTime? @db.Date
+  term_end                 DateTime? @db.Date
+  position                 String?   @db.VarChar(50)
   notification_preferences Json?     @map("notification_preferences")
 
   user User @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
@@ -396,13 +396,13 @@ model Parent {
 // 3. ACADEMIC CORE
 // ----------------------------
 model SchoolClass {
-  class_id            Int    @id @default(autoincrement()) @map("class_id")
-  class_name          String @db.VarChar(50)
-  academic_year       String @db.VarChar(20)
-  homeroom_teacher_id Int    @map("homeroom_teacher_id")
-  grade_level         Int?   @map("grade_level")
+  class_id            Int     @id @default(autoincrement()) @map("class_id")
+  class_name          String  @db.VarChar(50)
+  academic_year       String  @db.VarChar(20)
+  homeroom_teacher_id Int     @map("homeroom_teacher_id")
+  grade_level         Int?    @map("grade_level")
   stream              String? @db.VarChar(30)
-  capacity            Int    @default(40)
+  capacity            Int     @default(40)
 
   homeroom_teacher       Teacher                       @relation(fields: [homeroom_teacher_id], references: [teacher_id], onDelete: Restrict)
   students               Student[]
@@ -690,14 +690,26 @@ model PerformancePrediction {
 // 8. AUTHENTICATION & SECURITY
 // ----------------------------
 model OtpVerification {
-  otp_id      Int      @id @default(autoincrement()) @map("otp_id")
-  email       String   @db.VarChar(100)
-  otp_code    String   @db.VarChar(6)
+  otp_id      Int       @id @default(autoincrement()) @map("otp_id")
+  email       String    @db.VarChar(100)
+  otp_code    String    @db.VarChar(6)
+  otp_hash    String?   @db.VarChar(64)
+  attempts    Int       @default(0)
   expires_at  DateTime
-  is_verified Boolean  @default(false)
-  created_at  DateTime @default(now())
+  is_verified Boolean   @default(false)
+  used_at     DateTime?
+  created_at  DateTime  @default(now())
 
   @@map("otp_verifications")
+}
+
+model SystemSetting {
+  key        String   @id @db.VarChar(100)
+  value      Json
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamp(3)
+  updated_by Int?
+
+  @@map("system_settings")
 }
 
 model UserSession {
@@ -715,18 +727,32 @@ model UserSession {
   @@map("user_sessions")
 }
 
+model RolePermission {
+  role       UserRole
+  permission String   @db.VarChar(100)
+  created_at DateTime @default(now()) @db.Timestamp(3)
+
+  @@id([role, permission])
+  @@index([permission, role])
+  @@map("role_permissions")
+}
+
 model AuditLog {
-  log_id     Int      @id @default(autoincrement()) @map("log_id")
-  user_id    Int?     @map("user_id")
-  action     String   @db.VarChar(255)
-  timestamp  DateTime @default(now())
-  ip_address String?
-  details    Json?
+  log_id      Int      @id @default(autoincrement()) @map("log_id")
+  user_id     Int?     @map("user_id")
+  action      String   @db.VarChar(255)
+  timestamp   DateTime @default(now())
+  ip_address  String?
+  user_agent  String?  @db.Text
+  target_type String?  @db.VarChar(100)
+  target_id   String?  @db.VarChar(100)
+  details     Json?
 
   user User? @relation(fields: [user_id], references: [user_id], onDelete: SetNull)
 
   @@index([user_id])
   @@index([user_id, timestamp])
+  @@index([target_type, target_id])
   @@map("audit_logs")
 }
 
@@ -1219,12 +1245,12 @@ model AcademicYear {
 }
 
 model RegistrationWindow {
-  window_id   Int      @id @default(autoincrement()) @map("window_id")
-  opens_at    DateTime @map("opens_at")
-  closes_at   DateTime @map("closes_at")
-  is_closed   Boolean  @default(false) @map("is_closed")
-  updated_by  Int?     @map("updated_by")
-  updated_at  DateTime @default(now()) @updatedAt @map("updated_at")
+  window_id  Int      @id @default(autoincrement()) @map("window_id")
+  opens_at   DateTime @map("opens_at")
+  closes_at  DateTime @map("closes_at")
+  is_closed  Boolean  @default(false) @map("is_closed")
+  updated_by Int?     @map("updated_by")
+  updated_at DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@map("registration_windows")
 }

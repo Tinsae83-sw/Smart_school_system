@@ -140,6 +140,19 @@ function wrapMulter(multerInstance) {
     middleware(req, res, async (err) => {
       if (err) return next(err);
       try {
+        const { getSetting } = require('./systemSettings');
+        const limit = (await getSetting('upload_limit_bytes')).bytes;
+        const files = [];
+        if (req.file) files.push(req.file);
+        if (Array.isArray(req.files)) files.push(...req.files);
+        else if (req.files && typeof req.files === 'object') {
+          for (const values of Object.values(req.files)) files.push(...(Array.isArray(values) ? values : [values]));
+        }
+        if (files.some((file) => Number(file?.size || 0) > limit)) {
+          const error = new Error(`File upload exceeds the configured ${limit} byte limit.`);
+          error.status = 413;
+          throw error;
+        }
         await validateUploadedFiles(req);
         next();
       } catch (validationError) {

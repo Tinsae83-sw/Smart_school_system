@@ -116,7 +116,7 @@ export const AUTH_CONFIGS: Record<UserRole, AuthConfig> = {
     tokenKey: 'admin_token',
     userKey: 'admin_user',
     loginPath: '/login',
-    dashboardPath: '/registeral',
+    dashboardPath: '/admin',
   },
   REGISTRAR: {
     tokenKey: 'registrar_token',

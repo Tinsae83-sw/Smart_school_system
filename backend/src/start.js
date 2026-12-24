@@ -11,7 +11,17 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { Client } = require('pg');
 
-const SQL_FILES = ['transport-schema.sql', 'ptsa-meeting-mode.sql', 'role-permissions-schema.sql'];
+// `prisma db push` refuses to add unique indexes to tables that already have
+// rows, so changes like those also need a repeatable script in this list.
+const SQL_FILES = [
+  'transport-schema.sql',
+  'ptsa-meeting-mode.sql',
+  'role-permissions-schema.sql',
+  'notification-outbox.sql',
+  'student-enrollment-history.sql',
+  'student-transfers.sql',
+  'transcript-snapshot.sql',
+];
 
 async function runFile(fileName, useSsl) {
   const filePath = path.join(__dirname, '..', 'prisma', fileName);
@@ -52,9 +62,12 @@ async function applySqlScripts() {
 async function seedPermissions() {
   try {
     const prisma = require('./config/prisma');
-    const { DEFAULT_ROLE_PERMISSIONS } = require('./utils/permissions');
+    const { DEFAULT_ROLE_PERMISSIONS, listAdminEditedRoles } = require('./utils/permissions');
+    // Never give back a permission that an administrator removed.
+    const editedRoles = await listAdminEditedRoles(prisma);
     let count = 0;
     for (const [role, permissions] of Object.entries(DEFAULT_ROLE_PERMISSIONS)) {
+      if (editedRoles.includes(role)) continue;
       try {
         const result = await prisma.rolePermission.createMany({
           data: permissions.map((permission) => ({ role, permission })),

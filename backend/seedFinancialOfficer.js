@@ -1,8 +1,10 @@
 require('dotenv').config();
 const bcrypt = require('bcrypt');
 const prisma = require('./src/config/prisma');
+const { assertDemoSeedAllowed } = require('./src/utils/demoSeedGuard');
 
 async function main() {
+  assertDemoSeedAllowed();
   const password = 'Password123!';
   const password_hash = await bcrypt.hash(password, 10);
 

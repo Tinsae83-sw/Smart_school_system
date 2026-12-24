@@ -10,10 +10,13 @@ const http = require('http');
 const { Server } = require('socket.io');
 const { authenticate } = require('./middleware/authMiddleware');
 const { authenticateUpload } = require('./middleware/uploadAuth');
+const { authorizeUploadAccess } = require('./middleware/uploadAccess');
 const { verifyAccessToken } = require('./utils/authSession');
 const { getSessionCookieToken } = require('./utils/authCookies');
 const { isAllowedExtension, wrapMulter } = require('./utils/uploadSecurity');
+const { PRIVATE_UPLOAD_FOLDERS, buildStoredName } = require('./utils/uploadNames');
 const { logError } = require('./utils/safeLog');
+const { rateLimitKey } = require('./utils/rateLimitKey');
 const prisma = require('./config/prisma');
 const userRoutes = require('./routes/userRoutes');
 const { maintenanceMiddleware, isMaintenanceMode } = require('./utils/maintenanceMode');
@@ -41,6 +44,12 @@ notificationService.startOutboxWorker();
 
 const PORT = process.env.PORT || 5000;
 
+// In production a proxy sits in front of the API. Trusting that one hop makes
+// req.ip the real client address instead of the proxy's, which rate limits and
+// audit logs depend on. Set TRUST_PROXY_HOPS when there are more or no proxies.
+const defaultProxyHops = process.env.NODE_ENV === 'production' ? 1 : 0;
+app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? defaultProxyHops));
+
 // ==================== MIDDLEWARE ====================
 
 // Security headers. crossOriginResourcePolicy is relaxed because uploaded
@@ -50,11 +59,12 @@ app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 
-// Baseline rate limit across the whole API (per-IP). Auth routes apply
-// stricter per-route limiters in authRoutes.js.
+// Baseline rate limit across the whole API, per signed-in user or per address
+// for everyone else. Auth routes apply stricter per-route limiters in authRoutes.js.
 const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 600,
+  keyGenerator: rateLimitKey,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many requests. Please try again later.' }
@@ -101,28 +111,27 @@ if (!fs.existsSync(policiesDir)) {
   fs.mkdirSync(policiesDir, { recursive: true });
 }
 
+function getUploadFolder(req) {
+  const url = req.originalUrl || req.url || '';
+  if (url.includes('/messages')) return 'messages';
+  if (url.includes('/assignments')) return 'assignments';
+  if (url.includes('/photo')) return 'photos';
+  if (url.includes('/policies')) return 'policies';
+  return 'materials';
+}
+
 // Configure multer for file uploads
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    if (req.originalUrl?.includes('/messages') || req.url?.includes('/messages')) {
-      cb(null, messagesDir);
-    } else if (req.originalUrl?.includes('/assignments') || req.url?.includes('/assignments')) {
-      cb(null, assignmentsDir);
-    } else if (req.originalUrl?.includes('/photo') || req.url?.includes('/photo')) {
-      cb(null, photosDir);
-    } else if (req.originalUrl?.includes('/policies') || req.url?.includes('/policies')) {
-      cb(null, policiesDir);
-    } else {
-      cb(null, materialsDir);
-    }
+    cb(null, path.join(uploadsDir, getUploadFolder(req)));
   },
   filename: (req, file, cb) => {
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-    const ext = path.extname(file.originalname);
-    const name = file.originalname.replace(ext, '').replace(/\s+/g, '_');
-    cb(null, `${name}-${uniqueSuffix}${ext}`);
+    const isPrivate = PRIVATE_UPLOAD_FOLDERS.includes(getUploadFolder(req));
+    cb(null, buildStoredName(file.originalname, isPrivate ? req.user?.user_id : null));
   }
 });
+
+const badUpload = (message) => Object.assign(new Error(message), { status: 400 });
 
 const upload = multer({
   storage: storage,
@@ -153,13 +162,13 @@ const upload = multer({
     ];
     
     if (!isAllowedExtension(file.originalname)) {
-      return cb(new Error('File type not allowed. Allowed extensions: PDF, Office docs, images, video, ZIP, TXT, CSV'));
+      return cb(badUpload('File type not allowed. Allowed extensions: PDF, Office docs, images, video, ZIP, TXT, CSV'));
     }
 
     if (allowedTypes.includes(file.mimetype) || file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/')) {
       cb(null, true);
     } else {
-      cb(new Error('Invalid file type. Allowed types: PDF, DOC, DOCX, PPT, PPTX, Images, Videos'));
+      cb(badUpload('Invalid file type. Allowed types: PDF, DOC, DOCX, PPT, PPTX, Images, Videos'));
     }
   }
 });
@@ -171,9 +180,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Serve uploaded files only to authenticated users. Clients pass the JWT
-// either as an Authorization header or a ?token= query parameter.
-app.use('/uploads', authenticateUpload, express.static(path.join(__dirname, '../uploads')));
+// Serve uploaded files only to authenticated users who may open them. Clients
+// pass the JWT either as an Authorization header or a ?token= query parameter.
+app.use('/uploads', authenticateUpload, authorizeUploadAccess, express.static(path.join(__dirname, '../uploads')));
 
 // Request logging (development)
 if (process.env.NODE_ENV !== 'production') {
@@ -296,9 +305,12 @@ app.use((req, res) => {
 // Global error handler
 app.use((err, req, res, next) => {
   logError(`Server error ${req.method} ${req.path}`, err);
-  
-  res.status(err.status || 500).json({
-    error: err.message || 'Internal server error',
+
+  // Messages of 4xx errors are written for the user. Anything else may contain
+  // query text, table names or paths, so it only goes to the log.
+  const status = err instanceof multer.MulterError ? 400 : err.status || 500;
+  res.status(status).json({
+    error: status < 500 ? err.message : 'Internal server error',
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack })
   });
 });

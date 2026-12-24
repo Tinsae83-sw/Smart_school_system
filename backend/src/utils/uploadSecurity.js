@@ -139,6 +139,12 @@ function wrapMulter(multerInstance) {
   const wrap = (middleware) => (req, res, next) => {
     middleware(req, res, async (err) => {
       if (err) return next(err);
+      // A request that is refused after its upload must not leave the file
+      // behind, where it could still be opened through /uploads.
+      res.once('finish', () => {
+        if (res.statusCode < 400 || res.statusCode >= 500) return;
+        for (const file of collectFiles(req)) if (file.path) deleteFileQuietly(file.path);
+      });
       try {
         const { getSetting } = require('./systemSettings');
         const limit = (await getSetting('upload_limit_bytes')).bytes;

@@ -34,7 +34,7 @@ exports.createAsset = async (req, res) => {
     res.status(201).json(asset);
   } catch (error) {
     logError('Create asset error:', error);
-    res.status(500).json({ error: 'Failed to create asset', details: error.message });
+    res.status(500).json({ error: 'Failed to create asset' });
   }
 };
 
@@ -56,7 +56,7 @@ exports.updateAsset = async (req, res) => {
     res.json(asset);
   } catch (error) {
     logError('Update asset error:', error);
-    res.status(500).json({ error: 'Failed to update asset', details: error.message });
+    res.status(500).json({ error: 'Failed to update asset' });
   }
 };
 

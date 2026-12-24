@@ -5,6 +5,7 @@ import { useStudent } from "../StudentContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { studentTranslations } from "@/translations/student";
 import { resolveFileUrl } from "@/lib/api";
+import { getFileName } from "@/lib/fileName";
 
 const allowedExtensions = ["pdf", "docx", "doc", "jpg", "jpeg", "png"];
 
@@ -161,9 +162,9 @@ export default function StudentAssignments() {
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{t.resources}</p>
                     <div className="flex flex-wrap gap-2">
                       {assignment.attachments.map((attachment: string) => (
-                        <span key={attachment} className="rounded-lg bg-slate-100 dark:bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
-                          {attachment}
-                        </span>
+                        <a key={attachment} href={resolveFileUrl(attachment) || '#'} target="_blank" rel="noreferrer" className="rounded-lg bg-slate-100 dark:bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:underline break-all">
+                          {getFileName(attachment)}
+                        </a>
                       ))}
                     </div>
                   </div>
@@ -200,7 +201,7 @@ export default function StudentAssignments() {
                     <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
                       <p>{t.file}: {assignment.submission.file_url ? (
                         <a href={resolveFileUrl(assignment.submission.file_url) || '#'} target="_blank" rel="noreferrer" className="font-medium text-orange-600 dark:text-orange-400 hover:underline">
-                          {assignment.submission.file_url.split("/").pop() || assignment.submission.file_url}
+                          {getFileName(assignment.submission.file_url)}
                         </a>
                       ) : '—'}</p>
                       <p>{t.submittedAt}: {new Date(assignment.submission.submitted_at).toLocaleString()}</p>

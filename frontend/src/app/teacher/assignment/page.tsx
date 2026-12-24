@@ -14,6 +14,7 @@ import {
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
 import { v, validateField } from "@/lib/validation";
+import { getFileName } from "@/lib/fileName";
 
 interface ClassSubject {
   class_subject_id: number;
@@ -817,7 +818,7 @@ export default function AssignmentPage() {
                       {Array.isArray(assign.attachments) && assign.attachments.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {assign.attachments.map((url, i) => {
-                            const fileName = url.split("/").pop() || `Attachment ${i + 1}`;
+                            const fileName = getFileName(url, `Attachment ${i + 1}`);
                             return (
                               <a
                                 key={i}

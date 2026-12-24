@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
 const prisma = require('./src/config/prisma');
+const { assertDemoSeedAllowed } = require('./src/utils/demoSeedGuard');
 
 function seedUserName(fullName) {
   const parts = String(fullName).trim().replace(/^(Dr|Mr|Mrs|Prof)\.\s+/i, '').split(/\s+/);
@@ -15,6 +16,7 @@ function seedUserName(fullName) {
 }
 
 async function main() {
+  assertDemoSeedAllowed();
   console.log('Seeding sample data...');
 
   const password = 'Password123!';

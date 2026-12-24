@@ -54,8 +54,10 @@ Before starting, the backend creates the transport tables with an idempotent, tr
 2. Copy the **Internal Database URL**
 3. SSH into your web service or use Render Shell:
    ```bash
-   node seed.js
+   ALLOW_DEMO_SEED=true node seed.js
    ```
+
+> The seed script creates demo accounts whose password is published in this repository, so it refuses to run when `NODE_ENV` is `production` unless you set `ALLOW_DEMO_SEED=true`. Change every demo password right after seeding, and do not run it again: it resets those passwords.
 
 ### 1.5 Note Your Backend URL
 After deployment, Render will provide a URL like:
@@ -140,10 +142,10 @@ After backend deployment and database setup:
 3. Run:
    ```bash
    npx prisma db push
-   node seed.js
+   ALLOW_DEMO_SEED=true node seed.js
    ```
 
-This will create the database schema and populate it with sample data.
+This will create the database schema and populate it with sample data. See the note in step 1.4 before you seed a public site.
 
 ---
 
@@ -186,7 +188,7 @@ NEXT_PUBLIC_API_BASE=https://smart-school-backend.onrender.com/api
 
 2. **Database Not Seeded**
    - Access Render Shell for your backend
-   - Run `npx prisma db push` then `node seed.js`
+   - Run `npx prisma db push` then `ALLOW_DEMO_SEED=true node seed.js`
 
 3. **Authentication Fails**
    - Verify JWT_SECRET is set in backend

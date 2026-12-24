@@ -301,7 +301,7 @@ async function generateReport(req, res) {
     return res.status(201).json(report);
   } catch (error) {
     logError('Generate report error:', error);
-    return res.status(500).json({ error: error.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 

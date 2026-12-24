@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { studentTranslations } from "@/translations/student";
 import { io, Socket } from "socket.io-client";
 import { API_ORIGIN } from "@/lib/api";
+import { getFileName } from "@/lib/fileName";
 import { v, validateField, validateForm } from "@/lib/validation";
 
 interface Attachment {
@@ -36,7 +37,7 @@ function AttachmentPreview({ url, isMine }: { url: string; isMine: boolean }) {
   const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_ORIGIN;
   const fullUrl = url.startsWith("http") ? url : `${backendUrl}${url}`;
   const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
-  const filename = url.split("/").pop() || "attachment";
+  const filename = getFileName(url);
 
   if (isImage) {
     return (

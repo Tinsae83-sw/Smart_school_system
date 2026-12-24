@@ -601,7 +601,7 @@ async function getTeacherPerformance(req, res) {
     });
   } catch (error) {
     logError('Get teacher performance error:', error);
-    return res.status(500).json({ error: 'Internal server error', details: error.message });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -661,7 +661,7 @@ async function getAllTeachersPerformance(req, res) {
     return res.json(performanceData);
   } catch (error) {
     logError('Get all teachers performance error:', error);
-    return res.status(500).json({ error: 'Internal server error', details: error.message });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 

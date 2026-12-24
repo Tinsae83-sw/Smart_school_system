@@ -8,6 +8,7 @@ import { io, Socket } from "socket.io-client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
 import { v, validateField } from "@/lib/validation";
+import { getFileName } from "@/lib/fileName";
 
 interface Contact {
   user_id: number;
@@ -64,7 +65,7 @@ function AttachmentPreview({ url, className }: { url: string; className?: string
   const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
   const fullUrl = url.startsWith("http") ? url : `${backendUrl}${url}`;
   const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
-  const filename = url.split("/").pop() || "attachment";
+  const filename = getFileName(url);
 
   if (isImage) {
     return (

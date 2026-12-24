@@ -152,6 +152,17 @@ async function seedRolePermissions(client) {
   return db.rolePermission.createMany({ data: rows, skipDuplicates: true });
 }
 
+/** Roles whose permissions an administrator has changed, according to the audit log. */
+async function listAdminEditedRoles(client) {
+  const db = client || require('../config/prisma');
+  const edits = await db.auditLog.findMany({
+    where: { action: 'ROLE_PERMISSIONS_UPDATED', target_type: 'Role' },
+    distinct: ['target_id'],
+    select: { target_id: true },
+  });
+  return edits.map((edit) => edit.target_id);
+}
+
 module.exports = {
   ADMIN_FORBIDDEN_PREFIXES,
   ALL_USER_ROLES,
@@ -161,5 +172,6 @@ module.exports = {
   hasPermission,
   isForbiddenAdminPermission,
   isKnownPermission,
+  listAdminEditedRoles,
   seedRolePermissions,
 };

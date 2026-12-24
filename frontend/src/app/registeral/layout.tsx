@@ -9,8 +9,8 @@ import { admissionsApi } from "@/lib/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationCenter from "@/components/NotificationCenter";
 import LanguageToggle from "@/components/LanguageToggle";
-import { ProfileProvider } from "./components/ProfileContext";
-import SidebarProfileCard from "./components/SidebarProfileCard";
+import { ProfileProvider, roleLabel } from "@/components/profile/ProfileContext";
+import SidebarProfileCard from "@/components/profile/SidebarProfileCard";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRegistrarTranslation } from "@/translations/registrar";
 
@@ -191,7 +191,11 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
 
           <div className="border-t border-slate-200 dark:border-slate-700 px-4 py-4">
             <SidebarProfileCard
-              fallback={user}
+              href="/registeral/profile"
+              fallbackName={user?.full_name || tr("Registrar")}
+              role={tr(roleLabel(user?.role))}
+              signOutLabel={tr("Sign out")}
+              tone="dark"
               onNavigate={() => setSidebarOpen(false)}
               onLogout={handleLogout}
             />

@@ -9,6 +9,8 @@ import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationCenter from "@/components/NotificationCenter";
 import LanguageToggle from "@/components/LanguageToggle";
+import { ProfileProvider } from "@/components/profile/ProfileContext";
+import SidebarProfileCard from "@/components/profile/SidebarProfileCard";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAdminTranslation } from "@/translations/admin";
 
@@ -49,6 +51,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   }
 
   return (
+    <ProfileProvider>
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
       {sidebarOpen && (
         <button
@@ -116,20 +119,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </Link>
         </nav>
         <div className="border-t border-slate-200 px-4 py-4 dark:border-slate-700">
-          <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-3 dark:bg-slate-700">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-700 dark:bg-teal-900 dark:text-teal-300">
-              {user?.full_name?.charAt(0)?.toUpperCase() || "A"}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{user?.full_name || tr("systemAdministrator")}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{tr("systemAdministrator")}</p>
-            </div>
-            <button type="button" onClick={() => endSession()} title={tr("signOut")} aria-label={tr("signOut")} className="text-slate-400 transition hover:text-rose-500">
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
-              </svg>
-            </button>
-          </div>
+          <SidebarProfileCard
+            href="/admin/profile"
+            fallbackName={user?.full_name || tr("systemAdministrator")}
+            role={tr("systemAdministrator")}
+            signOutLabel={tr("signOut")}
+            tone="light"
+            onNavigate={() => setSidebarOpen(false)}
+            onLogout={() => endSession()}
+          />
         </div>
       </aside>
 
@@ -158,5 +156,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <main className="p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
+    </ProfileProvider>
   );
 }

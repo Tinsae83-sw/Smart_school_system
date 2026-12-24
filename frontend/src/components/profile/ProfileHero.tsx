@@ -4,9 +4,9 @@ import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { Camera, Loader2, Mail, ShieldCheck, Trash2 } from "lucide-react";
 import { profileApi } from "@/lib/api";
 import { toast } from "@/components/Toast";
-import Avatar from "../components/Avatar";
-import { Profile, roleLabel, useProfile } from "../components/ProfileContext";
-import { cardClass, readError } from "../components/shared";
+import Avatar from "./Avatar";
+import { Profile, roleLabel, useProfile } from "./ProfileContext";
+import { cardClass, readError } from "@/app/registeral/components/shared";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_PHOTO_SIZE = 5 * 1024 * 1024;

@@ -3,49 +3,60 @@
 import { FormEvent, useState } from "react";
 import { Loader2, Lock } from "lucide-react";
 import { profileApi } from "@/lib/api";
+import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonNameFields from "@/components/PersonNameFields";
 import { toast } from "@/components/Toast";
-import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
-import { Profile, roleLabel, useProfile } from "../components/ProfileContext";
-import { inputClass, labelClass, readError } from "../components/shared";
+import { v, validateForm, type ValidationRules } from "@/lib/validation";
+import { Profile, roleLabel, useProfile } from "./ProfileContext";
+import { labelClass, readError } from "@/app/registeral/components/shared";
 
-const RULES: ValidationRules = {
-  full_name: [v.required("Full name"), v.minLength(3, "Full name"), v.maxLength(100, "Full name"), v.name("Full name")],
-  phone_number: [v.phone()],
+const NAME_RULES: ValidationRules = {
+  first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
+  middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
+  last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
 };
+
+const formValues = (profile: Profile) => ({
+  first_name: profile.first_name || "",
+  middle_name: profile.middle_name || "",
+  last_name: profile.last_name || "",
+  phone_number: profile.phone_number || "",
+});
+type Values = ReturnType<typeof formValues>;
 
 const readOnlyClass =
   "mt-1 flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300";
 
 export default function DetailsForm({ profile }: { profile: Profile }) {
   const { setProfile } = useProfile();
-  const saved = { full_name: profile.full_name, phone_number: profile.phone_number || "" };
+  const saved = formValues(profile);
   const [values, setValues] = useState(saved);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const [saving, setSaving] = useState(false);
 
-  const dirty = values.full_name.trim() !== saved.full_name || values.phone_number.trim() !== saved.phone_number;
+  const dirty = (Object.keys(saved) as (keyof Values)[]).some((field) => values[field].trim() !== saved[field]);
 
-  function change(field: keyof typeof values, value: string) {
-    setValues((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: "" }));
-  }
-
-  function check(field: keyof typeof values) {
-    const message = validateField(values[field], RULES[field], values);
-    setErrors((current) => ({ ...current, [field]: message || "" }));
+  function change(patch: Partial<Values>) {
+    setValues((current) => ({ ...current, ...patch }));
+    const cleared = Object.fromEntries(Object.keys(patch).map((field) => [field, ""]));
+    setErrors((current) => ({ ...current, ...cleared }));
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    const result = validateForm(values, RULES);
+    // An older number in another format stays valid until the user changes it.
+    const phoneChanged = values.phone_number !== saved.phone_number;
+    const result = validateForm(values, { ...NAME_RULES, phone_number: phoneChanged ? [v.phone()] : [] });
     setErrors(result.errors);
     if (!result.isValid) return;
 
     setSaving(true);
     try {
       const response = await profileApi.update({
-        full_name: values.full_name.trim(),
-        phone_number: values.phone_number.trim(),
+        first_name: values.first_name.trim(),
+        middle_name: values.middle_name.trim(),
+        last_name: values.last_name.trim(),
+        ...(phoneChanged && { phone_number: values.phone_number }),
       });
       if (!response.ok) {
         toast.error(await readError(response, "Unable to save your changes."));
@@ -53,7 +64,7 @@ export default function DetailsForm({ profile }: { profile: Profile }) {
       }
       const updated: Profile = (await response.json()).data;
       setProfile(updated);
-      setValues({ full_name: updated.full_name, phone_number: updated.phone_number || "" });
+      setValues(formValues(updated));
       toast.success("Profile updated.");
     } catch {
       toast.error("Unable to connect to the server. Please try again.");
@@ -62,36 +73,23 @@ export default function DetailsForm({ profile }: { profile: Profile }) {
     }
   }
 
-  const fields = [
-    { name: "full_name", label: "Full name", type: "text", autoComplete: "name", placeholder: "" },
-    { name: "phone_number", label: "Phone number", type: "tel", autoComplete: "tel", placeholder: "+251912345678" },
-  ] as const;
-
   return (
     <form onSubmit={handleSubmit} noValidate>
-      <div className="grid gap-5 sm:grid-cols-2">
-        {fields.map((field) => (
-          <div key={field.name}>
-            <label htmlFor={field.name} className={labelClass}>{field.label}</label>
-            <input
-              id={field.name}
-              type={field.type}
-              autoComplete={field.autoComplete}
-              placeholder={field.placeholder}
-              value={values[field.name]}
-              onChange={(event) => change(field.name, event.target.value)}
-              onBlur={() => check(field.name)}
-              aria-invalid={Boolean(errors[field.name])}
-              aria-describedby={errors[field.name] ? `${field.name}-error` : undefined}
-              className={`${inputClass} ${errors[field.name] ? "!border-rose-500" : ""}`}
-            />
-            {errors[field.name] && (
-              <p id={`${field.name}-error`} role="alert" className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">
-                {errors[field.name]}
-              </p>
-            )}
-          </div>
-        ))}
+      <PersonNameFields value={values} onChange={change} errors={errors} legacyFullName={profile.full_name} />
+
+      <div className="mt-5 grid gap-5 sm:grid-cols-3">
+        <div>
+          <EthiopianPhoneField
+            id="phone_number"
+            label="Phone number"
+            value={values.phone_number}
+            onChange={(phone_number) => change({ phone_number })}
+            error={Boolean(errors.phone_number)}
+          />
+          {errors.phone_number && (
+            <p role="alert" className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{errors.phone_number}</p>
+          )}
+        </div>
 
         <div>
           <p className={labelClass}>Email</p>

@@ -3,11 +3,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { profileApi } from "@/lib/api";
 import { getAuthenticatedRole, updateStoredUser } from "@/lib/auth";
-import { readError } from "./shared";
+import { readError } from "@/app/registeral/components/shared";
 
 export type Profile = {
   user_id: number;
   full_name: string;
+  first_name: string | null;
+  middle_name: string | null;
+  last_name: string | null;
   email: string;
   phone_number: string | null;
   role: string;
@@ -25,8 +28,7 @@ type ProfileContextValue = {
 };
 
 const ROLE_LABELS: Record<string, string> = {
-  SUPER_ADMIN: "Super Administrator",
-  ADMIN: "Administrator",
+  ADMIN: "System Administrator",
   PRINCIPAL: "Principal",
   REGISTRAR: "Registrar",
 };

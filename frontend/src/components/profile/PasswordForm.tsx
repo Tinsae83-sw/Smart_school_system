@@ -5,7 +5,7 @@ import { Check, Circle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { profileApi } from "@/lib/api";
 import { toast } from "@/components/Toast";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
-import { inputClass, labelClass, readError } from "../components/shared";
+import { inputClass, labelClass, readError } from "@/app/registeral/components/shared";
 
 const EMPTY = { currentPassword: "", newPassword: "", confirmPassword: "" };
 type Field = keyof typeof EMPTY;

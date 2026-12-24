@@ -210,7 +210,7 @@ export const admissionsApi = {
  */
 export const profileApi = {
   get: () => apiFetch('/auth/profile', { method: 'GET' }),
-  update: (data: { full_name: string; phone_number: string }) => apiFetch('/auth/profile', {
+  update: (data: { first_name: string; middle_name: string; last_name: string; phone_number?: string }) => apiFetch('/auth/profile', {
     method: 'PUT',
     body: JSON.stringify(data),
   }),

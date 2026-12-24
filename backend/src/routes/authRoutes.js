@@ -135,7 +135,9 @@ const changePasswordValidation = validate({
 const updateProfileValidation = validate({
   body: {
     fields: {
-      full_name: { type: 'string', required: true, minLength: 3, maxLength: 100, label: 'Full name' },
+      first_name: { type: 'string', required: true, maxLength: 50, label: 'First name' },
+      middle_name: { type: 'string', required: true, maxLength: 50, label: 'Middle name' },
+      last_name: { type: 'string', required: true, maxLength: 50, label: 'Last name' },
       phone_number: { type: 'phone', maxLength: 20, label: 'Phone number' }
     },
     strict: true

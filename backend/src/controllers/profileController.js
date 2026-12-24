@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
+const { validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
 
 const PHOTOS_DIR = path.join(__dirname, '../../uploads/photos');
 const PHOTO_URL_PREFIX = '/uploads/photos/';
@@ -12,6 +13,9 @@ const PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const PROFILE_FIELDS = {
   user_id: true,
   full_name: true,
+  first_name: true,
+  middle_name: true,
+  last_name: true,
   email: true,
   phone_number: true,
   role: true,
@@ -56,11 +60,17 @@ async function getProfile(req, res) {
  */
 async function updateProfile(req, res) {
   try {
-    const { full_name, phone_number } = req.body;
+    const { first_name, middle_name, last_name, phone_number } = req.body;
+    if (!validateSplitName({ first_name, middle_name, last_name })) {
+      return res.status(400).json({ error: 'First, middle, and last name are required and may contain letters only.' });
+    }
     const profile = await prisma.user.update({
       where: { user_id: req.user.user_id },
       data: {
-        full_name: full_name.trim().replace(/\s+/g, ' '),
+        full_name: buildFullName({ first_name, middle_name, last_name }),
+        first_name: normalizeNamePart(first_name),
+        middle_name: normalizeNamePart(middle_name),
+        last_name: normalizeNamePart(last_name),
         ...(phone_number !== undefined && { phone_number: phone_number || null })
       },
       select: PROFILE_FIELDS

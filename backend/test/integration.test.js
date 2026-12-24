@@ -556,6 +556,18 @@ test('own profile can be read and updated, but not role, email, or invalid names
   assert.strictEqual((await request('PUT', { first_name, middle_name, last_name })).status, 200);
 });
 
+test('responses that include user rows never contain password hashes', async () => {
+  for (const [url, email] of [
+    ['/api/teacher/dashboard', 'jane.doe@school.edu'],
+    ['/api/principal/staff/senior', 'principal@school.edu'],
+    ['/api/vp-academic/students', 'vp.academic@school.edu'],
+  ]) {
+    const response = await fetch(`${BASE}${url}`, { headers: { Authorization: `Bearer ${await loginAs(email)}` } });
+    assert.strictEqual(response.status, 200, url);
+    assert.ok(!(await response.text()).includes('password_hash'), url);
+  }
+});
+
 test('parent and vice principal read endpoints do not fail', async () => {
   const parent = await prisma.studentParent.findFirst({
     where: { parent: { user: { email: 'mary.parent@school.edu' } }, student: { current_class_id: { not: null } } },

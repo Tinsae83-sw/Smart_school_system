@@ -68,7 +68,8 @@ export default function ProfileView() {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    // Bottom space keeps the floating "Reset password" link off the save button.
+    <div className="mx-auto max-w-5xl space-y-6 pb-14">
       <div>
         <h1 className="text-2xl font-bold">My profile</h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">Update your details, photo, and password.</p>

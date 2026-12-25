@@ -70,23 +70,30 @@ export function useParentSection(section: string): ParentSectionContext {
     if (!authLoading && !token) router.replace('/login');
   }, [authLoading, token, router]);
 
-  const reloadProfile = useCallback(async () => {
-    if (!token) return;
-    const profileData = await parentApi<Row>('/parent/profile', token);
+  const showProfile = useCallback((profileData: Row) => {
     setProfile(profileData);
     setForm((current) => ({ ...current, ...profileFormValues(profileData) }));
-  }, [token]);
+  }, []);
+
+  const reloadProfile = useCallback(async () => {
+    if (token) showProfile(await parentApi<Row>('/parent/profile', token));
+  }, [token, showProfile]);
 
   // Load the parent profile once per session.
   useEffect(() => {
+    if (!token) return;
     let active = true;
-    reloadProfile().catch((error: unknown) => {
-      if (active) void handleError(error);
-    });
+    parentApi<Row>('/parent/profile', token)
+      .then((profileData) => {
+        if (active) showProfile(profileData);
+      })
+      .catch((error: unknown) => {
+        if (active) void handleError(error);
+      });
     return () => {
       active = false;
     };
-  }, [reloadProfile, handleError]);
+  }, [token, showProfile, handleError]);
 
   // Load linked children; default to the first one.
   useEffect(() => {

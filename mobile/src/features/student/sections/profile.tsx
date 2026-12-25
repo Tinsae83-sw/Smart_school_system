@@ -2,6 +2,7 @@ import { useState, type Dispatch, type SetStateAction } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 
+import { resolveFileUrl } from '@/lib/file-url';
 import { API_BASE } from '@/lib/student-api';
 import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { Avatar, Button, Card, Field, SectionHeader, TText } from '@/components/student/ui';
@@ -10,11 +11,6 @@ import { useStudentTheme } from '@/components/student/theme';
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
 import { displayValue, type Row } from '../shared';
-
-function resolvePictureUrl(url: string) {
-  if (!url) return '';
-  return url.startsWith('http') ? url : `${API_BASE}${url}`;
-}
 
 export function ProfileSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
@@ -30,6 +26,10 @@ export function ProfileSection({ ctx }: SectionProps) {
 
   const formValue = (key: string) => ctx.form[key] || '';
   const effectivePictureUrl = pictureUrl ?? String(profile.profile_picture_url || '');
+  // The form also accepts an image written into the address itself ("data:image/...").
+  const pictureSource = /^data:/i.test(effectivePictureUrl)
+    ? effectivePictureUrl
+    : resolveFileUrl(effectivePictureUrl, API_BASE, ctx.token);
 
   const clearError = (setter: Dispatch<SetStateAction<Record<string, string>>>, key: string) => {
     setter((current) => {
@@ -103,9 +103,9 @@ export function ProfileSection({ ctx }: SectionProps) {
 
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 16 }}>
-          {effectivePictureUrl ? (
+          {pictureSource ? (
             <Image
-              source={{ uri: resolvePictureUrl(effectivePictureUrl) }}
+              source={{ uri: pictureSource }}
               style={styles.avatarImage}
               contentFit="cover"
               transition={200}
@@ -206,7 +206,7 @@ export function ProfileSection({ ctx }: SectionProps) {
           placeholder="https://example.com/photo.jpg"
           error={pictureError}
         />
-        {effectivePictureUrl ? (
+        {pictureSource ? (
           <View
             style={{
               borderRadius: 14,
@@ -218,7 +218,7 @@ export function ProfileSection({ ctx }: SectionProps) {
               marginBottom: 14,
             }}>
             <Image
-              source={{ uri: resolvePictureUrl(effectivePictureUrl) }}
+              source={{ uri: pictureSource }}
               style={styles.previewImage}
               contentFit="cover"
               transition={200}

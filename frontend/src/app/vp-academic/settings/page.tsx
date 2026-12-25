@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import { vpAcademicApi } from "@/lib/api";
-import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
+import { v, validateField, type Validator } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type ProfileData = {
   user_id: number;
@@ -87,12 +88,6 @@ export default function VPAcademicSettingsPage() {
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
     const nextErrors: Record<string, string> = {};
-    // Shared validators for the always-required fields.
-    for (const field of ["first_name", "middle_name", "last_name", "email", "phone_number"] as const) {
-      if (field === "phone_number" && profile && form.phone_number === (profile.phone_number || "")) continue;
-      const msg = validateField(form[field], fieldValidators[field], form as unknown as Record<string, unknown>);
-      if (msg) nextErrors[field] = msg;
-    }
     if (form.new_password) {
       const pwMsg = validateField(form.new_password, fieldValidators.new_password, form as unknown as Record<string, unknown>);
       if (pwMsg) nextErrors.new_password = pwMsg;
@@ -109,15 +104,7 @@ export default function VPAcademicSettingsPage() {
     setSaving(true);
     setStatusMessage(null);
     try {
-      const payload: Record<string, string> = {
-        first_name: form.first_name.trim(),
-        middle_name: form.middle_name.trim(),
-        last_name: form.last_name.trim(),
-        email: form.email.trim().toLowerCase(),
-        phone_number: profile && form.phone_number === (profile.phone_number || "")
-          ? form.phone_number
-          : normalizePhone(form.phone_number.trim()) || form.phone_number.trim(),
-      };
+      const payload: Record<string, string> = {};
       if (form.new_password) {
         payload.current_password = form.current_password;
         payload.new_password = form.new_password;
@@ -172,7 +159,7 @@ export default function VPAcademicSettingsPage() {
         <div
           className={`rounded-xl px-4 py-2.5 text-sm border ${
             statusMessage.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800"
+              ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800"
               : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800"
           }`}
         >
@@ -202,11 +189,13 @@ export default function VPAcademicSettingsPage() {
       <form onSubmit={handleSaveProfile} noValidate className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700 space-y-5">
         <div>
           <h2 className="text-slate-900 dark:text-white mb-3">Personal Information</h2>
+          <PersonalInfoReadOnlyNotice className="mb-3" />
           <div className="grid gap-4 sm:grid-cols-2">
             <PersonNameFields
               value={form}
               legacyFullName={profile?.full_name}
               errors={errors}
+              disabled
               onChange={(patch) => {
                 setForm({ ...form, ...patch });
                 setErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
@@ -219,19 +208,16 @@ export default function VPAcademicSettingsPage() {
               <input
                 type="email"
                 value={form.email}
-                onChange={(e) => {
-                  setForm({ ...form, email: e.target.value });
-                  if (errors.email) setErrors({ ...errors, email: "" });
-                }}
-                onBlur={() => handleFieldBlur("email")}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm"
+                disabled
+                readOnly
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm opacity-60"
               />
               {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email}</p>}
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
-              <EthiopianPhoneField id="vp-academic-phone" label="Phone Number" value={form.phone_number} onChange={(phone_number) => { setForm({ ...form, phone_number }); if (errors.phone_number) setErrors({ ...errors, phone_number: "" }); }} error={Boolean(errors.phone_number)} />
+              <EthiopianPhoneField id="vp-academic-phone" label="Phone Number" value={form.phone_number} disabled onChange={(phone_number) => { setForm({ ...form, phone_number }); if (errors.phone_number) setErrors({ ...errors, phone_number: "" }); }} error={Boolean(errors.phone_number)} />
               {errors.phone_number && <p className="mt-1 text-xs text-rose-600">{errors.phone_number}</p>}
             </div>
           </div>

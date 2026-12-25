@@ -13,7 +13,7 @@ const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, vali
 const { assignStudentToClass, enrollApprovedStudent, unassignStudent } = require('../services/studentEnrollmentService');
 
 const ADMISSION_ROLES = ['PRINCIPAL', 'REGISTRAR'];
-const APPROVER_ROLES = ['PRINCIPAL'];
+const APPROVER_ROLES = ['PRINCIPAL', 'REGISTRAR'];
 const DOCUMENT_ROLES = ['PRINCIPAL', 'VP_ADMINISTRATION', 'REGISTRAR'];
 const ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER'];
 const STORED_ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
@@ -898,8 +898,11 @@ exports.submitApplication = async (req, res) => {
       });
     }
 
-    const previousYear = application.previous_academic_year || await previousAcademicYear();
-    if (application.previous_academic_year && application.previous_academic_year !== previousYear) {
+    const previousYear = await previousAcademicYear();
+    const transcript = application.documents.find(d => d.document_type === 'TRANSCRIPT');
+    // Upload already enforced academic_year === application.previous_academic_year;
+    // StudentDocument has no academic_year column, so verify via the application.
+    if (!transcript || application.previous_academic_year !== previousYear) {
       return res.status(400).json({
         error: `Application previous academic year (${application.previous_academic_year}) does not match the current previous academic year (${previousYear}).`,
         previous_academic_year: previousYear
@@ -1610,64 +1613,31 @@ exports.updateStudent = async (req, res) => {
       return res.status(400).json({ error: 'Invalid student id.' });
     }
 
-    const { gender, grade_level, student_number, current_class_id } = req.body || {};
+    // Personal identity fields (name, email, phone, gender, student number)
+    // are managed exclusively by the System Administrator via /api/admin/users;
+    // only the academic grade level is editable here.
+    const { grade_level } = req.body || {};
 
     const student = await prisma.student.findUnique({
       where: { student_id: studentId },
-      include: { user: { select: { user_id: true, email: true, phone_number: true } } }
+      include: { user: { select: { user_id: true, email: true, phone_number: true, full_name: true } } }
     });
 
     if (!student) {
       return res.status(404).json({ error: 'Student not found.' });
     }
 
-    if (student_number && student_number !== student.student_number) {
-      const numberTaken = await prisma.student.findFirst({
-        where: { student_number, NOT: { student_id: studentId } },
-        select: { student_id: true }
-      });
-      if (numberTaken) {
-        return res.status(409).json({ error: 'Student number is already in use.' });
+    const updated = await prisma.student.update({
+      where: { student_id: studentId },
+      data: {
+        ...(grade_level !== undefined && {
+          grade_level: grade_level === null || grade_level === '' ? null : parseInt(grade_level, 10)
+        })
+      },
+      include: {
+        user: { select: { full_name: true, first_name: true, middle_name: true, last_name: true, email: true, phone_number: true } }
       }
-    }
-
-    const updated = await prisma.$transaction(async (tx) => {
-      if (current_class_id !== undefined) {
-        if (current_class_id === null || current_class_id === '') {
-          await unassignStudent(tx, { studentId, reason: 'Enrollment changed by registrar', createdBy: req.user?.user_id });
-        } else {
-          await assignStudentToClass(tx, {
-            studentId,
-            classId: Number(current_class_id),
-            gradeLevel: grade_level !== undefined ? Number(grade_level) : student.grade_level,
-            createdBy: req.user?.user_id,
-            reason: 'Enrollment changed by registrar',
-          });
-        }
-      }
-      const nextStudent = await tx.student.update({
-        where: { student_id: studentId },
-        data: {
-          ...(student_number !== undefined && { student_number }),
-          ...(gender !== undefined && { gender: gender || null }),
-          ...(grade_level !== undefined && {
-            grade_level: grade_level === null || grade_level === '' ? null : parseInt(grade_level, 10)
-          })
-        },
-        include: {
-          user: { select: { full_name: true, first_name: true, middle_name: true, last_name: true, email: true, phone_number: true } }
-        }
-      });
-      await writeAuditLog({
-        client: tx,
-        req,
-        action: 'STUDENT_ENROLLMENT_UPDATED',
-        targetType: 'STUDENT',
-        targetId: String(studentId),
-        details: { student_number, grade_level, current_class_id },
-      });
-      return nextStudent;
-    }, { isolationLevel: 'Serializable', timeout: 30000 });
+    });
 
     res.json({
       success: true,

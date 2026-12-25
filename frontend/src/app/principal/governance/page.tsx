@@ -283,7 +283,7 @@ export default function GovernancePage() {
       {statusMessage && (
         <div className={`mb-6 rounded-xl px-4 py-3 text-sm ${
           statusMessage.type === "success"
-            ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800"
+            ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
             : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
         }`}>
           {statusMessage.message}
@@ -312,8 +312,8 @@ export default function GovernancePage() {
               <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{t.approvedSips}</p>
               <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">{stats.approved_sip}</p>
             </div>
-            <div className="rounded-full bg-orange-50 dark:bg-orange-900/30 p-3">
-              <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="rounded-full bg-teal-50 dark:bg-teal-900/30 p-3">
+              <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
@@ -326,8 +326,8 @@ export default function GovernancePage() {
               <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{t.pendingFeedback}</p>
               <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">{stats.pending_feedback}</p>
             </div>
-            <div className="rounded-full bg-sky-50 dark:bg-sky-900/30 p-3">
-              <svg className="w-6 h-6 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="rounded-full bg-teal-50 dark:bg-teal-900/30 p-3">
+              <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
               </svg>
             </div>
@@ -340,8 +340,8 @@ export default function GovernancePage() {
               <p className="text-sm font-medium text-slate-600 dark:text-slate-400">{t.activePtsaMembers}</p>
               <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">{stats.active_ptsa_members}</p>
             </div>
-            <div className="rounded-full bg-indigo-50 dark:bg-indigo-900/30 p-3">
-              <svg className="w-6 h-6 text-indigo-600 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="rounded-full bg-navy-50 dark:bg-navy-900/30 p-3">
+              <svg className="w-6 h-6 text-navy-600 dark:text-navy-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
             </div>
@@ -419,9 +419,9 @@ export default function GovernancePage() {
 
                   <button
                     onClick={() => setActiveTab("feedback")}
-                    className="rounded-lg bg-sky-50 dark:bg-sky-900/30 p-4 text-left hover:bg-sky-100 dark:hover:bg-sky-900/50 transition"
+                    className="rounded-lg bg-teal-50 dark:bg-teal-900/30 p-4 text-left hover:bg-teal-100 dark:hover:bg-teal-900/50 transition"
                   >
-                    <svg className="w-6 h-6 text-sky-600 dark:text-sky-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <svg className="w-6 h-6 text-teal-600 dark:text-teal-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
                     </svg>
                     <p className="text-sm font-medium text-slate-900 dark:text-white">{t.respondFeedback}</p>
@@ -430,9 +430,9 @@ export default function GovernancePage() {
 
                   <button
                     onClick={() => setActiveTab("ptsa")}
-                    className="rounded-lg bg-indigo-50 dark:bg-indigo-900/30 p-4 text-left hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition"
+                    className="rounded-lg bg-navy-50 dark:bg-navy-900/30 p-4 text-left hover:bg-navy-100 dark:hover:bg-navy-900/50 transition"
                   >
-                    <svg className="w-6 h-6 text-indigo-600 dark:text-indigo-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <svg className="w-6 h-6 text-navy-600 dark:text-navy-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
                     <p className="text-sm font-medium text-slate-900 dark:text-white">{t.managePtsa}</p>
@@ -451,7 +451,7 @@ export default function GovernancePage() {
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{sip.academic_year} - {t.termLabel} {sip.term}</p>
                       </div>
                       <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                        sip.status === "APPROVED" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" :
+                        sip.status === "APPROVED" ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300" :
                         sip.status === "PENDING" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" :
                         "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
                       }`}>
@@ -497,7 +497,7 @@ export default function GovernancePage() {
                           <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{new Date(sip.submission_date).toLocaleDateString()}</td>
                           <td className="px-6 py-4">
                             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                              sip.status === "APPROVED" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" :
+                              sip.status === "APPROVED" ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300" :
                               sip.status === "PENDING" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" :
                               "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
                             }`}>
@@ -509,7 +509,7 @@ export default function GovernancePage() {
                               <button
                                 onClick={() => handleApproveSIP(sip.sip_id)}
                                 disabled={isSubmitting}
-                                className="text-sm text-orange-600 hover:text-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="text-sm text-teal-600 hover:text-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
                               >
                                 {t.approve}
                               </button>
@@ -538,7 +538,7 @@ export default function GovernancePage() {
                       setModalType("recognize");
                       setShowModal(true);
                     }}
-                    className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                    className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                   >
                     Recognize PTSA Executive
                   </button>
@@ -567,7 +567,7 @@ export default function GovernancePage() {
                           <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{member.contact_info || "N/A"}</td>
                           <td className="px-6 py-4">
                             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                              member.status === "ACTIVE" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" : "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
+                              member.status === "ACTIVE" ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300" : "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
                             }`}>
                               {getStatusLabel(member.status)}
                             </span>
@@ -611,7 +611,7 @@ export default function GovernancePage() {
                           <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{new Date(item.submission_date).toLocaleDateString()}</td>
                           <td className="px-6 py-4">
                             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                              item.status === "RESPONDED" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" :
+                              item.status === "RESPONDED" ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300" :
                               item.status === "PENDING" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" :
                               "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
                             }`}>
@@ -681,7 +681,7 @@ export default function GovernancePage() {
             {selectedItem?.response && (
               <div className="mb-4">
                 <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">{t.previousResponseLabel}</p>
-                <p className="text-sm text-slate-600 dark:text-slate-400 bg-orange-50 dark:bg-orange-900/30 p-3 rounded-lg">{selectedItem.response}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-400 bg-teal-50 dark:bg-teal-900/30 p-3 rounded-lg">{selectedItem.response}</p>
               </div>
             )}
 
@@ -807,7 +807,7 @@ export default function GovernancePage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
                 >
                   {isSubmitting ? t.submitting : "Recognize"}
                 </button>

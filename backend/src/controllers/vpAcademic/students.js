@@ -1,4 +1,5 @@
 const { bcrypt, prisma, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseValidDate, normalizeTrimmedString, normalizeNamePart, validateSplitName, buildFullName, validatePhone, validateEmail, getVPAcademicId } = require('./shared');
+const { canStaffEndpointMutate } = require('../../utils/roleProtection');
 
 
 // ==================== STUDENT MANAGEMENT ====================
@@ -619,57 +620,15 @@ async function editStudent(req, res) {
       return res.status(404).json({ error: 'Student not found' });
     }
 
-    const { full_name, first_name, middle_name, last_name, email, phone_number, class_id, gender } = req.body;
-    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
-      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
-    }
-    const cleanFirstName = normalizeNamePart(first_name);
-    const cleanMiddleName = normalizeNamePart(middle_name);
-    const cleanLastName = normalizeNamePart(last_name);
-    const cleanName = buildFullName({ first_name: cleanFirstName, middle_name: cleanMiddleName, last_name: cleanLastName });
-    const cleanEmail = email !== undefined ? normalizeTrimmedString(email)?.toLowerCase() : existing.user.email;
-    const cleanGender = gender !== undefined ? (gender ? normalizeTrimmedString(gender).toUpperCase() : null) : existing.gender;
-    const cleanPhone = phone_number !== undefined ? (normalizeTrimmedString(phone_number) || null) : existing.user.phone_number;
-
-    if (!cleanEmail || !validateEmail(cleanEmail)) {
-      return res.status(400).json({ error: 'Valid email address is required' });
-    }
-    if (phone_number !== undefined && cleanPhone !== existing.user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
-      return res.status(400).json({ error: 'Phone number must use the format +251[79]XXXXXXXX.' });
-    }
-    if (cleanEmail !== existing.user.email) {
-      const dup = await prisma.user.findUnique({ where: { email: cleanEmail } });
-      if (dup && dup.user_id !== existing.user_id) {
-        return res.status(400).json({ error: 'Another user already uses this email address' });
-      }
-    }
-    if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
-      return res.status(400).json({ error: 'Gender must be MALE or FEMALE' });
-    }
+    // Personal identity fields (name, email, phone, gender) are managed
+    // exclusively by the System Administrator via /api/admin/users; only the
+    // class assignment is editable here.
+    const { class_id } = req.body;
 
     const parsedClassId = class_id === undefined ? existing.current_class_id : (class_id ? parsePositiveInt(class_id) : null);
-    const student = await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { user_id: existing.user_id },
-        data: {
-          full_name: cleanName,
-          first_name: cleanFirstName,
-          middle_name: cleanMiddleName,
-          last_name: cleanLastName,
-          email: cleanEmail,
-          phone_number: cleanPhone
-        }
-      });
-      return tx.student.update({
-        where: { student_id: studentId },
-        data: {
-          first_name: cleanFirstName,
-          middle_name: cleanMiddleName,
-          last_name: cleanLastName,
-          current_class_id: parsedClassId,
-          gender: cleanGender
-        }
-      });
+    const student = await prisma.student.update({
+      where: { student_id: studentId },
+      data: { current_class_id: parsedClassId }
     });
 
     return res.json(student);
@@ -781,8 +740,16 @@ async function archiveStudent(req, res) {
     const { id } = req.params;
     const { reason } = req.body;
 
+    const targetUserId = parsePositiveInt(id);
+    const targetUser = targetUserId
+      ? await prisma.user.findUnique({ where: { user_id: targetUserId }, select: { user_id: true, role: true } })
+      : null;
+    if (!canStaffEndpointMutate(targetUser, ['STUDENT'])) {
+      return res.status(403).json({ error: 'Only student accounts can be archived here.' });
+    }
+
     await prisma.user.update({
-      where: { user_id: parseInt(id) },
+      where: { user_id: targetUserId },
       data: { is_active: false }
     });
 

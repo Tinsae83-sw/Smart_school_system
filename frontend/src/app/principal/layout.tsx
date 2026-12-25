@@ -28,7 +28,7 @@ const Icon = ({ children }: { children: React.ReactNode }) => (
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
-    strokeWidth={1.7}
+    strokeWidth={1.5}
     strokeLinecap="round"
     strokeLinejoin="round"
     aria-hidden="true"
@@ -155,30 +155,26 @@ export default function PrincipalLayout({
         href={item.href}
         onClick={() => setSidebarOpen(false)}
         aria-current={active ? "page" : undefined}
-        className={`group relative flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
+        className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
           active
-            ? "bg-white/10 text-white shadow-inner"
-            : "text-teal-100/70 hover:bg-white/5 hover:text-white"
+            ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
+            : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
         }`}
       >
-        {active && (
-          <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-amber-400" />
-        )}
-        <span className={active ? "text-amber-300" : "text-teal-200/60 group-hover:text-teal-100"}>
+        <span className={active ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500"}>
           {item.icon}
         </span>
-        <span className="flex-1">{t[item.labelKey]}</span>
-        {active && <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />}
+        <span className="flex-1 truncate">{t[item.labelKey]}</span>
       </Link>
     );
   };
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 dark:bg-slate-900">
         <div className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-teal-100 border-t-teal-700"/>
-          <p className="text-sm font-medium text-slate-600">
+          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-navy-200 border-t-teal-600" />
+          <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
             {t.loadingPage}
           </p>
         </div>
@@ -187,189 +183,141 @@ export default function PrincipalLayout({
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-800">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
 
       {/* MOBILE BACKDROP */}
       {sidebarOpen && (
         <button
           type="button"
           aria-label="Close navigation"
-          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-40 bg-black/30 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
-      {/* SIDEBAR — deep teal */}
+      {/* SIDEBAR */}
       <aside
         data-app-sidebar
-        className={`fixed inset-y-0 left-0 z-50 flex w-[272px] flex-col bg-gradient-to-b from-teal-500 via-teal-600 to-teal-700 shadow-2xl transition-transform duration-300 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transform transition-transform duration-200 lg:translate-x-0 ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* decorative glow */}
-        <div className="pointer-events-none absolute -left-16 top-24 h-48 w-48 rounded-full bg-teal-300/25 blur-3xl" />
-        <div className="pointer-events-none absolute -right-10 bottom-40 h-40 w-40 rounded-full bg-emerald-300/15 blur-3xl" />
-
-        {/* BRAND */}
-        <div className="relative flex h-20 shrink-0 items-center gap-3 border-b border-white/10 px-5">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-lg ring-1 ring-white/40">
-            <img
-              src="/school-logo.jpg"
-              alt="Yekatit School Logo"
-              className="h-full w-full object-contain"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
-          </div>
-
-          <div className="min-w-0 flex-1">
-  <h2 className="!text-white truncate text-[15px] font-extrabold uppercase leading-tight tracking-wide">
-    Yekatit 25/67 Secondary School
-  </h2>
-
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wider text-teal-100">
-              {t.principalPanel}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            aria-label="Close sidebar"
-            className="rounded-lg p-2 text-white/50 transition hover:bg-white/10 hover:text-white lg:hidden"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* NAVIGATION */}
-        <nav
-          aria-label="Principal navigation"
-          className="relative flex-1 space-y-6 overflow-y-auto px-4 py-6"
-        >
-          <div>
-            <p className="px-4 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-teal-300/50">
-              Main Navigation
-            </p>
-            <div className="space-y-1">{mainNav.map(renderNavLink)}</div>
-          </div>
-
-          <div>
-            <p className="px-4 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-teal-300/50">
-              System
-            </p>
-            <div className="space-y-1">{systemNav.map(renderNavLink)}</div>
-          </div>
-        </nav>
-
-        {/* USER PROFILE */}
-        <div className="relative shrink-0 border-t border-white/10 p-4">
-          <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-400 to-teal-600 text-sm font-bold text-white shadow-md">
-              {principalUser?.full_name?.charAt(0)?.toUpperCase() || "P"}
+        <div className="flex h-full flex-col">
+          {/* BRAND */}
+          <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-700 px-6 py-5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-navy-600 text-white">
+              <img
+                src="/school-logo.jpg"
+                alt="Yekatit School Logo"
+                className="h-full w-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+              />
             </div>
+
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-white">
-                {principalUser?.full_name || "Principal"}
+              <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                Yekatit 25/67
               </p>
-              <p className="mt-0.5 truncate text-xs text-teal-200/70">
-                {principalUser?.role || "PRINCIPAL"}
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                {t.principalPanel}
               </p>
             </div>
+
             <button
               type="button"
-              onClick={handleLogout}
-              title="Sign out"
-              aria-label="Sign out"
-              className="rounded-lg p-2 text-white/50 transition hover:bg-rose-500/20 hover:text-rose-300"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close sidebar"
+              className="ml-auto lg:hidden"
             >
-              <Icon>
-                <path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/>
-                <path d="M10 17l5-5-5-5M15 12H3"/>
-              </Icon>
+              <svg className="h-5 w-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
             </button>
           </div>
 
-          <div className="mt-3 flex items-center justify-between px-1">
-            <p className="text-[10px] text-white-200/50">
-              Yekatit 25/67 Secondary School
-            </p>
-            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Online
-            </span>
+          {/* NAVIGATION */}
+          <nav
+            aria-label="Principal navigation"
+            className="flex-1 space-y-5 overflow-y-auto px-4 py-4"
+          >
+            <div className="space-y-1">{mainNav.map(renderNavLink)}</div>
+
+            <div className="border-t border-white/10 pt-4">
+              <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+                System
+              </p>
+              <div className="space-y-1">{systemNav.map(renderNavLink)}</div>
+            </div>
+          </nav>
+
+          {/* USER PROFILE */}
+          <div className="border-t border-slate-200 dark:border-slate-700 px-4 py-4">
+            <div className="flex items-center gap-3 rounded-xl bg-slate-100 dark:bg-slate-700 px-3 py-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-100 dark:bg-teal-900 text-sm font-bold text-teal-700 dark:text-teal-300">
+                {principalUser?.full_name?.charAt(0)?.toUpperCase() || "P"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                  {principalUser?.full_name || "Principal"}
+                </p>
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {principalUser?.role || "PRINCIPAL"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign out"
+                aria-label="Sign out"
+                className="text-slate-400 dark:text-slate-500 transition hover:text-rose-500"
+              >
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
       </aside>
 
       {/* MAIN AREA */}
-      <div className="min-h-screen min-w-0 lg:pl-[272px]">
+      <div className="lg:pl-72">
 
         {/* HEADER */}
         <header
           data-app-navbar
-          className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/70 bg-white/85 px-4 shadow-sm backdrop-blur-xl sm:px-6 lg:px-8"
+          className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md px-6"
         >
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={sidebarOpen}
+            className="lg:hidden"
+          >
+            <svg className="h-6 w-6 text-slate-600 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+            </svg>
+          </button>
+
+          <div className="flex-1" />
+
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              aria-label="Open navigation menu"
-              aria-expanded={sidebarOpen}
-              className="rounded-xl p-2 text-slate-600 transition hover:bg-slate-100 lg:hidden"
-            >
-              <Icon>
-                <path d="M4 6h16M4 12h16M4 18h16"/>
-              </Icon>
-            </button>
-
-            <div>
-              <p className="text-sm font-bold text-slate-800">
-                Principal Dashboard
-              </p>
-              <p className="hidden text-xs text-slate-400 sm:block">
-                {new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-4">
             <NotificationCenter role="PRINCIPAL" />
+            <LanguageToggle />
             <ThemeToggle />
-            <div className="hidden text-right md:block">
-              <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                Signed in as
-              </p>
-              <p className="text-xs font-semibold text-slate-700">
-                {principalUser?.full_name || "Principal"}
-              </p>
-            </div>
-
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-teal-500 to-teal-700 text-xs font-bold text-white shadow-sm ring-2 ring-teal-100">
-              {principalUser?.full_name?.charAt(0)?.toUpperCase() || "P"}
-            </div>
-
-            <div className="hidden h-8 w-px bg-slate-200 sm:block"/>
-
-            <LanguageToggle/>
+            <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
+              {new Date().toLocaleDateString(language === "am" ? "am-ET" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+            </span>
           </div>
         </header>
 
         {/* PAGE CONTENT */}
-        <main className="min-h-[calc(100vh-64px)] min-w-0 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto w-full max-w-[1600px]">
-            {children}
-          </div>
+        <main data-app-content className="p-6">
+          {children}
         </main>
-
-        {/* FOOTER */}
-        <footer className="border-t border-slate-200 bg-white px-6 py-4">
-          <div className="flex flex-col items-center justify-between gap-1 text-xs text-slate-400 sm:flex-row">
-            <p>© {new Date().getFullYear()} Yekatit 25/67 Secondary School. All rights reserved.</p>
-            <p className="font-medium text-teal-700/70">Smart School Management System</p>
-          </div>
-        </footer>
       </div>
     </div>
   );

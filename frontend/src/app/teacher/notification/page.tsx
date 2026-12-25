@@ -71,10 +71,10 @@ export default function NotificationPage() {
 
   function getNotificationColor(type: string) {
     switch (type) {
-      case "ASSIGNMENT": return "bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-700";
+      case "ASSIGNMENT": return "bg-teal-50 dark:bg-teal-900/30 border-teal-200 dark:border-teal-700";
       case "EXAM": return "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-700";
-      case "ATTENDANCE": return "bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-700";
-      case "GRADE": return "bg-purple-50 dark:bg-purple-900/30 border-purple-200 dark:border-purple-700";
+      case "ATTENDANCE": return "bg-emerald-50 dark:bg-emerald-900/30 border-emerald-200 dark:border-emerald-700";
+      case "GRADE": return "bg-navy-50 dark:bg-navy-900/30 border-navy-200 dark:border-navy-700";
       case "MESSAGE": return "bg-amber-50 dark:bg-amber-900/30 border-amber-200 dark:border-amber-700";
       case "SYSTEM": return "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700";
       default: return "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700";
@@ -100,7 +100,7 @@ export default function NotificationPage() {
             onClick={() => setFilter("all")}
             className={`px-4 py-2 rounded-xl font-medium transition ${
               filter === "all"
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
@@ -110,7 +110,7 @@ export default function NotificationPage() {
             onClick={() => setFilter("unread")}
             className={`px-4 py-2 rounded-xl font-medium transition ${
               filter === "unread"
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
@@ -123,7 +123,7 @@ export default function NotificationPage() {
           <div className="mb-6">
             <button
               onClick={handleMarkAllAsRead}
-              className="text-sm text-orange-600 dark:text-orange-400 hover:text-orange-700 dark:hover:text-orange-300 font-medium"
+              className="text-sm text-teal-600 dark:text-teal-400 hover:text-teal-700 dark:hover:text-teal-300 font-medium"
             >
               {t.markAllAsRead}
             </button>
@@ -142,7 +142,7 @@ export default function NotificationPage() {
                 key={notification.notification_id}
                 className={`bg-white dark:bg-slate-800 rounded-2xl border p-6 transition ${
                   !notification.is_sent
-                    ? "border-orange-200 dark:border-orange-700 bg-orange-50/50 dark:bg-orange-900/30"
+                    ? "border-teal-200 dark:border-teal-700 bg-teal-50/50 dark:bg-teal-900/30"
                     : "border-slate-200 dark:border-slate-700"
                 }`}
               >
@@ -164,7 +164,7 @@ export default function NotificationPage() {
                       {!notification.is_sent && (
                         <button
                           onClick={() => handleMarkAsRead(notification.notification_id)}
-                          className="ml-4 rounded-lg bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 px-3 py-1 text-sm font-semibold hover:bg-orange-200 dark:hover:bg-orange-900/50 transition"
+                          className="ml-4 rounded-lg bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 px-3 py-1 text-sm font-semibold hover:bg-teal-200 dark:hover:bg-teal-900/50 transition"
                         >
                           {t.markAsRead}
                         </button>

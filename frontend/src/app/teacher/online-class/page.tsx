@@ -262,7 +262,7 @@ export default function OnlineClassPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <div className="w-12 h-12 border-4 border-teal-200 dark:border-slate-600 border-t-teal-600 dark:border-t-teal-400 rounded-full animate-spin" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingOnline}</p>
         </div>
       </div>
@@ -298,7 +298,7 @@ export default function OnlineClassPage() {
         <button
           type="button"
           onClick={openScheduleModal}
-          className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-none shadow-orange-600/20"
+          className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition shadow-none shadow-teal-600/20"
         >
           {t.scheduleOnlineClass}
         </button>
@@ -317,7 +317,7 @@ export default function OnlineClassPage() {
           <button
             type="button"
             onClick={openScheduleModal}
-            className="px-5 py-2.5 rounded-xl bg-orange-600 text-white font-semibold text-sm hover:bg-orange-700 transition"
+            className="px-5 py-2.5 rounded-xl bg-teal-600 text-white font-semibold text-sm hover:bg-teal-700 transition"
           >
             {t.scheduleAClass}
           </button>
@@ -337,13 +337,13 @@ export default function OnlineClassPage() {
                 key={cls.online_class_id}
                 className={`bg-white dark:bg-slate-800 rounded-2xl border p-6 shadow-none flex flex-col justify-between transition ${
                   isLive
-                    ? "border-orange-400 dark:border-orange-600 ring-2 ring-orange-500/20"
+                    ? "border-teal-400 dark:border-teal-600 ring-2 ring-teal-500/20"
                     : "border-slate-200 dark:border-slate-700"
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-3">
-                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
+                    <span className="px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800">
                       {cls.class_subject?.school_class?.class_name || t.classLabel} —{" "}
                       {cls.class_subject?.subject?.subject_name || t.subjectLabel}
                     </span>
@@ -351,10 +351,10 @@ export default function OnlineClassPage() {
                     <span
                       className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
                         isLive
-                          ? "bg-orange-500 text-white animate-pulse"
+                          ? "bg-teal-500 text-white animate-pulse"
                           : isEnded
                           ? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-                          : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+                          : "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300"
                       }`}
                     >
                       {isLive && <span className="w-2 h-2 rounded-full bg-white animate-ping" />}
@@ -387,7 +387,7 @@ export default function OnlineClassPage() {
                           href={resolvedLink}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-orange-600 dark:text-orange-400 hover:underline overflow-hidden text-ellipsis"
+                          className="text-teal-600 dark:text-teal-400 hover:underline overflow-hidden text-ellipsis"
                         >
                           {resolvedLink}
                         </a>
@@ -402,7 +402,7 @@ export default function OnlineClassPage() {
                     <button
                       type="button"
                       onClick={() => handleStartClass(cls.online_class_id, resolvedLink)}
-                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 transition shadow-none"
+                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition shadow-none"
                     >
                       {t.startClassGoLive}
                     </button>
@@ -480,7 +480,7 @@ export default function OnlineClassPage() {
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   placeholder="e.g., Live Q&A: Thermodynamics and Heat Transfer"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
               </div>
 
@@ -492,7 +492,7 @@ export default function OnlineClassPage() {
                   <select
                     value={form.class_subject_id}
                     onChange={(e) => setForm({ ...form, class_subject_id: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                   >
                     {classes.map((cls) => (
                       <option key={cls.class_subject_id} value={cls.class_subject_id}>
@@ -509,7 +509,7 @@ export default function OnlineClassPage() {
                   <select
                     value={form.platform}
                     onChange={(e) => handlePlatformChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                   >
                     {PLATFORMS.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -530,7 +530,7 @@ export default function OnlineClassPage() {
                   value={form.meeting_link}
                   onChange={(e) => setForm({ ...form, meeting_link: e.target.value })}
                   placeholder="https://meet.google.com/xyz-abc-def"
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 font-mono"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono"
                 />
               </div>
 
@@ -544,7 +544,7 @@ export default function OnlineClassPage() {
                     required
                     value={form.scheduled_datetime}
                     onChange={(e) => setForm({ ...form, scheduled_datetime: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
 
@@ -558,7 +558,7 @@ export default function OnlineClassPage() {
                     max="240"
                     value={form.duration_minutes}
                     onChange={(e) => setForm({ ...form, duration_minutes: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                   />
                 </div>
               </div>
@@ -572,7 +572,7 @@ export default function OnlineClassPage() {
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   placeholder={t.sessionDescPlaceholder}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
               </div>
 
@@ -587,7 +587,7 @@ export default function OnlineClassPage() {
                 <button
                   type="submit"
                   disabled={scheduleLoading}
-                  className="px-5 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition shadow-none disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition shadow-none disabled:opacity-50"
                 >
                   {scheduleLoading ? t.scheduling : t.scheduleSession}
                 </button>

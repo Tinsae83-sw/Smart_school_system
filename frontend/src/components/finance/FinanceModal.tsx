@@ -38,9 +38,9 @@ export function FinanceModal({ modalType, formData, fieldErrors, budgets, onInpu
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-lg sm:p-7 dark:border-slate-700 dark:bg-slate-900">
+      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-[1.75rem] border border-slate-200 bg-white p-5 shadow-2xl sm:p-7 dark:border-slate-700 dark:bg-slate-900">
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-xl font-extrabold tracking-tight text-[#1B2A4A] dark:text-white">
             {modalType === "expenditure" && t.expenditureModal}
             {modalType === "income" && t.incomeModal}
             {modalType === "request" && t.requestModal}
@@ -302,7 +302,7 @@ export function FinanceModal({ modalType, formData, fieldErrors, budgets, onInpu
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 transition"
+              className="rounded-xl bg-gradient-to-r from-[#D96B43] to-[#C05A2E] px-5 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgba(217,107,67,0.6)] transition hover:brightness-110"
             >
               {t.newRequest}
             </button>

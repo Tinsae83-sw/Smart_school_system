@@ -131,8 +131,8 @@ export default function PerformancePage() {
         {/* Class Selection Card */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 mb-6">
           <div className="flex items-center gap-3 mb-4">
-            <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="p-2 bg-teal-100 dark:bg-teal-900/30 rounded-lg">
+              <svg className="w-5 h-5 text-teal-600 dark:text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
               </svg>
             </div>
@@ -144,7 +144,7 @@ export default function PerformancePage() {
           <select
             value={selectedClass || ''}
             onChange={(e) => setSelectedClass(Number(e.target.value))}
-            className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+            className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
           >
             {classes.map((cls: any) => (
               <option key={cls.class_subject_id} value={cls.class_id}>
@@ -170,15 +170,15 @@ export default function PerformancePage() {
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
-              <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-                <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="p-2 bg-teal-100 dark:bg-teal-900/30 rounded-lg">
+                <svg className="w-5 h-5 text-teal-600 dark:text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
                 </svg>
               </div>
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.topLabel}</span>
             </div>
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.topPerformer}</h3>
-            <p className="text-xl font-semibold text-orange-600 dark:text-orange-400 truncate">{performanceData?.top_student || "N/A"}</p>
+            <p className="text-xl font-semibold text-teal-600 dark:text-teal-400 truncate">{performanceData?.top_student || "N/A"}</p>
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
@@ -194,27 +194,27 @@ export default function PerformancePage() {
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
-              <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
-                <svg className="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="p-2 bg-teal-100 dark:bg-teal-900/30 rounded-lg">
+                <svg className="w-5 h-5 text-teal-600 dark:text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
               </div>
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.totalLabel}</span>
             </div>
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.totalStudents}</h3>
-            <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">{performanceData?.total_students || 0}</p>
+            <p className="text-3xl font-bold text-teal-600 dark:text-teal-400">{performanceData?.total_students || 0}</p>
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
-              <div className="p-2 bg-orange-100 dark:bg-orange-900/30 rounded-lg">
-                <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="p-2 bg-teal-100 dark:bg-teal-900/30 rounded-lg">
+                <svg className="w-5 h-5 text-teal-600 dark:text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
               <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">{t.rateLabel}</span>
             </div>
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">{t.passRate}</h3>
-            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{performanceData?.pass_rate || "N/A"}%</p>
+            <p className="text-3xl font-bold text-teal-600 dark:text-teal-400">{performanceData?.pass_rate || "N/A"}%</p>
           </div>
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 transition">
             <div className="flex items-center justify-between mb-4">
@@ -232,7 +232,7 @@ export default function PerformancePage() {
 
         {/* At-Risk Students Early Intervention Alert */}
         {atRiskStudents.length > 0 && (
-          <div className="bg-gradient-to-r from-red-50 to-orange-50 dark:from-red-950/40 dark:to-orange-950/30 border-2 border-red-200 dark:border-red-800 rounded-2xl p-6 shadow-none">
+          <div className="bg-gradient-to-r from-red-50 to-teal-50 dark:from-red-950/40 dark:to-teal-950/30 border-2 border-red-200 dark:border-red-800 rounded-2xl p-6 shadow-none">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl bg-red-100 dark:bg-red-900/50 flex items-center justify-center text-red-600 dark:text-red-400 font-bold">
                 ⚠️
@@ -287,8 +287,8 @@ export default function PerformancePage() {
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
               <div className="flex items-center gap-3">
-                <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg">
-                  <svg className="w-5 h-5 text-purple-600 dark:text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="p-2 bg-navy-100 dark:bg-navy-900/30 rounded-lg">
+                  <svg className="w-5 h-5 text-navy-600 dark:text-navy-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                   </svg>
                 </div>
@@ -367,13 +367,13 @@ export default function PerformancePage() {
                     const marks = markData.marks;
                     const total = markData.total;
                     const letterGrade = markData.letterGrade;
-                    const gradeColor = markData.average >= 90 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400' : markData.average >= 80 ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400' : markData.average >= 70 ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' : markData.average >= 60 ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400' : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400';
+                    const gradeColor = markData.average >= 90 ? 'bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400' : markData.average >= 80 ? 'bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400' : markData.average >= 70 ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400' : markData.average >= 60 ? 'bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400' : 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400';
 
                     return (
                       <tr key={markData.student_id} className="border-b border-slate-100 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
                         <td className="py-4 px-4 sticky left-0 bg-white dark:bg-slate-800 z-10">
                           <div className="flex items-center gap-3">
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold text-sm ${markData.isAtRisk ? 'bg-red-600' : 'bg-gradient-to-br from-purple-500 to-purple-600'}`}>
+                            <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold text-sm ${markData.isAtRisk ? 'bg-red-600' : 'bg-gradient-to-br from-navy-500 to-navy-600'}`}>
                               {(markData.student?.user?.full_name || markData.student?.full_name || "S").charAt(0)}
                             </div>
                             <div>
@@ -409,7 +409,7 @@ export default function PerformancePage() {
                               ⚠️ {t.atRisk}
                             </span>
                           ) : markData.isTop ? (
-                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-400">
+                            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:text-teal-400">
                               ★ {t.topLabel}
                             </span>
                           ) : (

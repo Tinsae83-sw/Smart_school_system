@@ -6,6 +6,8 @@ import { DashboardSection } from './dashboard';
 import { EvaluationsSection } from './evaluations';
 import { ExamsSection } from './exams';
 import { GradesSection } from './grades';
+import { IdCardSection } from './id-card';
+import { LearningSection } from './learning';
 import { LessonPlansSection } from './lesson-plans';
 import { MessagesSection } from './messages';
 import { NotesSection } from './notes';
@@ -25,6 +27,8 @@ export function SectionBody({ ctx }: { ctx: StudentSectionContext }) {
     case 'messages': return <MessagesSection ctx={ctx} />;
     case 'notifications': return <NotificationsSection ctx={ctx} />;
     case 'notes': return <NotesSection ctx={ctx} />;
+    case 'learning': return <LearningSection ctx={ctx} />;
+    case 'id-card': return <IdCardSection ctx={ctx} />;
     case 'profile': return <ProfileSection ctx={ctx} />;
     default: return <DashboardSection ctx={ctx} />;
   }

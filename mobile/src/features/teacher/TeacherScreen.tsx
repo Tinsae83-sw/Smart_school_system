@@ -11,7 +11,6 @@ import {
   View,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useStudentTheme } from '@/components/student/theme';
@@ -53,7 +52,7 @@ function NoticeBanner({ notice, onDismiss }: { notice: { text: string; tone: 'su
         flexDirection: 'row',
         alignItems: 'center',
         gap: 10,
-        borderRadius: 14,
+        borderRadius: 12,
         borderWidth: 1,
         borderColor: palette.border,
         backgroundColor: palette.bg,
@@ -128,7 +127,8 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
 
   return (
     <SafeAreaView style={[baseStyles.safeArea, { backgroundColor: colors.background }]} edges={['top']}>
-      <LinearGradient colors={colors.headerGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={baseStyles.header}>
+      {/* Website-matched solid Navy header (#1B2A4A) */}
+      <View style={[baseStyles.header, { backgroundColor: mode === 'dark' ? '#142036' : '#1B2A4A' }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('Open teacher menu')}
@@ -136,36 +136,24 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
           style={baseStyles.headerIconButton}>
           <Icon {...commonIcons.menu} size={19} color="#FFFFFF" />
         </Pressable>
-        <Image source={require('../../../assets/images/school-logo.jpg')} contentFit="cover" style={baseStyles.headerLogo} />
+        <View style={baseStyles.headerLogoWrap}>
+          <Image source={require('../../../assets/images/school-logo.jpg')} contentFit="cover" style={baseStyles.headerLogo} />
+        </View>
         <View style={baseStyles.headerTitle}>
           <Text numberOfLines={1} style={baseStyles.headerSchool}>Yekatit 25/67</Text>
-          <Text numberOfLines={1} style={[baseStyles.headerSection, { color: colors.gold }]}>{t(ctx.sectionInfo.title)}</Text>
+          <Text numberOfLines={1} style={baseStyles.headerSection}>{t(ctx.sectionInfo.title)}</Text>
         </View>
-        <Pressable
-          onPress={() => ctx.navigate('profile')}
-          accessibilityRole="button"
-          accessibilityLabel={t('Open profile')}
-          style={baseStyles.headerAvatarButton}>
-          <Avatar name={teacherName} size={30} />
-        </Pressable>
         <Pressable
           onPress={() => ctx.navigate('notifications')}
           accessibilityRole="button"
           accessibilityLabel={t('Notifications')}
           style={baseStyles.headerIconButton}>
-          <Icon {...commonIcons.bell} size={18} color="#FFFFFF" />
+          <Icon {...commonIcons.bell} size={18} color="#D6DCE8" />
           {unreadNotifications.length ? (
             <View style={baseStyles.headerBadge}>
               <Text style={baseStyles.headerBadgeText}>{unreadNotifications.length > 9 ? '9+' : unreadNotifications.length}</Text>
             </View>
           ) : null}
-        </Pressable>
-        <Pressable
-          onPress={toggleTheme}
-          accessibilityRole="button"
-          accessibilityLabel={t(mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')}
-          style={baseStyles.headerIconButton}>
-          <Icon {...(mode === 'dark' ? commonIcons.sun : commonIcons.moon)} size={17} color="#FFFFFF" />
         </Pressable>
         <Pressable
           onPress={toggleLanguage}
@@ -174,7 +162,21 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
           style={baseStyles.headerIconButton}>
           <Text style={baseStyles.headerLangText}>{language === 'am' ? 'EN' : 'አማ'}</Text>
         </Pressable>
-      </LinearGradient>
+        <Pressable
+          onPress={toggleTheme}
+          accessibilityRole="button"
+          accessibilityLabel={t(mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode')}
+          style={baseStyles.headerIconButton}>
+          <Icon {...(mode === 'dark' ? commonIcons.sun : commonIcons.moon)} size={17} color="#D6DCE8" />
+        </Pressable>
+        <Pressable
+          onPress={() => ctx.navigate('profile')}
+          accessibilityRole="button"
+          accessibilityLabel={t('Open profile')}
+          style={baseStyles.headerAvatarButton}>
+          <Avatar name={teacherName} size={30} />
+        </Pressable>
+      </View>
 
       <ScrollView
         style={baseStyles.scroll}
@@ -195,23 +197,20 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
         {body}
       </ScrollView>
 
+      {/* Website-matched solid Teal sidebar (#0F5257) with gold active bar (#F4B942) */}
       <Modal visible={ctx.menuOpen} transparent animationType="fade" onRequestClose={() => ctx.setMenuOpen(false)}>
         <View style={baseStyles.drawerOverlay}>
-          <SafeAreaView edges={['top', 'bottom']} style={[baseStyles.drawer, { backgroundColor: colors.navy }]}>
-            <LinearGradient
-              colors={[colors.headerGradient[0], colors.navy, colors.primaryDeep]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
+          <SafeAreaView edges={['top', 'bottom']} style={baseStyles.drawer}>
             <View style={baseStyles.drawerHeader}>
-              <Image source={require('../../../assets/images/school-logo.jpg')} contentFit="cover" style={baseStyles.drawerLogo} />
+              <View style={baseStyles.drawerLogoWrap}>
+                <Image source={require('../../../assets/images/school-logo.jpg')} contentFit="cover" style={baseStyles.drawerLogo} />
+              </View>
               <View style={baseStyles.flex}>
-                <Text style={baseStyles.drawerSchool}>የካቲት 25/67</Text>
-                <Text style={baseStyles.drawerRole}>{t('Teacher Panel')}</Text>
+                <Text numberOfLines={1} style={baseStyles.drawerSchool}>Yekatit 25/67</Text>
+                <Text numberOfLines={1} style={baseStyles.drawerRole}>{t('Teacher Panel')}</Text>
               </View>
               <Pressable onPress={() => ctx.setMenuOpen(false)} style={baseStyles.drawerClose} accessibilityLabel={t('Close menu')}>
-                <Icon {...commonIcons.close} size={17} color="#FFFFFF" />
+                <Icon {...commonIcons.close} size={17} color="#CFE3E4" />
               </Pressable>
             </View>
 
@@ -225,22 +224,19 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
                     onPress={() => ctx.navigate(item.id)}
                     style={({ pressed }) => [
                       baseStyles.drawerItem,
-                      active && { backgroundColor: 'rgba(255,255,255,0.14)' },
-                      pressed && { backgroundColor: 'rgba(255,255,255,0.1)' },
+                      active && baseStyles.drawerItemActive,
+                      pressed && !active && { backgroundColor: 'rgba(255,255,255,0.08)' },
                     ]}>
-                    <View style={[baseStyles.drawerItemIconWrap, active && { backgroundColor: 'rgba(244,185,66,0.2)' }]}>
-                      <Icon {...icon} size={17} color={active ? colors.gold : '#CFE3E4'} />
-                    </View>
-                    <Text style={[baseStyles.drawerItemText, active && { color: colors.gold, fontWeight: '700' }]}>{t(item.title)}</Text>
-                    {active ? <Text style={baseStyles.drawerItemArrow}>›</Text> : null}
+                    <Icon {...icon} size={18} color={active ? '#FFFFFF' : '#CFE3E4'} />
+                    <Text style={[baseStyles.drawerItemText, active && baseStyles.drawerItemTextActive]}>{t(item.title)}</Text>
                   </Pressable>
                 );
               })}
             </ScrollView>
 
-            <View style={[baseStyles.drawerFooter, { borderTopColor: 'rgba(255,255,255,0.12)' }]}>
+            <View style={baseStyles.drawerFooter}>
               <View style={baseStyles.drawerProfile}>
-                <Avatar name={teacherName} size={40} />
+                <Avatar name={teacherName} size={36} />
                 <View style={baseStyles.flex}>
                   <Text numberOfLines={1} style={baseStyles.drawerUser}>{teacherName}</Text>
                   <Text numberOfLines={1} style={baseStyles.drawerEmail}>{t(teacherRole)}</Text>
@@ -250,7 +246,7 @@ function TeacherScreen({ section: sectionProp, children }: { section?: string; c
                   style={baseStyles.drawerLogoutButton}
                   accessibilityRole="button"
                   accessibilityLabel={t('Sign out')}>
-                  <Icon {...commonIcons.logout} size={17} color={colors.gold} />
+                  <Icon {...commonIcons.logout} size={18} color="#CFE3E4" />
                 </Pressable>
               </View>
             </View>
@@ -268,26 +264,28 @@ const baseStyles = StyleSheet.create({
   safeArea: { flex: 1 },
   flex: { flex: 1 },
   header: {
-    minHeight: 60,
+    minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.10)',
   },
   headerIconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255,255,255,0.10)',
   },
-  headerAvatarButton: { borderRadius: 15, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
+  headerAvatarButton: { borderRadius: 16, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.28)' },
   headerBadge: {
     position: 'absolute',
-    top: 4,
-    right: 4,
+    top: 3,
+    right: 3,
     minWidth: 15,
     height: 15,
     borderRadius: 8,
@@ -296,31 +294,60 @@ const baseStyles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 3,
   },
-  headerBadgeText: { color: '#1B2A4A', fontSize: 9, fontWeight: '800' },
-  headerLangText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800', letterSpacing: 0.4 },
-  headerLogo: { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.15)' },
-  headerTitle: { flex: 1, minWidth: 0 },
-  headerSchool: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  headerSection: { fontSize: 10.5, fontWeight: '600', marginTop: 1 },
+  headerBadgeText: { color: '#0D1628', fontSize: 9, fontWeight: '800' },
+  headerLangText: { color: '#D6DCE8', fontSize: 11, fontWeight: '700', letterSpacing: 0.4 },
+  headerLogoWrap: { width: 36, height: 36, borderRadius: 10, overflow: 'hidden', backgroundColor: '#142036' },
+  headerLogo: { width: '100%', height: '100%' },
+  headerTitle: { flex: 1, minWidth: 0, marginLeft: 2 },
+  headerSchool: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
+  headerSection: { color: '#F4B942', fontSize: 11, fontWeight: '600', marginTop: 1 },
   scroll: { flex: 1 },
-  content: { width: '100%', maxWidth: 860, alignSelf: 'center', padding: 16, paddingBottom: 44, gap: 14 },
+  content: { width: '100%', maxWidth: 1024, alignSelf: 'center', padding: 16, paddingBottom: 44, gap: 14 },
 
   drawerOverlay: { flex: 1, flexDirection: 'row' },
-  drawerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
-  drawer: { width: '55%', maxWidth: 280, borderRightWidth: 1, borderRightColor: 'rgba(0,0,0,0.3)' },
-  drawerHeader: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.16)' },
-  drawerLogo: { width: 42, height: 42, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.15)' },
-  drawerSchool: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '800' },
-  drawerRole: { color: '#F4B942', fontSize: 10.5, fontWeight: '700', letterSpacing: 1.1, marginTop: 3 },
-  drawerClose: { width: 34, height: 34, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.14)', alignItems: 'center', justifyContent: 'center' },
-  drawerNav: { flex: 1, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 8 },
-  drawerItem: { flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 11, marginBottom: 2 },
-  drawerItemIconWrap: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
-  drawerItemText: { flex: 1, color: 'rgba(255,255,255,0.82)', fontSize: 13.5, fontWeight: '600' },
-  drawerItemArrow: { color: 'rgba(255,255,255,0.5)', fontSize: 16 },
-  drawerFooter: { borderTopWidth: StyleSheet.hairlineWidth, padding: 12 },
-  drawerProfile: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  drawerUser: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '700' },
-  drawerEmail: { color: 'rgba(255,255,255,0.6)', fontSize: 11, marginTop: 1 },
-  drawerLogoutButton: { width: 36, height: 36, borderRadius: 10, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+  drawerBackdrop: { flex: 1, backgroundColor: 'rgba(7, 12, 22, 0.45)' },
+  drawer: {
+    width: '80%',
+    maxWidth: 300,
+    backgroundColor: '#0F5257',
+    borderRightWidth: 1,
+    borderRightColor: 'rgba(255,255,255,0.12)',
+  },
+  drawerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.12)',
+  },
+  drawerLogoWrap: { width: 40, height: 40, borderRadius: 12, overflow: 'hidden', backgroundColor: '#142036' },
+  drawerLogo: { width: '100%', height: '100%' },
+  drawerSchool: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  drawerRole: { color: '#CFE3E4', fontSize: 12, fontWeight: '500', marginTop: 1 },
+  drawerClose: { width: 32, height: 32, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' },
+  drawerNav: { flex: 1, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 8 },
+  drawerItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderRadius: 10,
+    borderLeftWidth: 3,
+    borderLeftColor: 'transparent',
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    marginBottom: 3,
+  },
+  drawerItemActive: {
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderLeftColor: '#F4B942',
+  },
+  drawerItemText: { flex: 1, color: '#CFE3E4', fontSize: 14, fontWeight: '500' },
+  drawerItemTextActive: { color: '#FFFFFF', fontWeight: '600' },
+  drawerFooter: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 14, paddingVertical: 14 },
+  drawerProfile: { flexDirection: 'row', alignItems: 'center', gap: 11, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 12, paddingVertical: 11 },
+  drawerUser: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600' },
+  drawerEmail: { color: '#CFE3E4', fontSize: 11.5, marginTop: 1 },
+  drawerLogoutButton: { width: 34, height: 34, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
 });

@@ -13,6 +13,7 @@ interface Props {
   legacyFullName?: string;
   labels?: Partial<Record<keyof NameParts, string>>;
   className?: string;
+  disabled?: boolean;
 }
 
 const fields: Array<{ key: keyof NameParts; label: string; autoComplete: string }> = [
@@ -28,6 +29,7 @@ export default function PersonNameFields({
   legacyFullName,
   labels = {},
   className = "",
+  disabled = false,
 }: Props) {
   const needsNameParts = !value.first_name || !value.middle_name || !value.last_name;
 
@@ -48,7 +50,8 @@ export default function PersonNameFields({
             type="text"
             autoComplete={autoComplete}
             maxLength={50}
-            required
+            required={!disabled}
+            disabled={disabled}
             value={value[key]}
             onChange={(event) => onChange({ [key]: event.target.value })}
             aria-invalid={Boolean(errors[key])}

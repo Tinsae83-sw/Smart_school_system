@@ -504,7 +504,7 @@ export default function InventoryPage() {
   function getStockLevelColor(item: InventoryItem) {
     if (item.current_stock <= 0) return "bg-rose-50 text-rose-700";
     if (item.current_stock <= item.reorder_level) return "bg-amber-50 text-amber-700";
-    if (item.max_stock && item.current_stock >= item.max_stock) return "bg-blue-50 text-blue-700";
+    if (item.max_stock && item.current_stock >= item.max_stock) return "bg-teal-50 text-teal-700";
     return "bg-emerald-50 text-emerald-700";
   }
 
@@ -512,7 +512,7 @@ export default function InventoryPage() {
     switch (type) {
       case "IN": return "bg-emerald-50 text-emerald-700";
       case "OUT": return "bg-rose-50 text-rose-700";
-      case "ADJUSTMENT": return "bg-blue-50 text-blue-700";
+      case "ADJUSTMENT": return "bg-teal-50 text-teal-700";
       default: return "bg-gray-50 text-gray-700";
     }
   }
@@ -546,7 +546,7 @@ export default function InventoryPage() {
             onClick={() => setActiveTab("inventory")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "inventory"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -556,7 +556,7 @@ export default function InventoryPage() {
             onClick={() => setActiveTab("transactions")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "transactions"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -566,7 +566,7 @@ export default function InventoryPage() {
             onClick={() => setActiveTab("suppliers")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "suppliers"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -633,7 +633,7 @@ export default function InventoryPage() {
                         <td className="px-4 py-3 text-right">
                           <button
                             onClick={() => openModal("inventory", item)}
-                            className="rounded-lg bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700 hover:bg-blue-100 transition"
+                            className="rounded-lg bg-teal-50 px-2 py-1 text-[10px] font-medium text-teal-700 hover:bg-teal-100 transition"
                           >
                             {tr("Edit")}</button>
                         </td>
@@ -701,7 +701,7 @@ export default function InventoryPage() {
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => openModal("transaction", trans)}
-                              className="rounded bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700 hover:bg-blue-100 transition"
+                              className="rounded bg-teal-50 px-2 py-1 text-[10px] font-medium text-teal-700 hover:bg-teal-100 transition"
                             >
                               {tr("Edit")}</button>
                             <button
@@ -767,7 +767,7 @@ export default function InventoryPage() {
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => openModal("supplier", supplier)}
-                              className="rounded bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700 hover:bg-blue-100 transition"
+                              className="rounded bg-teal-50 px-2 py-1 text-[10px] font-medium text-teal-700 hover:bg-teal-100 transition"
                             >
                               {tr("Edit")}</button>
                             <button

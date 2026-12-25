@@ -108,7 +108,7 @@ export default function VPAcademicDashboardPage() {
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{t.welcomeMessage}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/vp-academic/exams" className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50">
+          <Link href="/vp-academic/exams" className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50">
             Exam Scheduler
           </Link>
           <Link href="/vp-academic/timetables" className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700">
@@ -118,7 +118,7 @@ export default function VPAcademicDashboardPage() {
       </div>
 
       {statusMessage && (
-        <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/30 px-4 py-2.5 text-sm text-amber-800 dark:text-amber-300">
+        <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-amber-800 dark:text-amber-300">
           {statusMessage}
         </div>
       )}
@@ -127,9 +127,9 @@ export default function VPAcademicDashboardPage() {
       <section className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         {[
           { label: t.totalTeachers, value: (metrics?.total_teachers ?? 0).toLocaleString(), tone: "text-teal-700 dark:text-teal-300" },
-          { label: t.totalStudents, value: (metrics?.total_students ?? 0).toLocaleString(), tone: "text-sky-700 dark:text-sky-300" },
-          { label: t.passRate, value: `${metrics?.pass_rate ?? 0}%`, tone: "text-emerald-700 dark:text-emerald-300" },
-          { label: t.attendanceRate, value: `${metrics?.attendance_rate ?? 0}%`, tone: "text-indigo-700 dark:text-indigo-300" },
+          { label: t.totalStudents, value: (metrics?.total_students ?? 0).toLocaleString(), tone: "text-teal-700 dark:text-teal-300" },
+          { label: t.passRate, value: `${metrics?.pass_rate ?? 0}%`, tone: "text-teal-700 dark:text-teal-300" },
+          { label: t.attendanceRate, value: `${metrics?.attendance_rate ?? 0}%`, tone: "text-teal-700 dark:text-teal-300" },
           { label: t.pendingLessonPlans, value: String(metrics?.pending_lesson_plans ?? 0), tone: "text-amber-700 dark:text-amber-300" },
           { label: t.academicYear, value: calendar?.year_name || metrics?.academic_year || "N/A", tone: "text-slate-900 dark:text-white" },
         ].map((card) => (
@@ -154,7 +154,7 @@ export default function VPAcademicDashboardPage() {
           </div>
           <div className="grid gap-3 md:grid-cols-2">
             {calendar.terms.map((term) => (
-              <div key={term.term_number} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 p-3.5">
+              <div key={term.term_number} className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-3.5">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-sm font-bold text-teal-800 dark:text-teal-300">{term.name}</span>
                   <span className="rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 px-2 py-0.5 text-[11px] font-semibold">
@@ -210,7 +210,7 @@ export default function VPAcademicDashboardPage() {
                         {teacher.subjects.length ? teacher.subjects.join(", ") : "—"}
                       </td>
                       <td className="px-5">
-                        <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800 px-2.5 py-0.5 text-[11px] font-semibold">
+                        <span className="inline-flex items-center rounded-full border border-teal-200 bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 dark:border-teal-800 px-2.5 py-0.5 text-[11px] font-semibold">
                           {teacher.status}
                         </span>
                       </td>

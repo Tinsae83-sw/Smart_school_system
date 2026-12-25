@@ -183,7 +183,7 @@ async function addTeachingAssistant(req, res) {
 }
 
 /**
- * Assign Teacher to Course
+ * Assign Teacher to Course — submits a pending request for VP Academic approval (UC-106).
  * POST /api/department-head/teachers/assign
  */
 async function assignTeacherToCourse(req, res) {
@@ -216,40 +216,136 @@ async function assignTeacherToCourse(req, res) {
       return res.status(400).json({ error: 'Teacher not found in your department' });
     }
 
-    const parsedCreditHour = parseInt(credit_hour);
+    const [schoolClass, subject] = await Promise.all([
+      prisma.schoolClass.findUnique({ where: { class_id: classId } }),
+      prisma.subject.findUnique({ where: { subject_id: subjectId } }),
+    ]);
 
-    // Upsert assignment atomically to avoid unique-constraint races on (class_id, subject_id)
-    const assignment = await prisma.classSubject.upsert({
-      where: {
-        class_id_subject_id: {
-          class_id: classId,
-          subject_id: subjectId
-        }
-      },
-      update: {
+    if (!schoolClass) {
+      return res.status(404).json({ error: 'Class not found' });
+    }
+    if (!subject) {
+      return res.status(404).json({ error: 'Subject not found' });
+    }
+    if (schoolClass.is_active === false) {
+      return res.status(400).json({ error: 'This class is deactivated and cannot receive new course assignments' });
+    }
+
+    const academicYear = schoolClass.academic_year;
+
+    // Prevent duplicate pending requests and duplicate approved offerings.
+    const [pendingRequest, existingOffering] = await Promise.all([
+      prisma.courseAssignmentRequest.findFirst({
+        where: { class_id: classId, subject_id: subjectId, status: 'PENDING' },
+      }),
+      prisma.classSubject.findUnique({
+        where: { class_id_subject_id: { class_id: classId, subject_id: subjectId } },
+      }),
+    ]);
+
+    if (pendingRequest) {
+      return res.status(409).json({ error: 'An assignment request for this class and subject is already pending VP Academic approval' });
+    }
+    if (existingOffering) {
+      if (existingOffering.teacher_id === teacherId) {
+        return res.status(409).json({ error: 'This teacher is already assigned to this class and subject' });
+      }
+      return res.status(409).json({ error: 'This class already has a teacher assigned to this subject' });
+    }
+
+    // Soft qualification compatibility check (teacher profile subjects/grade levels).
+    const warnings = [];
+    const teacherSubjects = Array.isArray(teacher.subjects) ? teacher.subjects : [];
+    if (teacherSubjects.length > 0 &&
+        !teacherSubjects.some((s) => String(s).trim().toLowerCase() === String(subject.subject_name).trim().toLowerCase())) {
+      warnings.push(`Teacher profile does not list "${subject.subject_name}" among their subjects`);
+    }
+    const teacherGrades = Array.isArray(teacher.grade_levels) ? teacher.grade_levels : [];
+    if (teacherGrades.length > 0 && schoolClass.grade_level &&
+        !teacherGrades.includes(Number(schoolClass.grade_level))) {
+      warnings.push(`Teacher profile does not list grade level ${schoolClass.grade_level}`);
+    }
+
+    const parsedCreditHour = Number(credit_hour);
+    const request = await prisma.courseAssignmentRequest.create({
+      data: {
         teacher_id: teacherId,
-        ...(parsedCreditHour > 0 ? { credit_hour: parsedCreditHour } : {})
-      },
-      create: {
         class_id: classId,
         subject_id: subjectId,
-        teacher_id: teacherId,
-        credit_hour: parsedCreditHour > 0 ? parsedCreditHour : 3
+        academic_year: academicYear,
+        credit_hour: Number.isFinite(parsedCreditHour) && parsedCreditHour > 0 ? Math.round(parsedCreditHour) : 3,
+        status: 'PENDING',
+        qualification_warning: warnings.length ? warnings.join('; ').slice(0, 500) : null,
+        requested_by: user_id,
+        requested_by_role: 'DEPARTMENT_HEAD',
       },
       include: {
-        teacher: { include: { user: true } },
+        teacher: { include: { user: { select: { full_name: true } } } },
         subject: true,
-        school_class: true
-      }
+        school_class: true,
+      },
     });
 
-    res.json({ message: 'Teacher assigned to course', assignment });
+    res.status(201).json({
+      message: 'Assignment request submitted. It will take effect after VP Academic approval.',
+      status: 'PENDING_APPROVAL',
+      request,
+    });
   } catch (error) {
     if (error.code === 'P2002') {
-      return res.status(409).json({ error: 'This class is already assigned to a course offering' });
+      return res.status(409).json({ error: 'An identical assignment request already exists' });
     }
-    logError('Error assigning teacher to course:', error);
-    res.status(500).json({ error: 'Failed to assign teacher to course' });
+    logError('Error requesting course assignment:', error);
+    res.status(500).json({ error: 'Failed to submit course assignment request' });
+  }
+}
+
+/**
+ * List course assignment requests for the department head's department (UC-106).
+ * GET /api/department-head/course-assignments?status=
+ */
+async function getCourseAssignmentRequests(req, res) {
+  try {
+    const user_id = await getDepartmentHeadId(req);
+
+    const deptHead = await prisma.departmentHead.findUnique({
+      where: { user_id },
+    });
+
+    if (!deptHead || !deptHead.department) {
+      return res.status(400).json({ error: 'Department Head has no department assigned' });
+    }
+
+    const status = String(req.query.status || '').toUpperCase();
+    const where = {
+      teacher: { department: deptHead.department },
+      ...(['PENDING', 'APPROVED', 'REJECTED'].includes(status) ? { status } : {}),
+    };
+
+    const requests = await prisma.courseAssignmentRequest.findMany({
+      where,
+      include: {
+        teacher: {
+          select: {
+            teacher_id: true,
+            department: true,
+            user: { select: { user_id: true, full_name: true } },
+          },
+        },
+        subject: { select: { subject_id: true, subject_name: true, subject_code: true } },
+        school_class: {
+          select: { class_id: true, class_name: true, academic_year: true, grade_level: true },
+        },
+        class_subject: { select: { class_subject_id: true } },
+      },
+      orderBy: { created_at: 'desc' },
+      take: 200,
+    });
+
+    res.json({ department: deptHead.department, requests });
+  } catch (error) {
+    logError('Error listing course assignment requests:', error);
+    res.status(500).json({ error: 'Failed to load course assignment requests' });
   }
 }
 
@@ -326,5 +422,6 @@ module.exports = {
   getDepartmentTeachers,
   addTeachingAssistant,
   assignTeacherToCourse,
+  getCourseAssignmentRequests,
   getTeacherPerformance,
 };

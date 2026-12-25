@@ -257,12 +257,12 @@ export default function VPAcademicSupervisionPage() {
       </div>
 
       {statusMessage && (
-        <div className={`rounded-xl px-4 py-2.5 text-sm border ${statusMessage.type === "success" ? "bg-emerald-50 text-emerald-800 border-emerald-200" : "bg-rose-50 text-rose-800 border-rose-200"}`}>
+        <div className={`rounded-xl px-4 py-2.5 text-sm border ${statusMessage.type === "success" ? "bg-white text-teal-800 border-teal-200" : "bg-white text-rose-800 border-rose-200"}`}>
           {statusMessage.message}
         </div>
       )}
 
-      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 border border-slate-200 dark:border-slate-700">
+      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
         {[
           { key: "lesson-plans" as const, label: `Lesson Plans (${lessonPlans.length})` },
           { key: "departments" as const, label: `Dept Heads & Evaluations (${deptHeads.length})` },
@@ -308,7 +308,7 @@ export default function VPAcademicSupervisionPage() {
                           <td className="px-5 text-xs">{lp.class_subject?.school_class?.class_name || ""} · {lp.class_subject?.subject?.subject_name || ""}</td>
                           <td className="px-5 text-xs">{lp.term} {lp.week_number ? `W${lp.week_number}` : ""}</td>
                           <td className="px-5">
-                            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${lp.status === "APPROVED" ? "bg-emerald-50 text-emerald-700" : lp.status === "REJECTED" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>
+                            <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${lp.status === "APPROVED" ? "bg-teal-50 text-teal-700" : lp.status === "REJECTED" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>
                               {lp.status}
                             </span>
                           </td>
@@ -322,8 +322,8 @@ export default function VPAcademicSupervisionPage() {
                                   onChange={(e) => setReviewComments(prev => ({ ...prev, [lp.lesson_plan_id]: e.target.value }))}
                                   className="rounded-lg border border-slate-300 dark:border-slate-600 px-2.5 py-1 text-xs w-36"
                                 />
-                                <button disabled={submitting} onClick={() => handleReviewLessonPlan(lp.lesson_plan_id, "APPROVED")} className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white">Approve</button>
-                                <button disabled={submitting} onClick={() => handleReviewLessonPlan(lp.lesson_plan_id, "REJECTED")} className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">Reject</button>
+                                <button disabled={submitting} onClick={() => handleReviewLessonPlan(lp.lesson_plan_id, "APPROVED")} className="rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white">Approve</button>
+                                <button disabled={submitting} onClick={() => handleReviewLessonPlan(lp.lesson_plan_id, "REJECTED")} className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-700">Reject</button>
                               </div>
                             ) : (
                               <span className="text-xs text-slate-500">{lp.review_comments || "Reviewed"}</span>
@@ -370,7 +370,7 @@ export default function VPAcademicSupervisionPage() {
 
               <form onSubmit={handleTeacherEvaluation} noValidate className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700 space-y-3">
                 <h2 className="text-slate-900 dark:text-white">Conduct Teacher Evaluation</h2>
-                {formError && <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>}
+                {formError && <div className="rounded-lg bg-white border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>}
                 <div>
                   <label className="block text-xs font-semibold mb-1">Teacher *</label>
                   <select value={evalForm.teacher_id} onChange={e => setEvalForm({ ...evalForm, teacher_id: e.target.value })} onBlur={() => handleEvalBlur("teacher_id")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm">
@@ -412,7 +412,7 @@ export default function VPAcademicSupervisionPage() {
             <div className="grid gap-5 lg:grid-cols-2">
               <form onSubmit={handleScheduleConference} noValidate className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700 space-y-3">
                 <h2 className="text-slate-900 dark:text-white">Schedule Parent-Teacher Conference</h2>
-                {formError && <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>}
+                {formError && <div className="rounded-lg bg-white border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>}
                 <div>
                   <label className="block text-xs font-semibold mb-1">Conference Title *</label>
                   <input type="text" value={confForm.title} onChange={e => setConfForm({ ...confForm, title: e.target.value })} onBlur={() => handleConfBlur("title")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />
@@ -459,7 +459,7 @@ export default function VPAcademicSupervisionPage() {
             <div className="grid gap-5 lg:grid-cols-[1fr_1.4fr]">
               <form onSubmit={handlePostAnnouncement} noValidate className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700 space-y-3">
                 <h2 className="text-slate-900 dark:text-white">Post Academic Announcement</h2>
-                {formError && <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>}
+                {formError && <div className="rounded-lg bg-white border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>}
                 <div>
                   <label className="block text-xs font-semibold mb-1">Title *</label>
                   <input type="text" value={annForm.title} onChange={e => setAnnForm({ ...annForm, title: e.target.value })} onBlur={() => handleAnnBlur("title")} className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm" />

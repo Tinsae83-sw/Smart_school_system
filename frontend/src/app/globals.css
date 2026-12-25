@@ -252,6 +252,8 @@
 }
 
 :root {
+  --font-outfit: "Outfit Variable", "Outfit", sans-serif;
+
   /* Semantic tokens (light) — all values come from the existing palette */
   --color-bg: var(--color-slate-50);
   --color-surface: #FFFFFF;

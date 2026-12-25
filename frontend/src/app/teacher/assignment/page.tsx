@@ -612,7 +612,7 @@ export default function AssignmentPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <div className="w-12 h-12 border-4 border-teal-200 dark:border-slate-600 border-t-teal-600 dark:border-t-teal-400 rounded-full animate-spin" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingAssignments}</p>
         </div>
       </div>
@@ -626,7 +626,7 @@ export default function AssignmentPage() {
         <div
           className={`fixed top-6 right-6 z-50 flex items-center gap-3 rounded-2xl border px-5 py-4 shadow-xl max-w-md animate-in slide-in-from-right-4 duration-300 ${
             toast.type === "success"
-              ? "bg-orange-50 dark:bg-orange-950/80 border-orange-200 dark:border-orange-800 text-orange-900 dark:text-orange-200"
+              ? "bg-teal-50 dark:bg-teal-950/80 border-teal-200 dark:border-teal-800 text-teal-900 dark:text-teal-200"
               : "bg-red-50 dark:bg-red-950/80 border-red-200 dark:border-red-800 text-red-900 dark:text-red-200"
           }`}
         >
@@ -655,7 +655,7 @@ export default function AssignmentPage() {
               onClick={() => setActiveTab("list")}
               className={`px-4 py-2 rounded-lg text-xs font-semibold transition ${
                 activeTab === "list"
-                  ? "bg-white dark:bg-slate-800 text-orange-600 dark:text-orange-400 shadow-none"
+                  ? "bg-white dark:bg-slate-800 text-teal-600 dark:text-teal-400 shadow-none"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
@@ -666,7 +666,7 @@ export default function AssignmentPage() {
               onClick={() => setActiveTab("create")}
               className={`px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
                 activeTab === "create"
-                  ? "bg-orange-600 text-white shadow-none"
+                  ? "bg-teal-600 text-white shadow-none"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
@@ -677,7 +677,7 @@ export default function AssignmentPage() {
               onClick={() => setActiveTab("grade")}
               className={`px-4 py-2 rounded-lg text-xs font-semibold transition ${
                 activeTab === "grade"
-                  ? "bg-white dark:bg-slate-800 text-orange-600 dark:text-orange-400 shadow-none"
+                  ? "bg-white dark:bg-slate-800 text-teal-600 dark:text-teal-400 shadow-none"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
@@ -698,7 +698,7 @@ export default function AssignmentPage() {
                 placeholder={t.searchAssignmentsPlaceholder}
                 value={listSearch}
                 onChange={(e) => setListSearch(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
               />
             </div>
 
@@ -706,7 +706,7 @@ export default function AssignmentPage() {
               <select
                 value={listScopeFilter}
                 onChange={(e) => setListScopeFilter(e.target.value as any)}
-                className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500"
               >
                 <option value="ALL">{t.allScopes}</option>
                 <option value="CLASS">{t.classWideOnly}</option>
@@ -716,7 +716,7 @@ export default function AssignmentPage() {
               <select
                 value={listClassFilter}
                 onChange={(e) => setListClassFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500"
               >
                 <option value="ALL">{t.allClassesSubjects}</option>
                 {classes.map((cls) => (
@@ -742,7 +742,7 @@ export default function AssignmentPage() {
                 <button
                   type="button"
                   onClick={() => setActiveTab("create")}
-                  className="mt-4 px-5 py-2.5 rounded-xl bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition shadow-none"
+                  className="mt-4 px-5 py-2.5 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition shadow-none"
                 >
                   {t.createFirstAssignment}
                 </button>
@@ -766,11 +766,11 @@ export default function AssignmentPage() {
                       {/* Badge row: Class vs Individual */}
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                         {isIndividual ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-navy-50 dark:bg-navy-900/40 text-navy-700 dark:text-navy-300 border border-navy-200 dark:border-navy-800">
                             <span>👤</span> {t.individualTask}
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
                             <span>🏫</span> {t.classAssignmentBadge}
                           </span>
                         )}
@@ -779,7 +779,7 @@ export default function AssignmentPage() {
                           className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                             isOverdue
                               ? "bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-300 border border-red-200 dark:border-red-800"
-                              : "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800"
+                              : "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
                           }`}
                         >
                           {isOverdue ? t.deadlinePassed : t.activeLabel}
@@ -788,8 +788,8 @@ export default function AssignmentPage() {
 
                       {/* Targeted Student if individual */}
                       {isIndividual && assign.student && (
-                        <div className="mt-2 mb-3 bg-purple-50/70 dark:bg-purple-950/30 border border-purple-100 dark:border-purple-900 rounded-xl p-2.5">
-                          <p className="text-xs text-purple-600 dark:text-purple-400 font-semibold uppercase tracking-wider">
+                        <div className="mt-2 mb-3 bg-navy-50/70 dark:bg-navy-950/30 border border-navy-100 dark:border-navy-900 rounded-xl p-2.5">
+                          <p className="text-xs text-navy-600 dark:text-navy-400 font-semibold uppercase tracking-wider">
                             {t.assignedToStudent}
                           </p>
                           <p className="text-sm font-bold text-slate-800 dark:text-slate-100">
@@ -825,7 +825,7 @@ export default function AssignmentPage() {
                                 href={resolveFileUrl(url) || '#'}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-orange-50 dark:hover:bg-orange-900/20 hover:text-orange-700 dark:hover:text-orange-300 transition truncate max-w-[180px]"
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-teal-50 dark:hover:bg-teal-900/20 hover:text-teal-700 dark:hover:text-teal-300 transition truncate max-w-[180px]"
                                 title={fileName}
                               >
                                 📎 <span className="truncate">{fileName}</span>
@@ -856,7 +856,7 @@ export default function AssignmentPage() {
                         </div>
                         <div className="h-1.5 rounded-full bg-slate-200 dark:bg-slate-600 overflow-hidden">
                           <div
-                            className="h-1.5 rounded-full bg-orange-500 transition-all duration-300"
+                            className="h-1.5 rounded-full bg-teal-500 transition-all duration-300"
                             style={{
                               width: `${
                                 totalSubmissions > 0 ? (gradedSubmissions / totalSubmissions) * 100 : 0
@@ -881,7 +881,7 @@ export default function AssignmentPage() {
                           setSelectedAssignmentId(assign.assignment_id);
                           setActiveTab("grade");
                         }}
-                        className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 transition shadow-none"
+                        className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition shadow-none"
                       >
                         {fmt(t.gradeCount, { count: totalSubmissions })}
                       </button>
@@ -934,7 +934,7 @@ export default function AssignmentPage() {
                   onClick={() => setAssignmentScope("class")}
                   className={`p-4 rounded-xl border text-left transition flex items-start gap-3 ${
                     assignmentScope === "class"
-                      ? "border-orange-500 bg-orange-50/60 dark:bg-orange-950/40 ring-2 ring-orange-500"
+                      ? "border-teal-500 bg-teal-50/60 dark:bg-teal-950/40 ring-2 ring-teal-500"
                       : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50"
                   }`}
                 >
@@ -954,7 +954,7 @@ export default function AssignmentPage() {
                   onClick={() => setAssignmentScope("individual")}
                   className={`p-4 rounded-xl border text-left transition flex items-start gap-3 ${
                     assignmentScope === "individual"
-                      ? "border-purple-500 bg-purple-50/60 dark:bg-purple-950/40 ring-2 ring-purple-500"
+                      ? "border-navy-500 bg-navy-50/60 dark:bg-navy-950/40 ring-2 ring-navy-500"
                       : "border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/50"
                   }`}
                 >
@@ -982,7 +982,7 @@ export default function AssignmentPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedClassSubjectIds(classes.map((c) => c.class_subject_id))}
-                      className="text-xs text-orange-600 dark:text-orange-400 font-semibold hover:underline"
+                      className="text-xs text-teal-600 dark:text-teal-400 font-semibold hover:underline"
                     >
                       {t.selectAll}
                     </button>
@@ -1009,7 +1009,7 @@ export default function AssignmentPage() {
                         key={cls.class_subject_id}
                         className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition ${
                           isChecked
-                            ? "bg-white dark:bg-slate-800 border-orange-500 shadow-none"
+                            ? "bg-white dark:bg-slate-800 border-teal-500 shadow-none"
                             : "bg-white/60 dark:bg-slate-800/60 border-slate-200 dark:border-slate-600 hover:border-slate-300"
                         }`}
                       >
@@ -1026,7 +1026,7 @@ export default function AssignmentPage() {
                             }
                             setTouchedFields((prev) => ({ ...prev, classes: true }));
                           }}
-                          className="w-4 h-4 text-orange-600 rounded focus:ring-orange-500"
+                          className="w-4 h-4 text-teal-600 rounded focus:ring-teal-500"
                         />
                         <div className="text-xs">
                           <span className="font-bold text-slate-900 dark:text-white block">
@@ -1051,7 +1051,7 @@ export default function AssignmentPage() {
 
             {/* ── SCOPE B: INDIVIDUAL STUDENTS SELECTION & TITLE ASSIGNMENT ── */}
             {assignmentScope === "individual" && (
-              <div className="bg-purple-50/50 dark:bg-slate-700/40 p-5 rounded-2xl border border-purple-100 dark:border-slate-700 space-y-4">
+              <div className="bg-navy-50/50 dark:bg-slate-700/40 p-5 rounded-2xl border border-navy-100 dark:border-slate-700 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
@@ -1060,7 +1060,7 @@ export default function AssignmentPage() {
                     <select
                       value={individualClassSubjectId}
                       onChange={(e) => handleIndividualClassChange(Number(e.target.value))}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
                     >
                       {classes.map((cls) => (
                         <option key={cls.class_subject_id} value={cls.class_subject_id}>
@@ -1079,13 +1079,13 @@ export default function AssignmentPage() {
                       placeholder={t.filterStudentPlaceholder}
                       value={studentSearchTerm}
                       onChange={(e) => setStudentSearchTerm(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500"
                     />
                   </div>
                 </div>
 
                 {/* Student Selection Quick Buttons */}
-                <div className="flex items-center justify-between pt-2 border-t border-purple-100 dark:border-slate-700">
+                <div className="flex items-center justify-between pt-2 border-t border-navy-100 dark:border-slate-700">
                   <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     {fmt(t.step2Select, { count: Object.keys(individualDrafts).length })}
                   </div>
@@ -1093,7 +1093,7 @@ export default function AssignmentPage() {
                     <button
                       type="button"
                       onClick={() => handleSelectAllStudents(true)}
-                      className="text-xs text-purple-600 dark:text-purple-400 font-semibold hover:underline"
+                      className="text-xs text-navy-600 dark:text-navy-400 font-semibold hover:underline"
                     >
                       {fmt(t.selectAllCount, { count: classRoster.length })}
                     </button>
@@ -1136,7 +1136,7 @@ export default function AssignmentPage() {
                             key={student.student_id}
                             className={`p-3.5 rounded-xl border transition ${
                               isSelected
-                                ? "bg-white dark:bg-slate-800 border-purple-400 dark:border-purple-600 shadow-none"
+                                ? "bg-white dark:bg-slate-800 border-navy-400 dark:border-navy-600 shadow-none"
                                 : "bg-white/60 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700"
                             }`}
                           >
@@ -1146,7 +1146,7 @@ export default function AssignmentPage() {
                                   type="checkbox"
                                   checked={isSelected}
                                   onChange={() => toggleStudentSelection(student)}
-                                  className="w-4 h-4 text-purple-600 rounded focus:ring-purple-500"
+                                  className="w-4 h-4 text-navy-600 rounded focus:ring-navy-500"
                                 />
                                 <div>
                                   <span className="text-xs font-bold text-slate-900 dark:text-white block">
@@ -1159,7 +1159,7 @@ export default function AssignmentPage() {
                               </label>
 
                               {isSelected && (
-                                <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-950/60 px-2 py-0.5 rounded-md">
+                                <span className="text-[11px] font-semibold text-navy-600 dark:text-navy-400 bg-navy-50 dark:bg-navy-950/60 px-2 py-0.5 rounded-md">
                                   {t.customTopicActive}
                                 </span>
                               )}
@@ -1184,7 +1184,7 @@ export default function AssignmentPage() {
                                         [student.student_id]: { ...draft, title: val },
                                       }));
                                     }}
-                                    className={`w-full rounded-lg border px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+                                    className={`w-full rounded-lg border px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-navy-500 ${
                                       !draft.title || draft.title.trim().length < 3
                                         ? "border-red-300 dark:border-red-700 bg-red-50/20"
                                         : "border-slate-200 dark:border-slate-600 bg-slate-50/50 dark:bg-slate-700/50"
@@ -1235,7 +1235,7 @@ export default function AssignmentPage() {
                   className={`w-full rounded-xl border px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition ${
                     touchedFields.title && validationErrors.title
                       ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                      : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
+                      : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-teal-500"
                   }`}
                 />
                 <div className="flex items-center justify-between text-xs mt-1">
@@ -1265,7 +1265,7 @@ export default function AssignmentPage() {
                     className={`w-full rounded-xl border px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition ${
                       touchedFields.due_date && validationErrors.due_date
                         ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                        : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
+                        : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-teal-500"
                     }`}
                   />
                   {touchedFields.due_date && validationErrors.due_date ? (
@@ -1292,7 +1292,7 @@ export default function AssignmentPage() {
                     className={`w-full rounded-xl border px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 transition ${
                       touchedFields.max_score && validationErrors.max_score
                         ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                        : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
+                        : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-teal-500"
                     }`}
                   />
                   {touchedFields.max_score && validationErrors.max_score ? (
@@ -1315,7 +1315,7 @@ export default function AssignmentPage() {
                   value={createForm.description}
                   onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
                   placeholder={t.instructionsPlaceholder}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
                 />
                 <div className="flex items-center justify-between text-xs mt-1">
                   {validationErrors.description ? (
@@ -1343,8 +1343,8 @@ export default function AssignmentPage() {
                 <label
                   className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center cursor-pointer transition ${
                     uploadingAttachments
-                      ? "border-orange-400 bg-orange-50/50 dark:bg-orange-950/20 cursor-wait"
-                      : "border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/40 hover:border-orange-500 hover:bg-orange-50/40 dark:hover:bg-orange-950/20"
+                      ? "border-teal-400 bg-teal-50/50 dark:bg-teal-950/20 cursor-wait"
+                      : "border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/40 hover:border-teal-500 hover:bg-teal-50/40 dark:hover:bg-teal-950/20"
                   }`}
                 >
                   <input
@@ -1421,7 +1421,7 @@ export default function AssignmentPage() {
                     onChange={(e) =>
                       setCreateForm({ ...createForm, allow_resubmission: e.target.checked })
                     }
-                    className="w-4 h-4 text-orange-600 rounded focus:ring-orange-500"
+                    className="w-4 h-4 text-teal-600 rounded focus:ring-teal-500"
                   />
                   <div>
                     <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
@@ -1490,7 +1490,7 @@ export default function AssignmentPage() {
               <button
                 type="submit"
                 disabled={createLoading}
-                className="px-6 py-2.5 rounded-xl bg-orange-600 text-white text-sm font-semibold hover:bg-orange-700 transition shadow-none shadow-orange-500/20 disabled:opacity-50 flex items-center gap-2"
+                className="px-6 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 transition shadow-none shadow-teal-500/20 disabled:opacity-50 flex items-center gap-2"
               >
                 {createLoading ? (
                   <>
@@ -1523,7 +1523,7 @@ export default function AssignmentPage() {
             <select
               value={selectedAssignmentId || ""}
               onChange={(e) => setSelectedAssignmentId(Number(e.target.value))}
-              className="w-full max-w-2xl rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition text-sm font-medium"
+              className="w-full max-w-2xl rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition text-sm font-medium"
             >
               {assignments.map((a) => (
                 <option key={a.assignment_id} value={a.assignment_id}>
@@ -1541,11 +1541,11 @@ export default function AssignmentPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     {selectedAssignment.student_id ? (
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-navy-100 dark:bg-navy-900/40 text-navy-700 dark:text-navy-300">
                         {t.individualAssignmentBadge}
                       </span>
                     ) : (
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300">
                         {t.classAssignmentBadge}
                       </span>
                     )}
@@ -1566,11 +1566,11 @@ export default function AssignmentPage() {
                   </p>
                 </div>
 
-                <div className="bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/60 rounded-xl px-4 py-2.5 text-center">
-                  <div className="text-xs font-semibold text-orange-700 dark:text-orange-300">
+                <div className="bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800/60 rounded-xl px-4 py-2.5 text-center">
+                  <div className="text-xs font-semibold text-teal-700 dark:text-teal-300">
                     {t.submissionsLabel}
                   </div>
-                  <div className="text-lg font-bold text-orange-800 dark:text-orange-200">
+                  <div className="text-lg font-bold text-teal-800 dark:text-teal-200">
                     {fmt(t.gradedCount, {
                       graded: selectedAssignment.submissions?.filter((s) => s.grade).length || 0,
                       total: selectedAssignment.submissions?.length || 0,
@@ -1630,7 +1630,7 @@ export default function AssignmentPage() {
                               href={resolveFileUrl(sub.file_url) || '#'}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-2 text-xs font-semibold text-orange-600 dark:text-orange-400 hover:underline"
+                              className="inline-flex items-center gap-2 text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline"
                             >
                               <span>📎</span> {t.viewSubmissionDoc}
                             </a>
@@ -1665,7 +1665,7 @@ export default function AssignmentPage() {
                                     className={`w-28 rounded-xl border px-3 py-2 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 ${
                                       gState.score !== "" && !hasValidScore
                                         ? "border-red-500 focus:ring-red-500 bg-red-50/40"
-                                        : "border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 focus:ring-orange-500"
+                                        : "border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 focus:ring-teal-500"
                                     }`}
                                   />
                                   <span className="text-xs text-slate-400">
@@ -1683,7 +1683,7 @@ export default function AssignmentPage() {
                                 <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1 text-center">
                                   {t.grade}
                                 </label>
-                                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-orange-600 dark:text-orange-400">
+                                <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-teal-600 dark:text-teal-400">
                                   {letter}
                                 </span>
                               </div>
@@ -1706,7 +1706,7 @@ export default function AssignmentPage() {
                                   })
                                 }
                                 placeholder={t.feedbackPlaceholder}
-                                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
                               />
                             </div>
                           </div>
@@ -1716,7 +1716,7 @@ export default function AssignmentPage() {
                               type="button"
                               disabled={isSaving || (gState.score !== "" && !hasValidScore)}
                               onClick={() => handleGradeSubmission(sub.submission_id)}
-                              className="px-5 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold hover:bg-orange-700 transition shadow-none disabled:opacity-50"
+                              className="px-5 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold hover:bg-teal-700 transition shadow-none disabled:opacity-50"
                             >
                               {isSaving ? t.saving : sub.grade ? t.updateGrade : t.saveGrade}
                             </button>

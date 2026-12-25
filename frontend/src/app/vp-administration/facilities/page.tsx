@@ -35,8 +35,10 @@ type Booking = {
   start_time: string;
   end_time: string;
   purpose: string;
-  booked_by: string;
-  approved_by?: string;
+  booked_by: number;
+  booked_by_name?: string | null;
+  approved_by?: number | null;
+  approved_by_name?: string | null;
   status: string;
 };
 
@@ -50,8 +52,10 @@ type Maintenance = {
   status: string;
   scheduled_date?: string;
   completed_date?: string;
-  reported_by?: string;
-  assigned_to?: string;
+  reported_by?: number;
+  reported_by_name?: string | null;
+  assigned_to?: number | null;
+  assigned_to_name?: string | null;
   cost?: number;
   notes?: string;
 };
@@ -65,6 +69,11 @@ export default function FacilitiesPage() {
   const [maintenance, setMaintenance] = useState<Maintenance[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [showBookingModal, setShowBookingModal] = useState(false);
+  const [showMaintenanceModal, setShowMaintenanceModal] = useState(false);
+  const [bookingForm, setBookingForm] = useState({ facility_id: "", booking_date: "", start_time: "", end_time: "", purpose: "" });
+  const [maintForm, setMaintForm] = useState({ facility_id: "", issue_type: "REPAIR", description: "", priority: "MEDIUM", scheduled_date: "", cost: "", notes: "" });
+  const [actionError, setActionError] = useState("");
   const [editingFacility, setEditingFacility] = useState<Facility | null>(null);
   const [formData, setFormData] = useState({
     facility_name: "",
@@ -190,9 +199,96 @@ export default function FacilitiesPage() {
       const res = await vpAdminApi.post(`/facility-bookings/${bookingId}/${action}`, {});
       if (res.ok) {
         fetchData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || tr("Failed to update booking"));
       }
     } catch (error) {
       console.error(`Failed to ${action} booking:`, error);
+      alert(tr("Failed to update booking. Please try again."));
+    }
+  }
+
+  async function handleCancelBooking(bookingId: number) {
+    if (!confirm(tr("Cancel this booking?"))) return;
+    try {
+      const res = await vpAdminApi.put(`/facility-bookings/${bookingId}`, { status: "CANCELLED" });
+      if (res.ok) {
+        fetchData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || tr("Failed to cancel booking"));
+      }
+    } catch (error) {
+      console.error("Failed to cancel booking:", error);
+      alert(tr("Failed to cancel booking. Please try again."));
+    }
+  }
+
+  async function handleCreateBooking(e: React.FormEvent) {
+    e.preventDefault();
+    setActionError("");
+    try {
+      const res = await vpAdminApi.post('/facility-bookings', {
+        facility_id: parseInt(bookingForm.facility_id),
+        booking_date: bookingForm.booking_date,
+        start_time: bookingForm.start_time,
+        end_time: bookingForm.end_time,
+        purpose: bookingForm.purpose,
+      });
+      if (res.ok) {
+        setShowBookingModal(false);
+        setBookingForm({ facility_id: "", booking_date: "", start_time: "", end_time: "", purpose: "" });
+        fetchData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setActionError(data.error || tr("Failed to create booking"));
+      }
+    } catch (error) {
+      console.error("Failed to create booking:", error);
+      setActionError(tr("Failed to create booking. Please try again."));
+    }
+  }
+
+  async function handleCreateMaintenance(e: React.FormEvent) {
+    e.preventDefault();
+    setActionError("");
+    try {
+      const res = await vpAdminApi.post('/facility-maintenance', {
+        facility_id: parseInt(maintForm.facility_id),
+        issue_type: maintForm.issue_type,
+        description: maintForm.description,
+        priority: maintForm.priority,
+        scheduled_date: maintForm.scheduled_date || undefined,
+        cost: maintForm.cost ? parseFloat(maintForm.cost) : undefined,
+        notes: maintForm.notes || undefined,
+      });
+      if (res.ok) {
+        setShowMaintenanceModal(false);
+        setMaintForm({ facility_id: "", issue_type: "REPAIR", description: "", priority: "MEDIUM", scheduled_date: "", cost: "", notes: "" });
+        fetchData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setActionError(data.error || tr("Failed to create maintenance request"));
+      }
+    } catch (error) {
+      console.error("Failed to create maintenance request:", error);
+      setActionError(tr("Failed to create maintenance request. Please try again."));
+    }
+  }
+
+  async function handleMaintenanceStatus(maintenanceId: number, status: string) {
+    try {
+      const res = await vpAdminApi.put(`/facility-maintenance/${maintenanceId}`, { status });
+      if (res.ok) {
+        fetchData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || tr("Failed to update maintenance request"));
+      }
+    } catch (error) {
+      console.error("Failed to update maintenance request:", error);
+      alert(tr("Failed to update maintenance request. Please try again."));
     }
   }
 
@@ -250,7 +346,7 @@ export default function FacilitiesPage() {
       case "PENDING": return "bg-amber-50 text-amber-700";
       case "REJECTED": return "bg-rose-50 text-rose-700";
       case "CANCELLED": return "bg-gray-50 text-gray-700";
-      case "IN_PROGRESS": return "bg-blue-50 text-blue-700";
+      case "IN_PROGRESS": return "bg-teal-50 text-teal-700";
       case "COMPLETED": return "bg-emerald-50 text-emerald-700";
       default: return "bg-gray-50 text-gray-700";
     }
@@ -258,9 +354,9 @@ export default function FacilitiesPage() {
 
   function getPriorityColor(priority: string) {
     switch (priority) {
-      case "LOW": return "bg-blue-50 text-blue-700";
+      case "LOW": return "bg-teal-50 text-teal-700";
       case "MEDIUM": return "bg-amber-50 text-amber-700";
-      case "HIGH": return "bg-orange-50 text-orange-700";
+      case "HIGH": return "bg-teal-50 text-teal-700";
       case "URGENT": return "bg-rose-50 text-rose-700";
       default: return "bg-gray-50 text-gray-700";
     }
@@ -280,6 +376,20 @@ export default function FacilitiesPage() {
           >
             {tr("Add Facility")}</button>
         )}
+        {activeTab === "bookings" && (
+          <button
+            onClick={() => { setActionError(""); setShowBookingModal(true); }}
+            className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition w-full sm:w-auto"
+          >
+            {tr("New Booking")}</button>
+        )}
+        {activeTab === "maintenance" && (
+          <button
+            onClick={() => { setActionError(""); setShowMaintenanceModal(true); }}
+            className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition w-full sm:w-auto"
+          >
+            {tr("New Maintenance Request")}</button>
+        )}
       </div>
 
       <div className="mb-6 border-b border-slate-200">
@@ -288,7 +398,7 @@ export default function FacilitiesPage() {
             onClick={() => setActiveTab("facilities")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "facilities"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -298,7 +408,7 @@ export default function FacilitiesPage() {
             onClick={() => setActiveTab("bookings")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "bookings"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -308,7 +418,7 @@ export default function FacilitiesPage() {
             onClick={() => setActiveTab("maintenance")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "maintenance"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -369,7 +479,7 @@ export default function FacilitiesPage() {
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => openEditModal(facility)}
-                              className="rounded bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700 hover:bg-blue-100 transition"
+                              className="rounded bg-teal-50 px-2 py-1 text-[10px] font-medium text-teal-700 hover:bg-teal-100 transition"
                             >
                               {tr("Edit")}</button>
                             <button
@@ -418,8 +528,8 @@ export default function FacilitiesPage() {
                         <td className="px-3 py-2 text-xs text-slate-600">{booking.start_time}</td>
                         <td className="px-3 py-2 text-xs text-slate-600">{booking.end_time}</td>
                         <td className="px-3 py-2 text-xs text-slate-600 max-w-[150px] truncate">{booking.purpose}</td>
-                        <td className="px-3 py-2 text-xs text-slate-600">{booking.booked_by}</td>
-                        <td className="px-3 py-2 text-xs text-slate-600">{booking.approved_by || "-"}</td>
+                        <td className="px-3 py-2 text-xs text-slate-600">{booking.booked_by_name || booking.booked_by}</td>
+                        <td className="px-3 py-2 text-xs text-slate-600">{booking.approved_by_name || "-"}</td>
                         <td className="px-3 py-2">
                           <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${getStatusColor(booking.status)}`}>
                             {tr(booking.status)}
@@ -438,6 +548,11 @@ export default function FacilitiesPage() {
                                 className="rounded bg-red-50 px-2 py-1 text-[10px] font-medium text-red-700 hover:bg-red-100 transition"
                               >
                                 {tr("Reject")}</button>
+                              <button
+                                onClick={() => handleCancelBooking(booking.booking_id)}
+                                className="rounded bg-gray-50 px-2 py-1 text-[10px] font-medium text-gray-700 hover:bg-gray-100 transition"
+                              >
+                                {tr("Cancel")}</button>
                             </div>
                           )}
                         </td>
@@ -472,6 +587,7 @@ export default function FacilitiesPage() {
                       <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-600">{tr("Cost")}</th>
                       <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-600">{tr("Notes")}</th>
                       <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wider text-slate-600">{tr("Status")}</th>
+                      <th className="px-3 py-2 text-right text-[10px] font-semibold uppercase tracking-wider text-slate-600">{tr("Actions")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -485,8 +601,8 @@ export default function FacilitiesPage() {
                             {tr(maint.priority)}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-xs text-slate-600">{maint.reported_by || "-"}</td>
-                        <td className="px-3 py-2 text-xs text-slate-600">{maint.assigned_to || "-"}</td>
+                        <td className="px-3 py-2 text-xs text-slate-600">{maint.reported_by_name || "-"}</td>
+                        <td className="px-3 py-2 text-xs text-slate-600">{maint.assigned_to_name || "-"}</td>
                         <td className="px-3 py-2 text-xs text-slate-600">{maint.scheduled_date || "-"}</td>
                         <td className="px-3 py-2 text-xs text-slate-600">{maint.completed_date || "-"}</td>
                         <td className="px-3 py-2 text-xs text-slate-600">{maint.cost ? `ETB ${maint.cost}` : "-"}</td>
@@ -496,11 +612,36 @@ export default function FacilitiesPage() {
                             {tr(maint.status)}
                           </span>
                         </td>
+                        <td className="px-3 py-2 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            {maint.status === "PENDING" && (
+                              <button
+                                onClick={() => handleMaintenanceStatus(maint.maintenance_id, "IN_PROGRESS")}
+                                className="rounded bg-teal-50 px-2 py-1 text-[10px] font-medium text-teal-700 hover:bg-teal-100 transition"
+                              >
+                                {tr("Start")}</button>
+                            )}
+                            {maint.status === "IN_PROGRESS" && (
+                              <button
+                                onClick={() => handleMaintenanceStatus(maint.maintenance_id, "COMPLETED")}
+                                className="rounded bg-emerald-50 px-2 py-1 text-[10px] font-medium text-emerald-700 hover:bg-emerald-100 transition"
+                              >
+                                {tr("Complete")}</button>
+                            )}
+                            {(maint.status === "PENDING" || maint.status === "IN_PROGRESS") && (
+                              <button
+                                onClick={() => handleMaintenanceStatus(maint.maintenance_id, "CANCELLED")}
+                                className="rounded bg-gray-50 px-2 py-1 text-[10px] font-medium text-gray-700 hover:bg-gray-100 transition"
+                              >
+                                {tr("Cancel")}</button>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                     {maintenance.length === 0 && (
                       <tr>
-                        <td colSpan={11} className="px-3 py-12 text-center text-xs text-slate-400">
+                        <td colSpan={12} className="px-3 py-12 text-center text-xs text-slate-400">
                           {tr("No maintenance requests found.")}</td>
                       </tr>
                     )}
@@ -795,6 +936,223 @@ export default function FacilitiesPage() {
                 >
                   {tr(editingFacility ? "Update Facility" : "Add Facility")}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showBookingModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-6 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-slate-900">{tr("New Facility Booking")}</h2>
+              <button
+                onClick={() => setShowBookingModal(false)}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {actionError && (
+              <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{actionError}</div>
+            )}
+
+            <form onSubmit={handleCreateBooking} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Facility *")}</label>
+                <select
+                  value={bookingForm.facility_id}
+                  onChange={(e) => setBookingForm(prev => ({ ...prev, facility_id: e.target.value }))}
+                  required
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                >
+                  <option value="">{tr("Select facility")}</option>
+                  {facilities.filter(f => f.status === "AVAILABLE").map(f => (
+                    <option key={f.facility_id} value={f.facility_id}>{f.facility_name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Booking Date *")}</label>
+                <input
+                  type="date"
+                  value={bookingForm.booking_date}
+                  onChange={(e) => setBookingForm(prev => ({ ...prev, booking_date: e.target.value }))}
+                  required
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Start Time *")}</label>
+                  <input
+                    type="time"
+                    value={bookingForm.start_time}
+                    onChange={(e) => setBookingForm(prev => ({ ...prev, start_time: e.target.value }))}
+                    required
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{tr("End Time *")}</label>
+                  <input
+                    type="time"
+                    value={bookingForm.end_time}
+                    onChange={(e) => setBookingForm(prev => ({ ...prev, end_time: e.target.value }))}
+                    required
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Purpose *")}</label>
+                <textarea
+                  value={bookingForm.purpose}
+                  onChange={(e) => setBookingForm(prev => ({ ...prev, purpose: e.target.value }))}
+                  required
+                  rows={3}
+                  placeholder={tr("Describe the purpose of the booking...")}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBookingModal(false)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+                >
+                  {tr("Cancel")}</button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition"
+                >
+                  {tr("Create Booking")}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showMaintenanceModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            <div className="mb-6 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-slate-900">{tr("New Maintenance Request")}</h2>
+              <button
+                onClick={() => setShowMaintenanceModal(false)}
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            {actionError && (
+              <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{actionError}</div>
+            )}
+
+            <form onSubmit={handleCreateMaintenance} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Facility *")}</label>
+                <select
+                  value={maintForm.facility_id}
+                  onChange={(e) => setMaintForm(prev => ({ ...prev, facility_id: e.target.value }))}
+                  required
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                >
+                  <option value="">{tr("Select facility")}</option>
+                  {facilities.map(f => (
+                    <option key={f.facility_id} value={f.facility_id}>{f.facility_name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Issue Type *")}</label>
+                  <select
+                    value={maintForm.issue_type}
+                    onChange={(e) => setMaintForm(prev => ({ ...prev, issue_type: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  >
+                    {["REPAIR", "CLEANING", "RENOVATION", "SAFETY"].map(t => (
+                      <option key={t} value={t}>{tr(t)}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Priority")}</label>
+                  <select
+                    value={maintForm.priority}
+                    onChange={(e) => setMaintForm(prev => ({ ...prev, priority: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  >
+                    {priorities.map(p => (
+                      <option key={p} value={p}>{tr(p)}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Description *")}</label>
+                <textarea
+                  value={maintForm.description}
+                  onChange={(e) => setMaintForm(prev => ({ ...prev, description: e.target.value }))}
+                  required
+                  rows={3}
+                  placeholder={tr("Describe the issue or maintenance needed...")}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Scheduled Date")}</label>
+                  <input
+                    type="date"
+                    value={maintForm.scheduled_date}
+                    onChange={(e) => setMaintForm(prev => ({ ...prev, scheduled_date: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Estimated Cost")}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={maintForm.cost}
+                    onChange={(e) => setMaintForm(prev => ({ ...prev, cost: e.target.value }))}
+                    placeholder="0.00"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{tr("Notes")}</label>
+                <input
+                  type="text"
+                  value={maintForm.notes}
+                  onChange={(e) => setMaintForm(prev => ({ ...prev, notes: e.target.value }))}
+                  placeholder={tr("Optional notes")}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                />
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMaintenanceModal(false)}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+                >
+                  {tr("Cancel")}</button>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition"
+                >
+                  {tr("Create Request")}</button>
               </div>
             </form>
           </div>

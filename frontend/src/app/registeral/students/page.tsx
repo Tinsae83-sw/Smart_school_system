@@ -12,6 +12,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useRegistrarTranslation } from "@/translations/registrar";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 const EDIT_RULES: ValidationRules = {
   student_number: [v.required("Student number"), v.maxLength(30, "Student number")],
@@ -167,8 +168,6 @@ function StudentsByClassContent() {
     setSaving(true);
     try {
       const res = await admissionsApi.put(`/students/${editing.student_id}`, {
-        student_number: editForm.student_number,
-        gender: editForm.gender || null,
         grade_level: editForm.grade_level === "" ? null : Number(editForm.grade_level),
         current_class_id: detail?.class_id || null,
       });
@@ -260,13 +259,15 @@ function StudentsByClassContent() {
                 {tr("Cancel")}
               </button>
             </div>
+            <PersonalInfoReadOnlyNotice className="mb-4" />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Student Number")}</label>
                 <input
                   value={editForm.student_number}
-                  onChange={(e) => setEditForm({ ...editForm, student_number: e.target.value })}
-                  className={editInputClass(editErrors, "student_number")}
+                  disabled
+                  readOnly
+                  className={`${editInputClass(editErrors, "student_number")} opacity-60`}
                 />
                 <EditError message={editErrors.student_number} />
               </div>
@@ -274,6 +275,7 @@ function StudentsByClassContent() {
                 value={editForm}
                 legacyFullName={editing?.name}
                 errors={editErrors}
+                disabled
                 labels={{
                   first_name: tr("First name").replace(/ \*$/, ""),
                   middle_name: tr("Middle name").replace(/ \*$/, ""),
@@ -286,22 +288,23 @@ function StudentsByClassContent() {
                 <input
                   type="email"
                   value={editForm.email}
-                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                  className={editInputClass(editErrors, "email")}
+                  disabled
+                  readOnly
+                  className={`${editInputClass(editErrors, "email")} opacity-60`}
                 />
                 <EditError message={editErrors.email} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Phone")}</label>
-                <EthiopianPhoneField id="registrar-student-phone" label={tr("Phone")} value={editForm.phone_number} onChange={(phone_number) => setEditForm({ ...editForm, phone_number })} error={Boolean(editErrors.phone_number)} />
+                <EthiopianPhoneField id="registrar-student-phone" label={tr("Phone")} value={editForm.phone_number} disabled onChange={(phone_number) => setEditForm({ ...editForm, phone_number })} error={Boolean(editErrors.phone_number)} />
                 <EditError message={editErrors.phone_number} />
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{tr("Gender")}</label>
                 <select
                   value={editForm.gender}
-                  onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
-                  className={editInputClass(editErrors, "gender")}
+                  disabled
+                  className={`${editInputClass(editErrors, "gender")} opacity-60`}
                 >
                   <option value="">—</option>
                   <option value="Male">{tr("Male")}</option>

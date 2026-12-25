@@ -403,7 +403,7 @@ export default function DiscussionsPage() {
                         >
                           {discussion.status === "Active" ? t.statusActive : t.statusClosed}
                         </span>
-                        <span className="rounded-full bg-purple-50 dark:bg-purple-900/30 px-2.5 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-300">
+                        <span className="rounded-full bg-navy-50 dark:bg-navy-900/30 px-2.5 py-0.5 text-xs font-medium text-navy-700 dark:text-navy-300">
                           {categoryLabel(discussion.category)}
                         </span>
                       </div>
@@ -452,7 +452,7 @@ export default function DiscussionsPage() {
                   >
                     {selectedDiscussion.status === "Active" ? t.statusActive : t.statusClosed}
                   </span>
-                  <span className="rounded-full bg-purple-50 dark:bg-purple-900/30 px-2.5 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-300">
+                  <span className="rounded-full bg-navy-50 dark:bg-navy-900/30 px-2.5 py-0.5 text-xs font-medium text-navy-700 dark:text-navy-300">
                     {categoryLabel(selectedDiscussion.category)}
                   </span>
                 </div>

@@ -5,9 +5,10 @@ import { useParent } from "../ParentContext";
 import { getUser } from "@/lib/auth";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
-import { v, validateForm, normalizePhone } from "@/lib/validation";
+import { v, validateForm } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 export default function ProfilePage() {
   const { profile, authFetch, refreshProfile, children } = useParent();
@@ -84,10 +85,6 @@ export default function ProfilePage() {
       await authFetch("/api/parent/profile", {
         method: "PUT",
         body: JSON.stringify({
-          first_name: profileFirstName.trim(),
-          middle_name: profileMiddleName.trim(),
-          last_name: profileLastName.trim(),
-          phone_number: profilePhone === existingPhone ? profilePhone : (normalizePhone(profilePhone) ?? profilePhone.trim()),
           preferred_language: profileLanguage,
           relationship: profileRelationship,
           address: profileAddress.trim(),
@@ -166,12 +163,14 @@ export default function ProfilePage() {
           </div>
         </div>
 
+        <PersonalInfoReadOnlyNotice className="mb-4" />
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <PersonNameFields
               value={{ first_name: profileFirstName, middle_name: profileMiddleName, last_name: profileLastName }}
               legacyFullName={profile?.full_name || getUser("PARENT")?.full_name || ""}
               errors={profileErrors}
+              disabled
               onChange={(patch) => {
                 if (patch.first_name !== undefined) setProfileFirstName(patch.first_name);
                 if (patch.middle_name !== undefined) setProfileMiddleName(patch.middle_name);
@@ -182,7 +181,7 @@ export default function ProfilePage() {
             />
             <div>
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{p.phoneNumber}</label>
-              <EthiopianPhoneField id="parent-phone" label={p.phoneNumber} value={profilePhone} onChange={(value) => { setProfilePhone(value); setProfileErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(profileErrors.phone_number)} />
+              <EthiopianPhoneField id="parent-phone" label={p.phoneNumber} value={profilePhone} disabled onChange={(value) => { setProfilePhone(value); setProfileErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(profileErrors.phone_number)} />
               {profileErrors.phone_number && (
                 <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{profileErrors.phone_number}</p>
               )}
@@ -192,7 +191,7 @@ export default function ProfilePage() {
               <select
                 value={profileLanguage}
                 onChange={(e) => setProfileLanguage(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
               >
                 <option value="English">{p.languageNames.English}</option>
                 <option value="Amharic">{p.languageNames.Amharic}</option>
@@ -206,7 +205,7 @@ export default function ProfilePage() {
               <select
                 value={profileRelationship}
                 onChange={(e) => setProfileRelationship(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent"
               >
                 <option value="Father">{p.relationshipNames.Father}</option>
                 <option value="Mother">{p.relationshipNames.Mother}</option>
@@ -226,7 +225,7 @@ export default function ProfilePage() {
               className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
                 profileErrors.address
                   ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-teal-500"
               }`}
               placeholder={p.addressPlaceholder}
             />
@@ -243,7 +242,7 @@ export default function ProfilePage() {
             )}
             <button
               type="submit"
-              className="ml-auto rounded-xl bg-orange-600 px-6 py-3 text-white font-semibold hover:bg-orange-700 transition"
+              className="ml-auto rounded-xl bg-teal-600 px-6 py-3 text-white font-semibold hover:bg-teal-700 transition"
             >
               {p.saveChanges}
             </button>
@@ -258,7 +257,7 @@ export default function ProfilePage() {
           <div className="space-y-3">
             {children.map((child: any) => (
               <div key={child.student_id} className="flex items-center gap-4 p-4 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800">
-                <div className="w-12 h-12 rounded-full bg-orange-200 dark:bg-orange-800 flex items-center justify-center text-orange-800 dark:text-orange-200 font-bold text-lg">
+                <div className="w-12 h-12 rounded-full bg-teal-200 dark:bg-teal-800 flex items-center justify-center text-teal-800 dark:text-teal-200 font-bold text-lg">
                   {child.full_name?.charAt(0) || "S"}
                 </div>
                 <div className="flex-1">
@@ -300,7 +299,7 @@ export default function ProfilePage() {
               className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
                 passwordErrors.currentPassword
                   ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-teal-500"
               }`}
               required
             />
@@ -320,7 +319,7 @@ export default function ProfilePage() {
               className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
                 passwordErrors.newPassword
                   ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-teal-500"
               }`}
               required
             />
@@ -340,7 +339,7 @@ export default function ProfilePage() {
               className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent ${
                 passwordErrors.confirmPassword
                   ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
+                  : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-teal-500"
               }`}
               required
             />

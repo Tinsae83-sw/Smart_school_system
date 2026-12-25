@@ -239,7 +239,7 @@ export default function RegisteralLayout({ children }: { children: React.ReactNo
           </div>
         </header>
 
-        <main className="p-6">{children}</main>
+        <main data-app-content className="p-6">{children}</main>
       </div>
     </div>
     </ProfileProvider>

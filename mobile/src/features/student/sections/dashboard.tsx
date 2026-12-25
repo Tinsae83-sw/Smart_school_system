@@ -2,11 +2,12 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
+  BarChartCard,
   Card,
   EmptyState,
   Icon,
   ProgressBar,
-  SectionHeader,
+  RatioChartCard,
   StatCard,
   TText,
 } from '@/components/student/ui';
@@ -27,7 +28,7 @@ const quickActions = [
   { id: 'lesson-plans', title: 'Lesson Plans', icon: sectionIcons['lesson-plans'] },
   { id: 'assignments', title: 'Assignments', icon: sectionIcons.assignments },
   { id: 'grades', title: 'View Grades', icon: sectionIcons.grades },
-  { id: 'exams', title: 'Exams', icon: sectionIcons.exams },
+  { id: 'learning', title: 'Learning', icon: sectionIcons.learning },
   { id: 'messages', title: 'Messages', icon: sectionIcons.messages },
   { id: 'notes', title: 'Notes & Books', icon: sectionIcons.notes },
 ];
@@ -52,46 +53,80 @@ export function DashboardSection({ ctx }: SectionProps) {
   const absent = Math.max(0, totalDays - present);
 
   const unreadCount = notifications.filter((n) => !n.read && !n.is_read).length;
-  const gradedCount = recentGrades.filter((g) => g.score !== null && g.score !== undefined).length;
+  const gradedGrades = recentGrades.filter((g) => g.score !== null && g.score !== undefined);
 
   return (
     <View>
-      <SectionHeader
-        title={`${greeting()}, ${firstName}!`}
-        subtitle="Here's what's happening with your studies today."
-      />
+      {/* Website-matched welcome hero card */}
+      <Card style={styles.heroCard}>
+        <TText style={[styles.heroTitle, { color: colors.text }]}>
+          {`${greeting()}, ${firstName}!`}
+        </TText>
+        <TText style={[styles.heroSubtitle, { color: colors.muted }]}>
+          Here&apos;s what&apos;s happening with your studies today.
+        </TText>
+        {className ? (
+          <View style={[styles.classPill, { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder }]}>
+            <TText style={{ color: colors.primary, fontSize: 11.5, fontWeight: '700' }}>
+              {`${studentName} · ${className}`}
+            </TText>
+          </View>
+        ) : null}
+      </Card>
 
+      {/* Website-matched summary cards */}
       <View style={styles.statsGrid}>
         <StatCard
-          label="Upcoming Deadlines"
+          label="Upcoming"
           value={upcomingAssignments.length}
           icon={commonIcons.file}
-          tint="warning"
+          tint="primary"
         />
         <StatCard
-          label="Recently Graded"
-          value={gradedCount}
+          label="Graded"
+          value={gradedGrades.length}
           icon={commonIcons.chart}
-          tint="success"
+          tint="primary"
         />
         <StatCard
-          label="Attendance Rate"
+          label="Attendance"
           value={`${attendancePercent}%`}
           icon={commonIcons.calendar}
-          tint="navy"
+          tint="primary"
         />
         <StatCard
-          label="Unread Alerts"
+          label="Alerts"
           value={unreadCount}
           icon={commonIcons.bell}
           tint="primary"
         />
       </View>
 
+      {/* Website-matched charts: Recent Grades Bar Chart + Attendance Ratio */}
+      <BarChartCard
+        title="Recent Grades"
+        subtitle="Recently graded submissions"
+        data={gradedGrades.slice(0, 6).map((g) => ({
+          label: String(g.subject || g.assignment_title || 'Subject').slice(0, 10),
+          value: Number(g.score) || 0,
+        }))}
+        emptyMessage="No graded submissions yet."
+      />
+
+      <RatioChartCard
+        title="Attendance Summary"
+        subtitle={`Overall Attendance: ${attendancePercent}%`}
+        segments={[
+          { label: 'Present', value: present },
+          { label: 'Absent', value: absent, color: '#F4B942' },
+        ]}
+        emptyMessage="No attendance records yet."
+      />
+
       <View style={styles.twoCol}>
         <Card style={styles.halfCard}>
-          <View style={styles.cardHeaderRow}>
-            <Icon ios="clock" android="schedule" size={16} color={colors.warning} />
+          <View style={[styles.cardHeaderRow, { borderBottomColor: colors.primaryBorder }]}>
+            <Icon ios="clock" android="schedule" size={17} color={colors.primary} />
             <TText style={[styles.cardTitle, { color: colors.text }]}>Upcoming Deadlines</TText>
           </View>
           {upcomingAssignments.length === 0 ? (
@@ -105,7 +140,7 @@ export function DashboardSection({ ctx }: SectionProps) {
               <View
                 key={assignment.assignment_id ?? index}
                 style={[styles.listItem, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Badge tone="warning">{index + 1}</Badge>
+                <Badge tone="primary">{index + 1}</Badge>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
                     {assignment.title ?? '—'}
@@ -115,7 +150,7 @@ export function DashboardSection({ ctx }: SectionProps) {
                   </TText>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <TText style={{ color: colors.warning, fontSize: 12, fontWeight: '800' }}>
+                  <TText style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>
                     {formatDisplayDate(assignment.due_date)}
                   </TText>
                   {assignment.max_score != null ? (
@@ -130,8 +165,8 @@ export function DashboardSection({ ctx }: SectionProps) {
         </Card>
 
         <Card style={styles.halfCard}>
-          <View style={styles.cardHeaderRow}>
-            <Icon ios="chart.line.uptrend.xyaxis" android="trending_up" size={16} color={colors.success} />
+          <View style={[styles.cardHeaderRow, { borderBottomColor: colors.primaryBorder }]}>
+            <Icon ios="chart.line.uptrend.xyaxis" android="trending_up" size={17} color={colors.primary} />
             <TText style={[styles.cardTitle, { color: colors.text }]}>Recent Grades</TText>
           </View>
           {recentGrades.length === 0 ? (
@@ -153,7 +188,7 @@ export function DashboardSection({ ctx }: SectionProps) {
                     {grade.subject || ''}
                   </TText>
                 </View>
-                <Badge tone={grade.grade ? 'success' : 'neutral'}>
+                <Badge tone={grade.grade ? 'primary' : 'neutral'}>
                   {grade.grade || (grade.score != null ? `${grade.score} pts` : 'Pending')}
                 </Badge>
               </View>
@@ -164,8 +199,8 @@ export function DashboardSection({ ctx }: SectionProps) {
 
       <View style={styles.twoCol}>
         <Card>
-          <View style={styles.cardHeaderRow}>
-            <Icon ios="bell" android="notifications" size={16} color={colors.info} />
+          <View style={[styles.cardHeaderRow, { borderBottomColor: colors.primaryBorder }]}>
+            <Icon ios="bell" android="notifications" size={17} color={colors.primary} />
             <TText style={[styles.cardTitle, { color: colors.text }]}>Announcements</TText>
           </View>
           {announcements.length === 0 ? (
@@ -178,10 +213,15 @@ export function DashboardSection({ ctx }: SectionProps) {
             announcements.slice(0, 5).map((announcement, index) => (
               <View
                 key={announcement.announcement_id ?? announcement.id ?? index}
-                style={[styles.announcement, { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder }]}>
-                <TText style={{ color: colors.text, fontSize: 13, fontWeight: '700' }}>
-                  {announcement.title ?? '—'}
-                </TText>
+                style={[styles.announcement, { backgroundColor: colors.surfaceAlt, borderColor: colors.primaryBorder }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <TText style={{ flex: 1, color: colors.text, fontSize: 13, fontWeight: '700' }}>
+                    {announcement.title ?? '—'}
+                  </TText>
+                  {(announcement.is_urgent || announcement.kind === 'URGENT_ALERT') ? (
+                    <Badge tone="danger">{announcement.kind === 'URGENT_ALERT' ? 'Alert' : 'Urgent'}</Badge>
+                  ) : null}
+                </View>
                 <TText style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 4 }} numberOfLines={3}>
                   {announcement.body ?? ''}
                 </TText>
@@ -196,33 +236,33 @@ export function DashboardSection({ ctx }: SectionProps) {
         </Card>
 
         <Card>
-          <View style={styles.cardHeaderRow}>
-            <Icon ios="calendar" android="calendar_month" size={16} color={colors.info} />
+          <View style={[styles.cardHeaderRow, { borderBottomColor: colors.primaryBorder }]}>
+            <Icon ios="calendar" android="calendar_month" size={17} color={colors.primary} />
             <TText style={[styles.cardTitle, { color: colors.text }]}>Attendance Summary</TText>
           </View>
           <View style={styles.attendanceTop}>
-            <TText style={{ color: colors.text, fontSize: 13, fontWeight: '600' }}>Overall Attendance</TText>
-            <TText style={{ color: colors.text, fontSize: 20, fontWeight: '800' }}>{attendancePercent}%</TText>
+            <TText style={{ color: colors.muted, fontSize: 13, fontWeight: '600' }}>Overall Attendance</TText>
+            <TText style={{ color: colors.text, fontSize: 22, fontWeight: '800' }}>{attendancePercent}%</TText>
           </View>
           <ProgressBar value={Math.max(attendancePercent, 5)} color={colors.primary} height={10} />
           <View style={styles.attendanceGrid}>
-            <View style={[styles.attendanceStat, { backgroundColor: colors.successSoft, borderColor: colors.successBorder }]}>
-              <Icon ios="checkmark.circle.fill" android="check_circle" size={18} color={colors.success} />
-              <TText style={{ color: colors.success, fontSize: 10.5, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
+            <View style={[styles.attendanceStat, { backgroundColor: colors.surface, borderColor: colors.primaryBorder }]}>
+              <Icon ios="checkmark.circle.fill" android="check_circle" size={18} color={colors.primary} />
+              <TText style={{ color: colors.primary, fontSize: 10, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
                 PRESENT
               </TText>
               <TText style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{present}</TText>
             </View>
             <View style={[styles.attendanceStat, { backgroundColor: colors.dangerSoft, borderColor: colors.dangerBorder }]}>
               <Icon ios="xmark.circle.fill" android="cancel" size={18} color={colors.danger} />
-              <TText style={{ color: colors.danger, fontSize: 10.5, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
+              <TText style={{ color: colors.danger, fontSize: 10, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
                 ABSENT
               </TText>
               <TText style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{absent}</TText>
             </View>
-            <View style={[styles.attendanceStat, { backgroundColor: colors.infoSoft, borderColor: colors.infoBorder }]}>
-              <Icon ios="person.2" android="groups" size={18} color={colors.info} />
-              <TText style={{ color: colors.info, fontSize: 10.5, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
+            <View style={[styles.attendanceStat, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+              <Icon ios="person.2" android="groups" size={18} color={colors.muted} />
+              <TText style={{ color: colors.muted, fontSize: 10, fontWeight: '800', marginTop: 4, letterSpacing: 0.4 }}>
                 TOTAL
               </TText>
               <TText style={{ color: colors.text, fontSize: 18, fontWeight: '800', marginTop: 2 }}>{totalDays}</TText>
@@ -232,8 +272,8 @@ export function DashboardSection({ ctx }: SectionProps) {
       </View>
 
       <Card>
-        <View style={styles.cardHeaderRow}>
-          <Icon ios="graduationcap" android="school" size={16} color={colors.gold} />
+        <View style={[styles.cardHeaderRow, { borderBottomColor: colors.primaryBorder }]}>
+          <Icon ios="graduationcap" android="school" size={17} color={colors.primary} />
           <TText style={[styles.cardTitle, { color: colors.text }]}>Quick Actions</TText>
         </View>
         <View style={styles.quickGrid}>
@@ -244,28 +284,46 @@ export function DashboardSection({ ctx }: SectionProps) {
               onPress={() => ctx.navigate(action.id)}
               style={({ pressed }) => [
                 styles.quickAction,
-                { backgroundColor: colors.surfaceAlt, borderColor: colors.border, opacity: pressed ? 0.75 : 1 },
+                { backgroundColor: colors.surface, borderColor: colors.primaryBorder, opacity: pressed ? 0.78 : 1 },
               ]}>
-              <View style={[styles.actionIconWrap, { backgroundColor: colors.primarySoft }]}>
-                <Icon {...action.icon} size={20} color={colors.primary} />
+              <View style={[styles.actionIconWrap, { backgroundColor: colors.primary }]}>
+                <Icon {...action.icon} size={20} color="#FFFFFF" />
               </View>
-              <TText style={{ color: colors.text, fontSize: 12, fontWeight: '700', textAlign: 'center' }}>
+              <TText style={{ color: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>
                 {action.title}
               </TText>
             </Pressable>
           ))}
         </View>
-        {className ? (
-          <TText style={{ color: colors.faint, fontSize: 11, marginTop: 10 }}>
-            {studentName} · {className}
-          </TText>
-        ) : null}
       </Card>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  heroCard: {
+    marginBottom: 14,
+    paddingVertical: 20,
+    paddingHorizontal: 20,
+  },
+  heroTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  heroSubtitle: {
+    fontSize: 13.5,
+    marginTop: 4,
+    lineHeight: 19,
+  },
+  classPill: {
+    alignSelf: 'flex-start',
+    marginTop: 12,
+    borderRadius: 999,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
   statsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -286,11 +344,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    paddingBottom: 10,
     marginBottom: 12,
+    borderBottomWidth: 1,
   },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 15.5,
+    fontWeight: '700',
     letterSpacing: -0.2,
   },
   listItem: {
@@ -341,9 +401,9 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   actionIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },

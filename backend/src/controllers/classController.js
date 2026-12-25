@@ -152,7 +152,7 @@ async function getClassRoster(req, res) {
 
 async function createClass(req, res) {
   try {
-    const { class_name, grade_level, section, academic_year, homeroom_teacher_id } = req.body;
+    const { class_name, grade_level, section, academic_year, homeroom_teacher_id, capacity, is_active, stream } = req.body;
     const finalClassName = buildClassName({ class_name, grade_level, section });
 
     if (!finalClassName) {
@@ -168,16 +168,32 @@ async function createClass(req, res) {
       return res.status(400).json({ error: 'Valid homeroom teacher ID is required.' });
     }
 
+    const parsedCapacity = capacity === undefined || capacity === null || capacity === '' ? 40 : Number(capacity);
+    if (!Number.isInteger(parsedCapacity) || parsedCapacity < 1 || parsedCapacity > 500) {
+      return res.status(400).json({ error: 'Capacity must be a whole number between 1 and 500.' });
+    }
+
     const teacher = await prisma.teacher.findUnique({ where: { teacher_id: parsedTeacherId } });
     if (!teacher) {
       return res.status(404).json({ error: 'Homeroom teacher not found.' });
+    }
+
+    const duplicate = await prisma.schoolClass.findFirst({
+      where: { class_name: finalClassName, academic_year: academic_year.trim() }
+    });
+    if (duplicate) {
+      return res.status(409).json({ error: 'A class with this name already exists for the selected academic year.' });
     }
 
     const created = await prisma.schoolClass.create({
       data: {
         class_name: finalClassName,
         academic_year: academic_year.trim(),
-        homeroom_teacher_id: parsedTeacherId
+        homeroom_teacher_id: parsedTeacherId,
+        capacity: parsedCapacity,
+        ...(is_active !== undefined ? { is_active: Boolean(is_active) } : {}),
+        ...(stream ? { stream: String(stream).trim().slice(0, 30) } : {}),
+        ...(grade_level !== undefined && grade_level !== null && grade_level !== '' ? { grade_level: Number(grade_level) } : {}),
       }
     });
 
@@ -195,7 +211,7 @@ async function updateClass(req, res) {
       return res.status(400).json({ error: 'Invalid class ID.' });
     }
 
-    const { class_name, grade_level, section, academic_year, homeroom_teacher_id } = req.body;
+    const { class_name, grade_level, section, academic_year, homeroom_teacher_id, capacity, is_active, stream } = req.body;
     const finalClassName = buildClassName({ class_name, grade_level, section });
 
     if (!finalClassName) {
@@ -211,6 +227,11 @@ async function updateClass(req, res) {
       return res.status(400).json({ error: 'Valid homeroom teacher ID is required.' });
     }
 
+    const parsedCapacity = capacity === undefined || capacity === null || capacity === '' ? undefined : Number(capacity);
+    if (parsedCapacity !== undefined && (!Number.isInteger(parsedCapacity) || parsedCapacity < 1 || parsedCapacity > 500)) {
+      return res.status(400).json({ error: 'Capacity must be a whole number between 1 and 500.' });
+    }
+
     const teacher = await prisma.teacher.findUnique({ where: { teacher_id: parsedTeacherId } });
     if (!teacher) {
       return res.status(404).json({ error: 'Homeroom teacher not found.' });
@@ -221,12 +242,23 @@ async function updateClass(req, res) {
       return res.status(404).json({ error: 'Class not found.' });
     }
 
+    if (parsedCapacity !== undefined) {
+      const enrolled = await prisma.student.count({ where: { current_class_id: classId } });
+      if (enrolled > parsedCapacity) {
+        return res.status(409).json({ error: `Cannot set capacity below current enrollment (${enrolled} students).` });
+      }
+    }
+
     const updated = await prisma.schoolClass.update({
       where: { class_id: classId },
       data: {
         class_name: finalClassName,
         academic_year: academic_year.trim(),
-        homeroom_teacher_id: parsedTeacherId
+        homeroom_teacher_id: parsedTeacherId,
+        ...(parsedCapacity !== undefined ? { capacity: parsedCapacity } : {}),
+        ...(is_active !== undefined ? { is_active: Boolean(is_active) } : {}),
+        ...(stream !== undefined ? { stream: stream ? String(stream).trim().slice(0, 30) : null } : {}),
+        ...(grade_level !== undefined ? { grade_level: grade_level === null || grade_level === '' ? null : Number(grade_level) } : {}),
       }
     });
 
@@ -244,9 +276,18 @@ async function deleteClass(req, res) {
       return res.status(400).json({ error: 'Invalid class ID.' });
     }
 
-    const existingClass = await prisma.schoolClass.findUnique({ where: { class_id: classId } });
+    const existingClass = await prisma.schoolClass.findUnique({
+      where: { class_id: classId },
+      include: { _count: { select: { students: true, class_subjects: true } } }
+    });
     if (!existingClass) {
       return res.status(404).json({ error: 'Class not found.' });
+    }
+
+    if (existingClass._count.students > 0 || existingClass._count.class_subjects > 0) {
+      return res.status(409).json({
+        error: 'Class has enrolled students or subject offerings. Deactivate it instead of deleting.'
+      });
     }
 
     await prisma.schoolClass.delete({ where: { class_id: classId } });

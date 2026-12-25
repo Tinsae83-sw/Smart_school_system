@@ -162,6 +162,27 @@ export function useStudentSection(section: string): StudentSectionContext {
             books: asArray<Row>(bookData),
             access_log: asArray<Row>(accessData),
           });
+        } else if (section === 'learning') {
+          const [vcData, materialData, bookData] = await Promise.all([
+            studentApi<Row>('/student/virtual-classes', token).catch(() => ({ virtualClasses: [], liveSessions: [] })),
+            studentApi<Row>('/student/course-materials', token).catch(() => ({ materials: [], progress: {} })),
+            studentApi<Row>('/student/ai-books', token).catch(() => ({ books: [], progress: {} })),
+          ]);
+          if (!active) return;
+          setRecords([]);
+          setData({
+            virtualClasses: asArray<Row>(vcData?.virtualClasses),
+            liveSessions: asArray<Row>(vcData?.liveSessions),
+            materials: asArray<Row>(materialData?.materials),
+            materialProgress: materialData?.progress ?? {},
+            books: asArray<Row>(bookData?.books),
+            bookProgress: bookData?.progress ?? {},
+          });
+        } else if (section === 'id-card') {
+          const cardData = await studentApi<Row>('/student/id-card', token);
+          if (!active) return;
+          setRecords([]);
+          setData(cardData);
         } else if (section === 'profile') {
           setData(profile);
         }

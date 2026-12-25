@@ -16,6 +16,7 @@ import {
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type StaffMember = {
   user_id: number;
@@ -381,28 +382,19 @@ export default function StaffManagementPage() {
     // Prepare request body based on whether it's create or update
     let requestBody;
     if (editingStaff) {
-      // For updates, only send fields that can be changed
+      // Personal identity fields (name, email, phone, gender, ID numbers) are
+      // managed exclusively by the System Administrator; only role-specific
+      // fields may be changed here.
       if (activeTab === "senior") {
         requestBody = {
-          first_name: formData.first_name.trim(),
-          middle_name: formData.middle_name.trim(),
-          last_name: formData.last_name.trim(),
-          email: formData.email.trim(),
-          phone_number: normalizedPhone,
           department: formData.department,
         };
       } else {
         // Teacher update
         requestBody = {
-          first_name: formData.first_name.trim(),
-          middle_name: formData.middle_name.trim(),
-          last_name: formData.last_name.trim(),
-          email: formData.email.trim(),
-          phone_number: normalizedPhone,
           department: formData.department,
           qualification: formData.qualification,
           years_of_experience: formData.years_of_experience,
-          gender: formData.gender || undefined,
           age: formData.age || undefined,
         };
       }
@@ -547,7 +539,7 @@ export default function StaffManagementPage() {
 
       {statusMessage && (
         <div className={`mb-6 rounded-xl px-4 py-3 text-sm ${
-          statusMessage.type === "success" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800" : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+          statusMessage.type === "success" ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800" : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
         }`}>
           {statusMessage.message}
         </div>
@@ -559,7 +551,7 @@ export default function StaffManagementPage() {
           onClick={() => setActiveTab("senior")}
           className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
             activeTab === "senior"
-              ? "bg-white dark:bg-slate-700 text-orange-600 dark:text-white shadow-xs"
+              ? "bg-white dark:bg-slate-700 text-teal-600 dark:text-white shadow-xs"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
           }`}
         >
@@ -569,7 +561,7 @@ export default function StaffManagementPage() {
           onClick={() => setActiveTab("teachers")}
           className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
             activeTab === "teachers"
-              ? "bg-white dark:bg-slate-700 text-orange-600 dark:text-white shadow-xs"
+              ? "bg-white dark:bg-slate-700 text-teal-600 dark:text-white shadow-xs"
               : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
           }`}
         >
@@ -586,7 +578,7 @@ export default function StaffManagementPage() {
               placeholder={t.searchStaff}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500 w-60"
+              className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 pl-9 pr-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 w-60"
             />
             <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -595,7 +587,7 @@ export default function StaffManagementPage() {
           <select
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
+            className="rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500"
           >
             <option value="">{t.allDepartments}</option>
             <option value="Unassigned">{t.unassigned}</option>
@@ -699,7 +691,7 @@ export default function StaffManagementPage() {
                     <div className="inline-flex items-center gap-1.5">
                       <button
                         onClick={() => handleEdit(staff)}
-                        className="rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-semibold text-orange-600 dark:text-orange-300 hover:bg-slate-50"
+                        className="rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-semibold text-teal-600 dark:text-teal-300 hover:bg-slate-50"
                       >
                         {t.edit}
                       </button>
@@ -758,11 +750,14 @@ export default function StaffManagementPage() {
               </button>
             </div>
 
+            {editingStaff && <PersonalInfoReadOnlyNotice className="mb-3" />}
+
             <form onSubmit={handleSubmit} noValidate className="grid grid-cols-2 gap-x-3 gap-y-2.5 sm:gap-x-4 sm:gap-y-3">
               <PersonNameFields
                 value={formData}
                 legacyFullName={editingStaff?.full_name}
                 errors={formErrors}
+                disabled={Boolean(editingStaff)}
                 onChange={(patch) => {
                   setFormData((prev) => ({ ...prev, ...patch }));
                   setFormErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
@@ -781,7 +776,7 @@ export default function StaffManagementPage() {
                     setFormData({ ...formData, role: e.target.value });
                     if (formErrors.role) setFormErrors({ ...formErrors, role: "" });
                   }}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 disabled:opacity-60"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 disabled:opacity-60"
                 >
                   {activeTab === "senior" ? (
                     <>
@@ -825,18 +820,20 @@ export default function StaffManagementPage() {
                   type="email"
                   required
                   value={formData.email}
+                  disabled={Boolean(editingStaff)}
+                  readOnly={Boolean(editingStaff)}
                   onChange={(e) => {
                     setFormData({ ...formData, email: e.target.value });
                     if (formErrors.email) setFormErrors({ ...formErrors, email: "" });
                   }}
                   onBlur={() => handleFieldBlur("email")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className={`w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 ${editingStaff ? "opacity-60" : ""}`}
                 />
                 {formErrors.email && <p className="mt-1 text-xs text-rose-600">{formErrors.email}</p>}
               </div>
 
               {!editingStaff && (
-                <div className="col-span-2 rounded-lg border border-orange-200 dark:border-orange-800 bg-orange-50/70 dark:bg-orange-900/20 px-3 py-2 text-xs text-orange-800 dark:text-orange-200">
+                <div className="col-span-2 rounded-lg border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-900/20 px-3 py-2 text-xs text-teal-800 dark:text-teal-200">
                   A strong temporary password will be auto-generated and sent together with the login username &amp; Employee ID to this email address.
                 </div>
               )}
@@ -858,7 +855,7 @@ export default function StaffManagementPage() {
                         setFormData({ ...formData, age: parseInt(e.target.value) || 0 });
                         if (formErrors.age) setFormErrors({ ...formErrors, age: "" });
                       }}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                     {formErrors.age && <p className="mt-1 text-xs text-rose-600">{formErrors.age}</p>}
                   </div>
@@ -867,7 +864,7 @@ export default function StaffManagementPage() {
                     <select
                       value={formData.gender}
                       onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                     >
                       <option value="">{t.selectGender}</option>
                       <option value="MALE">{t.male}</option>
@@ -879,7 +876,7 @@ export default function StaffManagementPage() {
 
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phoneNumber}</label>
-                <EthiopianPhoneField id="principal-staff-phone" label={t.phoneNumber} value={formData.phone_number || ""} onChange={(phone_number) => { setFormData((prev) => ({ ...prev, phone_number })); setFormErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(formErrors.phone_number)} />
+                <EthiopianPhoneField id="principal-staff-phone" label={t.phoneNumber} value={formData.phone_number || ""} disabled={Boolean(editingStaff)} onChange={(phone_number) => { setFormData((prev) => ({ ...prev, phone_number })); setFormErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(formErrors.phone_number)} />
                 {formErrors.phone_number && <p className="mt-1 text-xs text-rose-600">{formErrors.phone_number}</p>}
               </div>
 
@@ -896,7 +893,7 @@ export default function StaffManagementPage() {
                       setFormData({ ...formData, department: e.target.value });
                       if (formErrors.department) setFormErrors({ ...formErrors, department: "" });
                     }}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   >
                     <option value="">{t.selectDepartment}</option>
                     {departments.map((dept) => (
@@ -935,7 +932,7 @@ export default function StaffManagementPage() {
                     <select
                       value={formData.department}
                       onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                     >
                       <option value="">{t.selectDepartment}</option>
                       {departments.map((dept) => (
@@ -951,7 +948,7 @@ export default function StaffManagementPage() {
                     <select
                       value={formData.qualification}
                       onChange={(e) => setFormData({ ...formData, qualification: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                     >
                       <option value="">{t.selectQualification}</option>
                       <option value="BACHELOR">{t.bachelorsDegree}</option>
@@ -971,7 +968,7 @@ export default function StaffManagementPage() {
                         setFormData({ ...formData, years_of_experience: parseInt(e.target.value) || 0 });
                         if (formErrors.years_of_experience) setFormErrors({ ...formErrors, years_of_experience: "" });
                       }}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                     />
                     {formErrors.years_of_experience && <p className="mt-1 text-xs text-rose-600">{formErrors.years_of_experience}</p>}
                   </div>
@@ -980,8 +977,9 @@ export default function StaffManagementPage() {
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.gender}</label>
                     <select
                       value={formData.gender}
+                      disabled={Boolean(editingStaff)}
                       onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className={`w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 ${editingStaff ? "opacity-60" : ""}`}
                     >
                       <option value="">{t.selectGender}</option>
                       <option value="MALE">{t.male}</option>
@@ -1000,7 +998,7 @@ export default function StaffManagementPage() {
                         setFormData({ ...formData, age: parseInt(e.target.value) || 0 });
                         if (formErrors.age) setFormErrors({ ...formErrors, age: "" });
                       }}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                     />
                     {formErrors.age && <p className="mt-1 text-xs text-rose-600">{formErrors.age}</p>}
                   </div>

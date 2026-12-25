@@ -184,7 +184,7 @@ export default function SICMemberLayout({ children }: { children: React.ReactNod
           </nav>
 
           <div className="border-t border-slate-200 dark:border-slate-700 px-4 py-4">
-            <div className="flex items-center gap-3 rounded-xl bg-slate-50 dark:bg-slate-700 px-3 py-3">
+            <div className="flex items-center gap-3 rounded-xl bg-slate-100 dark:bg-slate-700 px-3 py-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-100 dark:bg-teal-900 text-teal-700 dark:text-teal-300 text-sm font-bold">
                 {sicUser?.full_name?.charAt(0)?.toUpperCase() || "S"}
               </div>
@@ -218,7 +218,7 @@ export default function SICMemberLayout({ children }: { children: React.ReactNod
           </div>
         </header>
 
-        <main className="p-6">{children}</main>
+        <main data-app-content className="p-6">{children}</main>
       </div>
     </div>
   );

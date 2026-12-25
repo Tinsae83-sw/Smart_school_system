@@ -13,24 +13,24 @@ export function FinanceRecentActivity({ activities }: Props) {
   const { language, t } = useFinanceTranslations();
 
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+    <section className="rounded-[1.75rem] border border-slate-200/80 bg-white p-7 shadow-[0_1px_2px_rgba(27,42,74,0.05),0_8px_24px_-12px_rgba(27,42,74,0.15)] dark:border-slate-700/80 dark:bg-slate-800/90">
       <div className="mb-5 flex items-center justify-between gap-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.recentActivity}</h2>
+          <h2 className="text-lg font-extrabold tracking-tight text-[#1B2A4A] dark:text-white">{t.recentActivity}</h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">{t.recentActivityDescription}</p>
         </div>
-        <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-800 dark:bg-orange-900/30 dark:text-orange-200">
+        <span className="rounded-full border border-[#F4B942]/40 bg-[#F4B942]/15 px-3.5 py-1.5 text-xs font-bold text-[#8a6d1d] dark:text-yellow-300">
           {activities.length} {t.transactions.toLowerCase()}
         </span>
       </div>
-      <div className="divide-y divide-slate-100 dark:divide-slate-700">
+      <div className="divide-y divide-slate-100 dark:divide-slate-700/70">
         {activities.map((activity) => (
-          <div key={activity.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+          <div key={activity.id} className="flex items-center gap-3.5 py-3.5 first:pt-0 last:pb-0">
             <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white ${
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ${
                 activity.direction === "income"
-                  ? "bg-gradient-to-br from-orange-500 to-orange-600"
-                  : "bg-gradient-to-br from-orange-500 to-orange-600"
+                  ? "bg-gradient-to-br from-[#0F5257] to-[#0B3F43]"
+                  : "bg-gradient-to-br from-[#1B2A4A] to-[#2a3f6e]"
               }`}
             >
               {activity.direction === "income" ? (
@@ -40,15 +40,15 @@ export function FinanceRecentActivity({ activities }: Props) {
               )}
             </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{activity.title}</p>
+              <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{activity.title}</p>
               <p className="truncate text-xs text-slate-500 dark:text-slate-400">{activity.description}</p>
             </div>
             <div className="shrink-0 text-right">
               <p
-                className={`text-sm font-bold ${
+                className={`text-sm font-extrabold ${
                   activity.direction === "income"
-                    ? "text-orange-600 dark:text-orange-400"
-                    : "text-slate-900 dark:text-white"
+                    ? "text-[#0F5257] dark:text-teal-300"
+                    : "text-[#1B2A4A] dark:text-slate-100"
                 }`}
               >
                 {activity.direction === "income" ? "+" : "-"}

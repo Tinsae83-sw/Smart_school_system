@@ -59,7 +59,7 @@ type AnnualReport = {
 
 const INITIATIVE_STATUS_STYLES: Record<string, string> = {
   ON_TRACK: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
-  IN_PROGRESS: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+  IN_PROGRESS: "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300",
   NOT_STARTED: "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
   DELAYED: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
   COMPLETED: "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300",
@@ -67,7 +67,7 @@ const INITIATIVE_STATUS_STYLES: Record<string, string> = {
 
 const INITIATIVE_BAR_STYLES: Record<string, string> = {
   ON_TRACK: "bg-emerald-500",
-  IN_PROGRESS: "bg-blue-500",
+  IN_PROGRESS: "bg-teal-500",
   NOT_STARTED: "bg-slate-300 dark:bg-slate-600",
   DELAYED: "bg-amber-500",
   COMPLETED: "bg-teal-500",

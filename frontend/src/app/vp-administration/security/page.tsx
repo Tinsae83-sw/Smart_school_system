@@ -285,7 +285,7 @@ export default function SecurityPage() {
             onClick={() => setActiveTab("personnel")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "personnel"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -295,7 +295,7 @@ export default function SecurityPage() {
             onClick={() => setActiveTab("visitors")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "visitors"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -305,7 +305,7 @@ export default function SecurityPage() {
             onClick={() => setActiveTab("equipment")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "equipment"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -315,7 +315,7 @@ export default function SecurityPage() {
             onClick={() => setActiveTab("cctv")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "cctv"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -375,7 +375,7 @@ export default function SecurityPage() {
                 <h3 className="text-sm font-semibold text-slate-700">{tr("Visitor Log")}</h3>
                 <button
                   onClick={() => openModal("visitor")}
-                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 transition"
+                  className="rounded-lg bg-navy-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy-700 transition"
                 >
                   {tr("Register Visitor")}</button>
               </div>
@@ -405,7 +405,7 @@ export default function SecurityPage() {
                           {!visitor.check_out_time && (
                             <button
                               onClick={() => handleVisitorCheckout(visitor.visitor_id)}
-                              className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100 transition"
+                              className="rounded-lg bg-navy-50 px-3 py-1.5 text-xs font-medium text-navy-700 hover:bg-navy-100 transition"
                             >
                               {tr("Check Out")}</button>
                           )}
@@ -430,7 +430,7 @@ export default function SecurityPage() {
                 <h3 className="text-sm font-semibold text-slate-700">{tr("Safety Equipment")}</h3>
                 <button
                   onClick={() => openModal("equipment")}
-                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 transition"
+                  className="rounded-lg bg-navy-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy-700 transition"
                 >
                   {tr("Add Equipment")}</button>
               </div>
@@ -477,7 +477,7 @@ export default function SecurityPage() {
                 <h3 className="text-sm font-semibold text-slate-700">{tr("CCTV Cameras")}</h3>
                 <button
                   onClick={() => openModal("cctv")}
-                  className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 transition"
+                  className="rounded-lg bg-navy-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy-700 transition"
                 >
                   {tr("Add Camera")}</button>
               </div>
@@ -551,7 +551,7 @@ export default function SecurityPage() {
                       value={formData.visitor_name}
                       onChange={handleInputChange}
                       required
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.visitor_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.visitor_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                     />
                     {formErrors.visitor_name && <p className="mt-1 text-xs text-red-600">{formErrors.visitor_name}</p>}
                   </div>
@@ -563,7 +563,7 @@ export default function SecurityPage() {
                         value={formData.visitor_type}
                         onChange={handleInputChange}
                         required
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.visitor_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.visitor_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                       >
                         {visitorTypes.map(type => (
                           <option key={type} value={type}>{tr(type)}</option>
@@ -579,7 +579,7 @@ export default function SecurityPage() {
                         value={formData.person_to_visit}
                         onChange={handleInputChange}
                         required
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.person_to_visit ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.person_to_visit ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                       />
                       {formErrors.person_to_visit && <p className="mt-1 text-xs text-red-600">{formErrors.person_to_visit}</p>}
                     </div>
@@ -592,7 +592,7 @@ export default function SecurityPage() {
                       onChange={handleInputChange}
                       required
                       rows={2}
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.purpose ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.purpose ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                     />
                     {formErrors.purpose && <p className="mt-1 text-xs text-red-600">{formErrors.purpose}</p>}
                   </div>
@@ -603,7 +603,7 @@ export default function SecurityPage() {
                         name="id_type"
                         value={formData.id_type}
                         onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                       >
                         <option value="">{tr("Select ID type")}</option>
                         {idTypes.map(type => (
@@ -618,7 +618,7 @@ export default function SecurityPage() {
                         name="id_number"
                         value={formData.id_number}
                         onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                       />
                     </div>
                   </div>
@@ -634,7 +634,7 @@ export default function SecurityPage() {
                         name="vehicle_plate"
                         value={formData.vehicle_plate}
                         onChange={handleInputChange}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                       />
                     </div>
                   </div>
@@ -651,7 +651,7 @@ export default function SecurityPage() {
                         value={formData.equipment_type}
                         onChange={handleInputChange}
                         required
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.equipment_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.equipment_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                       >
                         {equipmentTypes.map(type => (
                           <option key={type} value={type}>{tr(type.replace(/_/g, " "))}</option>
@@ -667,7 +667,7 @@ export default function SecurityPage() {
                         value={formData.equipment_name}
                         onChange={handleInputChange}
                         required
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.equipment_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.equipment_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                       />
                       {formErrors.equipment_name && <p className="mt-1 text-xs text-red-600">{formErrors.equipment_name}</p>}
                     </div>
@@ -680,7 +680,7 @@ export default function SecurityPage() {
                       value={formData.location}
                       onChange={handleInputChange}
                       required
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.location ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.location ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                     />
                     {formErrors.location && <p className="mt-1 text-xs text-red-600">{formErrors.location}</p>}
                   </div>
@@ -691,7 +691,7 @@ export default function SecurityPage() {
                       value={formData.status}
                       onChange={handleInputChange}
                       required
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.status ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.status ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                     >
                       {equipmentStatuses.map(status => (
                         <option key={status} value={status}>{tr(status.replace(/_/g, " "))}</option>
@@ -706,7 +706,7 @@ export default function SecurityPage() {
                       value={formData.notes}
                       onChange={handleInputChange}
                       rows={2}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                 </>
@@ -722,7 +722,7 @@ export default function SecurityPage() {
                       value={formData.camera_name}
                       onChange={handleInputChange}
                       required
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.camera_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.camera_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                     />
                     {formErrors.camera_name && <p className="mt-1 text-xs text-red-600">{formErrors.camera_name}</p>}
                   </div>
@@ -734,7 +734,7 @@ export default function SecurityPage() {
                       value={formData.location}
                       onChange={handleInputChange}
                       required
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.location ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.location ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                     />
                     {formErrors.location && <p className="mt-1 text-xs text-red-600">{formErrors.location}</p>}
                   </div>
@@ -746,7 +746,7 @@ export default function SecurityPage() {
                         value={formData.camera_type}
                         onChange={handleInputChange}
                         required
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.camera_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.camera_type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                       >
                         {cameraTypes.map(type => (
                           <option key={type} value={type}>{tr(type)}</option>
@@ -761,7 +761,7 @@ export default function SecurityPage() {
                         name="ip_address"
                         value={formData.ip_address}
                         onChange={handleInputChange}
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.ip_address ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.ip_address ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                       />
                       {formErrors.ip_address && <p className="mt-1 text-xs text-red-600">{formErrors.ip_address}</p>}
                     </div>
@@ -773,7 +773,7 @@ export default function SecurityPage() {
                       value={formData.status}
                       onChange={handleInputChange}
                       required
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.status ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.status ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                     >
                       {cameraStatuses.map(status => (
                         <option key={status} value={status}>{tr(status)}</option>
@@ -788,7 +788,7 @@ export default function SecurityPage() {
                       value={formData.notes}
                       onChange={handleInputChange}
                       rows={2}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                 </>
@@ -803,7 +803,7 @@ export default function SecurityPage() {
                   {tr("Cancel")}</button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition"
+                  className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 transition"
                 >
                   {tr("Submit")}</button>
               </div>

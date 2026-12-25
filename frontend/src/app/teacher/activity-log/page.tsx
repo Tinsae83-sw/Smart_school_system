@@ -48,9 +48,9 @@ export default function ActivityLogPage() {
 
   function getActivityColor(type: string) {
     switch (type) {
-      case "attendance": return "bg-blue-50 dark:bg-blue-900/30 border-blue-200 dark:border-blue-700";
-      case "assignment": return "bg-purple-50 dark:bg-purple-900/30 border-purple-200 dark:border-purple-700";
-      case "grade": return "bg-orange-50 dark:bg-orange-900/30 border-orange-200 dark:border-orange-700";
+      case "attendance": return "bg-teal-50 dark:bg-teal-900/30 border-teal-200 dark:border-teal-700";
+      case "assignment": return "bg-navy-50 dark:bg-navy-900/30 border-navy-200 dark:border-navy-700";
+      case "grade": return "bg-teal-50 dark:bg-teal-900/30 border-teal-200 dark:border-teal-700";
       case "exam": return "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-700";
       case "login": return "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700";
       case "logout": return "bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700";
@@ -77,7 +77,7 @@ export default function ActivityLogPage() {
             onClick={() => setFilter("all")}
             className={`px-4 py-2 rounded-xl font-medium transition ${
               filter === "all"
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
@@ -87,7 +87,7 @@ export default function ActivityLogPage() {
             onClick={() => setFilter("attendance")}
             className={`px-4 py-2 rounded-xl font-medium transition ${
               filter === "attendance"
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
@@ -97,7 +97,7 @@ export default function ActivityLogPage() {
             onClick={() => setFilter("assignment")}
             className={`px-4 py-2 rounded-xl font-medium transition ${
               filter === "assignment"
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
@@ -107,7 +107,7 @@ export default function ActivityLogPage() {
             onClick={() => setFilter("grade")}
             className={`px-4 py-2 rounded-xl font-medium transition ${
               filter === "grade"
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >
@@ -117,7 +117,7 @@ export default function ActivityLogPage() {
             onClick={() => setFilter("exam")}
             className={`px-4 py-2 rounded-xl font-medium transition ${
               filter === "exam"
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             }`}
           >

@@ -12,7 +12,11 @@ const classBody = {
     // grade_level/section intentionally not typed: clients may send numbers
     // (e.g. grade_level: 9) and the controller stringifies them.
     academic_year: requiredShortText(4, 20),
-    homeroom_teacher_id: { type: 'integer', required: true, min: 1, label: 'homeroom teacher' }
+    homeroom_teacher_id: { type: 'integer', required: true, min: 1, label: 'homeroom teacher' },
+    capacity: { type: 'integer', min: 1, max: 500, label: 'capacity' },
+    is_active: { type: 'boolean', label: 'active flag' },
+    stream: shortText(30),
+    grade_level: { type: 'any', label: 'grade level' }
   }
 };
 

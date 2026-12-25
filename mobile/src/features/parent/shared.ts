@@ -27,8 +27,10 @@ export const navigation: ParentSectionInfo[] = [
   { id: 'conduct', title: 'Conduct', icon: '◇' },
   { id: 'messages', title: 'Messages', icon: '✉' },
   { id: 'notifications', title: 'Notifications', icon: '♧' },
-  { id: 'payments', title: 'Payments', icon: '¤' },
+  { id: 'conferences', title: 'Conferences', icon: '▤' },
+  { id: 'support', title: 'Support', icon: '?' },
   { id: 'profile', title: 'Profile', icon: '●' },
+  { id: 'child-association', title: 'Link Child', icon: '+' },
 ];
 
 export function asArray<T>(value: unknown): T[] {

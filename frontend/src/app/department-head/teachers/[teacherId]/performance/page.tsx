@@ -72,7 +72,7 @@ export default function TeacherPerformancePage() {
     <div className="space-y-6">
       <Link
         href="/department-head/teachers"
-        className="inline-flex items-center text-sm font-medium text-orange-700 hover:text-orange-800"
+        className="inline-flex items-center text-sm font-medium text-teal-700 hover:text-teal-800"
       >
         &larr; Back to teachers
       </Link>
@@ -84,7 +84,7 @@ export default function TeacherPerformancePage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : error ? (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

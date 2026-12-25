@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const principalController = require('../controllers/principalController');
+const financeModule = require('../controllers/financeModule');
 const { authenticatePrincipal } = require('../middleware/principalAuth');
 const { principal: V } = require('../middleware/requestSchemas');
 const { validate, intParams } = require('../middleware/apiValidation');
@@ -253,6 +254,32 @@ router.get('/financial/facilities', principalController.getFacilityBookings);
 // Approve Facility Booking
 // PUT /api/principal/financial/facilities/:id/approve
 router.put('/financial/facilities/:id/approve', V.facilityApproval, principalController.approveFacilityBooking);
+
+// ==================== MODULE J: BUDGET & PROCUREMENT ====================
+
+// Budget proposals (UC-70/71/85)
+// GET /api/principal/financial/budget-proposals
+router.get('/financial/budget-proposals', financeModule.listBudgetProposals);
+// POST /api/principal/financial/budget-proposals/:id/review  { decision, comments?, approved_items? }
+router.post('/financial/budget-proposals/:id/review', validate(intParams('id')), financeModule.reviewBudgetProposal);
+// GET /api/principal/financial/budget-overview?academic_year=
+router.get('/financial/budget-overview', financeModule.getBudgetOverview);
+
+// Purchase request review with comments/audit trail (UC-84)
+// POST /api/principal/financial/purchase-requests/:id/review { decision, comments }
+router.post('/financial/purchase-requests/:id/review', validate(intParams('id')), financeModule.reviewPurchaseRequest);
+// GET /api/principal/financial/purchase-requests/detailed (items + approvals)
+router.get('/financial/purchase-requests/detailed', financeModule.listPurchaseRequests);
+
+// Financial reports & audit (UC-75/110)
+// GET /api/principal/financial/reports/summary
+router.get('/financial/reports/summary', financeModule.getFinancialSummaryReport);
+// GET /api/principal/financial/reports/export?format=pdf|csv
+router.get('/financial/reports/export', financeModule.exportReport);
+// GET /api/principal/financial/audit-log
+router.get('/financial/audit-log', financeModule.listAuditLog);
+// GET /api/principal/financial/invoices (read-only oversight of UC-108)
+router.get('/financial/invoices', financeModule.listInvoices);
 
 // ==================== GOVERNANCE & COMPLIANCE ====================
 

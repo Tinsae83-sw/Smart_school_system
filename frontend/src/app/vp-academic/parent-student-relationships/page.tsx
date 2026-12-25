@@ -55,7 +55,7 @@ export default function ParentStudentRelationshipsPage() {
   );
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-orange-50">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-teal-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Header */}
         <div className="mb-8">
@@ -70,7 +70,7 @@ export default function ParentStudentRelationshipsPage() {
             placeholder="Search by parent name, email, or student name..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full max-w-md rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+            className="w-full max-w-md rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500/20"
           />
         </div>
 
@@ -84,17 +84,17 @@ export default function ParentStudentRelationshipsPage() {
             {/* Statistics */}
             <div className="grid gap-4 sm:grid-cols-3 mb-8">
               <div className="rounded-xl bg-white p-6 shadow-sm border border-slate-200">
-                <div className="text-2xl font-bold text-orange-600">{relationships.length}</div>
+                <div className="text-2xl font-bold text-teal-600">{relationships.length}</div>
                 <div className="text-sm text-slate-600">Total Parents</div>
               </div>
               <div className="rounded-xl bg-white p-6 shadow-sm border border-slate-200">
-                <div className="text-2xl font-bold text-blue-600">
+                <div className="text-2xl font-bold text-teal-600">
                   {relationships.reduce((acc, parent) => acc + parent.students.length, 0)}
                 </div>
                 <div className="text-sm text-slate-600">Total Students</div>
               </div>
               <div className="rounded-xl bg-white p-6 shadow-sm border border-slate-200">
-                <div className="text-2xl font-bold text-purple-600">
+                <div className="text-2xl font-bold text-teal-600">
                   {relationships.filter(p => p.students.length > 1).length}
                 </div>
                 <div className="text-sm text-slate-600">Parents with Multiple Students</div>
@@ -114,7 +114,7 @@ export default function ParentStudentRelationshipsPage() {
                     className="rounded-xl bg-white shadow-sm border border-slate-200 overflow-hidden"
                   >
                     {/* Parent Information */}
-                    <div className="bg-gradient-to-r from-orange-50 to-blue-50 px-6 py-4 border-b border-slate-200">
+                    <div className="bg-gradient-to-r from-teal-50 to-teal-50 px-6 py-4 border-b border-slate-200">
                       <div className="flex items-start justify-between">
                         <div>
                           <h3 className="text-lg font-semibold text-slate-900">{parent.parent_name}</h3>
@@ -139,7 +139,7 @@ export default function ParentStudentRelationshipsPage() {
                             )}
                           </div>
                         </div>
-                        <div className="bg-orange-100 text-orange-800 px-3 py-1 rounded-full text-sm font-medium">
+                        <div className="bg-teal-100 text-teal-800 px-3 py-1 rounded-full text-sm font-medium">
                           {parent.students.length} {parent.students.length === 1 ? 'Student' : 'Students'}
                         </div>
                       </div>
@@ -181,7 +181,7 @@ export default function ParentStudentRelationshipsPage() {
                                   </td>
                                   <td className="py-3 px-4 text-slate-600">{student.student_number}</td>
                                   <td className="py-3 px-4">
-                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-100 text-teal-800">
                                       {student.grade}
                                     </span>
                                   </td>

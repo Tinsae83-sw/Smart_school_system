@@ -17,6 +17,7 @@ import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
 import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { ListCard, ToggleRow, useStudentTheme } from '../ui';
+import { useMobileT } from '@/lib/use-mobile-translate';
 
 type SettingsTab = 'account' | 'notifications' | 'security' | 'appearance';
 
@@ -50,6 +51,7 @@ const SECURITY_TIPS = [
 
 export function SettingsSection({ ctx }: SectionProps) {
   const { colors, mode, toggleTheme } = useStudentTheme();
+  const t = useMobileT();
   const [tab, setTab] = useState<SettingsTab>('account');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -103,9 +105,6 @@ export function SettingsSection({ ctx }: SectionProps) {
     if (!isValid) return;
     return ctx.saveAction(async () => {
       await ctx.request('/teacher/profile', 'PUT', {
-        full_name: profileName,
-        email: profileEmail,
-        phone_number: profilePhone,
         qualification: profileQualification,
       });
     }, 'Account settings updated successfully!');
@@ -174,6 +173,9 @@ export function SettingsSection({ ctx }: SectionProps) {
       {tab === 'account' ? (
         <Card>
           <SectionHeader title="Account Information" subtitle="Update your personal details" />
+          <TText style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginBottom: 14 }}>
+            {t('Contact the system administrator to change this information.')}
+          </TText>
           <View style={styles.profileRow}>
             <Avatar name={teacherName} size={56} />
             <View style={{ flex: 1 }}>
@@ -196,6 +198,7 @@ export function SettingsSection({ ctx }: SectionProps) {
               clearError(setAccountErrors, 'name');
             }}
             error={accountErrors.name}
+            editable={false}
           />
           <Field
             label="Email Address"
@@ -206,6 +209,7 @@ export function SettingsSection({ ctx }: SectionProps) {
             }}
             keyboardType="email-address"
             error={accountErrors.email}
+            editable={false}
           />
           <Field
             label="Phone Number"
@@ -216,6 +220,7 @@ export function SettingsSection({ ctx }: SectionProps) {
             }}
             keyboardType="phone-pad"
             error={accountErrors.phone}
+            editable={false}
           />
           <Field
             label="Qualification"

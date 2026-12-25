@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
-import { API_BASE } from '@/lib/teacher-api';
 import { useMobileT } from '@/lib/use-mobile-translate';
 import {
   Badge,
@@ -1066,11 +1065,6 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                   const maxScore = Number(selectedAssignment.max_score ?? 100);
                   const hasValidScore = !isNaN(scoreNum) && scoreNum >= 0 && scoreNum <= maxScore;
                   const letter = entry.score !== '' && hasValidScore ? computeLetterGrade(scoreNum, maxScore) : '-';
-                  const fileUrl = sub.file_url
-                    ? String(sub.file_url).startsWith('http')
-                      ? String(sub.file_url)
-                      : `${API_BASE}${sub.file_url}`
-                    : null;
 
                   return (
                     <Card key={sub.submission_id} style={{ marginBottom: 14 }}>
@@ -1097,9 +1091,9 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                         </View>
                       ) : null}
 
-                      {fileUrl ? (
+                      {sub.file_url ? (
                         <Pressable
-                          onPress={() => void Linking.openURL(fileUrl).catch(() => ctx.notify('Could not open attachment.', 'error'))}
+                          onPress={() => void ctx.openFile(sub.file_url)}
                           style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
                           <Icon {...commonIcons.attach} size={14} color={colors.primary} />
                           <TText style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>

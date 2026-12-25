@@ -35,6 +35,7 @@ export type StudentSectionContext = {
   request: (path: string, method: string, payload?: unknown) => Promise<unknown>;
   saveAction: (action: () => Promise<void>, successMessage: string) => Promise<void>;
   selectDocument: () => Promise<void>;
+  openFile: (path: unknown) => Promise<void>;
   uploadAsset: typeof uploadAsset;
   signOutStudent: () => Promise<void>;
   refresh: () => void;

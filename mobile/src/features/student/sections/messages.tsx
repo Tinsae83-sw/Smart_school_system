@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { v, validateForm } from '@/lib/validation';
-import { API_BASE, studentApi } from '@/lib/student-api';
+import { studentApi } from '@/lib/student-api';
 import { Avatar, Card, EmptyState, Icon, SectionHeader, TText, TTextInput } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
 
@@ -22,10 +22,6 @@ function attachmentName(url: string) {
   } catch {
     return url.split('/').pop() || 'attachment';
   }
-}
-
-function attachmentUrl(url: string) {
-  return url.startsWith('http') ? url : `${API_BASE}${url}`;
 }
 
 function contactType(contact: Row, fallback?: string) {
@@ -149,12 +145,6 @@ export function MessagesSection({ ctx }: SectionProps) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedContact, messages, ctx.token]);
-
-  const openAttachment = (url: string) => {
-    void Linking.openURL(attachmentUrl(url)).catch(() =>
-      ctx.notify('Could not open attachment.', 'error'),
-    );
-  };
 
   const sendMessage = () => {
     if (!selectedContact) {
@@ -318,7 +308,7 @@ export function MessagesSection({ ctx }: SectionProps) {
                         </TText>
                       ) : null}
                       {message.attachment ? (
-                        <Pressable onPress={() => openAttachment(String(message.attachment))} style={[styles.attachmentRow, { marginTop: hasText ? 6 : 0 }]}>
+                        <Pressable onPress={() => void ctx.openFile(message.attachment)} style={[styles.attachmentRow, { marginTop: hasText ? 6 : 0 }]}>
                           <Icon {...commonIcons.file} size={14} color={mine ? colors.onPrimary : colors.primary} />
                           <TText
                             numberOfLines={1}

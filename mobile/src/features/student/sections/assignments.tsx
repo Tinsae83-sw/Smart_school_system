@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
   Badge,
@@ -14,7 +14,8 @@ import {
   TText,
 } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
-import { API_BASE, studentApi } from '@/lib/student-api';
+import { fileNameOf } from '@/lib/file-url';
+import { studentApi } from '@/lib/student-api';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -33,12 +34,6 @@ const filterOptions: { id: Filter; label: string }[] = [
   { id: 'SUBMITTED', label: 'Submitted' },
   { id: 'GRADED', label: 'Graded' },
 ];
-
-function fileUrl(url: unknown): string {
-  const value = String(url || '');
-  if (!value) return '';
-  return /^https?:\/\//i.test(value) ? value : `${API_BASE}${value.startsWith('/') ? '' : '/'}${value}`;
-}
 
 export function AssignmentsSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
@@ -178,13 +173,19 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                     <TText style={[styles.sectionLabel, { color: colors.muted }]}>RESOURCES</TText>
                     <View style={styles.chipWrap}>
                       {asArray<string>(assignment.attachments).map((attachment) => (
-                        <View
+                        <Pressable
                           key={attachment}
-                          style={[styles.resourceChip, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                          <TText style={{ color: colors.text, fontSize: 11.5, fontWeight: '600' }} numberOfLines={1}>
-                            {attachment}
+                          accessibilityRole="link"
+                          onPress={() => void ctx.openFile(attachment)}
+                          style={({ pressed }) => [
+                            styles.resourceChip,
+                            { backgroundColor: colors.surfaceAlt, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+                          ]}>
+                          <Icon {...commonIcons.file} size={14} color={colors.primary} />
+                          <TText style={{ flexShrink: 1, color: colors.primary, fontSize: 11.5, fontWeight: '600' }} numberOfLines={1}>
+                            {fileNameOf(attachment)}
                           </TText>
-                        </View>
+                        </Pressable>
                       ))}
                     </View>
                   </View>
@@ -228,10 +229,7 @@ export function AssignmentsSection({ ctx }: SectionProps) {
                     <TText style={[styles.sectionLabel, { color: colors.muted }]}>SUBMISSION</TText>
                     {submission.file_url ? (
                       <Pressable
-                        onPress={() => {
-                          const url = fileUrl(submission.file_url);
-                          if (url) void Linking.openURL(url);
-                        }}
+                        onPress={() => void ctx.openFile(submission.file_url)}
                         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, opacity: pressed ? 0.7 : 1 })}>
                         <Icon {...commonIcons.file} size={16} color={colors.primary} />
                         <TText numberOfLines={1} style={{ flex: 1, color: colors.primary, fontSize: 12.5, fontWeight: '700' }}>
@@ -314,6 +312,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   resourceChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderRadius: 8,
     borderWidth: 1,
     paddingHorizontal: 9,

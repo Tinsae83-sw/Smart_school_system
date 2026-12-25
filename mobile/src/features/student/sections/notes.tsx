@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { API_BASE } from '@/lib/student-api';
 import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import {
   Button,
@@ -39,21 +38,6 @@ const aiPrompts = [
   'Give me 3 practice quiz questions with answers',
   'What are the key formulas and memory tips?',
 ];
-
-function resolveUrl(url: unknown) {
-  const href = String(url || '');
-  if (!href) return '';
-  return href.startsWith('http') ? href : `${API_BASE}${href}`;
-}
-
-function openExternal(url: string, fallback: () => void, notify: (text: string, tone?: 'success' | 'error' | 'info') => void) {
-  const href = resolveUrl(url);
-  if (!href) {
-    fallback();
-    return;
-  }
-  void Linking.openURL(href).catch(() => notify('Could not open the link.', 'error'));
-}
 
 function fileTypeIcon(fileType: unknown): { icon: IconName; color: string } {
   switch (String(fileType || '').toUpperCase()) {
@@ -162,7 +146,7 @@ export function NotesSection({ ctx }: SectionProps) {
         // The web page still opens the book even if the access log fails.
       }
       if (book.external_url) {
-        openExternal(String(book.external_url), () => setSelectedBookForAI(book), ctx.notify);
+        void ctx.openFile(book.external_url);
       } else {
         setSelectedBookForAI(book);
         setAiResponse(null);
@@ -278,7 +262,7 @@ export function NotesSection({ ctx }: SectionProps) {
                   <Button
                     label="Download"
                     icon={commonIcons.download}
-                    onPress={() => openExternal(String(material.file_url), () => ctx.notify('No file available.', 'error'), ctx.notify)}
+                    onPress={() => void ctx.openFile(material.file_url)}
                     style={{ marginTop: 12, alignSelf: 'flex-start', minHeight: 38, paddingHorizontal: 16 }}
                     labelStyle={{ fontSize: 12.5 }}
                   />
@@ -483,7 +467,7 @@ export function NotesSection({ ctx }: SectionProps) {
                       <Button
                         label="Preview"
                         variant="secondary"
-                        onPress={() => openExternal(String(book.preview_url), () => ctx.notify('No preview available.', 'error'), ctx.notify)}
+                        onPress={() => void ctx.openFile(book.preview_url)}
                         style={{ flex: 1, minHeight: 38 }}
                         labelStyle={{ fontSize: 12 }}
                       />

@@ -104,6 +104,7 @@ export type TeacherSectionContext = {
   request: (path: string, method: string, payload?: unknown) => Promise<unknown>;
   saveAction: (action: () => Promise<void>, successMessage: string) => Promise<void>;
   selectDocument: (forMessage?: boolean) => Promise<void>;
+  openFile: (path: unknown) => Promise<void>;
   uploadAsset: typeof uploadAsset;
   signOutTeacher: () => Promise<void>;
   refresh: () => void;

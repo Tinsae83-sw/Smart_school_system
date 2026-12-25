@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { Linking } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 
 import { useTeacherAuth } from '@/contexts/teacher-auth';
+import { resolveFileUrl } from '@/lib/file-url';
 import { API_BASE, jsonBody, teacherApi, TeacherApiError } from '@/lib/teacher-api';
 
 import type { TeacherSectionContext } from './context';
@@ -375,6 +377,19 @@ export function useTeacherSection(section: string): TeacherSectionContext {
     [handleError],
   );
 
+  const openFile = useCallback(
+    async (path: unknown) => {
+      const url = resolveFileUrl(path, API_BASE, token);
+      try {
+        if (!url) throw new Error('The file has no address.');
+        await Linking.openURL(url);
+      } catch {
+        notify('Could not open the file.', 'error');
+      }
+    },
+    [token, notify],
+  );
+
   const signOutTeacher = useCallback(async () => {
     try {
       if (token) {
@@ -485,6 +500,7 @@ export function useTeacherSection(section: string): TeacherSectionContext {
     request,
     saveAction,
     selectDocument,
+    openFile,
     uploadAsset,
     signOutTeacher,
     refresh,

@@ -488,7 +488,7 @@ Object.assign(dictionary, { 'No contacts match your search.': 'ከፍለጋዎ �
 Object.assign(dictionary, { Contacts: 'ዕውቂያዎች', });
 Object.assign(dictionary, { 'No messages yet': 'እስካሁን መልዕክቶች የሉም', });
 Object.assign(dictionary, { 'Start the conversation!': 'ውይይቱን ይጀምሩ!', });
-Object.assign(dictionary, { 'Could not open attachment.': 'አባሪውን መክፈት አልተቻለም።', });
+Object.assign(dictionary, { 'Could not open the file.': 'ፋይሉን መክፈት አልተቻለም።', });
 Object.assign(dictionary, { 'Please select a recipient from your contact list.': 'እባክዎ ከዕውቂያ ዝርዝርዎ ተቀባይ ይምረጡ።', });
 Object.assign(dictionary, { 'Message body or attachment is required.': 'የመልዕክት ዋና ጽሑፍ ወይም አባሪ ያስፈልጋል።', });
 Object.assign(dictionary, { 'File size must be under 50MB': 'የፋይሉ መጠን ከ50MB በታች መሆን አለበት', });
@@ -509,7 +509,6 @@ Object.assign(dictionary, { 'Title and content are required.': 'ርዕስ እና
 Object.assign(dictionary, { 'Note updated successfully!': 'ማስታወሻው በተሳካ ሁኔታ ተዘምኗል!', });
 Object.assign(dictionary, { 'Note saved successfully!': 'ማስታወሻው በተሳካ ሁኔታ ተቀምጧል!', });
 Object.assign(dictionary, { 'Note deleted.': 'ማስታወሻው ተሰርዟል።', });
-Object.assign(dictionary, { 'No file available.': 'ፋይል የለም።', });
 Object.assign(dictionary, { 'Edit Digital Note': 'ዲጂታል ማስታወሻ አርትዕ', });
 Object.assign(dictionary, { 'Create Digital Note': 'ዲጂታል ማስታወሻ ፍጠር', });
 Object.assign(dictionary, { Content: 'ይዘት', });
@@ -532,7 +531,6 @@ Object.assign(dictionary, { 'Curriculum Team': 'የትምህርት መርሐግ�
 Object.assign(dictionary, { 'Study with AI Assistant': 'ከሲኤአይ ረዳት ጋር ጥና', });
 Object.assign(dictionary, { 'Read Online': 'በመስመር ላይ አንብብ', });
 Object.assign(dictionary, { Preview: 'ቅድመ እይታ', });
-Object.assign(dictionary, { 'No preview available.': 'ቅድመ እይታ የለም።', });
 Object.assign(dictionary, { 'No books accessed yet': 'እስካሁን መጻህፍት አልተደረሰባቸውም', });
 Object.assign(dictionary, { 'Books you open will show up here.': 'የሚከፍቷቸው መጻህፍት እዚህ ይታያሉ።', });
 Object.assign(dictionary, { 'Unknown Book': 'ያልታወቀ መጽሐፍ', });

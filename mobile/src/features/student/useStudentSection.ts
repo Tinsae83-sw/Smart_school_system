@@ -75,7 +75,6 @@ export function useStudentSection(section: string): StudentSectionContext {
     let active = true;
     const load = async () => {
       setLoading(true);
-      setNotice(null);
       try {
         if (section === 'dashboard') {
           const [dashboardData, announcementData, notificationData] = await Promise.all([
@@ -180,7 +179,10 @@ export function useStudentSection(section: string): StudentSectionContext {
     };
   }, [token, section, reloadId, profile, handleError, setField]);
 
+  // Loading data must not clear the notice: every save reloads the section, and
+  // the student would never see that it worked.
   const refresh = useCallback(() => {
+    setNotice(null);
     setRefreshing(true);
     setReloadId((value) => value + 1);
   }, []);

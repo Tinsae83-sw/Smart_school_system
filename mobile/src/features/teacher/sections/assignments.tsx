@@ -407,8 +407,9 @@ export function AssignmentsSection({ ctx }: SectionProps) {
         letter_grade: computeLetterGrade(scoreNum, maxScore),
         feedback: (entry?.feedback ?? '').trim(),
       });
-      ctx.notify('Submission graded successfully!', 'success');
+      // refresh() clears the notice, so the message has to come after it.
       ctx.refresh();
+      ctx.notify('Submission graded successfully!', 'success');
     } catch (error) {
       await ctx.handleError(error);
     } finally {

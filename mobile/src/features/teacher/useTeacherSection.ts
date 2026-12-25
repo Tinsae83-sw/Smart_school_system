@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { useRouter } from 'expo-router';
 import * as DocumentPicker from 'expo-document-picker';
 
@@ -112,7 +112,6 @@ export function useTeacherSection(section: string): TeacherSectionContext {
     let active = true;
     const load = async () => {
       setLoading(true);
-      setNotice(null);
       try {
         const [profileData, classesData] = await Promise.all([
           teacherApi<Row>('/teacher/profile', token),
@@ -300,7 +299,27 @@ export function useTeacherSection(section: string): TeacherSectionContext {
     setField,
   ]);
 
+  // Loading data must not clear the notice: every save reloads the section, and
+  // the teacher would never see that it worked. A notice belongs to the class,
+  // date or term it was shown for, so choosing another one clears it.
+  const selectionSetters = useMemo(() => {
+    const clearingNotice =
+      <T,>(setValue: Dispatch<SetStateAction<T>>): Dispatch<SetStateAction<T>> =>
+      (value) => {
+        setNotice(null);
+        setValue(value);
+      };
+    return {
+      setSelectedClassSubjectId: clearingNotice(setSelectedClassSubjectId),
+      setAttendanceDate: clearingNotice(setAttendanceDate),
+      setAssessmentType: clearingNotice(setAssessmentType),
+      setConductTerm: clearingNotice(setConductTerm),
+      setConductAcademicYear: clearingNotice(setConductAcademicYear),
+    };
+  }, []);
+
   const refresh = useCallback(() => {
+    setNotice(null);
     setRefreshing(true);
     setReloadId((value) => value + 1);
   }, []);
@@ -428,11 +447,10 @@ export function useTeacherSection(section: string): TeacherSectionContext {
     setNotice,
     setMenuOpen,
     setSaving,
-    setSelectedClassSubjectId,
+    ...selectionSetters,
     setSelectedStudentProfile,
     setRecords,
     setData,
-    setAttendanceDate,
     setHistoryDate,
     setHistoryRecords,
     setRecordedAttendanceDates,
@@ -444,15 +462,12 @@ export function useTeacherSection(section: string): TeacherSectionContext {
     setAttendanceLocked,
     setGiveAttendanceMark,
     setAttendanceMarkValue,
-    setAssessmentType,
     setGradeScores,
     setGradeMax,
     setGradeStatus,
     setConductGradesByStudent,
     setConductComments,
     setConductObservationDrafts,
-    setConductTerm,
-    setConductAcademicYear,
     setAssignmentMode,
     setAssignmentClassIds,
     setAssignmentStudentIds,

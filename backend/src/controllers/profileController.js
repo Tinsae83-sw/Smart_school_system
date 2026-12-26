@@ -61,9 +61,6 @@ async function getProfile(req, res) {
  */
 async function updateProfile(req, res) {
   try {
-    if (req.user?.role !== 'ADMIN') {
-      return res.status(403).json({ error: 'Contact the system administrator to change this information.' });
-    }
     const { first_name, middle_name, last_name, phone_number } = req.body;
     if (!validateSplitName({ first_name, middle_name, last_name })) {
       return res.status(400).json({ error: 'First, middle, and last name are required and may contain letters only.' });

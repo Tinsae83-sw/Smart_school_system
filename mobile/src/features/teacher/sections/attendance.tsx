@@ -909,7 +909,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
                         <TText style={{ color: colors.faint, fontSize: 11.5, fontWeight: '700', width: 18 }}>{index + 1}</TText>
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <TText style={{ color: colors.text, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>{record.student_name}</TText>
-                          <TText style={{ color: colors.muted, fontSize: 11 }} numberOfLines={1}>{record.student_number}</TText>
+                          <TText style={{ color: colors.muted, fontSize: 11 }} numberOfLines={1}>{record.student_number || `ID: ${record.student_id}`}</TText>
                         </View>
                         <Badge tone={historyStatusTone(record.status)}>{String(record.status || '—')}</Badge>
                       </View>
@@ -955,7 +955,7 @@ export function AttendanceSection({ ctx }: SectionProps) {
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <TText style={{ color: colors.text, fontSize: 13, fontWeight: '800' }} numberOfLines={1}>{student.student_name}</TText>
-                          <TText style={{ color: colors.muted, fontSize: 11 }} numberOfLines={1}>{student.student_number}</TText>
+                          <TText style={{ color: colors.muted, fontSize: 11 }} numberOfLines={1}>{student.student_number || `ID: ${student.student_id}`}</TText>
                         </View>
                         <Badge tone={rate >= 85 ? 'success' : rate >= 70 ? 'warning' : 'danger'}>{standing}</Badge>
                       </View>

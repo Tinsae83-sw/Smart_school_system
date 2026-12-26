@@ -26,7 +26,7 @@ type UserAccount = {
   created_at: string;
   last_login?: string | null;
   teacher?: { employee_id?: string; department?: string; hire_date?: string; degree_level?: string; gender?: string; age?: number; experience_years?: number; grade_levels?: number[] } | null;
-  student?: { student_number?: string; enrollment_date?: string; current_class_id?: number; current_class?: { class_name?: string } | null; date_of_birth?: string; gender?: string } | null;
+  student?: { student_number?: string | null; enrollment_date?: string; current_class_id?: number; current_class?: { class_name?: string } | null; date_of_birth?: string; gender?: string } | null;
   parent?: { relationship?: string; address?: string; preferred_language?: string } | null;
   administrator?: { employee_id?: string; access_level?: string } | null;
   principal?: { employee_id?: string } | null;

@@ -725,7 +725,7 @@ async function getStudentAttendanceAndGrades(req, res) {
       result = result.filter(
         r =>
           r.student_name.toLowerCase().includes(q) ||
-          r.student_number.toLowerCase().includes(q) ||
+          String(r.student_number || '').toLowerCase().includes(q) ||
           r.class_name.toLowerCase().includes(q)
       );
     }

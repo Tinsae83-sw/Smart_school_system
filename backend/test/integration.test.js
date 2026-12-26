@@ -604,6 +604,31 @@ test('last active administrator guard prevents removal', async () => {
   );
 });
 
+test('ADMIN cannot assign a student number to an inactive student account', async () => {
+  const token = await loginAdmin();
+  const user = await prisma.user.create({
+    data: {
+      full_name: 'Inactive Student Number Test',
+      email: `inactive-student-number-${Date.now()}@example.test`,
+      password_hash: await bcrypt.hash('NotARealPassword1!', 10),
+      role: 'STUDENT',
+      is_active: false,
+    },
+  });
+
+  try {
+    const response = await fetch(`${BASE}/api/admin/users/${user.user_id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ student_number: `STU-${new Date().getFullYear()}-9876` }),
+    });
+    assert.strictEqual(response.status, 409);
+    assert.match((await response.json()).error, /active student with an approved admission/i);
+  } finally {
+    await prisma.user.delete({ where: { user_id: user.user_id } });
+  }
+});
+
 test('CSV parser handles quoted values and rejects spreadsheet formulas', () => {
   const record = {
     first_name: 'CSV',
@@ -696,7 +721,7 @@ async function loginAs(email) {
 const loginAdmin = () => loginAs('admin@school.edu');
 const loginPrincipal = () => loginAs('principal@school.edu');
 
-test('own profile can be read and updated, but not role, email, or invalid names', async () => {
+test('only administrators can update identity information through own profile', async () => {
   const token = await loginAs('registration@school.edu');
   const request = (method, body) => fetch(`${BASE}/api/auth/profile`, {
     method,
@@ -708,18 +733,32 @@ test('own profile can be read and updated, but not role, email, or invalid names
   assert.strictEqual(original.role, 'REGISTRAR');
   assert.ok(!Object.hasOwn(original, 'password_hash'));
 
-  const names = { first_name: ' Sara ', middle_name: 'Alemu', last_name: 'Bekele' };
-  const updated = await request('PUT', names);
-  assert.strictEqual(updated.status, 200);
-  assert.strictEqual((await updated.json()).data.full_name, 'Sara Alemu Bekele');
-
-  for (const extra of [{ role: 'ADMIN' }, { email: 'other@example.test' }, { user_id: 1 }, { first_name: 'S4ra' }, { last_name: ' ' }]) {
-    const rejected = await request('PUT', { ...names, ...extra });
-    assert.strictEqual(rejected.status, 400, JSON.stringify(extra));
+  for (const identityUpdate of [
+    { first_name: 'New', middle_name: 'Name', last_name: 'Here' },
+    { email: 'other@example.test' },
+    { phone_number: '+251911223344' },
+    { date_of_birth: '2000-01-01' },
+    { gender: 'FEMALE' },
+    { student_number: 'STU-2025-0001' },
+  ]) {
+    const rejected = await request('PUT', identityUpdate);
+    assert.strictEqual(rejected.status, 403, JSON.stringify(identityUpdate));
+    assert.strictEqual((await rejected.json()).error, 'Contact the system administrator to change this information');
   }
 
-  const { first_name, middle_name, last_name } = original;
-  assert.strictEqual((await request('PUT', { first_name, middle_name, last_name })).status, 200);
+  const { data: unchanged } = await (await request('GET')).json();
+  assert.strictEqual(unchanged.full_name, original.full_name);
+  assert.strictEqual(unchanged.email, original.email);
+  assert.strictEqual(unchanged.phone_number, original.phone_number);
+
+  const teacherToken = await loginAs('jane.doe@school.edu');
+  const teacherUpdate = await fetch(`${BASE}/api/teacher/profile`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${teacherToken}` },
+    body: JSON.stringify({ full_name: 'Unauthorized Name', phone_number: '+251911223344' }),
+  });
+  assert.strictEqual(teacherUpdate.status, 403);
+  assert.strictEqual((await teacherUpdate.json()).error, 'Contact the system administrator to change this information');
 });
 
 test('responses that include user rows never contain password hashes', async () => {
@@ -946,12 +985,14 @@ test('Batch 4 pending admission count and Registrar approval separation', async 
   });
   assert.strictEqual(adminCount.status, 403);
 
-  const registrarApprove = await fetch(`${BASE}/api/admissions/applications/999999/approve`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${registrarToken}` },
-    body: JSON.stringify({}),
-  });
-  assert.strictEqual(registrarApprove.status, 403);
+  for (const action of ['approve', 'reject', 'request-information']) {
+    const registrarDecision = await fetch(`${BASE}/api/admissions/applications/999999/${action}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${registrarToken}` },
+      body: JSON.stringify({ reason: 'API role-separation test.' }),
+    });
+    assert.strictEqual(registrarDecision.status, 403, `Registrar must not ${action} admissions.`);
+  }
 });
 
 async function createAdmissionDraft(token, stamp) {
@@ -982,6 +1023,9 @@ async function createAdmissionDraft(token, stamp) {
         date_of_birth: '2010-01-01',
         grade_level: 9,
         student_email: `student-${stamp}@example.test`,
+        emergency_contact_first_name: 'Draft',
+        emergency_contact_middle_name: 'Emergency',
+        emergency_contact_last_name: 'Contact',
       },
       academic: {
         grade_level: 9,
@@ -1008,6 +1052,7 @@ async function createAdmissionDraft(token, stamp) {
 test('INCOMPLETE draft cannot submit without required documents', async () => {
   const token = await loginPrincipal();
   const draft = await createAdmissionDraft(token, `missing-${Date.now()}`);
+  assert.strictEqual(draft.student_number, null);
   const response = await fetch(`${BASE}/api/admissions/applications/${draft.application_id}/submit`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -1078,7 +1123,7 @@ test('a file of exactly 15 MB is rejected and retry cannot duplicate the draft',
   });
   assert.strictEqual(detail.status, 200);
   const detailBody = await detail.json();
-  assert.strictEqual(detailBody.data.student.student_number, detailBody.data.student.student_number);
+  assert.strictEqual(detailBody.data.student.student_number, null);
 });
 
 test('duplicate submit is rejected', async () => {
@@ -1456,7 +1501,10 @@ test('principal controls registration window and closed window blocks only new d
         last_name: 'Student',
         gender: 'MALE',
         date_of_birth: '2010-01-01',
-        student_email: `closed-window-${Date.now()}@example.test`
+        student_email: `closed-window-${Date.now()}@example.test`,
+        emergency_contact_first_name: 'Closed',
+        emergency_contact_middle_name: 'Emergency',
+        emergency_contact_last_name: 'Contact',
       },
       academic: { grade_level: 9, stream: 'NATURAL_SCIENCE', admission_type: 'NEW_ADMISSION' },
       guardians: [{

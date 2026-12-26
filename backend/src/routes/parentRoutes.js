@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const parentController = require('../controllers/parentController');
+const { rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 
 const parentAuth = require('../middleware/parentAuth');
 const {
@@ -233,7 +234,7 @@ router.post('/messages/fee-inquiry', validate({ body: staffMessageBody }), paren
 // 13. PARENT PROFILE & SETTINGS
 // ============================================
 router.get('/profile', parentController.getParentProfile);
-router.put('/profile', validate({
+router.put('/profile', rejectIdentityFieldChanges, validate({
   body: {
     fields: {
       full_name: { type: 'string', maxLength: 120, label: 'Full name' },

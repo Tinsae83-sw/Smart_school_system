@@ -16,7 +16,7 @@ interface Contact {
   email?: string;
   phone_number?: string;
   class_name?: string;
-  student_number?: string;
+  student_number?: string | null;
   relationship?: string;
   guardian_of?: string;
   children?: string[];

@@ -9,7 +9,7 @@ export type TeacherClass = {
 
 export type Student = {
   student_id: number;
-  student_number?: string;
+  student_number?: string | null;
   full_name?: string;
   user?: { full_name?: string; email?: string; phone_number?: string; user_id?: number };
 };

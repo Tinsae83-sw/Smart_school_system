@@ -28,7 +28,7 @@ type Invoice = {
   status: string;
   due_date: string | null;
   issued_at: string;
-  student?: { student_number?: string; first_name?: string; last_name?: string; grade_level?: number | null };
+  student?: { student_number?: string | null; first_name?: string; last_name?: string; grade_level?: number | null };
   payments?: { invoice_payment_id: number; amount: number; payment_method: string | null; reference: string | null; paid_at: string }[];
 };
 
@@ -291,7 +291,7 @@ export function FeesPanel() {
                         <div>
                           <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{inv.invoice_number}</p>
                           <p className="text-xs text-slate-400">
-                            {inv.student ? `${inv.student.first_name || ""} ${inv.student.last_name || ""} (${inv.student.student_number})` : `#${inv.student_id}`} · {inv.academic_year} · {fmtDate(inv.issued_at)}
+                            {inv.student ? `${inv.student.first_name || ""} ${inv.student.last_name || ""} (${inv.student.student_number || "Not issued"})` : `#${inv.student_id}`} · {inv.academic_year} · {fmtDate(inv.issued_at)}
                             {inv.due_date ? ` · ${t.dueDate}: ${fmtDate(inv.due_date)}` : ""}
                           </p>
                         </div>

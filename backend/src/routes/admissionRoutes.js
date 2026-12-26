@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const admissionController = require('../controllers/admissionController');
-const { authenticate, authorizeRoles, requirePermission } = require('../middleware/authMiddleware');
+const { authenticate, authorizeRoles, requirePermission, rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
 const { isValidEmergencyContactNamePart, isAtLeastAgeOnDate } = require('../utils/registrationRules');
 
@@ -320,9 +320,9 @@ router.get('/applications/:id', validate(intParam('id', 'Application ID')), admi
 router.get('/by-student/:studentId', validate(intParam('studentId', 'Student ID')), admissionController.getApplicationByStudent);
 router.patch('/applications/:id/submit', validate(intParam('id', 'Application ID')), admissionController.submitApplication);
 router.post('/applications/:id/resend-credentials', ensureJsonBody, validate(intParam('id', 'Application ID')), admissionController.resendApplicationCredentials);
-router.patch('/applications/:id/approve', validate(intParam('id', 'Application ID')), admissionController.approveApplication);
-router.patch('/applications/:id/reject', ensureJsonBody, transitionBodyValidation(true), admissionController.rejectApplication);
-router.patch('/applications/:id/request-information', ensureJsonBody, transitionBodyValidation(true), admissionController.requestApplicationInformation);
+router.patch('/applications/:id/approve', authorizeRoles('PRINCIPAL'), validate(intParam('id', 'Application ID')), admissionController.approveApplication);
+router.patch('/applications/:id/reject', authorizeRoles('PRINCIPAL'), ensureJsonBody, transitionBodyValidation(true), admissionController.rejectApplication);
+router.patch('/applications/:id/request-information', authorizeRoles('PRINCIPAL'), ensureJsonBody, transitionBodyValidation(true), admissionController.requestApplicationInformation);
 
 // Documents (upload uses the global multer instance from server.js)
 router.post('/applications/:id/photo', (req, res, next) => {
@@ -350,7 +350,7 @@ router.patch('/documents/:documentId/request-correction', ensureJsonBody, docume
 // Students grouped by class (sidebar listing)
 router.get('/students-by-class', requirePermission('students.directory.manage'), admissionController.getStudentsByClass);
 router.get('/classes/:classId/students', requirePermission('students.directory.manage'), validate(intParam('classId', 'Class ID')), admissionController.getClassStudents);
-router.put('/students/:studentId', requirePermission('students.enrollment.manage'), ensureJsonBody, updateStudentValidation, admissionController.updateStudent);
+router.put('/students/:studentId', requirePermission('students.enrollment.manage'), ensureJsonBody, rejectIdentityFieldChanges, updateStudentValidation, admissionController.updateStudent);
 router.post('/students/:studentId/enroll', requirePermission('students.enrollment.manage'), ensureJsonBody, assignStudentValidation, admissionController.assignStudentEnrollment);
 router.delete('/students/:studentId', requirePermission('students.enrollment.manage'), ensureJsonBody, unenrollStudentValidation, admissionController.deleteStudent);
 router.get('/students/:studentId/transfer-clearance', requirePermission('students.enrollment.manage'), validate(intParam('studentId', 'Student ID')), admissionController.getStudentTransferClearance);

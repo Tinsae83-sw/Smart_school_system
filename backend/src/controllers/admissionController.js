@@ -25,7 +25,7 @@ const {
 const { notifyDecision, notifySubmission } = require('../utils/communicationNotifications');
 
 const ADMISSION_ROLES = ['PRINCIPAL', 'REGISTRAR'];
-const APPROVER_ROLES = ['PRINCIPAL', 'REGISTRAR'];
+const APPROVER_ROLES = ['PRINCIPAL'];
 const DOCUMENT_ROLES = ['PRINCIPAL', 'VP_ADMINISTRATION', 'REGISTRAR'];
 const ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER'];
 const STORED_ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
@@ -160,12 +160,12 @@ async function uniqueApplicationNumber() {
   return `APP-${year}-${Date.now()}`;
 }
 
-async function uniqueStudentNumber() {
+async function uniqueStudentNumber(client = prisma) {
   const year = new Date().getFullYear();
   for (let i = 0; i < 20; i++) {
     const serial = String(Math.floor(Math.random() * 90000) + 10000);
     const candidate = `STU-${year}-${serial}`;
-    const exists = await prisma.student.findUnique({
+    const exists = await client.student.findUnique({
       where: { student_number: candidate },
       select: { student_id: true }
     });
@@ -420,7 +420,6 @@ exports.createApplication = async (req, res) => {
     const emailBase = String(student.student_email).trim().toLowerCase();
 
     const result = await prisma.$transaction(async (tx) => {
-      const studentNumber = await uniqueStudentNumber();
       const applicationNumber = await uniqueApplicationNumber();
 
       const user = await tx.user.create({
@@ -442,7 +441,7 @@ exports.createApplication = async (req, res) => {
       const studentRecord = await tx.student.create({
         data: {
           user_id: user.user_id,
-          student_number: studentNumber,
+          student_number: null,
           enrollment_date: new Date(),
           current_class_id: null,
           grade_level: academic.grade_level ? Number(academic.grade_level) : null,
@@ -603,7 +602,7 @@ exports.listApplications = async (req, res) => {
         submitted_at: a.submitted_at,
         student: a.student ? {
           student_id: a.student.student_id,
-          student_number: a.student.student_number,
+          student_number: a.status === 'ACTIVE' ? a.student.student_number : null,
           full_name: a.student.user?.full_name,
           email: a.student.user?.email,
           class_name: a.student.current_class?.class_name,
@@ -691,6 +690,10 @@ exports.getApplication = async (req, res) => {
       success: true,
       data: {
         ...application,
+        student: application.student ? {
+          ...application.student,
+          student_number: application.status === 'ACTIVE' ? application.student.student_number : null,
+        } : application.student,
         existing_number_issued_too_early:
           application.status !== 'ACTIVE' && Boolean(application.student?.student_number),
         timeline: timeline.map((entry) => ({
@@ -1357,6 +1360,11 @@ async function transitionApplication(req, res, action) {
       }
 
       await prisma.$transaction(async (tx) => {
+        const studentNumber = application.student.student_number || await uniqueStudentNumber(tx);
+        await tx.student.update({
+          where: { student_id: application.student_id },
+          data: { student_number: studentNumber },
+        });
         await tx.admissionApplication.update({
           where: { application_id: applicationId },
           data: {

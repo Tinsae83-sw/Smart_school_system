@@ -119,7 +119,7 @@ async function generateCertificatePdf(student, transfer) {
     doc.moveDown();
     doc.fontSize(12).text(`Certificate number: ${transfer.certificate_number}`);
     doc.text(`Student: ${student.user.full_name}`);
-    doc.text(`Student number: ${student.student_number}`);
+    doc.text(`Student number: ${student.student_number || 'Not issued'}`);
     doc.text(`From class: ${transfer.from_class_name || 'Unassigned'}`);
     doc.text(`Destination school: ${transfer.to_school || 'Outside school'}`);
     doc.text(`Transfer date: ${transfer.transfer_date.toISOString().slice(0, 10)}`);

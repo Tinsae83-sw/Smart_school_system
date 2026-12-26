@@ -5,6 +5,7 @@ const financeModule = require('../controllers/financeModule');
 const { authenticateVPAdmin } = require('../middleware/vpAdminAuth');
 const { vpAdmin: V } = require('../middleware/requestSchemas');
 const { validate, intParams } = require('../middleware/apiValidation');
+const { rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 
 // Apply VP Admin authentication middleware to all routes
 router.use(authenticateVPAdmin);
@@ -82,7 +83,7 @@ router.get('/finance/budget-availability', financeModule.checkBudgetAvailability
 // Non-Academic Staff
 router.get('/non-academic-staff', vpAdminController.getNonAcademicStaff);
 router.post('/non-academic-staff', V.staffCreate, vpAdminController.createNonAcademicStaff);
-router.put('/non-academic-staff/:id', V.staffUpdate, vpAdminController.updateNonAcademicStaff);
+router.put('/non-academic-staff/:id', rejectIdentityFieldChanges, V.staffUpdate, vpAdminController.updateNonAcademicStaff);
 router.post('/non-academic-staff/:id/toggle-status', V.staffStatus, vpAdminController.toggleStaffStatus);
 router.delete('/non-academic-staff/:id', validate(intParams('id')), vpAdminController.deleteNonAcademicStaff);
 

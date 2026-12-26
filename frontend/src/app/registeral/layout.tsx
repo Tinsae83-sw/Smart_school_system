@@ -18,7 +18,7 @@ const ALLOWED_ROLES: UserRole[] = ["PRINCIPAL", "REGISTRAR"];
 
 type NavItem = { label: string; href: string; icon: React.ReactNode };
 
-type SidebarStudent = { student_id: number; name: string; student_number: string };
+type SidebarStudent = { student_id: number; name: string; student_number: string | null };
 type SidebarClass = { class_id: number; class_name: string; academic_year: string; students: SidebarStudent[] };
 
 const navigation: NavItem[] = [

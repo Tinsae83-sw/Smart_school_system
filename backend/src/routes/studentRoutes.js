@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { authenticateStudent } = require('../middleware/studentAuth');
+const { rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 const {
   validate,
   combine,
@@ -76,7 +77,7 @@ router.get('/profile', authenticateStudent, getStudentProfile);
 router.get('/id-card', authenticateStudent, getStudentIdCard);
 
 // PUT /api/student/profile - Update student profile
-router.put('/profile', authenticateStudent, validate({
+router.put('/profile', authenticateStudent, rejectIdentityFieldChanges, validate({
   body: {
     fields: {
       phone_number: { type: 'phone', maxLength: 20, label: 'Phone number' }

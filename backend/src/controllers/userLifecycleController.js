@@ -209,7 +209,7 @@ async function createRoleProfile(tx, userId, data) {
         first_name: normalizeNamePart(data.first_name),
         middle_name: normalizeNamePart(data.middle_name),
         last_name: normalizeNamePart(data.last_name),
-        student_number: data.student_number.trim(),
+        student_number: data.student_number?.trim() || null,
         enrollment_date: new Date(data.enrollment_date),
         current_class_id: schoolClass.class_id,
         date_of_birth: data.date_of_birth ? new Date(data.date_of_birth) : null,
@@ -682,6 +682,18 @@ async function updateUser(req, res) {
       }
       if (data.student_number !== undefined && !/^STU-\d{4}-\d{4}$/.test(data.student_number)) {
         throw httpError(400, 'Student number must use STU-YYYY-XXXX format.');
+      }
+      if (data.student_number !== undefined) {
+        if (existing.role !== 'STUDENT' || !existing.is_active) {
+          throw httpError(409, 'A student number can only be assigned to an active student with an approved admission.');
+        }
+        const student = await tx.student.findUnique({
+          where: { user_id: userId },
+          select: { admission_application: { select: { status: true } } },
+        });
+        if (student?.admission_application?.status !== 'ACTIVE') {
+          throw httpError(409, 'A student number can only be assigned to an active student with an approved admission.');
+        }
       }
       const nextNames = {
         first_name: data.first_name === undefined ? existing.first_name : normalizeNamePart(data.first_name),

@@ -1,4 +1,4 @@
-CREATE TABLE subject_final_grades (
+CREATE TABLE IF NOT EXISTS subject_final_grades (
   subject_final_grade_id SERIAL PRIMARY KEY,
   student_id INTEGER NOT NULL REFERENCES students(student_id) ON DELETE RESTRICT,
   class_subject_id INTEGER NOT NULL REFERENCES class_subject(class_subject_id) ON DELETE RESTRICT,
@@ -20,13 +20,13 @@ CREATE TABLE subject_final_grades (
   UNIQUE (student_id, class_subject_id, academic_year, semester, version)
 );
 
-CREATE INDEX subject_final_grades_review_idx
+CREATE INDEX IF NOT EXISTS subject_final_grades_review_idx
   ON subject_final_grades (status, academic_year, submitted_at);
 
-CREATE INDEX subject_final_grades_student_year_idx
+CREATE INDEX IF NOT EXISTS subject_final_grades_student_year_idx
   ON subject_final_grades (student_id, academic_year, class_subject_id, semester, version);
 
-CREATE TABLE student_promotion_requests (
+CREATE TABLE IF NOT EXISTS student_promotion_requests (
   promotion_request_id SERIAL PRIMARY KEY,
   student_id INTEGER NOT NULL REFERENCES students(student_id) ON DELETE RESTRICT,
   source_class_id INTEGER NOT NULL REFERENCES school_classes(class_id) ON DELETE RESTRICT,
@@ -51,12 +51,12 @@ CREATE TABLE student_promotion_requests (
   created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX student_promotion_requests_history_idx
+CREATE INDEX IF NOT EXISTS student_promotion_requests_history_idx
   ON student_promotion_requests (student_id, source_academic_year, created_at);
 
-CREATE INDEX student_promotion_requests_review_idx
+CREATE INDEX IF NOT EXISTS student_promotion_requests_review_idx
   ON student_promotion_requests (status, submitted_at);
 
-CREATE UNIQUE INDEX student_promotion_requests_one_pending_idx
+CREATE UNIQUE INDEX IF NOT EXISTS student_promotion_requests_one_pending_idx
   ON student_promotion_requests (student_id, source_academic_year)
   WHERE status = 'PENDING_APPROVAL';

@@ -60,13 +60,52 @@ BCRYPT_SALT_ROUNDS=10
 
 ### 3. Setup Database
 
-```bash
-# Generate Prisma Client
-npx prisma generate
+For a **new, empty development database only**, create the base schema manually:
 
-# Push schema to database (also run automatically by npm start)
+```bash
+# This command is intentionally not run by server startup.
 npx prisma db push
+npx prisma generate
 ```
+
+Never run `prisma db push` against a database containing data that must be kept.
+`npm start` does not push the Prisma schema. It applies the additive SQL scripts
+listed below, in order, then seeds role permissions and starts the API. Review
+the scripts before deployment; do not use `npm start` as a substitute for
+initializing a fresh database.
+
+Startup SQL order:
+
+1. `prisma/transport-schema.sql`
+2. `prisma/ptsa-meeting-mode.sql`
+3. `prisma/role-permissions-schema.sql`
+4. `prisma/notification-outbox.sql`
+5. `prisma/registration-emergency-contact.sql`
+6. `prisma/student-number-deferred.sql`
+7. `prisma/student-enrollment-history.sql`
+8. `prisma/student-transfers.sql`
+9. `prisma/transcript-snapshot.sql`
+10. `prisma/staff-role-handover.sql`
+11. `prisma/student-promotion.sql`
+
+For `npm run dev`, apply the reviewed SQL files manually in the same order
+after the base schema exists:
+
+```bash
+npx prisma db execute --file prisma/transport-schema.sql
+npx prisma db execute --file prisma/ptsa-meeting-mode.sql
+npx prisma db execute --file prisma/role-permissions-schema.sql
+npx prisma db execute --file prisma/notification-outbox.sql
+npx prisma db execute --file prisma/registration-emergency-contact.sql
+npx prisma db execute --file prisma/student-number-deferred.sql
+npx prisma db execute --file prisma/student-enrollment-history.sql
+npx prisma db execute --file prisma/student-transfers.sql
+npx prisma db execute --file prisma/transcript-snapshot.sql
+npx prisma db execute --file prisma/staff-role-handover.sql
+npx prisma db execute --file prisma/student-promotion.sql
+```
+
+Existing databases must not be initialized with `prisma db push`.
 
 ### 4. Start the Server
 

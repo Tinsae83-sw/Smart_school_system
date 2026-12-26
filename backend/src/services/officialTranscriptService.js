@@ -163,7 +163,7 @@ async function generateOfficialTranscript({ studentId, actorId }) {
     doc.fontSize(12).text(`Serial: ${serialNumber}`);
     doc.text(`Issued: ${issuedAt.toISOString().slice(0, 10)}`);
     doc.text(`Student: ${snapshot.student.name}`);
-    doc.text(`Student number: ${snapshot.student.student_number}`);
+    doc.text(`Student number: ${snapshot.student.student_number || 'Not issued'}`);
     doc.text(`Class: ${snapshot.student.class_name}`);
     doc.moveDown();
     doc.text(`Overall average: ${snapshot.overall_average}`);

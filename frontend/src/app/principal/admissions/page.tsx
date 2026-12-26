@@ -26,7 +26,7 @@ type ReturningRequest = {
   };
   student: {
     student_id: number;
-    student_number: string;
+    student_number: string | null;
     full_name: string;
   };
 };
@@ -103,7 +103,7 @@ export default function PrincipalAdmissionsPage() {
                 <div className="flex flex-wrap justify-between gap-3">
                   <div>
                     <p className="font-bold">{request.student.full_name}</p>
-                    <p className="text-xs text-slate-500">{request.student.student_number}</p>
+                    <p className="text-xs text-slate-500">{request.student.student_number || "Not issued"}</p>
                   </div>
                   <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
                     {request.request_type} · Grade {request.source_grade} → {request.target_grade}

@@ -481,7 +481,7 @@ async function getStudentTranscript(req, res) {
         rating: 95,
         remarks: 'Respectful, collaborative, and active participant in school activities'
       },
-      verification_code: `SSC-TR-${student.student_number}-${new Date().getFullYear()}`,
+      verification_code: `SSC-TR-${student.student_number || `ID-${student.student_id}`}-${new Date().getFullYear()}`,
       generated_at: new Date()
     });
   } catch (error) {

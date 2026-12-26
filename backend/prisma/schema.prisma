@@ -390,7 +390,7 @@ model Teacher {
 model Student {
   student_id              Int       @id @default(autoincrement()) @map("student_id")
   user_id                 Int       @unique @map("user_id")
-  student_number          String    @unique @db.VarChar(20)
+  student_number          String?   @unique @db.VarChar(20)
   enrollment_date         DateTime  @db.Date
   current_class_id        Int?      @map("current_class_id")
   department_id           Int?      @map("department_id")

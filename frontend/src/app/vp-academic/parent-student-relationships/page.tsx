@@ -7,7 +7,7 @@ interface Student {
   student_id: number;
   student_name: string;
   student_email: string;
-  student_number: string;
+  student_number: string | null;
   grade: string;
   relationship_to_parent: string;
   linked_at: string;
@@ -179,7 +179,7 @@ export default function ParentStudentRelationshipsPage() {
                                     <div className="font-medium text-slate-900">{student.student_name}</div>
                                     <div className="text-xs text-slate-500">{student.student_email}</div>
                                   </td>
-                                  <td className="py-3 px-4 text-slate-600">{student.student_number}</td>
+                                  <td className="py-3 px-4 text-slate-600">{student.student_number || "Not issued"}</td>
                                   <td className="py-3 px-4">
                                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-100 text-teal-800">
                                       {student.grade}

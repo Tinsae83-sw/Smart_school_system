@@ -607,7 +607,7 @@ export default function ReportsPage() {
               <div>
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">Official Academic Transcript</h2>
                 <p className="text-xs text-slate-500">
-                  {selectedTranscript.data?.student_name} · {selectedTranscript.data?.student_number} ({selectedTranscript.data?.class_name})
+                  {selectedTranscript.data?.student_name} · {selectedTranscript.data?.student_number || "Not issued"} ({selectedTranscript.data?.class_name})
                 </p>
               </div>
               <button type="button" onClick={() => setSelectedTranscript(null)} className="text-slate-400 hover:text-slate-600">✕</button>

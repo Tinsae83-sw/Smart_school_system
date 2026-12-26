@@ -5,6 +5,7 @@ const timetableGeneratorController = require('../controllers/timetableGeneratorC
 const { authenticateVPAcademic } = require('../middleware/vpAcademicAuth');
 const { vpAcademic: V } = require('../middleware/requestSchemas');
 const { validate, intParams } = require('../middleware/apiValidation');
+const { rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 
 /**
  * VP ACADEMIC ROUTES
@@ -130,7 +131,7 @@ router.get('/teachers', vpAcademicController.getAllTeachers);
 
 // Edit Teacher Details
 // PUT /api/vp-academic/teachers/:id
-router.put('/teachers/:id', V.editTeacher, vpAcademicController.editTeacher);
+router.put('/teachers/:id', rejectIdentityFieldChanges, V.editTeacher, vpAcademicController.editTeacher);
 
 // Assign Teacher to Department
 // PUT /api/vp-academic/teachers/:id/department
@@ -342,7 +343,7 @@ router.get('/settings/profile', vpAcademicController.getProfile);
 
 // Update Personal Profile
 // PUT /api/vp-academic/settings/profile
-router.put('/settings/profile', V.updateProfile, vpAcademicController.updateProfile);
+router.put('/settings/profile', rejectIdentityFieldChanges, V.updateProfile, vpAcademicController.updateProfile);
 
 // ==================== COURSE ASSIGNMENT APPROVALS (UC-106) ====================
 

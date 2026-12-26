@@ -269,6 +269,19 @@ export default function PrincipalLayout({
                 System
               </p>
               <div className="space-y-1">{systemNav.map(renderNavLink)}</div>
+              <Link
+                href="/change-password"
+                onClick={() => setSidebarOpen(false)}
+                aria-current={pathname === "/change-password" ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                  pathname === "/change-password"
+                    ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
+                }`}
+              >
+                <Icon><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.25"/><path d="M8.25 10.5V7.125a3.75 3.75 0 117.5 0V10.5m-3.75 4.125v2.25"/></Icon>
+                <span className="flex-1 truncate">{language === "am" ? "የይለፍ ቃል ዳግም ማስጀመር" : "Reset password"}</span>
+              </Link>
             </div>
           </nav>
 

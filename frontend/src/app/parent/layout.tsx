@@ -259,6 +259,23 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
                   </Link>
                 );
               })}
+              <Link
+                href="/change-password"
+                onClick={() => setSidebarOpen(false)}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                  pathname === "/change-password"
+                    ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
+                }`}
+              >
+                <span className={pathname === "/change-password" ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500"}>
+                  <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                    <rect x="4.5" y="10.5" width="15" height="10.5" rx="2.25" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 10.5V7.125a3.75 3.75 0 117.5 0V10.5m-3.75 4.125v2.25" />
+                  </svg>
+                </span>
+                {language === "am" ? "የይለፍ ቃል ዳግም ማስጀመር" : "Reset password"}
+              </Link>
             </nav>
 
             {token && (

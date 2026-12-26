@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeDollarSign, ClipboardList, FileText, LogOut, PieChart, Receipt, RefreshCcw, Settings, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeDollarSign, ClipboardList, FileText, KeyRound, LogOut, PieChart, Receipt, RefreshCcw, Settings, Wallet } from "lucide-react";
 import LanguageToggle from "@/components/LanguageToggle";
 import NotificationCenter from "@/components/NotificationCenter";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -118,6 +118,21 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
                 </a>
               );
             })}
+            <a
+              href="/change-password"
+              onClick={() => setSidebarOpen(false)}
+              aria-current={pathname === "/change-password" ? "page" : undefined}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                pathname === "/change-password"
+                  ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
+              }`}
+            >
+              <span className={pathname === "/change-password" ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500"}>
+                <KeyRound className="h-5 w-5" aria-hidden="true" />
+              </span>
+              {language === "am" ? "የይለፍ ቃል ዳግም ማስጀመር" : "Reset password"}
+            </a>
           </nav>
 
           <div className="border-t border-slate-200 dark:border-slate-700 px-4 py-4">

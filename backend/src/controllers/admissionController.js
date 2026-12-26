@@ -15,6 +15,7 @@ const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } =
 const {
   lookupReturningStudent,
   reviewPromotionRequest,
+  sanitizePromotionSnapshot,
   submitPromotionRequest
 } = require('../services/studentPromotionService');
 const {
@@ -2356,8 +2357,8 @@ exports.listReturningRequests = async (req, res) => {
         second_repeat_flag: request.second_repeat_flag,
         submitted_at: request.submitted_at,
         decision_reason: request.decision_reason,
-        submitted_snapshot: request.submitted_snapshot,
-        decision_snapshot: request.decision_snapshot,
+        submitted_snapshot: sanitizePromotionSnapshot(request.submitted_snapshot, true),
+        decision_snapshot: sanitizePromotionSnapshot(request.decision_snapshot),
         student: {
           student_id: request.student_id,
           student_number: request.student.student_number,

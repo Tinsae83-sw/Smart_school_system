@@ -86,18 +86,9 @@ function evaluatePromotionEligibility({ subjects, finalGrades, policy, disciplin
     subject_results: results,
     missing_grades: missing,
     failed_subjects: failedSubjects,
-    disciplinary_holds: disciplinaryHolds.map((item) => ({
-      action_id: item.action_id,
-      action_type: item.action_type,
-      status: item.status,
-    })),
+    disciplinary_holds: disciplinaryHolds.map(() => ({ reason: 'DISCIPLINARY_HOLD' })),
     attendance,
-    pending_payment_warnings: pendingPayments.map((item) => ({
-      payment_id: item.payment_id,
-      amount: Number(item.amount),
-      currency: item.currency,
-      status: item.status,
-    })),
+    pending_payment_warnings: pendingPayments.map((item) => ({ status: item.status })),
     rules: {
       minimum_overall_average: policy.minimum_overall_average,
       minimum_subject_mark: policy.minimum_subject_mark,
@@ -117,8 +108,71 @@ function stableFingerprint(value) {
   return JSON.stringify(value);
 }
 
+function sanitizeEligibilitySnapshot(value) {
+  if (!value || typeof value !== 'object') return value;
+  return {
+    ...value,
+    disciplinary_holds: Array.isArray(value.disciplinary_holds)
+      ? value.disciplinary_holds.map(() => ({ reason: 'DISCIPLINARY_HOLD' }))
+      : [],
+  };
+}
+
+function sanitizePromotionSnapshot(value, nestedEligibility = false) {
+  if (!value || typeof value !== 'object') return value;
+  return nestedEligibility
+    ? { ...value, eligibility: sanitizeEligibilitySnapshot(value.eligibility) }
+    : sanitizeEligibilitySnapshot(value);
+}
+
 function isSequentialPromotion(sourceGrade, targetGrade) {
   return [9, 10, 11].includes(Number(sourceGrade)) && Number(targetGrade) === Number(sourceGrade) + 1;
+}
+
+function isSupportedReturningRequest(sourceGrade, requestType) {
+  const grade = Number(sourceGrade);
+  const type = String(requestType || '').toUpperCase();
+  return [9, 10, 11, 12].includes(grade) && (type === 'REPEAT' || (type === 'PROMOTION' && grade < 12));
+}
+
+function resolveTargetStream({ requestType, sourceGrade, targetGrade, targetStream, currentStream }) {
+  if (requestType === 'PROMOTION' && targetGrade === 11) {
+    const stream = targetStream ? String(targetStream).toUpperCase() : null;
+    if (!['NATURAL_SCIENCE', 'SOCIAL_SCIENCE'].includes(stream)) {
+      throw serviceError(400, 'Choose Natural Science or Social Science for grade 11.');
+    }
+    return stream;
+  }
+  if ((requestType === 'REPEAT' && [11, 12].includes(sourceGrade)) ||
+      (requestType === 'PROMOTION' && sourceGrade === 11)) {
+    if (!currentStream) throw serviceError(409, 'The student’s current grade 11 or 12 stream is missing.');
+    return currentStream;
+  }
+  return null;
+}
+
+function preservesCurrentStream(request, currentStream) {
+  const required = (request.request_type === 'REPEAT' && [11, 12].includes(request.source_grade)) ||
+    (request.request_type === 'PROMOTION' && request.source_grade === 11);
+  return !required || Boolean(currentStream && request.target_stream === currentStream);
+}
+
+function needsPrincipalRepeatApprovalReason(request, decision, reason) {
+  return decision === 'APPROVE' &&
+    request.request_type === 'REPEAT' &&
+    request.second_repeat_flag &&
+    String(reason || '').trim().length < 3;
+}
+
+function isEligibleForRepeat(eligibility) {
+  return eligibility.complete && !eligibility.passed;
+}
+
+function isBlockingDisciplinaryHold(action, now = new Date()) {
+  if (!['PENDING', 'APPROVED', 'ACTIVE'].includes(action.status)) return false;
+  if (action.start_date && new Date(action.start_date) > now) return false;
+  if (action.end_date && new Date(action.end_date) < now) return false;
+  return true;
 }
 
 async function getNextAcademicYear(tx, sourceYearName) {
@@ -158,11 +212,9 @@ async function loadEligibilityContext(tx, student, sourceClass, policy) {
     tx.disciplinaryAction.findMany({
       where: {
         student_id: student.student_id,
-        status: { in: ['PENDING', 'ACTIVE'] },
-        start_date: { lte: new Date() },
-        OR: [{ end_date: null }, { end_date: { gte: new Date() } }],
+        status: { in: ['PENDING', 'APPROVED', 'ACTIVE'] },
       },
-      select: { action_id: true, action_type: true, status: true },
+      select: { status: true, start_date: true, end_date: true },
     }),
     tx.attendanceRecord.findMany({
       where: { student_id: student.student_id, class_id: sourceClass.class_id },
@@ -170,12 +222,16 @@ async function loadEligibilityContext(tx, student, sourceClass, policy) {
     }),
     tx.payment.findMany({
       where: { student_id: student.student_id, status: 'PENDING' },
-      select: { payment_id: true, amount: true, currency: true, status: true },
+      select: { status: true },
     }),
   ]);
+  const currentDisciplinaryHolds = disciplinaryHolds.filter((item) => isBlockingDisciplinaryHold(item));
   const attendance = {
     total_records: attendanceRecords.length,
     present_records: attendanceRecords.filter((record) => record.status === 'PRESENT').length,
+    attendance_rate: attendanceRecords.length
+      ? round2((attendanceRecords.filter((record) => record.status === 'PRESENT').length / attendanceRecords.length) * 100)
+      : null,
     is_eligibility_blocker: false,
   };
   const evaluated = evaluatePromotionEligibility({
@@ -186,7 +242,7 @@ async function loadEligibilityContext(tx, student, sourceClass, policy) {
     })),
     finalGrades,
     policy,
-    disciplinaryHolds,
+    disciplinaryHolds: currentDisciplinaryHolds,
     attendance,
     pendingPayments,
   });
@@ -203,7 +259,7 @@ async function lookupReturningStudent(studentNumber) {
         include: { parent: { include: { user: { select: { user_id: true, full_name: true } } } } },
       },
       student_documents: {
-        select: { document_id: true, document_type: true, file_name: true, mime_type: true, created_at: true },
+        select: { document_id: true, document_type: true, file_name: true, mime_type: true, verification_status: true, created_at: true },
         orderBy: { created_at: 'desc' },
       },
     },
@@ -211,6 +267,8 @@ async function lookupReturningStudent(studentNumber) {
   if (!student) throw serviceError(404, 'No student was found with that student ID.');
   if (!student.user?.is_active) throw serviceError(409, 'The student account is inactive. Contact the System Administrator.');
   if (!student.current_class_id || !student.current_class) throw serviceError(409, 'The student has no current class enrollment.');
+  const policy = await getSetting('promotion_policy');
+  const context = await loadEligibilityContext(prisma, student, student.current_class, policy);
   return {
     student_id: student.student_id,
     student_number: student.student_number,
@@ -225,6 +283,7 @@ async function lookupReturningStudent(studentNumber) {
       is_primary_contact: link.is_primary_contact,
     })),
     documents: student.student_documents,
+    eligibility: context.evaluated,
   };
 }
 
@@ -244,7 +303,12 @@ async function submitPromotionRequest({ req, studentId, requestType, targetStrea
     if (!student.current_class) throw serviceError(409, 'The student has no current class enrollment.');
 
     const sourceGrade = Number(student.current_class.grade_level || student.grade_level);
-    if (![9, 10, 11].includes(sourceGrade)) throw serviceError(409, 'Returning requests are supported for grades 9 through 11 only.');
+    if (!isSupportedReturningRequest(sourceGrade, type)) {
+      if (sourceGrade === 12 && type === 'PROMOTION') {
+        throw serviceError(409, 'Grade 12 students may request a repeat only.');
+      }
+      throw serviceError(409, 'Returning requests are supported for grades 9 through 12 only.');
+    }
     const targetGrade = type === 'REPEAT' ? sourceGrade : sourceGrade + 1;
     if (type === 'PROMOTION' && !isSequentialPromotion(sourceGrade, targetGrade)) {
       throw serviceError(409, 'Only grade 9→10, 10→11, and 11→12 promotions are allowed.');
@@ -260,35 +324,66 @@ async function submitPromotionRequest({ req, studentId, requestType, targetStrea
       throw serviceError(409, 'All required subject final grades for both semesters must be approved before requesting promotion or a repeat.', context.evaluated.missing_grades);
     }
 
+    if (type === 'PROMOTION' && context.evaluated.disciplinary_holds.length) {
+      throw serviceError(409, 'An active or pending disciplinary hold blocks promotion and cannot be overridden.', {
+        blocking_reasons: ['DISCIPLINARY_HOLD'],
+      });
+    }
     if (type === 'PROMOTION' && !context.evaluated.passed) {
       throw serviceError(409, 'The student does not meet the pass criteria. Submit a repeat-grade request instead.', {
         overall_average: context.evaluated.overall_average,
         failed_subjects: context.evaluated.failed_subjects,
       });
     }
-    if (type === 'REPEAT' && context.evaluated.passed) {
+    if (type === 'REPEAT' && !isEligibleForRepeat(context.evaluated)) {
       throw serviceError(409, 'The student meets the promotion criteria and cannot request a repeat of the same grade.');
     }
 
-    let normalizedStream = targetStream ? String(targetStream).toUpperCase() : null;
+    const normalizedStream = resolveTargetStream({
+      requestType: type,
+      sourceGrade,
+      targetGrade,
+      targetStream,
+      currentStream: student.current_class.stream,
+    });
     if (type === 'PROMOTION' && targetGrade === 11) {
-      if (!['NATURAL_SCIENCE', 'SOCIAL_SCIENCE'].includes(normalizedStream)) {
-        throw serviceError(400, 'Choose Natural Science or Social Science for grade 11.');
-      }
       const streamClass = await tx.schoolClass.findFirst({
         where: { academic_year: targetYear.year_name, grade_level: 11, stream: normalizedStream },
         select: { class_id: true },
       });
       if (!streamClass) throw serviceError(409, `No grade 11 ${normalizedStream.replace('_', ' ')} class exists for ${targetYear.year_name}.`);
-    } else {
-      normalizedStream = null;
     }
 
     const previousRequests = await tx.studentPromotionRequest.findMany({
       where: { student_id: student.student_id, source_academic_year: student.current_class.academic_year },
       orderBy: { created_at: 'desc' },
     });
-    if (previousRequests.some((item) => item.status === 'PENDING_APPROVAL')) {
+    const pendingRepeat = previousRequests.find((item) =>
+      item.status === 'PENDING_APPROVAL' && item.request_type === 'REPEAT');
+    if (type === 'PROMOTION' && context.evaluated.eligible_for_promotion && pendingRepeat) {
+      const cancellationReason = 'Cancelled because approved grades meet promotion criteria.';
+      await tx.studentPromotionRequest.update({
+        where: { promotion_request_id: pendingRepeat.promotion_request_id },
+        data: {
+          status: 'CANCELLED',
+          reviewed_by: actorId,
+          reviewed_at: new Date(),
+          decision_reason: cancellationReason,
+          decision_snapshot: context.evaluated,
+        },
+      });
+      await writeAuditLog({
+        client: tx,
+        req,
+        action: 'STUDENT_REPEAT_REQUEST_CANCELLED_AFTER_GRADE_CORRECTION',
+        targetType: 'StudentPromotionRequest',
+        targetId: pendingRepeat.promotion_request_id,
+        details: { student_id: student.student_id, reason: cancellationReason },
+      });
+    }
+    if (previousRequests.some((item) =>
+      item.status === 'PENDING_APPROVAL' &&
+      !(item.request_type === 'REPEAT' && type === 'PROMOTION' && context.evaluated.eligible_for_promotion))) {
       throw serviceError(409, 'A returning request is already pending for this student and academic year.');
     }
     if (type === 'PROMOTION') {
@@ -391,6 +486,9 @@ async function reviewPromotionRequest({ req, requestId, action, reason, actorId 
     });
     if (!request) throw serviceError(404, 'Returning request not found.');
     if (request.status !== 'PENDING_APPROVAL') throw serviceError(409, `Request is already ${request.status.toLowerCase()}.`);
+    if (needsPrincipalRepeatApprovalReason(request, decision, cleanReason)) {
+      throw serviceError(400, 'A Principal reason is required to approve a second or later repeat.');
+    }
 
     let decisionSnapshot = null;
     let enrolled = null;
@@ -413,17 +511,26 @@ async function reviewPromotionRequest({ req, requestId, action, reason, actorId 
         throw serviceError(409, 'Approval is blocked because required approved semester grades are missing.', context.evaluated.missing_grades);
       }
       if (request.request_type === 'PROMOTION') {
+        if (context.evaluated.disciplinary_holds.length) {
+          throw serviceError(409, 'An active or pending disciplinary hold blocks promotion and cannot be overridden.', {
+            blocking_reasons: ['DISCIPLINARY_HOLD'],
+          });
+        }
         if (!context.evaluated.passed) {
           throw serviceError(409, 'The student no longer meets the promotion criteria.', context.evaluated);
-        }
-        if (context.evaluated.disciplinary_holds.length) {
-          throw serviceError(409, 'Unresolved disciplinary holds block promotion and cannot be overridden.', context.evaluated.disciplinary_holds);
         }
         if (!isSequentialPromotion(request.source_grade, request.target_grade)) {
           throw serviceError(409, 'Only grade 9→10, 10→11, and 11→12 promotions are allowed.');
         }
-      } else if (context.evaluated.passed || request.target_grade !== request.source_grade) {
+      } else if (!isEligibleForRepeat(context.evaluated) || request.target_grade !== request.source_grade) {
         throw serviceError(409, 'A repeat request is allowed only for a student who did not meet the pass criteria and targets the same grade.');
+      }
+      if (!preservesCurrentStream(request, student.current_class.stream)) {
+        throw serviceError(409, 'The student’s current stream changed or is missing; the request must retain the same stream.');
+      }
+      if (request.request_type === 'PROMOTION' && request.source_grade === 10 &&
+          !['NATURAL_SCIENCE', 'SOCIAL_SCIENCE'].includes(request.target_stream)) {
+        throw serviceError(409, 'The grade 11 stream selection is missing or invalid.');
       }
 
       const targetClasses = await tx.schoolClass.findMany({
@@ -536,10 +643,67 @@ async function reviewPromotionRequest({ req, requestId, action, reason, actorId 
   };
 }
 
+async function cancelPendingRepeatIfNowPassing({ client, req, studentId, academicYear, actorId, policy: suppliedPolicy }) {
+  const student = await client.student.findUnique({
+    where: { student_id: Number(studentId) },
+    include: { current_class: true },
+  });
+  if (!student?.current_class || student.current_class.academic_year !== academicYear) return 0;
+  const policy = suppliedPolicy || await getSetting('promotion_policy');
+  const context = await loadEligibilityContext(client, student, student.current_class, policy);
+  if (!context.evaluated.complete || !context.evaluated.eligible_for_promotion) return 0;
+
+  const pendingRepeats = await client.studentPromotionRequest.findMany({
+    where: {
+      student_id: student.student_id,
+      source_class_id: student.current_class_id,
+      source_academic_year: academicYear,
+      request_type: 'REPEAT',
+      status: 'PENDING_APPROVAL',
+    },
+    select: { promotion_request_id: true },
+  });
+  for (const repeat of pendingRepeats) {
+    const reason = 'Cancelled because an approved grade correction meets promotion criteria.';
+    const changed = await client.studentPromotionRequest.updateMany({
+      where: {
+        promotion_request_id: repeat.promotion_request_id,
+        status: 'PENDING_APPROVAL',
+      },
+      data: {
+        status: 'CANCELLED',
+        reviewed_by: actorId,
+        reviewed_at: new Date(),
+        decision_reason: reason,
+        decision_snapshot: context.evaluated,
+      },
+    });
+    if (changed.count !== 1) throw serviceError(409, 'A repeat request changed while the grade correction was being approved.');
+    await writeAuditLog({
+      client,
+      req,
+      action: 'STUDENT_REPEAT_REQUEST_CANCELLED_AFTER_GRADE_CORRECTION',
+      targetType: 'StudentPromotionRequest',
+      targetId: repeat.promotion_request_id,
+      details: { student_id: student.student_id, reason },
+    });
+  }
+  return pendingRepeats.length;
+}
+
 module.exports = {
+  cancelPendingRepeatIfNowPassing,
   evaluatePromotionEligibility,
+  isEligibleForRepeat,
+  isBlockingDisciplinaryHold,
   isSequentialPromotion,
+  isSupportedReturningRequest,
   lookupReturningStudent,
+  needsPrincipalRepeatApprovalReason,
+  preservesCurrentStream,
+  resolveTargetStream,
   reviewPromotionRequest,
+  sanitizeEligibilitySnapshot,
+  sanitizePromotionSnapshot,
   submitPromotionRequest,
 };

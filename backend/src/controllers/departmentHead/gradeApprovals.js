@@ -6,6 +6,7 @@ const {
 } = require('../../utils/notificationEvents');
 const { writeAuditLog } = require('../../utils/auditLog');
 const { notifyDecision } = require('../../utils/communicationNotifications');
+const { cancelPendingRepeatIfNowPassing } = require('../../services/studentPromotionService');
 
 async function notifyApprovedGradeRecipients(req, metadata) {
   if (metadata.type !== 'GRADE_APPROVAL' || !Number.isInteger(Number(metadata.class_id))) return;
@@ -278,7 +279,7 @@ async function reviewGradeApprovalSubmission(req, res) {
             subject_final_grade_id: { in: subjectGradeIds },
             status: 'SUBMITTED',
           },
-          select: { subject_final_grade_id: true },
+          select: { subject_final_grade_id: true, student_id: true, academic_year: true },
         });
         if (submitted.length !== subjectGradeIds.length) {
           throw Object.assign(new Error('One or more final-grade records were already reviewed or are no longer submitted.'), { status: 409 });
@@ -307,6 +308,19 @@ async function reviewGradeApprovalSubmission(req, res) {
         });
         if (reviewResult.count !== subjectGradeIds.length) {
           throw Object.assign(new Error('Final-grade records changed during review.'), { status: 409 });
+        }
+        if (newStatus === 'APPROVED') {
+          const correctedStudents = new Map();
+          for (const grade of submitted) correctedStudents.set(grade.student_id, grade.academic_year);
+          for (const [studentId, academicYear] of correctedStudents) {
+            await cancelPendingRepeatIfNowPassing({
+              client: tx,
+              req,
+              studentId,
+              academicYear,
+              actorId: user_id,
+            });
+          }
         }
       }
 

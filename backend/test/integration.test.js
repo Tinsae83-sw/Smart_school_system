@@ -1381,6 +1381,13 @@ test('Batch 3 returning-student routes enforce role separation and remove VP pro
   });
   assert.strictEqual(registrarCreatesRequest.status, 404);
 
+  const principalCreatesRequest = await fetch(`${BASE}/api/admissions/returning-requests`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalToken}` },
+    body: JSON.stringify({ student_id: 999999, request_type: 'PROMOTION' }),
+  });
+  assert.strictEqual(principalCreatesRequest.status, 403);
+
   const registrarApproval = await fetch(`${BASE}/api/admissions/returning-requests/999999/approve`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${registrarToken}` },

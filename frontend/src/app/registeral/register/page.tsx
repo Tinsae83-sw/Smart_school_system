@@ -13,12 +13,14 @@ const ALLOWED: UserRole[] = ["PRINCIPAL", "REGISTRAR"];
 export default function RegisterPage() {
   const tr = useRegistrarTranslation();
   const [authed, setAuthed] = useState<boolean | null>(null);
+  const [role, setRole] = useState<UserRole | null>(null);
   const [registrationOpen, setRegistrationOpen] = useState<boolean | null>(null);
   const [registrationError, setRegistrationError] = useState("");
   const [mode, setMode] = useState<"NEW_TRANSFER" | "RETURNING">("NEW_TRANSFER");
 
   useEffect(() => {
     const role = getAuthenticatedRole();
+    setRole(role);
     setAuthed(role !== null && ALLOWED.includes(role));
     if (role !== null && ALLOWED.includes(role)) {
       admissionsApi.get("/registration-status")
@@ -79,14 +81,18 @@ export default function RegisterPage() {
       <div className="flex gap-2 rounded-xl border border-slate-200 p-1 dark:border-slate-700">
         <button type="button" onClick={() => setMode("NEW_TRANSFER")}
           className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${mode === "NEW_TRANSFER" ? "bg-teal-700 text-white" : "text-slate-600 dark:text-slate-300"}`}>
-          Grade 9 / Transfer
+          {tr("Grade 9 / Transfer")}
         </button>
-        <button type="button" onClick={() => setMode("RETURNING")}
-          className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${mode === "RETURNING" ? "bg-teal-700 text-white" : "text-slate-600 dark:text-slate-300"}`}>
-          Returning Student
-        </button>
+        {role === "REGISTRAR" && (
+          <button type="button" onClick={() => setMode("RETURNING")}
+            className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${mode === "RETURNING" ? "bg-teal-700 text-white" : "text-slate-600 dark:text-slate-300"}`}>
+            {tr("Returning Student")}
+          </button>
+        )}
       </div>
-      {mode === "NEW_TRANSFER" ? <AdmissionForm /> : <ReturningStudentRegistration />}
+      {mode === "RETURNING" && role === "REGISTRAR"
+        ? <ReturningStudentRegistration />
+        : <AdmissionForm />}
     </div>
   );
 }

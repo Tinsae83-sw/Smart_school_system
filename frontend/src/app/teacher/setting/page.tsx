@@ -380,8 +380,8 @@ export default function SettingPage() {
                       )}
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{t.phoneNumber}</label>
-                      <EthiopianPhoneField id="teacher-phone" label={t.phoneNumber} value={accountForm.phone_number} disabled onChange={(phone_number) => { setAccountForm({ ...accountForm, phone_number }); setAccountErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(accountErrors.phone_number)} />
+                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{language === "am" ? "ስልክ ቁጥር" : "Phone Number"}</label>
+                      <EthiopianPhoneField id="teacher-phone" label={language === "am" ? "ስልክ ቁጥር" : "Phone Number"} value={accountForm.phone_number} disabled onChange={(phone_number) => { setAccountForm({ ...accountForm, phone_number }); setAccountErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(accountErrors.phone_number)} />
                       {accountErrors.phone_number && (
                         <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{accountErrors.phone_number}</p>
                       )}
@@ -394,7 +394,7 @@ export default function SettingPage() {
                       title="Personal information is managed by the system administrator."
                       className="rounded-xl bg-slate-300 px-8 py-3 text-white font-semibold cursor-not-allowed dark:bg-slate-600"
                     >
-                      {t.saveChanges}
+                      {language === "am" ? "ለውጦችን አስቀምጥ" : "Save Changes"}
                     </button>
                   </div>
                 </form>

@@ -9,15 +9,7 @@ import { StatsBand, About, Features, HowItWorks, Roles, Contact } from '@/compon
 import { CTA, Footer } from '@/components/landing/Closing';
 import type { LucideIcon } from 'lucide-react';
 import { School, MapPin, Phone, Mail } from 'lucide-react';
-import type { SchoolInfo } from '@/components/landing/landingData';
-
-type ContactInfo = {
-  school_name?: string;
-  tagline?: string;
-  address?: string;
-  phone?: string;
-  email?: string;
-};
+import { cleanText, DEFAULT_SCHOOL_FALLBACKS, type SchoolInfo, type ContactInfo } from '@/components/landing/landingData';
 
 const defaultStats = [
   { label: 'Students', value: '1,200+' },
@@ -25,17 +17,6 @@ const defaultStats = [
   { label: 'Classes', value: '32' },
   { label: 'Departments', value: '10' },
 ];
-
-const fallbackContact = {
-  school_name: 'Yekatit 25/67 Secondary School',
-  tagline: 'Building Knowledge. Inspiring Character. Shaping the Future.',
-  mission:
-    'To provide quality education through effective teaching, modern learning approaches, strong ethical values, and meaningful collaboration between students, teachers, parents, and the wider community.',
-  vision: undefined as string | undefined,
-  address: '[Official School Address]',
-  phone: '[Official Phone Number]',
-  email: undefined as string | undefined,
-};
 
 export default function LandingPage() {
   const { resolvedTheme, setTheme } = useTheme();
@@ -67,36 +48,39 @@ export default function LandingPage() {
     fetchData();
   }, []);
 
-  const schoolName = schoolInfo?.school_name || fallbackContact.school_name;
-  const schoolNameAmharic = schoolInfo?.school_name_amharic || 'የካቲት 25/67 ትምህርት ቤት';
-  const tagline = schoolInfo?.tagline || fallbackContact.tagline;
-  const mission = schoolInfo?.mission || fallbackContact.mission;
-  const vision = schoolInfo?.vision;
+  const schoolName = cleanText(schoolInfo?.school_name, DEFAULT_SCHOOL_FALLBACKS.schoolName);
+  const schoolNameAmharic = cleanText(schoolInfo?.school_name_amharic, DEFAULT_SCHOOL_FALLBACKS.schoolNameAmharic);
+  const tagline = cleanText(schoolInfo?.tagline, DEFAULT_SCHOOL_FALLBACKS.tagline);
+  const mission = cleanText(schoolInfo?.mission, DEFAULT_SCHOOL_FALLBACKS.mission);
+  const vision = cleanText(schoolInfo?.vision, DEFAULT_SCHOOL_FALLBACKS.vision);
+
+  const address = cleanText(contactInfo?.address, DEFAULT_SCHOOL_FALLBACKS.address);
+  const phone = cleanText(contactInfo?.phone, DEFAULT_SCHOOL_FALLBACKS.phone);
+  const email = cleanText(contactInfo?.email, DEFAULT_SCHOOL_FALLBACKS.email);
 
   const stats = schoolInfo?.statistics
     ? [
-        { label: 'Students', value: schoolInfo.statistics.total_students?.toLocaleString?.() ?? String(schoolInfo.statistics.total_students ?? defaultStats[0].value) },
+        {
+          label: 'Students',
+          value:
+            schoolInfo.statistics.total_students?.toLocaleString?.() ??
+            String(schoolInfo.statistics.total_students ?? defaultStats[0].value),
+        },
         { label: 'Teachers', value: String(schoolInfo.statistics.total_teachers ?? defaultStats[1].value) },
         { label: 'Classes', value: String(schoolInfo.statistics.total_classes ?? defaultStats[2].value) },
         { label: 'Departments', value: String(schoolInfo.statistics.total_departments ?? defaultStats[3].value) },
       ]
     : defaultStats;
 
-  const contactRows: { icon: LucideIcon; label: string; value: string }[] = contactInfo
-    ? [
-        { icon: School, label: contactInfo.school_name || schoolName, value: contactInfo.tagline || tagline },
-        { icon: MapPin, label: 'Address', value: contactInfo.address || fallbackContact.address },
-        { icon: Phone, label: 'Phone', value: contactInfo.phone || fallbackContact.phone },
-        ...(contactInfo.email ? [{ icon: Mail, label: 'Email', value: contactInfo.email }] : []),
-      ]
-    : [
-        { icon: School, label: fallbackContact.school_name, value: fallbackContact.tagline },
-        { icon: MapPin, label: 'Address', value: fallbackContact.address },
-        { icon: Phone, label: 'Phone', value: fallbackContact.phone },
-      ];
+  const contactRows: { icon: LucideIcon; label: string; value: string }[] = [
+    { icon: School, label: cleanText(contactInfo?.school_name, schoolName), value: cleanText(contactInfo?.tagline, tagline) },
+    { icon: MapPin, label: 'Address', value: address },
+    { icon: Phone, label: 'Phone', value: phone },
+    ...(email ? [{ icon: Mail, label: 'Email', value: email }] : []),
+  ];
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] font-sans">
+    <div className="landing-theme min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] font-sans overflow-x-clip">
       <Navbar darkMode={darkMode} onToggleDarkMode={() => setTheme(darkMode ? 'light' : 'dark')} />
       <main>
         <Hero schoolName={schoolName} schoolNameAmharic={schoolNameAmharic} tagline={tagline} />
@@ -112,9 +96,9 @@ export default function LandingPage() {
         schoolName={schoolName}
         tagline={tagline}
         contact={{
-          address: contactInfo?.address,
-          phone: contactInfo?.phone,
-          email: contactInfo?.email,
+          address,
+          phone,
+          email,
         }}
       />
     </div>

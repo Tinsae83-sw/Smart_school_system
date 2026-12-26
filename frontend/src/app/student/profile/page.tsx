@@ -140,7 +140,7 @@ export default function StudentProfile() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* FR-S04: Profile Details */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{t.personalInfo}</h2>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Personal information</h2>
           <PersonalInfoReadOnlyNotice className="mb-4" />
           <div className="space-y-4">
             <div className="flex items-center gap-4 mb-6">

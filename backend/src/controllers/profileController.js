@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
+const { writeAuditLog } = require('../utils/auditLog');
 const { validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
 
 const PHOTOS_DIR = path.join(__dirname, '../../uploads/photos');
@@ -60,21 +61,59 @@ async function getProfile(req, res) {
  */
 async function updateProfile(req, res) {
   try {
+    if (req.user?.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Contact the system administrator to change this information.' });
+    }
     const { first_name, middle_name, last_name, phone_number } = req.body;
     if (!validateSplitName({ first_name, middle_name, last_name })) {
       return res.status(400).json({ error: 'First, middle, and last name are required and may contain letters only.' });
     }
+    const existing = await prisma.user.findUnique({
+      where: { user_id: req.user.user_id },
+      select: {
+        full_name: true,
+        first_name: true,
+        middle_name: true,
+        last_name: true,
+        phone_number: true,
+      },
+    });
+    const nextData = {
+      full_name: buildFullName({ first_name, middle_name, last_name }),
+      first_name: normalizeNamePart(first_name),
+      middle_name: normalizeNamePart(middle_name),
+      last_name: normalizeNamePart(last_name),
+      ...(phone_number !== undefined && { phone_number: phone_number || null }),
+    };
     const profile = await prisma.user.update({
       where: { user_id: req.user.user_id },
-      data: {
-        full_name: buildFullName({ first_name, middle_name, last_name }),
-        first_name: normalizeNamePart(first_name),
-        middle_name: normalizeNamePart(middle_name),
-        last_name: normalizeNamePart(last_name),
-        ...(phone_number !== undefined && { phone_number: phone_number || null })
-      },
-      select: PROFILE_FIELDS
+      data: nextData,
+      select: PROFILE_FIELDS,
     });
+    const oldValues = {};
+    const newValues = {};
+    for (const [key, value] of Object.entries(nextData)) {
+      const prev = existing ? existing[key] : null;
+      if (prev !== value) {
+        oldValues[key] = prev;
+        newValues[key] = value;
+      }
+    }
+    if (Object.keys(newValues).length > 0) {
+      await writeAuditLog({
+        req,
+        action: 'USER_UPDATED',
+        targetType: 'USER',
+        targetId: req.user.user_id,
+        details: {
+          actor_id: req.user.user_id,
+          target_id: req.user.user_id,
+          fields: Object.keys(newValues),
+          old_values: oldValues,
+          new_values: newValues,
+        },
+      });
+    }
     res.json({ success: true, data: profile });
   } catch (error) {
     logError('Update profile error:', error);

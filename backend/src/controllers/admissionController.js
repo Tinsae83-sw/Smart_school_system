@@ -1902,7 +1902,7 @@ exports.downloadTransferCertificate = async (req, res) => {
     if (!transfer) return res.status(404).json({ error: 'Transfer certificate not found.' });
 
     const role = req.user?.role;
-    const isAuthorizedStaff = ['REGISTRAR', 'PRINCIPAL', 'ADMIN'].includes(role);
+    const isAuthorizedStaff = ['REGISTRAR', 'PRINCIPAL'].includes(role);
     const isStudent = transfer.student.user_id === req.user?.user_id;
     const isParent = transfer.student.student_parents.some((relation) => relation.parent.user_id === req.user?.user_id);
     if (!isAuthorizedStaff && !isStudent && !isParent) return res.status(403).json({ error: 'Forbidden.' });
@@ -1943,7 +1943,7 @@ exports.generateOfficialTranscript = async (req, res) => {
 exports.listOfficialTranscripts = async (req, res) => {
   try {
     const role = req.user?.role;
-    const isStaff = ['REGISTRAR', 'PRINCIPAL', 'ADMIN'].includes(role);
+    const isStaff = ['REGISTRAR', 'PRINCIPAL'].includes(role);
     const studentId = req.query.studentId ? Number(req.query.studentId) : null;
     if (!isStaff && !studentId) return res.status(403).json({ error: 'Forbidden.' });
     const records = await prisma.transcript.findMany({
@@ -1995,7 +1995,7 @@ exports.downloadOfficialTranscript = async (req, res) => {
     });
     if (!transcript) return res.status(404).json({ error: 'Transcript not found.' });
     const role = req.user?.role;
-    const authorizedStaff = ['REGISTRAR', 'PRINCIPAL', 'ADMIN'].includes(role);
+    const authorizedStaff = ['REGISTRAR', 'PRINCIPAL'].includes(role);
     const authorizedStudent = transcript.student.user_id === req.user?.user_id;
     const authorizedParent = transcript.student.student_parents.some((relation) => relation.parent.user_id === req.user?.user_id);
     if (!authorizedStaff && !authorizedStudent && !authorizedParent) return res.status(403).json({ error: 'Forbidden.' });

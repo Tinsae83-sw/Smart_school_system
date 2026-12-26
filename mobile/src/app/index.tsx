@@ -295,26 +295,26 @@ export default function LandingPage() {
   const [contactInfo, setContactInfo] = useState<ContactInfo | null>(null);
   const colors: Palette = darkMode
     ? {
-        background: '#16100B',
-        surface: '#2A2018',
-        text: '#F5EEE2',
-        muted: '#C4B49B',
-        border: '#4A3B2A',
-        teal: '#F08A3C',
-        navy: '#241A10',
-        gold: '#F2B234',
-        footer: '#100B07',
+        background: '#04140E',
+        surface: '#082319',
+        text: '#F2F8F4',
+        muted: '#9EB7AA',
+        border: '#193B2C',
+        teal: '#0F5132',
+        navy: '#061D14',
+        gold: '#D4A72C',
+        footer: '#020B08',
       }
     : {
-        background: '#FAF6EF',
+        background: '#F4F7F5',
         surface: '#FFFFFF',
-        text: '#231A10',
-        muted: '#6E5F4C',
-        border: '#EAE1D3',
-        teal: '#D96A22',
-        navy: '#2A1D12',
-        gold: '#F0B429',
-        footer: '#1C130C',
+        text: '#08281C',
+        muted: '#4B6156',
+        border: '#D7E2DB',
+        teal: '#0F5132',
+        navy: '#0B3D2E',
+        gold: '#B8860B',
+        footer: '#04140E',
       };
 
   useEffect(() => {
@@ -418,7 +418,7 @@ export default function LandingPage() {
             accessibilityRole="button"
             onPress={openLogin}
             style={[styles.loginButton, { backgroundColor: colors.gold }]}>
-            <Text style={[styles.loginButtonText, { color: colors.navy }]}>
+            <Text style={[styles.loginButtonText, { color: '#FFFFFF' }]}>
               {teacherToken || parentToken || studentToken ? 'Dashboard' : 'Login'}
             </Text>
           </Pressable>
@@ -450,9 +450,9 @@ export default function LandingPage() {
           <SafeAreaView
             edges={['top', 'bottom']}
             accessibilityViewIsModal
-            style={[styles.drawerPanel, { borderRightColor: '#150C05' }]}>
+            style={[styles.drawerPanel, { borderRightColor: '#04140E' }]}>
             <LinearGradient
-              colors={['#3A2412', '#1E1208']}
+              colors={['#0B3D2E', '#04140E']}
               start={{ x: 0, y: 0 }}
               end={{ x: 0, y: 1 }}
               style={StyleSheet.absoluteFill}
@@ -466,7 +466,7 @@ export default function LandingPage() {
               />
               <View style={styles.drawerBrandCopy}>
                 <Text style={[styles.brandAmharic, { color: '#FFFFFF' }]}>የካቲት 25/67</Text>
-                <Text style={[styles.brandEnglish, { color: '#EFDDBE' }]}>
+                <Text style={[styles.brandEnglish, { color: '#D7E2DB' }]}>
                   Smart School Connect
                 </Text>
               </View>
@@ -485,11 +485,11 @@ export default function LandingPage() {
                 setMenuOpen(false);
                 openLogin();
               }}
-              style={[styles.drawerLoginButton, { backgroundColor: '#F0B429' }]}>
-              <Text style={[styles.drawerLoginText, { color: '#2A1D12' }]}>
+              style={[styles.drawerLoginButton, { backgroundColor: '#B8860B' }]}>
+              <Text style={[styles.drawerLoginText, { color: '#FFFFFF' }]}>
                 {teacherToken || parentToken || studentToken ? 'Open your dashboard' : 'Login to your account'}
               </Text>
-              <Text style={[styles.drawerLoginArrow, { color: '#2A1D12' }]}>›</Text>
+              <Text style={[styles.drawerLoginArrow, { color: '#FFFFFF' }]}>›</Text>
             </Pressable>
             {drawerItems.map((item) => (
               <Pressable
@@ -505,11 +505,11 @@ export default function LandingPage() {
                 <Text
                   style={[
                     styles.drawerLinkText,
-                    { color: activeView === item.id ? '#F0B429' : '#EFDDBE' },
+                    { color: activeView === item.id ? '#D4A72C' : '#E3F2EA' },
                   ]}>
                   {item.label}
                 </Text>
-                <Text style={[styles.drawerLinkArrow, { color: '#F0B429' }]}>›</Text>
+                <Text style={[styles.drawerLinkArrow, { color: '#D4A72C' }]}>›</Text>
               </Pressable>
             ))}
             <Pressable
@@ -517,7 +517,7 @@ export default function LandingPage() {
               accessibilityLabel={darkMode ? 'Turn light mode on' : 'Turn dark mode on'}
               onPress={() => setDarkMode((value) => !value)}
               style={[styles.themeButton, { borderColor: 'rgba(255,255,255,0.16)' }]}>
-              <Text style={[styles.themeButtonText, { color: '#EFDDBE' }]}>
+              <Text style={[styles.themeButtonText, { color: '#E3F2EA' }]}>
                 {darkMode ? '☼  Light appearance' : '☾  Dark appearance'}
               </Text>
             </Pressable>
@@ -529,14 +529,14 @@ export default function LandingPage() {
       <View style={[styles.mainArea, { backgroundColor: colors.background }]}>
         {activeView === 'home' ? (
           <LinearGradient
-            colors={['#1F130B', '#3A1D0D', '#7A3A10']}
+            colors={['#04140E', '#0B3D2E', '#0F5132']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.heroScreen}>
-            <FloatOrb size={190} color="rgba(190, 80, 25, 0.6)" style={{ top: -70, right: -60 }} />
+            <FloatOrb size={190} color="rgba(184, 134, 11, 0.28)" style={{ top: -70, right: -60 }} />
             <FloatOrb
               size={150}
-              color="rgba(240, 180, 60, 0.16)"
+              color="rgba(212, 167, 44, 0.16)"
               delay={500}
               duration={5400}
               style={{ bottom: 140, left: -70 }}
@@ -594,7 +594,7 @@ export default function LandingPage() {
                   accessibilityRole="button"
                   onPress={() => selectView('contact')}
                   style={[styles.primaryButton, { backgroundColor: colors.gold }]}>
-                  <Text style={[styles.primaryButtonText, { color: colors.navy }]}>
+                  <Text style={[styles.primaryButtonText, { color: '#FFFFFF' }]}>
                     Apply Now  ›
                   </Text>
                 </Pressable>
@@ -857,7 +857,7 @@ export default function LandingPage() {
                     <View style={styles.ctaBand}>
                     <FloatOrb
                       size={150}
-                      color="rgba(240, 180, 60, 0.14)"
+                      color="rgba(184, 134, 11, 0.18)"
                       style={{ top: -60, right: -50 }}
                     />
                     <FloatOrb
@@ -877,7 +877,7 @@ export default function LandingPage() {
                         <Pressable
                           accessibilityRole="button"
                           style={[styles.primaryButton, styles.ctaButton, { backgroundColor: colors.gold }]}>
-                          <Text style={[styles.primaryButtonText, { color: colors.navy }]}>
+                          <Text style={[styles.primaryButtonText, { color: '#FFFFFF' }]}>
                             Contact Admissions  ›
                           </Text>
                         </Pressable>
@@ -999,7 +999,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 8,
-    shadowColor: '#1A0F08',
+    shadowColor: '#04140E',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.08,
     shadowRadius: 8,
@@ -1031,11 +1031,11 @@ const styles = StyleSheet.create({
   loginButton: {
     minHeight: 40,
     borderRadius: 999,
-    backgroundColor: '#8A3B12',
+    backgroundColor: '#B8860B',
     paddingHorizontal: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#1A0F08',
+    shadowColor: '#04140E',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.2,
     shadowRadius: 6,
@@ -1114,7 +1114,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   drawerLinkActive: {
-    backgroundColor: 'rgba(240, 180, 60, 0.18)',
+    backgroundColor: 'rgba(184, 134, 11, 0.22)',
   },
   drawerLinkText: {
     fontSize: 16,
@@ -1130,7 +1130,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
     borderRadius: 12,
-    backgroundColor: '#8A3B12',
+    backgroundColor: '#B8860B',
     marginBottom: 14,
   },
   drawerLoginText: {
@@ -1171,7 +1171,7 @@ const styles = StyleSheet.create({
     width: 300,
     height: 300,
     borderRadius: 150,
-    backgroundColor: 'rgba(190, 80, 25, 0.55)',
+    backgroundColor: 'rgba(184, 134, 11, 0.22)',
   },
   heroCircleBottom: {
     position: 'absolute',
@@ -1180,7 +1180,7 @@ const styles = StyleSheet.create({
     width: 340,
     height: 340,
     borderRadius: 170,
-    backgroundColor: 'rgba(240, 180, 60, 0.12)',
+    backgroundColor: 'rgba(212, 167, 44, 0.12)',
   },
   heroRing: {
     position: 'absolute',
@@ -1217,8 +1217,8 @@ const styles = StyleSheet.create({
     left: 0,
     width: 6,
     height: '100%',
-    backgroundColor: '#F0B429',
-    opacity: 0.85,
+    backgroundColor: '#B8860B',
+    opacity: 0.9,
   },
   heroEyebrow: {
     alignSelf: 'flex-start',
@@ -1237,7 +1237,7 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
-    backgroundColor: '#F0B429',
+    backgroundColor: '#D4A72C',
   },
   heroEyebrowText: {
     color: '#FFFFFF',
@@ -1255,7 +1255,7 @@ const styles = StyleSheet.create({
     textShadowRadius: 8,
   },
   heroTitle: {
-    color: '#F0B429',
+    color: '#D4A72C',
     fontSize: 26,
     fontWeight: '800',
     lineHeight: 32,
@@ -1385,7 +1385,7 @@ const styles = StyleSheet.create({
     paddingVertical: 22,
     paddingHorizontal: 24,
     borderTopWidth: 3,
-    borderTopColor: '#F0B429',
+    borderTopColor: '#B8860B',
   },
   statsBandItem: {
     alignItems: 'center',
@@ -1422,7 +1422,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     marginBottom: 12,
-    backgroundColor: 'rgba(190,80,25,0.08)',
+    backgroundColor: 'rgba(15,81,50,0.08)',
   },
   sectionPillText: {
     fontSize: 10,
@@ -1461,7 +1461,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 18,
     minHeight: 160,
-    shadowColor: '#1A0F08',
+    shadowColor: '#04140E',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.07,
     shadowRadius: 14,
@@ -1495,7 +1495,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     padding: 22,
     marginBottom: 16,
-    shadowColor: '#1A0F08',
+    shadowColor: '#04140E',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.07,
     shadowRadius: 14,
@@ -1532,7 +1532,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 12,
     maxWidth: '78%',
-    shadowColor: '#1A0F08',
+    shadowColor: '#04140E',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.18,
     shadowRadius: 12,
@@ -1575,7 +1575,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 14,
     padding: 18,
-    shadowColor: '#1A0F08',
+    shadowColor: '#04140E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
     shadowRadius: 10,
@@ -1633,7 +1633,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 18,
     marginTop: 6,
     borderRadius: 20,
-    shadowColor: '#1A0F08',
+    shadowColor: '#04140E',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
@@ -1643,7 +1643,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(240, 180, 60, 0.35)',
+    borderColor: 'rgba(184, 134, 11, 0.35)',
     paddingHorizontal: 24,
     paddingVertical: 36,
     alignItems: 'center',
@@ -1680,7 +1680,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 14,
     marginBottom: 12,
-    shadowColor: '#1A0F08',
+    shadowColor: '#04140E',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.06,
     shadowRadius: 10,
@@ -1720,7 +1720,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   footerCaption: {
-    color: '#BFAE93',
+    color: '#9EB7AA',
     fontSize: 12,
     marginTop: 4,
     textAlign: 'center',
@@ -1734,18 +1734,18 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   footerLink: {
-    color: '#BFAE93',
+    color: '#9EB7AA',
     fontSize: 13,
     fontWeight: '600',
   },
   footerContact: {
-    color: '#F0B429',
+    color: '#D4A72C',
     fontSize: 13,
     fontWeight: '600',
     marginTop: 14,
   },
   footerCopyright: {
-    color: '#BFAE93',
+    color: '#9EB7AA',
     fontSize: 11,
     textAlign: 'center',
     marginTop: 18,

@@ -723,6 +723,90 @@ textarea {
 }
 .dark [data-app-content] tbody tr:hover { background-color: rgb(255 255 255 / 6%); }
 
+/* ---------- Landing page dark green & dark yellow theme ---------- */
+.landing-theme {
+  --color-teal-50: #f2f8f4;
+  --color-teal-100: #e3f2ea;
+  --color-teal-200: #b7dec9;
+  --color-teal-300: #86c4a4;
+  --color-teal-400: #4ca379;
+  --color-teal-500: #156b43;
+  --color-teal-600: #0f5132;
+  --color-teal-700: #0b3d2e;
+  --color-teal-800: #082b20;
+  --color-teal-900: #051e16;
+  --color-teal-950: #03120d;
+
+  --color-navy-50: #eef5f1;
+  --color-navy-100: #d5e6dc;
+  --color-navy-200: #a9cbb9;
+  --color-navy-300: #72a68c;
+  --color-navy-400: #3d7d60;
+  --color-navy-500: #0f4531;
+  --color-navy-600: #0b3626;
+  --color-navy-700: #08281c;
+  --color-navy-800: #061d14;
+  --color-navy-900: #04140e;
+  --color-navy-950: #020b08;
+
+  --color-gold-50: #fcf8ea;
+  --color-gold-100: #f8f0d2;
+  --color-gold-200: #efe0ae;
+  --color-gold-300: #e2c56e;
+  --color-gold-400: #d4a72c;
+  --color-gold-500: #b8860b;
+  --color-gold-600: #9a7209;
+  --color-gold-700: #7a5906;
+  --color-gold-800: #5c4304;
+  --color-gold-900: #3d2c02;
+  --color-gold-950: #211801;
+
+  --color-orange-50: #fcf8ea;
+  --color-orange-100: #f8f0d2;
+  --color-orange-200: #efe0ae;
+  --color-orange-300: #e2c56e;
+  --color-orange-400: #d4a72c;
+  --color-orange-500: #b8860b;
+  --color-orange-600: #9a7209;
+  --color-orange-700: #7a5906;
+  --color-orange-800: #5c4304;
+  --color-orange-900: #3d2c02;
+  --color-orange-950: #211801;
+
+  --color-bg: #f6f8f6;
+  --color-surface: #ffffff;
+  --color-surface-muted: #edf2ee;
+  --color-text: #1c2e26;
+  --color-text-strong: #08281c;
+  --color-muted: #4b6156;
+  --color-subtle: #687f73;
+  --color-border: #d7e2db;
+  --color-border-strong: #bdd0c4;
+
+  --color-primary: #0f5132;
+  --color-primary-dark: #0b3d2e;
+  --color-primary-soft: #e3f2ea;
+  --color-primary-softer: #f2f8f4;
+  --color-accent: #b8860b;
+  --color-accent-dark: #9a7209;
+  --color-accent-soft: #f8f0d2;
+  --color-navy: #0b3626;
+  --color-navy-dark: #08281c;
+  --color-navy-deep: #04140e;
+}
+
+.dark .landing-theme {
+  --color-bg: #04140e;
+  --color-surface: #082319;
+  --color-surface-muted: #0b3022;
+  --color-text: #dce8e1;
+  --color-text-strong: #f2f8f4;
+  --color-muted: #9eb7aa;
+  --color-subtle: #789486;
+  --color-border: rgb(255 255 255 / 12%);
+  --color-border-strong: rgb(255 255 255 / 20%);
+}
+
 /* ---------- Landing page (inline-style driven, enhanced via classes) ---------- */
 .sss-narrow {
   width: 100%;

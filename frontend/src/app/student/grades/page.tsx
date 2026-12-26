@@ -68,7 +68,7 @@ interface TranscriptSubject {
 interface Transcript {
   student: {
     name: string;
-    student_number: string;
+    student_number: string | null;
     email: string;
     class: string;
     grade_level: number;
@@ -584,7 +584,7 @@ export default function StudentGrades() {
                     </div>
                     <div>
                       <p className="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider print:text-black">{t.studentId}</p>
-                      <p className="font-bold text-slate-900 dark:text-white print:text-black text-sm mt-0.5">{transcript.student.student_number}</p>
+                      <p className="font-bold text-slate-900 dark:text-white print:text-black text-sm mt-0.5">{transcript.student.student_number || "Not issued"}</p>
                     </div>
                     <div>
                       <p className="font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider print:text-black">{t.classGrade}</p>

@@ -29,6 +29,7 @@ const protectedPrefixes = [
   "/finance",
   "/registeral",
   "/sessions",
+  "/leave",
   "/change-password"
 ];
 

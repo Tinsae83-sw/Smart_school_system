@@ -299,16 +299,26 @@ export function resolveFileUrl(path?: string | null): string | null {
  * download. Use for API endpoints (e.g. /api/ptsa/reports/:id/download)
  * that require an Authorization header.
  */
-export async function downloadAuthenticatedFile(pathOrUrl: string, fallbackName = 'download'): Promise<void> {
+async function fetchAuthenticatedFileResponse(pathOrUrl: string, failureLabel: string): Promise<Response> {
   const url = /^https?:\/\//i.test(pathOrUrl)
     ? pathOrUrl
     : `${API_ORIGIN}${pathOrUrl.startsWith('/') ? pathOrUrl : `/${pathOrUrl}`}`;
 
   const res = await fetch(url, { headers: createHeaders(), credentials: 'include' });
   if (!res.ok) {
-    throw new Error(`Download failed with status ${res.status}`);
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.error || `${failureLabel} failed with status ${res.status}`);
   }
 
+  return res;
+}
+
+export async function fetchAuthenticatedFile(pathOrUrl: string): Promise<Blob> {
+  return (await fetchAuthenticatedFileResponse(pathOrUrl, 'File request')).blob();
+}
+
+export async function downloadAuthenticatedFile(pathOrUrl: string, fallbackName = 'download'): Promise<void> {
+  const res = await fetchAuthenticatedFileResponse(pathOrUrl, 'Download');
   const blob = await res.blob();
   const objectUrl = window.URL.createObjectURL(blob);
   try {

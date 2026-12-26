@@ -1,4 +1,6 @@
-CREATE TABLE subject_final_grades (
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS subject_final_grades (
   subject_final_grade_id SERIAL PRIMARY KEY,
   student_id INTEGER NOT NULL REFERENCES students(student_id) ON DELETE RESTRICT,
   class_subject_id INTEGER NOT NULL REFERENCES class_subject(class_subject_id) ON DELETE RESTRICT,
@@ -20,26 +22,26 @@ CREATE TABLE subject_final_grades (
   UNIQUE (student_id, class_subject_id, academic_year, semester, version)
 );
 
-CREATE INDEX subject_final_grades_review_idx
+CREATE INDEX IF NOT EXISTS subject_final_grades_review_idx
   ON subject_final_grades (status, academic_year, submitted_at);
 
-CREATE INDEX subject_final_grades_student_year_idx
+CREATE INDEX IF NOT EXISTS subject_final_grades_student_year_idx
   ON subject_final_grades (student_id, academic_year, class_subject_id, semester, version);
 
-CREATE TABLE student_promotion_requests (
+CREATE TABLE IF NOT EXISTS student_promotion_requests (
   promotion_request_id SERIAL PRIMARY KEY,
   student_id INTEGER NOT NULL REFERENCES students(student_id) ON DELETE RESTRICT,
   source_class_id INTEGER NOT NULL REFERENCES school_classes(class_id) ON DELETE RESTRICT,
   target_class_id INTEGER REFERENCES school_classes(class_id) ON DELETE RESTRICT,
   enrollment_history_id INTEGER REFERENCES student_enrollment_history(history_id) ON DELETE RESTRICT,
   request_type VARCHAR(20) NOT NULL CHECK (request_type IN ('PROMOTION', 'REPEAT')),
-  source_grade SMALLINT NOT NULL CHECK (source_grade BETWEEN 9 AND 11),
+  source_grade SMALLINT NOT NULL CHECK (source_grade BETWEEN 9 AND 12),
   target_grade SMALLINT NOT NULL CHECK (target_grade BETWEEN 9 AND 12),
   source_academic_year VARCHAR(20) NOT NULL,
   target_academic_year VARCHAR(20) NOT NULL,
   target_stream VARCHAR(30),
   status VARCHAR(20) NOT NULL DEFAULT 'PENDING_APPROVAL'
-    CHECK (status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED')),
+    CHECK (status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCELLED')),
   submitted_snapshot JSONB NOT NULL,
   decision_snapshot JSONB,
   second_repeat_flag BOOLEAN NOT NULL DEFAULT FALSE,
@@ -51,12 +53,25 @@ CREATE TABLE student_promotion_requests (
   created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX student_promotion_requests_history_idx
+ALTER TABLE student_promotion_requests
+  DROP CONSTRAINT IF EXISTS student_promotion_requests_source_grade_check;
+ALTER TABLE student_promotion_requests
+  ADD CONSTRAINT student_promotion_requests_source_grade_check
+  CHECK (source_grade BETWEEN 9 AND 12);
+ALTER TABLE student_promotion_requests
+  DROP CONSTRAINT IF EXISTS student_promotion_requests_status_check;
+ALTER TABLE student_promotion_requests
+  ADD CONSTRAINT student_promotion_requests_status_check
+  CHECK (status IN ('PENDING_APPROVAL', 'APPROVED', 'REJECTED', 'CANCELLED'));
+
+CREATE INDEX IF NOT EXISTS student_promotion_requests_history_idx
   ON student_promotion_requests (student_id, source_academic_year, created_at);
 
-CREATE INDEX student_promotion_requests_review_idx
+CREATE INDEX IF NOT EXISTS student_promotion_requests_review_idx
   ON student_promotion_requests (status, submitted_at);
 
-CREATE UNIQUE INDEX student_promotion_requests_one_pending_idx
+CREATE UNIQUE INDEX IF NOT EXISTS student_promotion_requests_one_pending_idx
   ON student_promotion_requests (student_id, source_academic_year)
   WHERE status = 'PENDING_APPROVAL';
+
+COMMIT;

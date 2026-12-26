@@ -15,12 +15,6 @@ import PersonNameFields from "@/components/PersonNameFields";
 import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 const EDIT_RULES: ValidationRules = {
-  student_number: [v.required("Student number"), v.maxLength(30, "Student number")],
-  first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
-  middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
-  last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
-  email: [v.email()],
-  phone_number: [v.phone("Phone")],
   grade_level: [v.number({ label: "Grade level", min: 1, max: 20, integer: true })],
 };
 
@@ -37,7 +31,7 @@ function EditError({ message }: { message?: string }) {
 
 type ClassStudent = {
   student_id: number;
-  student_number: string;
+  student_number: string | null;
   name: string;
   first_name: string | null;
   middle_name: string | null;
@@ -82,7 +76,7 @@ function StudentsByClassContent() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ClassStudent | null>(null);
   const [unenrollReason, setUnenrollReason] = useState("");
-  const [idCardStudent, setIdCardStudent] = useState<ClassStudent | null>(null);
+  const [idCardStudent, setIdCardStudent] = useState<IdCardStudent | null>(null);
   const [directorySearch, setDirectorySearch] = useState("");
 
   async function load() {
@@ -119,7 +113,7 @@ function StudentsByClassContent() {
         const needle = directorySearch.trim().toLowerCase();
         nextDetail.students = nextDetail.students.filter((student: ClassStudent) =>
           student.name.toLowerCase().includes(needle) ||
-          student.student_number.toLowerCase().includes(needle)
+          String(student.student_number || "").toLowerCase().includes(needle)
         );
       }
       setDetail(nextDetail);
@@ -139,7 +133,7 @@ function StudentsByClassContent() {
     setEditing(s);
     setEditErrors({});
     setEditForm({
-      student_number: s.student_number,
+      student_number: s.student_number || "",
       first_name: s.first_name || "",
       middle_name: s.middle_name || "",
       last_name: s.last_name || "",
@@ -155,11 +149,14 @@ function StudentsByClassContent() {
     setEditErrors({});
   }
 
+  function openIdCard(student: ClassStudent) {
+    if (!student.student_number) return;
+    setIdCardStudent({ ...student, student_number: student.student_number });
+  }
+
   async function saveEdit() {
     if (!editing) return;
-    const rules = { ...EDIT_RULES };
-    if (editForm.phone_number === (editing.phone_number || "")) delete rules.phone_number;
-    const { isValid, errors } = validateForm(editForm, rules);
+    const { isValid, errors } = validateForm(editForm, EDIT_RULES);
     setEditErrors(errors);
     if (!isValid) {
       toast.error(tr("Please correct the highlighted fields."));
@@ -351,7 +348,7 @@ function StudentsByClassContent() {
                 {detail.students.map((s, index) => (
                   <tr key={s.student_id} className="border-b border-slate-100 last:border-0 dark:border-slate-700/50">
                     <td className="px-4 py-3 text-slate-400">{index + 1}</td>
-                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">{s.student_number}</td>
+                    <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">{s.student_number || tr("Not issued")}</td>
                     <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{s.name}</td>
                     <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{s.email || "—"}</td>
                     <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{s.phone_number || "—"}</td>
@@ -365,8 +362,10 @@ function StudentsByClassContent() {
                           {tr("Edit")}
                         </button>
                         <button
-                          onClick={() => setIdCardStudent(s)}
-                          className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 hover:bg-teal-100 transition dark:bg-teal-900/30 dark:text-teal-300"
+                          onClick={() => openIdCard(s)}
+                          disabled={!s.student_number}
+                          title={!s.student_number ? tr("Student number has not been issued.") : undefined}
+                          className="rounded-lg bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700 transition hover:bg-teal-100 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-teal-900/30 dark:text-teal-300"
                         >
                           {tr("ID Card")}
                         </button>
@@ -414,7 +413,7 @@ function StudentsByClassContent() {
               </button>
             </div>
             <StudentIdCard
-              student={idCardStudent as IdCardStudent}
+              student={idCardStudent}
               className={detail?.class_name}
               academicYear={detail?.academic_year}
             />
@@ -453,7 +452,7 @@ function StudentsByClassContent() {
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">{tr("Delete student?")}</h2>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                   <span className="font-semibold">{pendingDelete.name}</span>{" "}
-                  <span className="font-mono text-xs text-slate-400">({pendingDelete.student_number})</span>
+                  <span className="font-mono text-xs text-slate-400">({pendingDelete.student_number || tr("Not issued")})</span>
                 </p>
               </div>
             </div>

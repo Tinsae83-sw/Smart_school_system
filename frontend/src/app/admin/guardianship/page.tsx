@@ -8,7 +8,7 @@ import { useAdminTranslation } from "@/translations/admin";
 
 type Request = { request_id: number; parent_id: number; student_id: number; relationship: string; reason: string; status: string; requested_at: string };
 type ParentResult = { parent_id: number; user: { full_name: string; email: string } };
-type StudentResult = { student_id: number; student_number: string; user: { full_name: string; email: string } };
+type StudentResult = { student_id: number; student_number: string | null; user: { full_name: string; email: string } };
 type GuardianLink = { student_parent_id: number; relationship: string; is_primary_contact: boolean; parent: { parent_id: number; user: { full_name: string; email: string } } };
 
 export default function GuardianshipPage() {
@@ -109,7 +109,7 @@ export default function GuardianshipPage() {
       {search && (
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           <div className="rounded-xl border p-4 dark:border-slate-700"><h2 className="font-semibold">Parents</h2>{search.parents.map((parent) => <button type="button" key={parent.parent_id} onClick={() => setSelectedParent(parent)} className={`mt-2 block w-full rounded-lg border px-3 py-2 text-left text-sm ${selectedParent?.parent_id === parent.parent_id ? "border-teal-600" : ""}`}>{parent.user.full_name} · {parent.user.email}</button>)}</div>
-          <div className="rounded-xl border p-4 dark:border-slate-700"><h2 className="font-semibold">Students</h2>{search.students.map((student) => <button type="button" key={student.student_id} onClick={() => setSelectedStudent(student)} className={`mt-2 block w-full rounded-lg border px-3 py-2 text-left text-sm ${selectedStudent?.student_id === student.student_id ? "border-teal-600" : ""}`}>{student.user.full_name} · {student.student_number}</button>)}</div>
+          <div className="rounded-xl border p-4 dark:border-slate-700"><h2 className="font-semibold">Students</h2>{search.students.map((student) => <button type="button" key={student.student_id} onClick={() => setSelectedStudent(student)} className={`mt-2 block w-full rounded-lg border px-3 py-2 text-left text-sm ${selectedStudent?.student_id === student.student_id ? "border-teal-600" : ""}`}>{student.user.full_name} · {student.student_number || "Not issued"}</button>)}</div>
         </div>
       )}
       {selectedParent && selectedStudent && (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { API_BASE } from '@/lib/student-api';
 import { Button, Chips, EmptyState, Icon, SectionHeader, TText } from '@/components/student/ui';
@@ -45,11 +45,35 @@ let persistedNotificationFilter: string = 'ALL';
 export function NotificationsSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
   const [filter, setFilterState] = useState<string>(persistedNotificationFilter);
+  const [selected, setSelected] = useState<Row | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const setFilter = (value: string) => {
     persistedNotificationFilter = value;
     setFilterState(value);
   };
   const notifications = asArray<Row>(ctx.records);
+
+  const openDetail = (notification: Row) => {
+    setSelected(notification);
+    setDetailLoading(true);
+    const id = Number(notification.id || notification.notification_id);
+    if (Number.isInteger(id) && id > 0) {
+      void ctx
+        .request(`/notifications/${id}`, 'GET')
+        .then((detail) => {
+          if (detail && typeof detail === 'object') {
+            setSelected({ ...notification, ...(detail as Row) });
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => setDetailLoading(false));
+    } else {
+      setDetailLoading(false);
+    }
+    if (!notification.read && (notification.id || notification.notification_id)) {
+      void markAsRead(notification.id || notification.notification_id);
+    }
+  };
 
   const unreadNotifications = useMemo(
     () => notifications.filter((notification) => !notification.read),
@@ -136,8 +160,8 @@ export function NotificationsSection({ ctx }: SectionProps) {
             neutral: { bg: colors.surfaceAlt, fg: colors.muted },
           }[tint];
           return (
+            <Pressable key={notification.id || String(notification.title)} onPress={() => openDetail(notification)}>
             <ListCard
-              key={notification.id || String(notification.title)}
               style={
                 unread
                   ? { borderColor: colors.infoBorder, backgroundColor: colors.infoSoft }
@@ -203,9 +227,50 @@ export function NotificationsSection({ ctx }: SectionProps) {
                 </View>
               </View>
             </ListCard>
+            </Pressable>
           );
         })
       )}
+
+      <Modal visible={Boolean(selected)} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setSelected(null)}>
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => undefined}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <TText style={[styles.typeBadge, { color: colors.primary, backgroundColor: colors.primarySoft }]}>
+                {String(selected?.type || 'SYSTEM').toUpperCase()}
+              </TText>
+              <TText style={[styles.modalTitle, { color: colors.text }]}>
+                {String(selected?.title || 'Notification')}
+              </TText>
+              <TText style={[styles.modalDate, { color: colors.faint }]}>
+                {formatDisplayDateTime(selected?.createdAt || selected?.sent_at || selected?.created_at)}
+              </TText>
+              <View style={[styles.bodyBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                <TText style={[styles.modalBody, { color: colors.text }]}>
+                  {detailLoading && !(selected?.body || selected?.content)
+                    ? 'Loading...'
+                    : String(selected?.body || selected?.content || '')}
+                </TText>
+              </View>
+              <View style={styles.modalActions}>
+                {selected?.linkUrl || selected?.link_url || selected?.metadata?.evaluation_url ? (
+                  <Button
+                    label="Open record"
+                    onPress={() => {
+                      const href = selected?.linkUrl || selected?.link_url || selected?.metadata?.evaluation_url;
+                      setSelected(null);
+                      openEvaluation(href);
+                    }}
+                  />
+                ) : null}
+                <Button label="Close" variant="secondary" onPress={() => setSelected(null)} />
+              </View>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -222,4 +287,41 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   evalButtonText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
+    maxHeight: '80%',
+  },
+  typeBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    fontSize: 11,
+    fontWeight: '700',
+    overflow: 'hidden',
+  },
+  modalTitle: { fontSize: 18, fontWeight: '800', marginTop: 10 },
+  modalDate: { fontSize: 12, marginTop: 4 },
+  bodyBox: {
+    marginTop: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+  },
+  modalBody: { fontSize: 14, lineHeight: 21 },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 16,
+    flexWrap: 'wrap',
+  },
 });

@@ -1,7 +1,7 @@
 const express = require('express');
 const financeController = require('../controllers/financeController');
 const financeModule = require('../controllers/financeModule');
-const { authenticate, authorizeRoles } = require('../middleware/authMiddleware');
+const { authenticate, authorizeRoles, rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 const { validate, intParams, requiredShortText, requiredLongText, dateField } = require('../middleware/apiValidation');
 
 const router = express.Router();
@@ -16,7 +16,7 @@ const approver = authorizeRoles('PRINCIPAL');
 // Shared read endpoints (all finance staff)
 router.get('/announcements', staffRoles, financeController.getAnnouncements);
 router.get('/profile', staffRoles, financeController.getProfile);
-router.put('/profile', staffRoles,
+router.put('/profile', staffRoles, rejectIdentityFieldChanges,
   validate({
     body: {
       fields: {

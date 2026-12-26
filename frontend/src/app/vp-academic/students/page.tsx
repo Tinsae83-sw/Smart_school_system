@@ -11,7 +11,7 @@ import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice"
 
 type Student = {
   student_id: number;
-  student_number: string;
+  student_number: string | null;
   enrollment_date: string;
   gender: string | null;
   user: {
@@ -412,7 +412,7 @@ export default function StudentsPage() {
                           {classStudents.map((student) => (
                             <tr key={student.student_id} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
                               <td className="px-5 py-3">
-                                <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{student.student_number}</span>
+                                <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">{student.student_number || "Not issued"}</span>
                               </td>
                               <td className="px-5 py-3 text-sm font-medium text-slate-900 dark:text-white">{student.user.full_name}</td>
                               <td className="px-5 py-3 text-sm text-slate-600 dark:text-slate-400">{student.user.email}</td>
@@ -529,7 +529,7 @@ export default function StudentsPage() {
                                     <div className="font-medium text-slate-900 dark:text-white">{student.student_name}</div>
                                     <div className="text-xs text-slate-500">{student.student_email}</div>
                                   </td>
-                                  <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{student.student_number}</td>
+                                  <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{student.student_number || "Not issued"}</td>
                                   <td className="py-2.5 px-3">
                                     <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300">
                                       {student.grade}
@@ -646,7 +646,7 @@ export default function StudentsPage() {
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">
                   Academic History: {historyStudent.user.full_name}
                 </h2>
-                <p className="text-xs text-slate-500">{historyStudent.student_number}</p>
+                <p className="text-xs text-slate-500">{historyStudent.student_number || "Not issued"}</p>
               </div>
               <button onClick={() => setHistoryStudent(null)} className="text-slate-400 hover:text-slate-600">✕</button>
             </div>

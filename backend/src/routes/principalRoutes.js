@@ -5,7 +5,7 @@ const financeModule = require('../controllers/financeModule');
 const { authenticatePrincipal } = require('../middleware/principalAuth');
 const { principal: V } = require('../middleware/requestSchemas');
 const { validate, intParams } = require('../middleware/apiValidation');
-const { requirePermission } = require('../middleware/authMiddleware');
+const { requirePermission, rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 const staffRoleChange = require('../controllers/principal/staffRoleChange');
 
 /**
@@ -108,7 +108,7 @@ router.get('/staff/senior', principalController.getSeniorStaff);
 
 // Update Senior Staff Details
 // PUT /api/principal/staff/senior/:id
-router.put('/staff/senior/:id', V.updateSeniorStaff, principalController.updateSeniorStaff);
+router.put('/staff/senior/:id', rejectIdentityFieldChanges, V.updateSeniorStaff, principalController.updateSeniorStaff);
 
 // Terminate/Transfer Senior Staff
 // DELETE /api/principal/staff/senior/:id
@@ -128,7 +128,7 @@ router.post('/staff/teachers', V.createTeacher, principalController.createTeache
 
 // Update Teacher Details
 // PUT /api/principal/staff/teachers/:id
-router.put('/staff/teachers/:id', V.updateTeacher, principalController.updateTeacher);
+router.put('/staff/teachers/:id', rejectIdentityFieldChanges, V.updateTeacher, principalController.updateTeacher);
 
 // Delete Teacher
 // DELETE /api/principal/staff/teachers/:id

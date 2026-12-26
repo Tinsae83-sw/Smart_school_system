@@ -28,6 +28,9 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedNotification, setSelectedNotification] = useState<NotificationItem | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
   const [error, setError] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -132,9 +135,72 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
     }
   }
 
+  async function openNotificationDetail(notification: NotificationItem) {
+    setSelectedNotification(notification);
+    setDetailError("");
+    setDetailLoading(true);
+    setIsOpen(false);
+    if (!notification.read) void markRead(notification.id);
+
+    const role = panelRole || getAuthenticatedRole();
+    const token = role ? getToken(role) : null;
+    if (!token) {
+      setDetailLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API_BASE}/notifications/${notification.id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || (language === "am" ? "ማሳወቂያውን መጫን አልተቻለም።" : "Unable to load notification details."));
+      }
+      const detail = (await response.json()) as NotificationItem;
+      setSelectedNotification({ ...detail, read: true });
+    } catch (loadError) {
+      setDetailError(
+        loadError instanceof Error
+          ? loadError.message
+          : (language === "am" ? "ማሳወቂያውን መጫን አልተቻለም።" : "Unable to load notification details.")
+      );
+    } finally {
+      setDetailLoading(false);
+    }
+  }
+
   const text = language === "am"
-    ? { title: "ማሳወቂያዎች", markAll: "ሁሉንም እንደተነበቡ ምልክት አድርግ", empty: "ምንም ማሳወቂያ የለም", unread: "ያልተነበቡ", read: "ተነብቧል", open: "ማሳወቂያዎችን ክፈት" }
-    : { title: "Notifications", markAll: "Mark all as read", empty: "No notifications", unread: "unread", read: "Read", open: "Open notifications" };
+    ? {
+        title: "ማሳወቂያዎች",
+        markAll: "ሁሉንም እንደተነበቡ ምልክት አድርግ",
+        empty: "ምንም ማሳወቂያ የለም",
+        unread: "ያልተነበቡ",
+        read: "ተነብቧል",
+        open: "ማሳወቂያዎችን ክፈት",
+        close: "ዝጋ",
+        loading: "በመጫን ላይ...",
+        openRecord: "መዝገቡን ክፈት",
+        type: "አይነት",
+        date: "ቀን",
+        message: "መልዕክት",
+      }
+    : {
+        title: "Notifications",
+        markAll: "Mark all as read",
+        empty: "No notifications",
+        unread: "unread",
+        read: "Read",
+        open: "Open notifications",
+        close: "Close",
+        loading: "Loading...",
+        openRecord: "Open record",
+        type: "Type",
+        date: "Date",
+        message: "Message",
+      };
 
   return (
     <div className="relative" ref={rootRef}>
@@ -177,10 +243,7 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
               <button
                 type="button"
                 key={notification.id}
-                onClick={() => {
-                  if (!notification.read) void markRead(notification.id);
-                  if (notification.linkUrl?.startsWith("/")) router.push(notification.linkUrl);
-                }}
+                onClick={() => void openNotificationDetail(notification)}
                 className={`block w-full border-b border-slate-100 px-4 py-3 text-left last:border-0 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/60 ${notification.read ? "" : "bg-teal-50/60 dark:bg-teal-900/20"}`}
               >
                 <span className="flex items-start justify-between gap-3">
@@ -196,6 +259,97 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
             ))}
           </div>
         </section>
+      )}
+
+      {selectedNotification && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="notification-detail-title"
+          onClick={() => setSelectedNotification(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 flex-1">
+                <span className="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-teal-700 dark:bg-teal-900/40 dark:text-teal-300">
+                  {selectedNotification.type}
+                </span>
+                <h2 id="notification-detail-title" className="mt-2 break-words text-lg font-bold text-slate-900 dark:text-slate-100">
+                  {selectedNotification.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label={text.close}
+                onClick={() => setSelectedNotification(null)}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+              >
+                <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-sm">
+              <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                  <strong className="font-semibold text-slate-700 dark:text-slate-300">{text.type}:</strong>{" "}
+                  {selectedNotification.type}
+                </span>
+                <span>
+                  <strong className="font-semibold text-slate-700 dark:text-slate-300">{text.date}:</strong>{" "}
+                  {new Date(selectedNotification.createdAt).toLocaleString(language === "am" ? "am-ET" : "en-US")}
+                </span>
+              </div>
+
+              {detailError && (
+                <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300">
+                  {detailError}
+                </p>
+              )}
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-900/60">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  {text.message}
+                </p>
+                {detailLoading && !selectedNotification.body ? (
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{text.loading}</p>
+                ) : (
+                  <p className="whitespace-pre-wrap break-words leading-relaxed text-slate-700 dark:text-slate-200">
+                    {selectedNotification.body}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setSelectedNotification(null)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                {text.close}
+              </button>
+              {selectedNotification.linkUrl?.startsWith("/") && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = selectedNotification.linkUrl!;
+                    setSelectedNotification(null);
+                    router.push(target);
+                  }}
+                  className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-700"
+                >
+                  {text.openRecord}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

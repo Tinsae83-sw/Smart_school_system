@@ -35,7 +35,7 @@ interface ClassSubject {
 
 interface StudentRosterItem {
   student_id: number;
-  student_number: string;
+  student_number: string | null;
   user?: { full_name: string; email: string; phone_number?: string };
   full_name?: string;
   email?: string;

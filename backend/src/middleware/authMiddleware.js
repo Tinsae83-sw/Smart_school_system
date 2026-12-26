@@ -3,6 +3,16 @@ const { getRequestTokens } = require('../utils/authCookies');
 const { logError } = require('../utils/safeLog');
 const { hasPermission, isKnownPermission } = require('../utils/permissions');
 
+const IDENTITY_CHANGE_ERROR = 'Contact the system administrator to change this information';
+const IDENTITY_FIELDS = new Set([
+  'first_name', 'middle_name', 'last_name', 'full_name',
+  'email', 'email_address', 'emailAddress',
+  'phone_number', 'phoneNumber',
+  'date_of_birth', 'dateOfBirth', 'dob',
+  'gender', 'student_number', 'studentNumber',
+  'employee_id', 'employeeId', 'id_number', 'national_id',
+]);
+
 const PASSWORD_CHANGE_EXEMPT_PATHS = new Set([
   '/api/auth/change-password',
   '/api/auth/logout'
@@ -136,6 +146,23 @@ function authorizeRoles(...allowedRoles) {
   };
 }
 
+function requireAdminForIdentityUpdate(req, res, next) {
+  if (req.user?.role !== 'ADMIN') {
+    return res.status(403).json({ error: IDENTITY_CHANGE_ERROR });
+  }
+  return next();
+}
+
+function rejectIdentityFieldChanges(req, res, next) {
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+    ? req.body
+    : {};
+  if (Object.keys(body).some((field) => IDENTITY_FIELDS.has(field))) {
+    return res.status(403).json({ error: IDENTITY_CHANGE_ERROR });
+  }
+  return next();
+}
+
 function requirePermission(permission) {
   if (!isKnownPermission(permission)) {
     throw new TypeError(`Unknown permission: ${permission}`);
@@ -166,5 +193,7 @@ module.exports = {
   authenticateDepartmentHead,
   authorizeRoles,
   createRoleAuth,
+  requireAdminForIdentityUpdate,
+  rejectIdentityFieldChanges,
   requirePermission
 };

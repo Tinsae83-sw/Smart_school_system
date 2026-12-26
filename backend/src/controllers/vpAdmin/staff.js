@@ -3,6 +3,7 @@ const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../../middleware/validators');
 const { isAdminUser } = require('../../utils/roleProtection');
+const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../../utils/accountIdentity');
 
 function generatePassword(length = 12) {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
@@ -75,28 +76,38 @@ exports.createNonAcademicStaff = async (req, res) => {
     if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
       return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
     }
-    if (!validateEmail(email)) {
+    const cleanEmail = normalizeEmail(email);
+    if (!validateEmail(cleanEmail)) {
       return res.status(400).json({ error: 'A valid email is required.' });
     }
     if (password !== undefined && password !== null && password !== '' && (typeof password !== 'string' || password.length < 8)) {
       return res.status(400).json({ error: 'Password must be at least 8 characters when provided.' });
     }
-    if (phone_number && !validatePhone(phone_number)) {
+    const cleanPhone = phone_number ? normalizeEthiopianPhone(phone_number) : null;
+    if (phone_number && (!cleanPhone || !validatePhone(cleanPhone))) {
       return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
     }
-    const existingUser = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-    if (existingUser) return res.status(409).json({ error: 'Email is already registered.' });
     const employeeId = `STAFF-${Date.now()}`;
     const generatedPassword = (!password || password === '') ? generatePassword() : null;
     const { user, staff } = await prisma.$transaction(async (tx) => {
+      const identityConflict = await findAccountIdentityConflict(tx, {
+        email: cleanEmail,
+        phone_number: cleanPhone,
+      });
+      if (identityConflict) {
+        const error = new Error(identityConflict.message);
+        error.status = 409;
+        error.field = identityConflict.field;
+        throw error;
+      }
       const createdUser = await tx.user.create({
         data: {
           full_name: buildFullName({ first_name, middle_name, last_name }),
           first_name: normalizeNamePart(first_name),
           middle_name: normalizeNamePart(middle_name),
           last_name: normalizeNamePart(last_name),
-          email: email.trim().toLowerCase(),
-          phone_number: phone_number || null,
+          email: cleanEmail,
+          phone_number: cleanPhone,
           password_hash: await bcrypt.hash(generatedPassword || password, 10),
           role: 'NON_ACADEMIC_STAFF',
           is_active: true,
@@ -127,7 +138,7 @@ exports.createNonAcademicStaff = async (req, res) => {
         });
       }
       return { user: createdUser, staff: createdStaff };
-    });
+    }, { isolationLevel: 'Serializable' });
 
     res.status(201).json({
       ...staff,
@@ -141,6 +152,12 @@ exports.createNonAcademicStaff = async (req, res) => {
     });
   } catch (error) {
     logError('Create staff error:', error);
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({ error: error.message || 'The account changed during this operation. Please retry.' });
+    }
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'Email, phone number, or employee ID is already registered.' });
+    }
     res.status(500).json({ error: 'Failed to create staff' });
   }
 };
@@ -319,10 +336,34 @@ exports.getStaffAttendance = async (req, res) => {
 };
 
 
-// Staff Leave Requests
+const { notifyDecision } = require('../../utils/communicationNotifications');
+
+async function isNonAcademicLeave(existing) {
+  if (existing.staff_id !== null && existing.staff_id !== undefined) return true;
+  if (!Number.isInteger(existing.user_id)) return false;
+  const requester = await prisma.user.findUnique({
+    where: { user_id: existing.user_id },
+    select: { role: true },
+  });
+  return requester?.role === 'NON_ACADEMIC_STAFF';
+}
+
+// Staff Leave Requests (non-academic staff only)
 exports.getStaffLeaveRequests = async (req, res) => {
   try {
+    const nonAcademicUsers = await prisma.user.findMany({
+      where: { role: 'NON_ACADEMIC_STAFF' },
+      select: { user_id: true },
+    });
+    const nonAcademicUserIds = nonAcademicUsers.map((u) => u.user_id);
+
     const leaveRequests = await prisma.staffLeaveRequest.findMany({
+      where: {
+        OR: [
+          { staff_id: { not: null } },
+          ...(nonAcademicUserIds.length ? [{ user_id: { in: nonAcademicUserIds } }] : []),
+        ],
+      },
       include: {
         staff: {
           include: {
@@ -337,6 +378,7 @@ exports.getStaffLeaveRequests = async (req, res) => {
 
     const formatted = leaveRequests.map(l => ({
       leave_id: l.leave_id,
+      user_id: l.user_id,
       staff_id: l.staff_id,
       full_name: l.staff?.user?.full_name || 'Unknown',
       leave_type: l.leave_type,
@@ -344,6 +386,7 @@ exports.getStaffLeaveRequests = async (req, res) => {
       end_date: l.end_date,
       total_days: l.total_days,
       reason: l.reason,
+      rejection_reason: l.rejection_reason,
       status: l.status,
     }));
 
@@ -357,10 +400,41 @@ exports.getStaffLeaveRequests = async (req, res) => {
 
 exports.approveLeaveRequest = async (req, res) => {
   try {
-    const { id } = req.params;
+    const leaveId = Number(req.params.id);
+    if (!Number.isSafeInteger(leaveId) || leaveId <= 0) {
+      return res.status(400).json({ error: 'Invalid leave request ID' });
+    }
+    const existing = await prisma.staffLeaveRequest.findUnique({ where: { leave_id: leaveId } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Leave request not found' });
+    }
+    if (!(await isNonAcademicLeave(existing))) {
+      return res.status(403).json({ error: 'VP Administration can only decide non-academic staff leave requests.' });
+    }
+    if (existing.user_id === req.user?.user_id) {
+      return res.status(403).json({ error: 'You cannot approve your own leave request.' });
+    }
+    if (existing.status !== 'PENDING') {
+      return res.status(400).json({ error: `Leave request is already ${existing.status}.` });
+    }
+
     const leave = await prisma.staffLeaveRequest.update({
-      where: { leave_id: parseInt(id) },
-      data: { status: 'APPROVED', approved_by: req.user?.id || 1, approved_at: new Date() },
+      where: { leave_id: leaveId },
+      data: {
+        status: 'APPROVED',
+        approved_by: req.user?.user_id || req.user?.id || null,
+        approved_at: new Date(),
+        rejection_reason: null,
+      },
+    });
+    await notifyDecision({
+      recipientId: existing.user_id,
+      actorId: req.user?.user_id || req.user?.id,
+      event: 'STAFF_LEAVE_APPROVED',
+      title: 'Leave request approved',
+      content: `Your ${existing.leave_type} leave request (${existing.total_days} day(s)) was approved.`,
+      linkPath: '/leave',
+      recordId: leaveId,
     });
     res.json(leave);
   } catch (error) {
@@ -372,10 +446,45 @@ exports.approveLeaveRequest = async (req, res) => {
 
 exports.rejectLeaveRequest = async (req, res) => {
   try {
-    const { id } = req.params;
+    const leaveId = Number(req.params.id);
+    if (!Number.isSafeInteger(leaveId) || leaveId <= 0) {
+      return res.status(400).json({ error: 'Invalid leave request ID' });
+    }
+    const cleanReason = String(req.body?.rejection_reason || req.body?.reason || '').trim();
+    if (cleanReason.length < 3) {
+      return res.status(400).json({ error: 'Rejection reason (at least 3 characters) is required when rejecting leave.' });
+    }
+    const existing = await prisma.staffLeaveRequest.findUnique({ where: { leave_id: leaveId } });
+    if (!existing) {
+      return res.status(404).json({ error: 'Leave request not found' });
+    }
+    if (!(await isNonAcademicLeave(existing))) {
+      return res.status(403).json({ error: 'VP Administration can only decide non-academic staff leave requests.' });
+    }
+    if (existing.user_id === req.user?.user_id) {
+      return res.status(403).json({ error: 'You cannot reject your own leave request.' });
+    }
+    if (existing.status !== 'PENDING') {
+      return res.status(400).json({ error: `Leave request is already ${existing.status}.` });
+    }
+
     const leave = await prisma.staffLeaveRequest.update({
-      where: { leave_id: parseInt(id) },
-      data: { status: 'REJECTED' },
+      where: { leave_id: leaveId },
+      data: {
+        status: 'REJECTED',
+        approved_by: req.user?.user_id || req.user?.id || null,
+        approved_at: new Date(),
+        rejection_reason: cleanReason,
+      },
+    });
+    await notifyDecision({
+      recipientId: existing.user_id,
+      actorId: req.user?.user_id || req.user?.id,
+      event: 'STAFF_LEAVE_REJECTED',
+      title: 'Leave request rejected',
+      content: `Your ${existing.leave_type} leave request was rejected. Reason: ${cleanReason}`,
+      linkPath: '/leave',
+      recordId: leaveId,
     });
     res.json(leave);
   } catch (error) {

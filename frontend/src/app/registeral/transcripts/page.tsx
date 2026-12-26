@@ -6,7 +6,7 @@ import { getToken } from "@/lib/auth";
 import { toast } from "@/components/Toast";
 import { useRegistrarTranslation } from "@/translations/registrar";
 
-type Transcript = { transcript_id: number; serial_number?: string; generated_at: string; issued_at?: string; revoked_at?: string; pdf_url?: string; student: { student_id: number; student_number: string; user: { full_name: string } } };
+type Transcript = { transcript_id: number; serial_number?: string; generated_at: string; issued_at?: string; revoked_at?: string; pdf_url?: string; student: { student_id: number; student_number: string | null; user: { full_name: string } } };
 
 export default function RegistrarTranscriptsPage() {
   const tr = useRegistrarTranslation();
@@ -68,7 +68,7 @@ export default function RegistrarTranscriptsPage() {
           <article key={transcript.transcript_id} className="flex items-center justify-between rounded-xl border p-4 dark:border-slate-700">
             <div>
               <p className="font-semibold">{transcript.serial_number || "Unissued legacy transcript"}</p>
-              <p className="text-sm text-slate-500">{transcript.student.user.full_name} · {transcript.student.student_number}</p>
+              <p className="text-sm text-slate-500">{transcript.student.user.full_name} · {transcript.student.student_number || tr("Not issued")}</p>
               {transcript.revoked_at && <p className="text-xs text-rose-600">{tr("Revoked")}</p>}
             </div>
             <div className="flex gap-2">

@@ -1,4 +1,4 @@
-CREATE TABLE staff_qualification_evidence (
+CREATE TABLE IF NOT EXISTS staff_qualification_evidence (
   evidence_id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
   document_type VARCHAR(50) NOT NULL,
@@ -23,10 +23,10 @@ CREATE TABLE staff_qualification_evidence (
   updated_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX staff_qualification_evidence_staff_status_idx
+CREATE INDEX IF NOT EXISTS staff_qualification_evidence_staff_status_idx
   ON staff_qualification_evidence (user_id, is_current, verification_status);
 
-CREATE TABLE staff_role_change_requests (
+CREATE TABLE IF NOT EXISTS staff_role_change_requests (
   role_change_id SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(user_id) ON DELETE CASCADE,
   from_role VARCHAR(30) NOT NULL,
@@ -49,12 +49,12 @@ CREATE TABLE staff_role_change_requests (
   rejection_reason VARCHAR(1000)
 );
 
-CREATE INDEX staff_role_change_user_status_idx
+CREATE INDEX IF NOT EXISTS staff_role_change_user_status_idx
   ON staff_role_change_requests (user_id, status, effective_date);
-CREATE INDEX staff_role_change_status_idx
+CREATE INDEX IF NOT EXISTS staff_role_change_status_idx
   ON staff_role_change_requests (status, effective_date);
 
-CREATE TABLE staff_role_change_duties (
+CREATE TABLE IF NOT EXISTS staff_role_change_duties (
   duty_id SERIAL PRIMARY KEY,
   role_change_id INTEGER NOT NULL REFERENCES staff_role_change_requests(role_change_id) ON DELETE CASCADE,
   duty_category VARCHAR(50) NOT NULL,
@@ -69,7 +69,7 @@ CREATE TABLE staff_role_change_duties (
   reassignment_details JSONB
 );
 
-CREATE INDEX staff_role_change_duties_request_status_idx
+CREATE INDEX IF NOT EXISTS staff_role_change_duties_request_status_idx
   ON staff_role_change_duties (role_change_id, status);
-CREATE INDEX staff_role_change_duties_recipient_status_idx
+CREATE INDEX IF NOT EXISTS staff_role_change_duties_recipient_status_idx
   ON staff_role_change_duties (recipient_user_id, status);

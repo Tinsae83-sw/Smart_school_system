@@ -8,19 +8,21 @@ require('dotenv').config();
 
 const fs = require('fs');
 const path = require('path');
-const { spawnSync } = require('child_process');
 const { Client } = require('pg');
 
-// `prisma db push` refuses to add unique indexes to tables that already have
-// rows, so changes like those also need a repeatable script in this list.
+// Keep additive SQL migrations ordered after the base Prisma schema exists.
 const SQL_FILES = [
   'transport-schema.sql',
   'ptsa-meeting-mode.sql',
   'role-permissions-schema.sql',
   'notification-outbox.sql',
+  'registration-emergency-contact.sql',
+  'student-number-deferred.sql',
   'student-enrollment-history.sql',
   'student-transfers.sql',
   'transcript-snapshot.sql',
+  'staff-role-handover.sql',
+  'student-promotion.sql',
 ];
 
 async function runFile(fileName, useSsl) {
@@ -84,29 +86,7 @@ async function seedPermissions() {
   }
 }
 
-async function syncSchema() {
-  if (!process.env.DATABASE_URL) {
-    console.warn('[start] DATABASE_URL is not set. Skip schema sync.');
-    return;
-  }
-  const backendDir = path.join(__dirname, '..');
-  const prismaCli = path.join(backendDir, 'node_modules', 'prisma', 'build', 'index.js');
-  const result = spawnSync(process.execPath, [prismaCli, 'db', 'push'], {
-    cwd: backendDir,
-    env: process.env,
-    encoding: 'utf8',
-    timeout: 120000,
-  });
-  if (result.status === 0) {
-    console.log('[start] Database schema is in sync.');
-  } else {
-    const detail = `${result.stderr || ''} ${result.stdout || ''}`.trim().split('\n').slice(-3).join(' ');
-    console.error(`[start] Could not sync database schema: ${detail || result.error?.message || 'unknown error'}`);
-  }
-}
-
-syncSchema()
-  .then(applySqlScripts)
+applySqlScripts()
   .then(seedPermissions)
   .finally(() => {
     require('./server');

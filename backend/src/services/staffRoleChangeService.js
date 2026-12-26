@@ -4,6 +4,11 @@ const { revokeAllSessions } = require('../utils/authSession');
 const notificationService = require('./notificationService');
 const { writeAuditLog } = require('../utils/auditLog');
 const { getSetting } = require('../utils/systemSettings');
+const {
+  assertActivePositionAvailable,
+  requireActiveDepartment,
+  assignDepartmentHead,
+} = require('./staffIntegrity');
 
 const ALLOWED_TRANSITIONS = Object.freeze({
   TEACHER: ['DEPARTMENT_HEAD', 'VP_ACADEMIC', 'VP_ADMINISTRATION'],
@@ -355,23 +360,28 @@ async function reassignDuties(tx, changeRequest) {
   }
 }
 
-async function migrateRoleProfile(tx, changeRequest) {
+async function migrateRoleProfile(tx, changeRequest, actorId) {
   const staff = await tx.user.findUnique({ where: { user_id: changeRequest.user_id } });
   if (!staff) throw serviceError(404, 'Staff member not found.');
   const toRole = changeRequest.to_role;
+  if (staff.is_active) await assertActivePositionAvailable(tx, toRole, staff.user_id);
   const employeeId = await generateEmployeeId(toRole, new Date(), tx);
 
   if (toRole === 'DEPARTMENT_HEAD') {
     if (!changeRequest.target_department) throw serviceError(400, 'Target department is required.');
-    const department = await tx.department.findUnique({ where: { name: changeRequest.target_department } });
-    if (!department) throw serviceError(404, 'Target department not found.');
-    if (department.head_of_department_id) throw serviceError(409, 'Target department is no longer vacant.');
-    await tx.departmentHead.upsert({
+    const department = await requireActiveDepartment(tx, changeRequest.target_department);
+    const departmentHead = await tx.departmentHead.upsert({
       where: { user_id: changeRequest.user_id },
-      update: { department: changeRequest.target_department, appointment_date: changeRequest.effective_date },
-      create: { user_id: changeRequest.user_id, employee_id: employeeId, department: changeRequest.target_department, appointment_date: changeRequest.effective_date },
+      update: { department: department.name, appointment_date: changeRequest.effective_date },
+      create: { user_id: changeRequest.user_id, employee_id: employeeId, department: department.name, appointment_date: changeRequest.effective_date },
     });
-    await tx.department.update({ where: { department_id: department.department_id }, data: { head_of_department_id: (await tx.departmentHead.findUnique({ where: { user_id: changeRequest.user_id } })).dept_head_id } });
+    await tx.user.update({ where: { user_id: changeRequest.user_id }, data: { role: toRole } });
+    await assignDepartmentHead(tx, {
+      departmentId: department.department_id,
+      deptHeadId: departmentHead.dept_head_id,
+      assignedBy: actorId || null,
+      replace: false,
+    });
   } else if (toRole === 'VP_ACADEMIC') {
     await tx.vPAcademic.upsert({
       where: { user_id: changeRequest.user_id },
@@ -400,12 +410,22 @@ async function migrateRoleProfile(tx, changeRequest) {
     if (oldDepartment?.department) {
       const department = await tx.department.findUnique({ where: { name: oldDepartment.department } });
       if (department?.head_of_department_id === oldDepartment.dept_head_id) {
+        await tx.departmentHeadAssignment.updateMany({
+          where: { department_id: department.department_id, status: 'ACTIVE' },
+          data: { status: 'ENDED', end_date: new Date() },
+        });
         await tx.department.update({ where: { department_id: department.department_id }, data: { head_of_department_id: null } });
       }
+      await tx.departmentHead.update({
+        where: { user_id: changeRequest.user_id },
+        data: { department: null },
+      });
     }
   }
 
-  await tx.user.update({ where: { user_id: changeRequest.user_id }, data: { role: toRole } });
+  if (toRole !== 'DEPARTMENT_HEAD') {
+    await tx.user.update({ where: { user_id: changeRequest.user_id }, data: { role: toRole } });
+  }
 }
 
 async function approveRoleChange({ req, roleChangeId }) {
@@ -416,7 +436,7 @@ async function approveRoleChange({ req, roleChangeId }) {
     if (change.status === 'COMPLETED') throw serviceError(409, 'Role change is already completed.');
 
     await reassignDuties(tx, change);
-    await migrateRoleProfile(tx, change);
+    await migrateRoleProfile(tx, change, req.user.user_id);
     await tx.staffRoleChangeRequest.update({
       where: { role_change_id: change.role_change_id },
       data: { status: 'COMPLETED', reviewed_by: req.user.user_id, reviewed_at: new Date(), completed_at: new Date() },

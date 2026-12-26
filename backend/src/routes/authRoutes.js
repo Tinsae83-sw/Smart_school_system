@@ -4,7 +4,7 @@ const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const authController = require('../controllers/authController');
 const profileController = require('../controllers/profileController');
-const { authenticate } = require('../middleware/authMiddleware');
+const { authenticate, requireAdminForIdentityUpdate } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
 const { getSetting } = require('../utils/systemSettings');
 
@@ -226,10 +226,10 @@ router.get('/verify', authController.verifyToken);
 // POST /api/auth/logout
 router.post('/logout', authenticate, authController.logout);
 
-// Own profile - Any signed-in user can view and edit their own details
+// All signed-in users can view their profile; identity edits require ADMIN.
 // GET, PUT /api/auth/profile and POST, DELETE /api/auth/profile/photo
 router.get('/profile', authenticate, profileController.getProfile);
-router.put('/profile', authenticate, ensureJsonBody, updateProfileValidation, profileController.updateProfile);
+router.put('/profile', authenticate, ensureJsonBody, requireAdminForIdentityUpdate, updateProfileValidation, profileController.updateProfile);
 router.post('/profile/photo', authenticate, uploadProfilePhoto, profileController.uploadPhoto);
 router.delete('/profile/photo', authenticate, profileController.deletePhoto);
 

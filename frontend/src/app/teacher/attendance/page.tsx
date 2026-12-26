@@ -19,7 +19,7 @@ interface ClassSubject {
 
 interface AttendanceEntry {
   student_id: number;
-  student_number: string;
+  student_number: string | null;
   student_name: string;
   status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
   remarks: string;
@@ -38,7 +38,7 @@ interface AttendanceSummary {
 interface StudentSummary {
   student_id: number;
   student_name: string;
-  student_number: string;
+  student_number: string | null;
   present_count: number;
   total_count: number;
   attendance_rate: number;
@@ -48,7 +48,7 @@ interface DayAttendanceRecord {
   record_id: number;
   student_id: number;
   student_name: string;
-  student_number: string;
+  student_number: string | null;
   profile_picture_url?: string;
   status: "PRESENT" | "ABSENT" | "LATE" | "EXCUSED";
   remarks?: string;
@@ -538,7 +538,7 @@ export default function AttendancePage() {
     const matchesStatus = historyStatusFilter === "ALL" || r.status === historyStatusFilter;
     const matchesSearch =
       r.student_name.toLowerCase().includes(historyStudentFilter.toLowerCase()) ||
-      r.student_number.toLowerCase().includes(historyStudentFilter.toLowerCase());
+      String(r.student_number || "").toLowerCase().includes(historyStudentFilter.toLowerCase());
     return matchesStatus && matchesSearch;
   });
 
@@ -1171,7 +1171,7 @@ export default function AttendancePage() {
                           <td className="px-5 py-3 text-xs text-slate-400 font-medium">{i + 1}</td>
                           <td className="px-5 py-3">
                             <p className="text-sm font-semibold text-slate-900 dark:text-white">{r.student_name}</p>
-                            <p className="text-xs text-slate-400">{r.student_number}</p>
+                            <p className="text-xs text-slate-400">{r.student_number || `ID-${r.student_id}`}</p>
                           </td>
                           <td className="px-5 py-3">
                             <span
@@ -1243,7 +1243,7 @@ export default function AttendancePage() {
                       <tr key={st.student_id} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition">
                         <td className="px-5 py-4">
                           <p className="text-sm font-semibold text-slate-900 dark:text-white">{st.student_name}</p>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">{st.student_number}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{st.student_number || `ID-${st.student_id}`}</p>
                         </td>
                         <td className="px-5 py-4 w-1/2">
                           <div className="flex items-center gap-3">

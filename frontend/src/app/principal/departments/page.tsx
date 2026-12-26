@@ -361,7 +361,7 @@ export default function DepartmentsPage() {
                   <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{department.code || t.notAvailable}</td>
                   <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{department.description || t.notAvailable}</td>
                   <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
-                    {department.head_of_department?.user.full_name || t.notAssigned}
+                    {department.head_of_department?.user.full_name || t.vacant}
                   </td>
                   <td className="px-6 py-4">
                     <span

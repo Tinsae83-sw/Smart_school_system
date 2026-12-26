@@ -623,7 +623,7 @@ export default function MessagePage() {
                     <optgroup label={m.studentsGroup}>
                       {contacts.students.map((student: any) => (
                         <option key={student.user_id} value={student.user_id}>
-                          {student.full_name} ({student.class_name} - {student.student_number})
+                          {student.full_name} ({student.class_name} - {student.student_number || "Not issued"})
                         </option>
                       ))}
                     </optgroup>

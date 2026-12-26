@@ -26,7 +26,7 @@ interface ClassSubject {
 
 interface Student {
   student_id: number;
-  student_number: string;
+  student_number: string | null;
   user?: { full_name: string; email: string };
   full_name?: string;
 }

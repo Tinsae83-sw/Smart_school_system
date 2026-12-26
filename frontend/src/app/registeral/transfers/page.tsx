@@ -6,8 +6,8 @@ import { getToken } from "@/lib/auth";
 import { toast } from "@/components/Toast";
 import { useRegistrarTranslation } from "@/translations/registrar";
 
-type StudentRow = { student_id: number; name: string; student_number: string };
-type Clearance = { student: { student_id: number; name: string; student_number: string; current_class: string | null }; blockers: { code: string; message: string; subjects?: string[] }[]; canTransfer: boolean };
+type StudentRow = { student_id: number; name: string; student_number: string | null };
+type Clearance = { student: { student_id: number; name: string; student_number: string | null; current_class: string | null }; blockers: { code: string; message: string; subjects?: string[] }[]; canTransfer: boolean };
 type Transfer = { transfer_id: number; certificate_number: string; to_school: string | null; transfer_date: string; status: string; pdf_url: string | null };
 
 export default function RegistrarTransfersPage() {
@@ -106,7 +106,7 @@ export default function RegistrarTransfersPage() {
           {students.map((student) => (
             <button key={student.student_id} type="button" onClick={() => void loadClearance(student.student_id)} className={`rounded-xl border p-3 text-left dark:border-slate-700 ${studentId === String(student.student_id) ? "border-teal-600" : ""}`}>
               <span className="font-semibold">{student.name}</span>
-              <span className="block text-xs text-slate-500">{student.student_number}</span>
+              <span className="block text-xs text-slate-500">{student.student_number || tr("Not issued")}</span>
             </button>
           ))}
         </div>
@@ -114,7 +114,7 @@ export default function RegistrarTransfersPage() {
       {clearance && (
         <form onSubmit={submit} className="space-y-4 rounded-xl border p-4 dark:border-slate-700">
           <div>
-            <p className="font-semibold">{clearance.student.name} · {clearance.student.student_number}</p>
+            <p className="font-semibold">{clearance.student.name} · {clearance.student.student_number || tr("Not issued")}</p>
             <p className="text-sm text-slate-500">{clearance.student.current_class || tr("Unassigned")}</p>
           </div>
           {clearance.blockers.length > 0 ? (

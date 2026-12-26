@@ -28,7 +28,7 @@ type SchoolClass = {
 
 type Teacher = { teacher_id: number; user?: { full_name?: string }; full_name?: string };
 type Subject = { subject_id: number; subject_name: string; subject_code?: string };
-type RosterStudent = { student_id: number; full_name: string; student_number?: string; email?: string };
+type RosterStudent = { student_id: number; full_name: string; student_number?: string | null; email?: string };
 
 const inputCls =
   "w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500";

@@ -25,7 +25,7 @@ interface ClassSubject {
 
 interface StudentRosterItem {
   student_id: number;
-  student_number: string;
+  student_number: string | null;
   user?: {
     user_id: number;
     full_name: string;
@@ -41,7 +41,7 @@ interface Submission {
   file_url?: string;
   submitted_at: string;
   student?: {
-    student_number?: string;
+    student_number?: string | null;
     user?: { full_name: string; email: string };
     full_name?: string;
   };
@@ -59,7 +59,7 @@ interface Assignment {
   student_id?: number | null;
   student?: {
     student_id: number;
-    student_number?: string;
+    student_number?: string | null;
     user?: { full_name: string; email: string };
   };
   title: string;

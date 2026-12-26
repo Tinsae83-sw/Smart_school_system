@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Chips, EmptyState, Icon, SectionHeader } from '@/components/student/ui';
 import type { IconName } from '@/components/student/ui';
+import { API_BASE } from '@/lib/student-api';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -35,6 +36,8 @@ export function NotificationsSection({ ctx }: SectionProps) {
   const t = useParentT();
   const n = t.notifications;
   const [filter, setFilterState] = useState<'all' | 'unread'>(persistedNotificationFilter);
+  const [selected, setSelected] = useState<Row | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const setFilter = (value: 'all' | 'unread') => {
     persistedNotificationFilter = value;
     setFilterState(value);
@@ -46,6 +49,35 @@ export function NotificationsSection({ ctx }: SectionProps) {
     [notifications],
   );
   const filteredNotifications = filter === 'unread' ? unreadNotifications : notifications;
+
+  const openDetail = (notification: Row) => {
+    setSelected(notification);
+    setDetailLoading(true);
+    const id = Number(notification.id);
+    if (Number.isInteger(id) && id > 0) {
+      void ctx
+        .request(`/notifications/${id}`, 'GET')
+        .then((detail) => {
+          if (detail && typeof detail === 'object') {
+            setSelected({ ...notification, ...(detail as Row) });
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => setDetailLoading(false));
+    } else {
+      setDetailLoading(false);
+    }
+    if (!notification.read && notification.id) {
+      void markAsRead(Number(notification.id));
+    }
+  };
+
+  const openLink = (url: unknown) => {
+    const href = String(url || '').trim();
+    if (!href) return;
+    const resolved = href.startsWith('http') ? href : `${API_BASE.replace(/\/api$/, '')}${href}`;
+    void Linking.openURL(resolved).catch(() => undefined);
+  };
 
   const markAsRead = (notificationId: number) => {
     void ctx.saveAction(async () => {
@@ -114,8 +146,8 @@ export function NotificationsSection({ ctx }: SectionProps) {
             neutral: { bg: colors.surfaceAlt, fg: colors.muted },
           }[tint];
           return (
+            <Pressable key={notification.id || String(notification.title)} onPress={() => openDetail(notification)}>
             <ListCard
-              key={notification.id || String(notification.title)}
               style={unread ? { borderColor: colors.primaryBorder, backgroundColor: colors.primarySoft } : undefined}>
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'flex-start' }}>
                 <View
@@ -139,12 +171,12 @@ export function NotificationsSection({ ctx }: SectionProps) {
                     ) : null}
                   </View>
                   {notification.body ? (
-                    <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+                    <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }} numberOfLines={2}>
                       {String(notification.body)}
                     </Text>
                   ) : null}
                   <Text style={{ color: colors.faint, fontSize: 11, marginTop: 7 }}>
-                    {formatDisplayDateTime(notification.created_at)}
+                    {formatDisplayDateTime(notification.created_at || notification.createdAt)}
                   </Text>
                   {unread ? (
                     <View style={{ alignItems: 'flex-end', marginTop: 10 }}>
@@ -161,9 +193,90 @@ export function NotificationsSection({ ctx }: SectionProps) {
                 </View>
               </View>
             </ListCard>
+            </Pressable>
           );
         })
       )}
+
+      <Modal visible={Boolean(selected)} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setSelected(null)}>
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => undefined}>
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[styles.typeBadge, { color: colors.primary, backgroundColor: colors.primarySoft }]}>
+                {String(selected?.type || 'SYSTEM').toUpperCase()}
+              </Text>
+              <Text style={[styles.modalTitle, { color: colors.text }]}>
+                {String(selected?.title || t.common.notification)}
+              </Text>
+              <Text style={[styles.modalDate, { color: colors.faint }]}>
+                {formatDisplayDateTime(selected?.createdAt || selected?.created_at)}
+              </Text>
+              <View style={[styles.bodyBox, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                <Text style={[styles.modalBody, { color: colors.text }]}>
+                  {detailLoading && !(selected?.body || selected?.content)
+                    ? '...'
+                    : String(selected?.body || selected?.content || '')}
+                </Text>
+              </View>
+              <View style={styles.modalActions}>
+                {selected?.linkUrl || selected?.link_url ? (
+                  <Button
+                    label="Open record"
+                    onPress={() => {
+                      const href = selected?.linkUrl || selected?.link_url;
+                      setSelected(null);
+                      openLink(href);
+                    }}
+                  />
+                ) : null}
+                <Button label="Close" variant="secondary" onPress={() => setSelected(null)} />
+              </View>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    padding: 18,
+    maxHeight: '80%',
+  },
+  typeBadge: {
+    alignSelf: 'flex-start',
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    fontSize: 11,
+    fontWeight: '700',
+    overflow: 'hidden',
+  },
+  modalTitle: { fontSize: 18, fontWeight: '800', marginTop: 10 },
+  modalDate: { fontSize: 12, marginTop: 4 },
+  bodyBox: {
+    marginTop: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+  },
+  modalBody: { fontSize: 14, lineHeight: 21 },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 16,
+    flexWrap: 'wrap',
+  },
+});

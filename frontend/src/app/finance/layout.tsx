@@ -119,6 +119,23 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
               );
             })}
             <a
+              href="/sessions"
+              onClick={() => setSidebarOpen(false)}
+              aria-current={pathname === "/sessions" ? "page" : undefined}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                pathname === "/sessions"
+                  ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
+                  : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
+              }`}
+            >
+              <span className={pathname === "/sessions" ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500"}>
+                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25A2.25 2.25 0 015.25 3h13.5A2.25 2.25 0 0121 5.25z" />
+                </svg>
+              </span>
+              {language === "am" ? "የእኔ ክፍለ-ጊዜያት" : "My sessions"}
+            </a>
+            <a
               href="/change-password"
               onClick={() => setSidebarOpen(false)}
               aria-current={pathname === "/change-password" ? "page" : undefined}

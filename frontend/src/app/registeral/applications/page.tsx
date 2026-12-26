@@ -20,7 +20,7 @@ type ApplicationRow = {
   submitted_at: string;
   student: {
     student_id: number;
-    student_number: string;
+    student_number: string | null;
     full_name: string;
     email: string;
     class_name?: string;
@@ -50,7 +50,7 @@ type ApplicationDetail = {
   submitted_at: string;
   student: {
     student_id: number;
-    student_number: string;
+    student_number: string | null;
     gender?: string;
     date_of_birth?: string;
     home_address?: string;
@@ -156,7 +156,7 @@ export default function ApplicationsPage() {
 
   useEffect(() => {
     const role = getAuthenticatedRole();
-    setCanApprove(role === "PRINCIPAL" || role === "REGISTRAR");
+    setCanApprove(role === "PRINCIPAL");
   }, []);
 
   const authHeaders = useCallback((): Record<string, string> => {
@@ -307,7 +307,7 @@ export default function ApplicationsPage() {
   }
 
   function buildIdCardStudent(d: ApplicationDetail): IdCardStudent | null {
-    if (!d.student) return null;
+    if (!d.student || !d.student.student_number) return null;
     const primary =
       d.student.student_parents.find(sp => sp.is_primary_contact) || d.student.student_parents[0];
     return {
@@ -399,7 +399,7 @@ export default function ApplicationsPage() {
                     <td className="px-4 py-3 font-mono text-xs">{a.application_number}</td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-slate-800 dark:text-slate-200">{a.student?.full_name}</div>
-                      <div className="text-xs text-slate-500">{a.student?.student_number}</div>
+                      <div className="text-xs text-slate-500">{a.student?.student_number || tr("Not issued")}</div>
                     </td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{a.student?.class_name} {a.student?.academic_year && `(${a.student.academic_year})`}</td>
                     <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{a.primary_parent?.full_name || "—"}</td>
@@ -494,7 +494,7 @@ export default function ApplicationsPage() {
                   <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500 mb-2">{tr("Student")}</h3>
                   <div className="grid gap-1 text-sm sm:grid-cols-2">
                     <div><span className="text-slate-500">{tr("Name:")}</span> {detail.student.user.full_name}</div>
-                    <div><span className="text-slate-500">{tr("Student #:")}</span> {detail.student.student_number}</div>
+                    <div><span className="text-slate-500">{tr("Student #:")}</span> {detail.student.student_number || tr("Not issued")}</div>
                     <div><span className="text-slate-500">{tr("Gender / DOB:")}</span> {tr(detail.student.gender || "")} · {detail.student.date_of_birth?.slice(0, 10)}</div>
                     <div><span className="text-slate-500">{tr("Email:")}</span> {detail.student.user.email}</div>
                     {detail.student.home_address && <div className="sm:col-span-2"><span className="text-slate-500">{tr("Address:")}</span> {detail.student.home_address}</div>}

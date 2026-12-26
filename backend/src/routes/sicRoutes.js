@@ -4,6 +4,7 @@ const sicController = require('../controllers/sicController');
 const ptsaController = require('../controllers/ptsaController');
 const { authenticateSIC } = require('../middleware/sicAuth');
 const { sic: V } = require('../middleware/requestSchemas');
+const { rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 
 /**
  * SIC (School Improvement Committee) MEMBER ROUTES
@@ -157,6 +158,6 @@ router.get('/profile', sicController.getProfile);
 
 // Update SIC Member Profile
 // PUT /api/sic/profile
-router.put('/profile', V.updateProfile, sicController.updateProfile);
+router.put('/profile', rejectIdentityFieldChanges, V.updateProfile, sicController.updateProfile);
 
 module.exports = router;

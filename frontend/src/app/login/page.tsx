@@ -169,9 +169,6 @@ export default function LoginPage() {
           <h1 className="mt-4 text-3xl font-bold text-slate-900 dark:text-slate-100">
             {requiresOtp ? "Verify code" : "Sign in"}
           </h1>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-            {requiresOtp ? "Enter the verification code to continue." : "Enter the verification code to continue."}
-          </p>
         </div>
 
         {notice ? (

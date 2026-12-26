@@ -45,6 +45,12 @@ async function getStudentIdCard(req, res) {
         error: 'Your ID card is available after your admission is approved.'
       });
     }
+    if (!student.student_number?.trim()) {
+      return res.status(409).json({
+        code: 'STUDENT_NUMBER_NOT_ISSUED',
+        error: 'Your ID card is unavailable because a student number has not been issued yet.'
+      });
+    }
 
     const photoUrl = student.photo_url?.trim() || student.user.profile_picture_url?.trim() || null;
     const emergencyContactName = student.emergency_contact_name?.trim() || null;

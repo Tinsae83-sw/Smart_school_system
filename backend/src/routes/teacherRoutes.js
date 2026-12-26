@@ -110,6 +110,7 @@ const {
 } = require('../middleware/teacherValidators');
 const { teacher: teacherV } = require('../middleware/requestSchemas');
 const { validate, intParams } = require('../middleware/apiValidation');
+const { rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 
 // ============================================================
 // PROFILE & DASHBOARD
@@ -119,7 +120,7 @@ const { validate, intParams } = require('../middleware/apiValidation');
 router.get('/profile', getTeacherProfile);
 
 // PUT /api/teacher/profile - Update teacher profile
-router.put('/profile', teacherV.updateProfile, updateTeacherProfile);
+router.put('/profile', rejectIdentityFieldChanges, teacherV.updateProfile, updateTeacherProfile);
 
 // POST /api/teacher/upload-profile-picture - Upload profile picture
 router.post('/upload-profile-picture', (req, res, next) => {

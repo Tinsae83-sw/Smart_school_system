@@ -11,9 +11,11 @@ const { clearanceForStudent, transferOutOfSchool } = require('../services/studen
 const { generateOfficialTranscript, revokeTranscript, verifyTranscriptBySerial } = require('../services/officialTranscriptService');
 const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../middleware/validators');
 const { assignStudentToClass, enrollApprovedStudent, unassignStudent } = require('../services/studentEnrollmentService');
+const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../utils/accountIdentity');
 const {
   lookupReturningStudent,
   reviewPromotionRequest,
+  sanitizePromotionSnapshot,
   submitPromotionRequest
 } = require('../services/studentPromotionService');
 const {
@@ -25,7 +27,7 @@ const {
 const { notifyDecision, notifySubmission } = require('../utils/communicationNotifications');
 
 const ADMISSION_ROLES = ['PRINCIPAL', 'REGISTRAR'];
-const APPROVER_ROLES = ['PRINCIPAL', 'REGISTRAR'];
+const APPROVER_ROLES = ['PRINCIPAL'];
 const DOCUMENT_ROLES = ['PRINCIPAL', 'VP_ADMINISTRATION', 'REGISTRAR'];
 const ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER'];
 const STORED_ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
@@ -160,12 +162,12 @@ async function uniqueApplicationNumber() {
   return `APP-${year}-${Date.now()}`;
 }
 
-async function uniqueStudentNumber() {
+async function uniqueStudentNumber(client = prisma) {
   const year = new Date().getFullYear();
   for (let i = 0; i < 20; i++) {
     const serial = String(Math.floor(Math.random() * 90000) + 10000);
     const candidate = `STU-${year}-${serial}`;
-    const exists = await prisma.student.findUnique({
+    const exists = await client.student.findUnique({
       where: { student_number: candidate },
       select: { student_id: true }
     });
@@ -179,8 +181,8 @@ async function uniqueStudentNumber() {
  * Returns { parent, created, credentials }.
  */
 async function findOrCreateParent(guardian, tx) {
-  const email = guardian.email ? String(guardian.email).trim().toLowerCase() : null;
-  const phone = guardian.phone_number ? String(guardian.phone_number).trim() : null;
+  const email = guardian.email ? normalizeEmail(String(guardian.email)) : null;
+  const phone = guardian.phone_number ? normalizeEthiopianPhone(String(guardian.phone_number)) : null;
   if (!email) {
     return { error: 'Each guardian email is required.' };
   }
@@ -196,7 +198,7 @@ async function findOrCreateParent(guardian, tx) {
   const guardianFullName = buildFullName(guardian);
   if (email && email.length > 100) return { error: 'Guardian email is too long (max 100 characters).' };
   if (phone && phone.length > 20) return { error: 'Guardian phone number is too long (max 20 characters).' };
-  if (phone && !validatePhone(phone)) return { error: 'Guardian phone number must match +251[79]XXXXXXXX.' };
+  if (guardian.phone_number && !phone) return { error: 'Guardian phone number must match +251[79]XXXXXXXX.' };
   if (guardianFullName.length > 152) return { error: 'Guardian name is too long.' };
 
   let user = null;
@@ -226,6 +228,11 @@ async function findOrCreateParent(guardian, tx) {
   // User.email is required/unique; guardians without email get a placeholder
   // address that can be claimed later via profile update.
   const placeholderEmail = email || `guardian-${Date.now()}-${crypto.randomBytes(3).toString('hex')}@pending.smartschool.local`;
+  const identityConflict = await findAccountIdentityConflict(tx, {
+    email: placeholderEmail,
+    phone_number: phone,
+  });
+  if (identityConflict) return { error: identityConflict.message, statusCode: 409 };
 
   const newUser = await tx.user.create({
     data: {
@@ -417,10 +424,20 @@ exports.createApplication = async (req, res) => {
       .map(([, value]) => normalizeNamePart(value))
       .join(' ');
 
-    const emailBase = String(student.student_email).trim().toLowerCase();
+    const emailBase = normalizeEmail(String(student.student_email));
+    const studentPhone = student.student_phone ? normalizeEthiopianPhone(String(student.student_phone)) : null;
+    if (student.student_phone && !studentPhone) {
+      return res.status(400).json({ error: 'Student phone number must match +251[79]XXXXXXXX.' });
+    }
 
     const result = await prisma.$transaction(async (tx) => {
-      const studentNumber = await uniqueStudentNumber();
+      const identityConflict = await findAccountIdentityConflict(tx, {
+        email: emailBase,
+        phone_number: studentPhone,
+      });
+      if (identityConflict) {
+        throw Object.assign(new Error(identityConflict.message), { statusCode: 409 });
+      }
       const applicationNumber = await uniqueApplicationNumber();
 
       const user = await tx.user.create({
@@ -429,8 +446,8 @@ exports.createApplication = async (req, res) => {
           first_name: normalizeNamePart(student.first_name),
           middle_name: normalizeNamePart(student.middle_name),
           last_name: normalizeNamePart(student.last_name),
-          email: String(emailBase).toLowerCase().trim(),
-          phone_number: student.student_phone || null,
+          email: emailBase,
+          phone_number: studentPhone,
           password_hash: passwordHash,
           role: 'STUDENT',
           is_active: false, // activated only after admission approval
@@ -442,7 +459,7 @@ exports.createApplication = async (req, res) => {
       const studentRecord = await tx.student.create({
         data: {
           user_id: user.user_id,
-          student_number: studentNumber,
+          student_number: null,
           enrollment_date: new Date(),
           current_class_id: null,
           grade_level: academic.grade_level ? Number(academic.grade_level) : null,
@@ -460,7 +477,7 @@ exports.createApplication = async (req, res) => {
           last_name: normalizeNamePart(student.last_name),
           place_of_birth: student.place_of_birth || null,
           photo_url: student.photo_url || null,
-          student_phone: student.student_phone || null,
+          student_phone: studentPhone,
           student_email: student.student_email || null
         }
       });
@@ -468,7 +485,7 @@ exports.createApplication = async (req, res) => {
       const parentResults = [];
       for (const [index, guardian] of guardians.entries()) {
         const found = await findOrCreateParent(guardian, tx);
-        if (found.error) throw Object.assign(new Error(found.error), { statusCode: 400 });
+        if (found.error) throw Object.assign(new Error(found.error), { statusCode: found.statusCode || 400 });
         await tx.studentParent.upsert({
           where: {
             student_id_parent_id: {
@@ -514,7 +531,7 @@ exports.createApplication = async (req, res) => {
       }
 
       return { user, studentRecord, application, parentResults };
-    }, { timeout: 15000 });
+    }, { isolationLevel: 'Serializable', timeout: 15000 });
 
     res.status(201).json({
       success: true,
@@ -529,8 +546,11 @@ exports.createApplication = async (req, res) => {
       }
     });
   } catch (error) {
-    if (error.statusCode === 400) {
-      return res.status(400).json({ error: error.message });
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({ error: error.message });
+    }
+    if (error.code === 'P2034') {
+      return res.status(409).json({ error: 'Admission data changed during registration. Please retry.' });
     }
     if (error.code === 'P2002') {
       const target = Array.isArray(error.meta?.target) ? error.meta.target.join(', ') : error.meta?.target;
@@ -603,7 +623,7 @@ exports.listApplications = async (req, res) => {
         submitted_at: a.submitted_at,
         student: a.student ? {
           student_id: a.student.student_id,
-          student_number: a.student.student_number,
+          student_number: a.status === 'ACTIVE' ? a.student.student_number : null,
           full_name: a.student.user?.full_name,
           email: a.student.user?.email,
           class_name: a.student.current_class?.class_name,
@@ -691,6 +711,10 @@ exports.getApplication = async (req, res) => {
       success: true,
       data: {
         ...application,
+        student: application.student ? {
+          ...application.student,
+          student_number: application.status === 'ACTIVE' ? application.student.student_number : null,
+        } : application.student,
         existing_number_issued_too_early:
           application.status !== 'ACTIVE' && Boolean(application.student?.student_number),
         timeline: timeline.map((entry) => ({
@@ -1357,6 +1381,11 @@ async function transitionApplication(req, res, action) {
       }
 
       await prisma.$transaction(async (tx) => {
+        const studentNumber = application.student.student_number || await uniqueStudentNumber(tx);
+        await tx.student.update({
+          where: { student_id: application.student_id },
+          data: { student_number: studentNumber },
+        });
         await tx.admissionApplication.update({
           where: { application_id: applicationId },
           data: {
@@ -2328,8 +2357,8 @@ exports.listReturningRequests = async (req, res) => {
         second_repeat_flag: request.second_repeat_flag,
         submitted_at: request.submitted_at,
         decision_reason: request.decision_reason,
-        submitted_snapshot: request.submitted_snapshot,
-        decision_snapshot: request.decision_snapshot,
+        submitted_snapshot: sanitizePromotionSnapshot(request.submitted_snapshot, true),
+        decision_snapshot: sanitizePromotionSnapshot(request.decision_snapshot),
         student: {
           student_id: request.student_id,
           student_number: request.student.student_number,

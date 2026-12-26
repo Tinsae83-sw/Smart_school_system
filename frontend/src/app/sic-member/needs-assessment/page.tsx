@@ -123,7 +123,7 @@ function StatusBadge({ status, labels }: { status: string; labels: Record<string
     ACTIVE: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-200 dark:ring-emerald-500/30",
     DRAFT: "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-amber-200 dark:ring-amber-500/30",
     CLOSED: "bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 ring-slate-200 dark:ring-slate-600",
-    COMPLETED: "bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 ring-sky-200 dark:ring-sky-500/30",
+    COMPLETED: "bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-300 ring-teal-200 dark:ring-teal-500/30",
   };
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ${styles[key] || styles.CLOSED}`}>
@@ -135,10 +135,10 @@ function StatusBadge({ status, labels }: { status: string; labels: Record<string
 function TypeBadge({ type, names }: { type: string; names: Record<string, string> }) {
   const key = type?.toUpperCase();
   const styles: Record<string, string> = {
-    ACADEMIC: "bg-violet-50 dark:bg-violet-500/10 text-violet-700 dark:text-violet-300 ring-violet-200 dark:ring-violet-500/30",
-    INFRASTRUCTURE: "bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-300 ring-orange-200 dark:ring-orange-500/30",
+    ACADEMIC: "bg-navy-50 dark:bg-navy-500/10 text-navy-700 dark:text-navy-300 ring-navy-200 dark:ring-navy-500/30",
+    INFRASTRUCTURE: "bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-300 ring-teal-200 dark:ring-teal-500/30",
     FINANCIAL: "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-emerald-200 dark:ring-emerald-500/30",
-    COMMUNITY: "bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 ring-sky-200 dark:ring-sky-500/30",
+    COMMUNITY: "bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-300 ring-teal-200 dark:ring-teal-500/30",
     SCHOOL_SELF: "bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 ring-rose-200 dark:ring-rose-500/30",
     GENERAL: "bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 ring-slate-200 dark:ring-slate-600",
   };
@@ -510,7 +510,7 @@ export default function NeedsAssessmentPage() {
             icon: (
               <path strokeLinecap="round" strokeLinejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z" />
             ),
-            tone: "bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-300",
+            tone: "bg-navy-50 dark:bg-navy-500/10 text-navy-600 dark:text-navy-300",
           },
         ].map((s) => (
           <div key={s.label} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-4 shadow-sm">
@@ -861,7 +861,7 @@ export default function NeedsAssessmentPage() {
                                             <span className="w-24 truncate text-slate-500 dark:text-slate-400">{label}</span>
                                             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-600">
                                               <div
-                                                className="h-full rounded-full bg-violet-500"
+                                                className="h-full rounded-full bg-navy-500"
                                                 style={{ width: `${Math.min(100, (count / Math.max(1, answersFor(assessment, q.id).length)) * 100)}%` }}
                                               />
                                             </div>
@@ -952,7 +952,7 @@ export default function NeedsAssessmentPage() {
                 {([
                   { key: "strengths" as const, title: na.strengths, icon: "M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z", card: "border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/5", iconTone: "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300", dot: "bg-emerald-500" },
                   { key: "weaknesses" as const, title: na.weaknesses, icon: "M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z", card: "border-amber-200 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/5", iconTone: "bg-amber-100 dark:bg-amber-500/15 text-amber-600 dark:text-amber-300", dot: "bg-amber-500" },
-                  { key: "opportunities" as const, title: na.opportunities, icon: "M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941", card: "border-sky-200 dark:border-sky-500/30 bg-sky-50/60 dark:bg-sky-500/5", iconTone: "bg-sky-100 dark:bg-sky-500/15 text-sky-600 dark:text-sky-300", dot: "bg-sky-500" },
+                  { key: "opportunities" as const, title: na.opportunities, icon: "M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941", card: "border-teal-200 dark:border-teal-500/30 bg-teal-50/60 dark:bg-teal-500/5", iconTone: "bg-teal-100 dark:bg-teal-500/15 text-teal-600 dark:text-teal-300", dot: "bg-teal-500" },
                   { key: "threats" as const, title: na.threats, icon: "M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z", card: "border-rose-200 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-500/5", iconTone: "bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300", dot: "bg-rose-500" },
                 ]).map((section) => {
                   const items = swot[section.key];

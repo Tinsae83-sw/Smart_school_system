@@ -120,7 +120,7 @@ export default function StudentsPage() {
           <select
             value={classFilter}
             onChange={(e) => setClassFilter(e.target.value)}
-            className="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+            className="rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
           >
             <option value="">All Classes</option>
             {Object.keys(studentsByClass).map(className => (
@@ -135,7 +135,7 @@ export default function StudentsPage() {
           onClick={() => setActiveTab("all")}
           className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
             activeTab === "all"
-              ? "bg-orange-600 text-white"
+              ? "bg-teal-600 text-white"
               : "bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
@@ -145,7 +145,7 @@ export default function StudentsPage() {
           onClick={() => setActiveTab("at-risk")}
           className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
             activeTab === "at-risk"
-              ? "bg-orange-600 text-white"
+              ? "bg-teal-600 text-white"
               : "bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
@@ -155,7 +155,7 @@ export default function StudentsPage() {
           onClick={() => setActiveTab("interventions")}
           className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
             activeTab === "interventions"
-              ? "bg-orange-600 text-white"
+              ? "bg-teal-600 text-white"
               : "bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
@@ -165,7 +165,7 @@ export default function StudentsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : activeTab === "all" ? (
         Object.keys(studentsByClass).length === 0 ? (
@@ -178,7 +178,7 @@ export default function StudentsPage() {
               <div key={className} className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-lg font-semibold text-slate-900">{className}</h3>
-                  <span className="rounded-full bg-orange-50 px-3 py-1 text-sm font-medium text-orange-700">
+                  <span className="rounded-full bg-teal-50 px-3 py-1 text-sm font-medium text-teal-700">
                     {students.length} students
                   </span>
                 </div>
@@ -224,7 +224,7 @@ export default function StudentsPage() {
         ) : (
           <div className="space-y-4">
             {atRiskStudents.map((student) => (
-              <div key={student.student_id} className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200 hover:border-orange-300 transition">
+              <div key={student.student_id} className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200 hover:border-teal-300 transition">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1">
                     <div className="flex items-center gap-3">
@@ -243,7 +243,7 @@ export default function StudentsPage() {
                             className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                               factor.type === "ACADEMIC" ? "bg-amber-50 text-amber-700" :
                               factor.type === "ATTENDANCE" ? "bg-rose-50 text-rose-700" :
-                              "bg-purple-50 text-purple-700"
+                              "bg-navy-50 text-navy-700"
                             }`}
                           >
                             {factor.type}
@@ -262,7 +262,7 @@ export default function StudentsPage() {
                       setInterventionErrors({});
                       setShowInterventionModal(true);
                     }}
-                    className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                    className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                   >
                     Create Intervention
                   </button>
@@ -286,12 +286,12 @@ export default function StudentsPage() {
                       <h3 className="font-semibold text-slate-900">{intervention.student.user.full_name}</h3>
                       <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
                         intervention.status === "ACTIVE" ? "bg-emerald-50 text-emerald-700" :
-                        intervention.status === "COMPLETED" ? "bg-blue-50 text-blue-700" :
+                        intervention.status === "COMPLETED" ? "bg-teal-50 text-teal-700" :
                         "bg-slate-50 text-slate-600"
                       }`}>
                         {intervention.status}
                       </span>
-                      <span className="rounded-full bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700">
+                      <span className="rounded-full bg-navy-50 px-2.5 py-0.5 text-xs font-medium text-navy-700">
                         {intervention.type}
                       </span>
                     </div>
@@ -334,7 +334,7 @@ export default function StudentsPage() {
                   name="type"
                   value={interventionForm.type}
                   onChange={handleInterventionInputChange}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500"}`}
                 >
                   <option value="">Select type</option>
                   <option value="ACADEMIC">Academic</option>
@@ -349,7 +349,7 @@ export default function StudentsPage() {
                   name="description"
                   value={interventionForm.description}
                   onChange={handleInterventionInputChange}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.description ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.description ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500"}`}
                   rows={3}
                   placeholder="Describe the intervention plan"
                 />
@@ -361,7 +361,7 @@ export default function StudentsPage() {
                   name="actions"
                   value={interventionForm.actions}
                   onChange={handleInterventionInputChange}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.actions ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.actions ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500"}`}
                   rows={4}
                   placeholder="Enter action items"
                 />
@@ -375,7 +375,7 @@ export default function StudentsPage() {
                     name="start_date"
                     value={interventionForm.start_date}
                     onChange={handleInterventionInputChange}
-                    className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.start_date ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                    className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.start_date ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500"}`}
                   />
                   {interventionErrors.start_date && <p className="mt-1 text-xs text-red-600">{interventionErrors.start_date}</p>}
                 </div>
@@ -386,7 +386,7 @@ export default function StudentsPage() {
                     name="end_date"
                     value={interventionForm.end_date}
                     onChange={handleInterventionInputChange}
-                    className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.end_date ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                    className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${interventionErrors.end_date ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500"}`}
                   />
                   {interventionErrors.end_date && <p className="mt-1 text-xs text-red-600">{interventionErrors.end_date}</p>}
                 </div>
@@ -401,7 +401,7 @@ export default function StudentsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  className="flex-1 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   Create Plan
                 </button>

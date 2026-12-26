@@ -2,7 +2,6 @@ const bcrypt = require('bcrypt');
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { getStudentId } = require('./shared');
-const { validatePhone } = require('../../middleware/validators');
 
 
 /**
@@ -64,37 +63,25 @@ async function getStudentProfile(req, res) {
 async function updateStudentProfile(req, res) {
   try {
     const studentId = await getStudentId(req);
-    const { phone_number } = req.body; // Student full_name cannot be changed via student self-service
-
+    // Personal identity fields (name, email, phone) are managed exclusively by
+    // the System Administrator via /api/admin/users; nothing personal is
+    // editable here. The endpoint is kept for client compatibility and simply
+    // returns the current profile.
     const student = await prisma.student.findUnique({
       where: { student_id: studentId },
-      select: { user_id: true, user: { select: { phone_number: true } } }
+      select: { user_id: true, user: { select: { full_name: true, email: true, phone_number: true, profile_picture_url: true } } }
     });
 
     if (!student) {
       return res.status(404).json({ error: 'Student not found' });
     }
-    if (phone_number !== undefined && phone_number !== null && typeof phone_number !== 'string') {
-      return res.status(400).json({ error: 'Phone number must be a string.' });
-    }
-    const cleanPhone = phone_number !== undefined ? (phone_number?.trim() || null) : undefined;
-    if (phone_number !== undefined && cleanPhone !== student.user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
-      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
-    }
-
-    const updatedUser = await prisma.user.update({
-      where: { user_id: student.user_id },
-      data: {
-        ...(phone_number !== undefined ? { phone_number: cleanPhone } : {})
-      }
-    });
 
     res.json({
       student_id: studentId,
-      full_name: updatedUser.full_name,
-      email: updatedUser.email,
-      phone_number: updatedUser.phone_number,
-      profile_picture_url: updatedUser.profile_picture_url
+      full_name: student.user.full_name,
+      email: student.user.email,
+      phone_number: student.user.phone_number,
+      profile_picture_url: student.user.profile_picture_url
     });
   } catch (error) {
     logError('Error updating student profile:', error);

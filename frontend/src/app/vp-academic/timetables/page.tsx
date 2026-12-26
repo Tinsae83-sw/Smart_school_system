@@ -501,7 +501,7 @@ export default function TimetablesPage() {
   };
 
   const colorClasses: Record<string, { bg: string; text: string; darkBg: string; darkText: string }> = {
-    orange: { bg: "bg-orange-100", text: "text-orange-600", darkBg: "dark:bg-orange-900/30", darkText: "dark:text-orange-400" },
+    orange: { bg: "bg-teal-100", text: "text-teal-600", darkBg: "dark:bg-teal-900/30", darkText: "dark:text-teal-400" },
     gray: { bg: "bg-gray-100", text: "text-gray-600", darkBg: "dark:bg-gray-900/30", darkText: "dark:text-gray-400" },
   };
 
@@ -527,7 +527,7 @@ export default function TimetablesPage() {
         <div
           className={`rounded-xl px-4 py-2.5 text-sm border ${
             statusMessage.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800"
+              ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800"
               : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800"
           }`}
         >
@@ -583,7 +583,7 @@ export default function TimetablesPage() {
       )}
 
       {/* Segmented Tabs */}
-      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 border border-slate-200 dark:border-slate-700">
+      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
         {[
           { key: "semester" as const, label: `Semester Plan (${filteredEvents.length})` },
           { key: "schedule" as const, label: "Class Schedule" },
@@ -610,7 +610,7 @@ export default function TimetablesPage() {
               <h2 className="text-slate-900 dark:text-white">Timetable Conflict Detection</h2>
             </div>
             {conflicts.length === 0 ? (
-              <div className="p-8 text-center text-sm text-emerald-700 dark:text-emerald-300">
+              <div className="p-8 text-center text-sm text-teal-700 dark:text-teal-300">
                 No teacher, room, or class conflicts detected in current timetable.
               </div>
             ) : (
@@ -661,10 +661,10 @@ export default function TimetablesPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">Total Events</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{stats.total}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{stats.total}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             </div>
@@ -674,10 +674,10 @@ export default function TimetablesPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">Mid-Terms</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{stats.midTerm}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{stats.midTerm}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
               </svg>
             </div>
@@ -687,10 +687,10 @@ export default function TimetablesPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">Tests</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{stats.tests}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{stats.tests}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
             </div>
@@ -700,10 +700,10 @@ export default function TimetablesPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">Finals</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{stats.finals}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{stats.finals}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
@@ -713,10 +713,10 @@ export default function TimetablesPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">Meetings</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{stats.meetings}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{stats.meetings}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
             </div>
@@ -726,10 +726,10 @@ export default function TimetablesPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">Other</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{stats.other}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{stats.other}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
@@ -744,14 +744,14 @@ export default function TimetablesPage() {
             placeholder="Search events..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
           />
         </div>
         <div className="min-w-[200px]">
           <select
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
           >
             <option value="">All Event Types</option>
             {EVENT_TYPES.map((type) => (
@@ -787,7 +787,7 @@ export default function TimetablesPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 dark:border-orange-400 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 dark:border-teal-400 border-t-transparent" />
         </div>
       ) : (
         <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -893,7 +893,7 @@ export default function TimetablesPage() {
               <select
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
               >
                 <option value="">All Classes</option>
                 {classes.map((cls) => (
@@ -907,7 +907,7 @@ export default function TimetablesPage() {
               <button
                 onClick={handleAutoGenerateSchedule}
                 disabled={isGenerating}
-                className="rounded-xl bg-orange-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-orange-200"
+                className="rounded-xl bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-teal-200"
               >
                 {isGenerating ? "Generating..." : "Auto Generate"}
               </button>
@@ -932,16 +932,16 @@ export default function TimetablesPage() {
           </div>
 
           {/* Subject Periods Info */}
-          <div className="mb-6 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-800 p-4">
-            <h3 className="text-sm font-semibold text-orange-900 dark:text-orange-300 mb-2">Subject Period Calculation</h3>
-            <p className="text-xs text-orange-700 dark:text-orange-400">
+          <div className="mb-6 rounded-xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800 p-4">
+            <h3 className="text-sm font-semibold text-teal-900 dark:text-teal-300 mb-2">Subject Period Calculation</h3>
+            <p className="text-xs text-teal-700 dark:text-teal-400">
               Each period is {PERIOD_DURATION} minutes. Periods are calculated as: (Credit Hours × 60) ÷ {PERIOD_DURATION}
             </p>
             <div className="mt-3 flex flex-wrap gap-3">
               {subjects.slice(0, 5).map((subject) => (
-                <div key={subject.subject_id} className="text-xs bg-white dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-orange-200 dark:border-orange-700">
-                  <span className="font-medium text-orange-900 dark:text-orange-300">{subject.subject_name}</span>
-                  <span className="text-orange-700 dark:text-orange-400 ml-2">
+                <div key={subject.subject_id} className="text-xs bg-white dark:bg-slate-800 px-3 py-1.5 rounded-lg border border-teal-200 dark:border-teal-700">
+                  <span className="font-medium text-teal-900 dark:text-teal-300">{subject.subject_name}</span>
+                  <span className="text-teal-700 dark:text-teal-400 ml-2">
                     {calculatePeriods(subject.credit_hour)} periods ({subject.credit_hour} credits)
                   </span>
                 </div>
@@ -951,7 +951,7 @@ export default function TimetablesPage() {
 
           {loading ? (
             <div className="flex items-center justify-center py-12">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 dark:border-orange-400 border-t-transparent" />
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 dark:border-teal-400 border-t-transparent" />
             </div>
           ) : (
             <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -994,13 +994,13 @@ export default function TimetablesPage() {
                             return (
                               <td key={`${day}-${period}`} className="px-6 py-3">
                                 {schedule ? (
-                                  <div className="rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-800 p-3 text-xs">
-                                    <p className="font-medium text-orange-900 dark:text-orange-300">{schedule.subject?.subject_name || "N/A"}</p>
-                                    <p className="text-orange-700 dark:text-orange-400">{schedule.teacher?.user?.full_name || "TBD"}</p>
-                                    <p className="text-orange-600 dark:text-orange-500 mt-1">{schedule.room_number || "TBD"}</p>
+                                  <div className="rounded-xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800 p-3 text-xs">
+                                    <p className="font-medium text-teal-900 dark:text-teal-300">{schedule.subject?.subject_name || "N/A"}</p>
+                                    <p className="text-teal-700 dark:text-teal-400">{schedule.teacher?.user?.full_name || "TBD"}</p>
+                                    <p className="text-teal-600 dark:text-teal-500 mt-1">{schedule.room_number || "TBD"}</p>
                                   </div>
                                 ) : (
-                                  <div className="rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-800 p-3 text-xs text-orange-400 dark:text-orange-500">
+                                  <div className="rounded-xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800 p-3 text-xs text-teal-400 dark:text-teal-500">
                                     Free
                                   </div>
                                 )}
@@ -1036,7 +1036,7 @@ export default function TimetablesPage() {
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               {formError && (
-                <div className="rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                <div className="rounded-lg bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
                   {formError}
                 </div>
               )}
@@ -1045,7 +1045,7 @@ export default function TimetablesPage() {
                 <select
                   value={formData.term_number}
                   onChange={(e) => setFormData({ ...formData, term_number: Number(e.target.value) })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm dark:bg-slate-800 dark:text-white"
                 >
                   {(calendarTerms.length > 0
                     ? calendarTerms
@@ -1066,7 +1066,7 @@ export default function TimetablesPage() {
                   required
                   value={formData.event_type}
                   onChange={(e) => setFormData({ ...formData, event_type: e.target.value as SemesterEvent["event_type"] })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 >
                   {EVENT_TYPES.map((type) => (
                     <option key={type.value} value={type.value}>
@@ -1084,7 +1084,7 @@ export default function TimetablesPage() {
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   onBlur={() => handleEventBlur("title")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   placeholder="e.g., Mathematics Mid-Term Exam"
                 />
                 {eventErrors.title && <p className="mt-1 text-xs text-rose-600">{eventErrors.title}</p>}
@@ -1095,7 +1095,7 @@ export default function TimetablesPage() {
                 <textarea
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   rows={3}
                   placeholder="Additional details about the event"
                 />
@@ -1109,7 +1109,7 @@ export default function TimetablesPage() {
                   value={formData.event_date}
                   onChange={(e) => setFormData({ ...formData, event_date: e.target.value })}
                   onBlur={() => handleEventBlur("event_date")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 />
                 {eventErrors.event_date && <p className="mt-1 text-xs text-rose-600">{eventErrors.event_date}</p>}
               </div>
@@ -1123,7 +1123,7 @@ export default function TimetablesPage() {
                     value={formData.start_time}
                     onChange={(e) => setFormData({ ...formData, start_time: e.target.value })}
                     onBlur={() => handleEventBlur("start_time")}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   />
                   {eventErrors.start_time && <p className="mt-1 text-xs text-rose-600">{eventErrors.start_time}</p>}
                 </div>
@@ -1135,7 +1135,7 @@ export default function TimetablesPage() {
                     value={formData.end_time}
                     onChange={(e) => setFormData({ ...formData, end_time: e.target.value })}
                     onBlur={() => handleEventBlur("end_time")}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   />
                   {eventErrors.end_time && <p className="mt-1 text-xs text-rose-600">{eventErrors.end_time}</p>}
                 </div>
@@ -1146,7 +1146,7 @@ export default function TimetablesPage() {
                 <select
                   value={formData.class_name}
                   onChange={(e) => setFormData({ ...formData, class_name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="">Select Class</option>
                   {classes.map((cls) => (
@@ -1162,7 +1162,7 @@ export default function TimetablesPage() {
                 <select
                   value={formData.subject_name}
                   onChange={(e) => setFormData({ ...formData, subject_name: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="">Select Subject</option>
                   {subjects.map((subject) => (
@@ -1179,7 +1179,7 @@ export default function TimetablesPage() {
                   type="text"
                   value={formData.location}
                   onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   placeholder="e.g., Room 101, Main Hall"
                 />
               </div>
@@ -1195,7 +1195,7 @@ export default function TimetablesPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? "Adding..." : "Add Event"}
                 </button>
@@ -1229,7 +1229,7 @@ export default function TimetablesPage() {
                   value={scheduleFormData.class_id}
                   onChange={(e) => setScheduleFormData({ ...scheduleFormData, class_id: e.target.value })}
                   onBlur={() => handleScheduleBlur("class_id")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="">Select Class</option>
                   {classes.map((cls) => (
@@ -1248,7 +1248,7 @@ export default function TimetablesPage() {
                   value={scheduleFormData.subject_id}
                   onChange={(e) => setScheduleFormData({ ...scheduleFormData, subject_id: e.target.value })}
                   onBlur={() => handleScheduleBlur("subject_id")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="">Select Subject</option>
                   {subjects.map((subject) => (
@@ -1267,7 +1267,7 @@ export default function TimetablesPage() {
                   value={scheduleFormData.teacher_id}
                   onChange={(e) => setScheduleFormData({ ...scheduleFormData, teacher_id: e.target.value })}
                   onBlur={() => handleScheduleBlur("teacher_id")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="">Select Teacher</option>
                   {teachers.map((teacher) => (
@@ -1287,7 +1287,7 @@ export default function TimetablesPage() {
                     value={scheduleFormData.day_of_week}
                     onChange={(e) => setScheduleFormData({ ...scheduleFormData, day_of_week: e.target.value })}
                     onBlur={() => handleScheduleBlur("day_of_week")}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   >
                     {DAYS.map((day) => (
                       <option key={day} value={day}>
@@ -1304,7 +1304,7 @@ export default function TimetablesPage() {
                     value={scheduleFormData.period}
                     onChange={(e) => setScheduleFormData({ ...scheduleFormData, period: parseInt(e.target.value) })}
                     onBlur={() => handleScheduleBlur("period")}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   >
                     {PERIODS.map((period) => (
                       <option key={period} value={period}>
@@ -1322,7 +1322,7 @@ export default function TimetablesPage() {
                   type="text"
                   value={scheduleFormData.room_number}
                   onChange={(e) => setScheduleFormData({ ...scheduleFormData, room_number: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   placeholder="e.g., Room 101"
                 />
               </div>
@@ -1338,7 +1338,7 @@ export default function TimetablesPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? "Adding..." : "Add Schedule"}
                 </button>
@@ -1380,7 +1380,7 @@ export default function TimetablesPage() {
                   <p className="text-base font-semibold text-slate-900 dark:text-white mb-2">
                     Are you sure you want to delete this event?
                   </p>
-                  <div className="rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3 border border-slate-200 dark:border-slate-600">
+                  <div className="rounded-lg bg-white dark:bg-slate-800 p-3 border border-slate-200 dark:border-slate-600">
                     <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
                       {selectedEvent.title}
                     </p>
@@ -1433,8 +1433,8 @@ export default function TimetablesPage() {
             <div className="mb-6">
               <div className="flex items-start gap-4">
                 <div className="flex-shrink-0">
-                  <div className="h-12 w-12 rounded-full bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-                    <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <div className="h-12 w-12 rounded-full bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+                    <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                     </svg>
                   </div>
@@ -1446,9 +1446,9 @@ export default function TimetablesPage() {
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     This will clear all existing schedules and generate a new timetable based on subject credit hours.
                   </p>
-                  <div className="rounded-lg bg-orange-50 dark:bg-orange-900/30 p-3 border border-orange-200 dark:border-orange-800">
-                    <p className="text-xs font-medium text-orange-900 dark:text-orange-300 mb-1">Schedule Details:</p>
-                    <ul className="text-xs text-orange-700 dark:text-orange-400 space-y-1">
+                  <div className="rounded-lg bg-white dark:bg-slate-800 p-3 border border-teal-200 dark:border-teal-800">
+                    <p className="text-xs font-medium text-teal-900 dark:text-teal-300 mb-1">Schedule Details:</p>
+                    <ul className="text-xs text-teal-700 dark:text-teal-400 space-y-1">
                       <li>• 7 periods per day (42 minutes each)</li>
                       <li>• Monday - Friday</li>
                       <li>• Calculated from credit hours</li>
@@ -1469,7 +1469,7 @@ export default function TimetablesPage() {
               <button
                 onClick={confirmGenerateSchedule}
                 disabled={isGenerating}
-                className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isGenerating ? "Generating..." : "Generate Schedule"}
               </button>

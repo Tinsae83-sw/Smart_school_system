@@ -170,9 +170,9 @@ const formatDate = (dateString: string, language: "en" | "am"): string => {
 
 const getStatusColor = (status: ExamStatus): string => {
   const colors: Record<ExamStatus, string> = {
-    APPROVED: "bg-orange-50 text-emerald-700 dark:bg-orange-900/30 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800",
+    APPROVED: "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 border border-teal-200 dark:border-teal-800",
     PENDING_APPROVAL: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300 border border-amber-200 dark:border-amber-800",
-    COMPLETED: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border border-blue-200 dark:border-blue-800",
+    COMPLETED: "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 border border-teal-200 dark:border-teal-800",
     DRAFT: "bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border border-slate-200 dark:border-slate-700",
   };
   return colors[status] || colors.DRAFT;
@@ -805,7 +805,7 @@ export default function ExamsPage() {
           <button
             type="button"
             onClick={() => { setModalError(""); setExamErrors({}); setShowCreateModal(true); }}
-            className="rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 bg-teal-50/70 dark:bg-teal-900/20 px-4 py-2 text-xs font-semibold hover:bg-teal-100"
+            className="rounded-xl border border-teal-600 text-teal-700 dark:text-teal-300 bg-white dark:bg-slate-800 px-4 py-2 text-xs font-semibold hover:bg-teal-100"
           >
             + {t.createExam}
           </button>
@@ -815,7 +815,7 @@ export default function ExamsPage() {
       {statusMessage && (
         <div className={`rounded-xl px-4 py-2.5 text-sm border ${
           statusMessage.type === "success"
-            ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800"
+            ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800"
             : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800"
         }`}>
           {statusMessage.message}
@@ -823,7 +823,7 @@ export default function ExamsPage() {
       )}
 
       {/* Segmented Tabs */}
-      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 border border-slate-200 dark:border-slate-700">
+      <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
         <button
           type="button"
           onClick={() => setActiveExamTab("schedules")}
@@ -853,7 +853,7 @@ export default function ExamsPage() {
           <form onSubmit={handleRecordNationalExam} noValidate className="rounded-xl bg-white dark:bg-slate-800 p-5 border border-slate-200 dark:border-slate-700 space-y-3.5">
             <h2 className="text-slate-900 dark:text-white">Record National Exam Results</h2>
             {modalError && (
-              <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
+              <div className="rounded-lg bg-white border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
             )}
             <div>
               <label className="block text-xs font-semibold mb-1">Exam Name *</label>
@@ -937,7 +937,7 @@ export default function ExamsPage() {
         </div>
         <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
           <p className="text-xs text-slate-500 dark:text-slate-400">Manual Schedules</p>
-          <p className="text-xl font-bold text-indigo-700 dark:text-indigo-300 mt-1">{manualScheduledCount}</p>
+          <p className="text-xl font-bold text-teal-700 dark:text-teal-300 mt-1">{manualScheduledCount}</p>
         </div>
         <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
           <p className="text-xs text-slate-500 dark:text-slate-400">Pending / Draft</p>
@@ -945,13 +945,13 @@ export default function ExamsPage() {
         </div>
         <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
           <p className="text-xs text-slate-500 dark:text-slate-400">{t.upcoming}</p>
-          <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{upcomingExams}</p>
+          <p className="text-xl font-bold text-teal-600 dark:text-teal-400 mt-1">{upcomingExams}</p>
         </div>
       </div>
 
       {/* Error Display */}
       {error && (
-        <div className="mb-6 rounded-xl bg-red-50 border border-red-200 dark:bg-red-900/30 dark:border-red-800 p-4" role="alert">
+        <div className="mb-6 rounded-xl bg-white border border-red-200 dark:bg-slate-800 dark:border-red-800 p-4" role="alert">
           <div className="flex items-center">
             <svg className="h-5 w-5 text-red-600 dark:text-red-400" fill="currentColor" viewBox="0 0 20 20">
               <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
@@ -969,7 +969,7 @@ export default function ExamsPage() {
             placeholder={t.searchExams}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
           />
         </div>
         <select
@@ -1004,7 +1004,7 @@ export default function ExamsPage() {
       {/* Render exams */}
       {loading ? (
         <div className="flex items-center justify-center py-12" role="status" aria-live="polite">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 dark:border-orange-400 border-t-transparent" aria-label={t.loadingExams} />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 dark:border-teal-400 border-t-transparent" aria-label={t.loadingExams} />
         </div>
       ) : filteredExams.length === 0 ? (
         <div className="rounded-2xl bg-white p-12 text-center shadow-sm border border-slate-200 dark:bg-slate-800 dark:border-slate-700">
@@ -1016,8 +1016,8 @@ export default function ExamsPage() {
         <div className="space-y-6">
           {sortedGrades.map((grade) => (
             <div key={grade} className="rounded-2xl bg-white shadow-sm border border-slate-200 dark:bg-slate-800 dark:border-slate-700 overflow-hidden">
-              <div className="bg-orange-50 dark:bg-orange-900/30 px-6 py-4 border-b border-orange-100 dark:border-orange-800">
-                <h2 className="text-lg font-semibold text-orange-900 dark:text-orange-300">{grade === "Other" ? t.other : `${t.grade} ${grade}`}</h2>
+              <div className="bg-teal-50 dark:bg-teal-900/30 px-6 py-4 border-b border-teal-100 dark:border-teal-800">
+                <h2 className="text-lg font-semibold text-teal-900 dark:text-teal-300">{grade === "Other" ? t.other : `${t.grade} ${grade}`}</h2>
               </div>
               <div className="space-y-6 p-6">
                 {sortedDepartments(Object.keys(examsByGrade[grade] || {})).map((department) => (
@@ -1046,7 +1046,7 @@ export default function ExamsPage() {
                               <tr key={exam.exam_id} className="hover:bg-slate-50 dark:hover:bg-slate-700/50 transition-colors">
                                 <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{exam.title}</td>
                                 <td className="px-6 py-4">
-                                  <span className="rounded-full bg-purple-50 dark:bg-purple-900/30 px-3 py-1 text-xs font-medium text-purple-700 dark:text-purple-300">
+                                  <span className="rounded-full bg-teal-50 dark:bg-teal-900/30 px-3 py-1 text-xs font-medium text-teal-700 dark:text-teal-300">
                                     {formatExamType(exam.type, t)}
                                   </span>
                                 </td>
@@ -1074,7 +1074,7 @@ export default function ExamsPage() {
                                     {exam.status !== "APPROVED" && exam.status !== "COMPLETED" && (
                                       <button
                                         onClick={() => handleApprove(exam.exam_id)}
-                                        className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 transition"
+                                        className="rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-teal-700 transition"
                                       >
                                         Approve
                                       </button>
@@ -1086,20 +1086,20 @@ export default function ExamsPage() {
                                         setModalError("");
                                         setShowInvigilatorModal(true);
                                       }}
-                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-slate-50"
+                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-slate-50"
                                     >
                                       Invigilators
                                     </button>
                                     <button
                                       onClick={() => handleEditExam(exam)}
-                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
+                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
                                       aria-label={`${t.editExamLabel} ${exam.title}`}
                                     >
                                       {t.edit}
                                     </button>
                                     <button
                                       onClick={() => handleOpenResults(exam)}
-                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
+                                      className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
                                       aria-label={`${t.viewExamResultsLabel} ${exam.title}`}
                                     >
                                       {t.viewResults}
@@ -1145,7 +1145,7 @@ export default function ExamsPage() {
             </div>
             <form onSubmit={handleCreateExam} noValidate className="space-y-4">
               {modalError && (
-                <div className="rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                <div className="rounded-lg bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
                   {modalError}
                 </div>
               )}
@@ -1159,7 +1159,7 @@ export default function ExamsPage() {
                     onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
                     onBlur={() => handleExamBlur("title")}
                     required
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                     placeholder={t.examTitle}
                   />
                   {examErrors.title && <p className="mt-1 text-xs text-rose-600">{examErrors.title}</p>}
@@ -1173,7 +1173,7 @@ export default function ExamsPage() {
                     onChange={(e) => setFormData(prev => ({ ...prev, exam_date: e.target.value }))}
                     onBlur={() => handleExamBlur("exam_date")}
                     required
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   />
                   {examErrors.exam_date && <p className="mt-1 text-xs text-rose-600">{examErrors.exam_date}</p>}
                 </div>
@@ -1187,7 +1187,7 @@ export default function ExamsPage() {
                     value={formData.exam_time}
                     onChange={(e) => setFormData(prev => ({ ...prev, exam_time: e.target.value }))}
                     required
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
                 <div>
@@ -1200,7 +1200,7 @@ export default function ExamsPage() {
                     onBlur={() => handleExamBlur("duration_minutes")}
                     required
                     min="1"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                     placeholder="60"
                   />
                   {examErrors.duration_minutes && <p className="mt-1 text-xs text-rose-600">{examErrors.duration_minutes}</p>}
@@ -1213,7 +1213,7 @@ export default function ExamsPage() {
                     value={formData.room}
                     onChange={(e) => setFormData(prev => ({ ...prev, room: e.target.value }))}
                     required
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                     placeholder="Room 101"
                   />
                 </div>
@@ -1229,7 +1229,7 @@ export default function ExamsPage() {
                     onBlur={() => handleExamBlur("total_marks")}
                     required
                     min="1"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                     placeholder="100"
                   />
                   {examErrors.total_marks && <p className="mt-1 text-xs text-rose-600">{examErrors.total_marks}</p>}
@@ -1241,7 +1241,7 @@ export default function ExamsPage() {
                     type="text"
                     value={formData.coordinator}
                     onChange={(e) => setFormData(prev => ({ ...prev, coordinator: e.target.value }))}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                     placeholder="Dr. Smith"
                   />
                 </div>
@@ -1253,7 +1253,7 @@ export default function ExamsPage() {
                   type="text"
                   value={formData.invigilators}
                   onChange={(e) => setFormData(prev => ({ ...prev, invigilators: e.target.value }))}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   placeholder="Teacher A, Teacher B"
                 />
               </div>
@@ -1284,7 +1284,7 @@ export default function ExamsPage() {
                       ) : (
                         sortedSubjects.map((subjectName) => (
                           <div key={subjectName} className="border-b border-slate-200 dark:border-slate-700 last:border-b-0">
-                            <div className="bg-orange-50 dark:bg-orange-900/30 px-4 py-2 font-semibold text-orange-900 dark:text-orange-300 text-sm">
+                            <div className="bg-teal-50 dark:bg-teal-900/30 px-4 py-2 font-semibold text-teal-900 dark:text-teal-300 text-sm">
                               {subjectName}
                             </div>
                             {Object.keys(groupedBySubject[subjectName])
@@ -1329,7 +1329,7 @@ export default function ExamsPage() {
                                                   }));
                                                 }
                                               }}
-                                              className="rounded border-slate-300 dark:border-slate-600 text-orange-600 focus:ring-orange-500 dark:bg-slate-700"
+                                              className="rounded border-slate-300 dark:border-slate-600 text-teal-600 focus:ring-teal-500 dark:bg-slate-700"
                                             />
                                             <label
                                               htmlFor={`group-${subjectName}-${grade}-${department}`}
@@ -1370,7 +1370,7 @@ export default function ExamsPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? t.loading : t.createExam}
                 </button>
@@ -1397,7 +1397,7 @@ export default function ExamsPage() {
             </div>
             <form onSubmit={handleUpdateExam} noValidate className="space-y-4">
               {modalError && (
-                <div className="rounded-lg bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
+                <div className="rounded-lg bg-white dark:bg-slate-800 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">
                   {modalError}
                 </div>
               )}
@@ -1410,7 +1410,7 @@ export default function ExamsPage() {
                   onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
                   onBlur={() => handleExamBlur("title")}
                   required
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   placeholder={t.examTitle}
                 />
                 {examErrors.title && <p className="mt-1 text-xs text-rose-600">{examErrors.title}</p>}
@@ -1425,7 +1425,7 @@ export default function ExamsPage() {
                     onChange={(e) => setFormData(prev => ({ ...prev, exam_date: e.target.value }))}
                     onBlur={() => handleExamBlur("exam_date")}
                     required
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   />
                   {examErrors.exam_date && <p className="mt-1 text-xs text-rose-600">{examErrors.exam_date}</p>}
                 </div>
@@ -1439,7 +1439,7 @@ export default function ExamsPage() {
                     onBlur={() => handleExamBlur("duration_minutes")}
                     required
                     min="1"
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                     placeholder="60"
                   />
                   {examErrors.duration_minutes && <p className="mt-1 text-xs text-rose-600">{examErrors.duration_minutes}</p>}
@@ -1455,7 +1455,7 @@ export default function ExamsPage() {
                   onBlur={() => handleExamBlur("total_marks")}
                   required
                   min="1"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   placeholder="100"
                 />
                 {examErrors.total_marks && <p className="mt-1 text-xs text-rose-600">{examErrors.total_marks}</p>}
@@ -1471,7 +1471,7 @@ export default function ExamsPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? t.loading : t.save}
                 </button>
@@ -1509,7 +1509,7 @@ export default function ExamsPage() {
                   </div>
                   <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-3.5">
                     <p className="text-xs text-slate-500 dark:text-slate-400">{t.passRate}</p>
-                    <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
+                    <p className="text-xl font-bold text-teal-600 dark:text-teal-400">
                       {examResultsData.analysis?.pass_rate ?? 0}%
                     </p>
                   </div>
@@ -1581,7 +1581,7 @@ export default function ExamsPage() {
               Generates conflict-free schedules across weekdays, rooms, classes, and invigilators.
             </p>
             {modalError && (
-              <div className="mt-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
+              <div className="mt-3 rounded-lg bg-white border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
             )}
             <form onSubmit={handleAutoSchedule} noValidate className="mt-4 space-y-3.5">
               <div className="grid grid-cols-2 gap-3">
@@ -1660,7 +1660,7 @@ export default function ExamsPage() {
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">Assign Invigilators</h2>
             <p className="text-xs text-slate-500 mt-0.5">{selectedExam.title}</p>
             {modalError && (
-              <div className="mt-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
+              <div className="mt-3 rounded-lg bg-white border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
             )}
             <form onSubmit={handleAssignInvigilators} className="mt-4 space-y-3">
               <div className="max-h-56 overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-lg divide-y divide-slate-100 dark:divide-slate-700">

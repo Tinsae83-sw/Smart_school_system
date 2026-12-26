@@ -344,6 +344,54 @@ router.get('/settings/profile', vpAcademicController.getProfile);
 // PUT /api/vp-academic/settings/profile
 router.put('/settings/profile', V.updateProfile, vpAcademicController.updateProfile);
 
+// ==================== COURSE ASSIGNMENT APPROVALS (UC-106) ====================
+
+// List teacher-course assignment requests
+// GET /api/vp-academic/course-assignments
+router.get('/course-assignments', V.courseAssignmentQuery, vpAcademicController.listCourseAssignmentRequests);
+
+// Approve a pending assignment
+// POST /api/vp-academic/course-assignments/:id/approve
+router.post('/course-assignments/:id/approve', validate(intParams('id')), vpAcademicController.approveCourseAssignment);
+
+// Reject a pending assignment
+// POST /api/vp-academic/course-assignments/:id/reject
+router.post('/course-assignments/:id/reject', validate(intParams('id')), V.courseAssignmentReject, vpAcademicController.rejectCourseAssignment);
+
+// ==================== ACADEMIC STRUCTURE: FACULTIES & DEPARTMENTS (UC-60) ====================
+
+// Faculties
+// GET /api/vp-academic/faculties
+router.get('/faculties', vpAcademicController.getFaculties);
+// POST /api/vp-academic/faculties
+router.post('/faculties', V.facultyWrite, vpAcademicController.createFaculty);
+// PUT /api/vp-academic/faculties/:id
+router.put('/faculties/:id', validate(intParams('id')), V.facultyUpdate, vpAcademicController.updateFaculty);
+// DELETE /api/vp-academic/faculties/:id
+router.delete('/faculties/:id', validate(intParams('id')), vpAcademicController.deleteFaculty);
+
+// Departments
+// GET /api/vp-academic/departments
+router.get('/departments', vpAcademicController.getDepartments);
+// POST /api/vp-academic/departments
+router.post('/departments', V.departmentWrite, vpAcademicController.createDepartment);
+// PUT /api/vp-academic/departments/:id
+router.put('/departments/:id', validate(intParams('id')), V.departmentUpdate, vpAcademicController.updateDepartment);
+// DELETE /api/vp-academic/departments/:id
+router.delete('/departments/:id', validate(intParams('id')), vpAcademicController.deleteDepartment);
+
+// Department head assignment & history
+// POST /api/vp-academic/departments/:id/head
+router.post('/departments/:id/head', validate(intParams('id')), V.departmentHeadAssign, vpAcademicController.assignDepartmentHeadToDepartment);
+// DELETE /api/vp-academic/departments/:id/head
+router.delete('/departments/:id/head', validate(intParams('id')), vpAcademicController.removeDepartmentHead);
+// GET /api/vp-academic/departments/:id/head-history
+router.get('/departments/:id/head-history', validate(intParams('id')), vpAcademicController.getDepartmentHeadHistory);
+// GET /api/vp-academic/departments/:id/personnel
+router.get('/departments/:id/personnel', validate(intParams('id')), vpAcademicController.getDepartmentPersonnel);
+// GET /api/vp-academic/department-head-candidates
+router.get('/department-head-candidates', vpAcademicController.getDepartmentHeadCandidates);
+
 // ==================== AUDIT LOG ====================
 
 // View Academic Audit Log

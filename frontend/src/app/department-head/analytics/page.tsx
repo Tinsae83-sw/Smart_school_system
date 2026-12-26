@@ -69,9 +69,9 @@ export default function AnalyticsPage() {
 
   const gradeColors = {
     A: "bg-emerald-500",
-    B: "bg-blue-500",
+    B: "bg-teal-500",
     C: "bg-amber-500",
-    D: "bg-orange-500",
+    D: "bg-teal-500",
     F: "bg-rose-500"
   };
 
@@ -84,7 +84,7 @@ export default function AnalyticsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : error ? (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
@@ -146,8 +146,8 @@ export default function AnalyticsPage() {
 
             <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50">
-                  <svg className="w-6 h-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-50">
+                  <svg className="w-6 h-6 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 </div>
@@ -215,7 +215,7 @@ export default function AnalyticsPage() {
                     </div>
                     <div className="h-2 w-full rounded-full bg-slate-100">
                       <div
-                        className="h-2 rounded-full bg-orange-600 transition-all"
+                        className="h-2 rounded-full bg-teal-600 transition-all"
                         style={{ width: `${item.avg}%` }}
                       />
                     </div>

@@ -360,15 +360,15 @@ export default function TransportPage() {
 
   function getStatusColor(status: string) {
     switch (status) {
-      case "AVAILABLE": return "bg-orange-50 text-orange-700";
-      case "IN_USE": return "bg-blue-50 text-blue-700";
+      case "AVAILABLE": return "bg-teal-50 text-teal-700";
+      case "IN_USE": return "bg-teal-50 text-teal-700";
       case "MAINTENANCE": return "bg-amber-50 text-amber-700";
       case "OUT_OF_SERVICE": return "bg-rose-50 text-rose-700";
-      case "SCHEDULED": return "bg-blue-50 text-blue-700";
+      case "SCHEDULED": return "bg-teal-50 text-teal-700";
       case "IN_PROGRESS": return "bg-amber-50 text-amber-700";
-      case "COMPLETED": return "bg-orange-50 text-orange-700";
+      case "COMPLETED": return "bg-teal-50 text-teal-700";
       case "CANCELLED": return "bg-rose-50 text-rose-700";
-      case "ACTIVE": return "bg-orange-50 text-orange-700";
+      case "ACTIVE": return "bg-teal-50 text-teal-700";
       case "SUSPENDED": return "bg-amber-50 text-amber-700";
       default: return "bg-gray-50 text-gray-700";
     }
@@ -389,7 +389,7 @@ export default function TransportPage() {
             onClick={() => setActiveTab("vehicles")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "vehicles"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -399,7 +399,7 @@ export default function TransportPage() {
             onClick={() => setActiveTab("maintenance")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "maintenance"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -409,7 +409,7 @@ export default function TransportPage() {
             onClick={() => setActiveTab("assignments")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "assignments"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -419,7 +419,7 @@ export default function TransportPage() {
             onClick={() => setActiveTab("schedules")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "schedules"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >

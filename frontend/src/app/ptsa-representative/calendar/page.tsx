@@ -51,14 +51,14 @@ function formatUtcDate(dateStr: string, locale: string, options?: Intl.DateTimeF
 
 function eventPillClass(type: string): string {
   if (type === "Exam") return "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300";
-  if (type === "Meeting") return "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300";
+  if (type === "Meeting") return "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300";
   if (type === "Holiday") return "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300";
   return "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300";
 }
 
 function eventBadgeClass(type: string): string {
   if (type === "Exam") return "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300";
-  if (type === "Meeting") return "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300";
+  if (type === "Meeting") return "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300";
   if (type === "Holiday") return "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
   return "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
 }

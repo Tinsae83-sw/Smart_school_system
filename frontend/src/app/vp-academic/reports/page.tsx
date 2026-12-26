@@ -273,7 +273,7 @@ export default function ReportsPage() {
         <div
           className={`rounded-xl px-4 py-2.5 text-sm border ${
             statusMessage.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800"
+              ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-200 border-teal-200 dark:border-teal-800"
               : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800"
           }`}
         >
@@ -293,7 +293,7 @@ export default function ReportsPage() {
         </div>
         <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
           <p className="text-xs text-slate-500">Attendance Rate</p>
-          <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{attendanceSummary?.attendance_rate ?? 0}%</p>
+          <p className="text-xl font-bold text-teal-600 dark:text-teal-400 mt-1">{attendanceSummary?.attendance_rate ?? 0}%</p>
         </div>
         <div className="rounded-xl bg-white dark:bg-slate-800 p-4 border border-slate-200 dark:border-slate-700">
           <p className="text-xs text-slate-500">{t.atRiskStudents}</p>
@@ -303,7 +303,7 @@ export default function ReportsPage() {
 
       {/* Segmented Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 p-1 border border-slate-200 dark:border-slate-700">
+        <div className="inline-flex flex-wrap gap-1.5 rounded-xl bg-white dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
           {[
             { key: "grades" as const, label: `${t.schoolWideGrades} (${grades.length})` },
             { key: "classes" as const, label: `Class Performance (${classPerformance.length})` },
@@ -413,7 +413,7 @@ export default function ReportsPage() {
                         <td className="px-5 text-xs">{cp.total_students}</td>
                         <td className="px-5 text-sm font-bold text-teal-700 dark:text-teal-300">{cp.average_grade}%</td>
                         <td className="px-5 text-xs font-medium">{cp.attendance_rate}%</td>
-                        <td className="px-5 text-xs text-emerald-700 dark:text-emerald-300">{cp.top_performing_subject}</td>
+                        <td className="px-5 text-xs text-teal-700 dark:text-teal-300">{cp.top_performing_subject}</td>
                         <td className="px-5 text-xs text-rose-600 dark:text-rose-400">{cp.needs_improvement_subject}</td>
                       </tr>
                     ))
@@ -437,9 +437,9 @@ export default function ReportsPage() {
                     <p className="text-xs text-slate-500">Total Records</p>
                     <p className="text-2xl font-bold mt-1">{attendanceSummary.total_records}</p>
                   </div>
-                  <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/20 p-4">
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300">Present</p>
-                    <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{attendanceSummary.present}</p>
+                  <div className="rounded-xl bg-teal-50 dark:bg-teal-900/20 p-4">
+                    <p className="text-xs text-teal-700 dark:text-teal-300">Present</p>
+                    <p className="text-2xl font-bold text-teal-700 dark:text-teal-300 mt-1">{attendanceSummary.present}</p>
                   </div>
                   <div className="rounded-xl bg-rose-50 dark:bg-rose-900/20 p-4">
                     <p className="text-xs text-rose-700 dark:text-rose-300">Absent</p>
@@ -487,7 +487,7 @@ export default function ReportsPage() {
                                 ? "bg-rose-50 text-rose-700"
                                 : student.risk_level === "MEDIUM"
                                 ? "bg-amber-50 text-amber-700"
-                                : "bg-emerald-50 text-emerald-700"
+                                : "bg-teal-50 text-teal-700"
                             }`}
                           >
                             {student.risk_level}
@@ -546,7 +546,7 @@ export default function ReportsPage() {
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl border border-slate-200 dark:border-slate-700">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.generateReport}</h2>
             {modalError && (
-              <div className="mb-3 rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
+              <div className="mb-3 rounded-lg bg-white border border-rose-200 px-3 py-2 text-xs text-rose-700">{modalError}</div>
             )}
             <form onSubmit={handleGenerateReport} noValidate className="space-y-3.5">
               <div>
@@ -617,8 +617,8 @@ export default function ReportsPage() {
                 <p className="text-xs text-teal-700 dark:text-teal-300">Overall Average</p>
                 <p className="text-xl font-bold">{selectedTranscript.data?.overall_average ?? 0}%</p>
               </div>
-              <div className="rounded-lg bg-emerald-50 dark:bg-emerald-900/30 p-3">
-                <p className="text-xs text-emerald-700 dark:text-emerald-300">Attendance Rate</p>
+              <div className="rounded-lg bg-teal-50 dark:bg-teal-900/30 p-3">
+                <p className="text-xs text-teal-700 dark:text-teal-300">Attendance Rate</p>
                 <p className="text-xl font-bold">{selectedTranscript.data?.attendance_rate ?? 0}%</p>
               </div>
             </div>

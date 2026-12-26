@@ -14,18 +14,21 @@ import { FinanceIncomeTab } from "@/components/finance/FinanceIncomeTab";
 import { FinanceRequestsTab } from "@/components/finance/FinanceRequestsTab";
 import { FinanceReportTab } from "@/components/finance/FinanceReportTab";
 import { FinanceTransactionsTab } from "@/components/finance/FinanceTransactionsTab";
+import { ProcessPurchaseModal } from "@/components/finance/ProcessPurchaseModal";
 import { useFinanceData } from "@/components/finance/useFinanceData";
 import { useFinanceForm } from "@/components/finance/useFinanceForm";
 import { useFinanceSummary } from "@/components/finance/useFinanceSummary";
 import { useFinanceTranslations } from "@/components/finance/useFinanceTranslations";
-import type { FinanceTab } from "@/components/finance/types";
+import type { FinanceTab, PurchaseRequest } from "@/components/finance/types";
 import { financeApi } from "@/lib/api";
+import { getAuthenticatedRole } from "@/lib/auth";
+import { VpFinanceDashboard } from "@/components/finance-module/VpFinanceDashboard";
 import { useEffect, useState } from "react";
 
 export type FinanceSection = "overview" | FinanceTab | "transactions";
 
 const SECTION_WRAPPER =
-  "scroll-mt-20 overflow-hidden rounded-3xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900";
+  "scroll-mt-20 overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(27,42,74,0.05),0_8px_24px_-12px_rgba(27,42,74,0.15)] dark:border-slate-700/80 dark:bg-slate-800/90";
 
 type FinanceAnnouncement = {
   announcement_id: string | number;
@@ -48,7 +51,6 @@ export function FinanceWorkspace({ section = "overview", readOnly = false }: { s
     purchaseRequests,
     loading,
     fetchData,
-    updatePurchaseRequest,
   } = useFinanceData();
   const summary = useFinanceSummary({ budgets, expenditures, income, purchaseRequests });
   const {
@@ -62,6 +64,7 @@ export function FinanceWorkspace({ section = "overview", readOnly = false }: { s
     handleSubmit,
   } = useFinanceForm(fetchData);
   const [announcements, setAnnouncements] = useState<FinanceAnnouncement[]>([]);
+  const [processingRequest, setProcessingRequest] = useState<PurchaseRequest | null>(null);
 
   useEffect(() => {
     if (section !== "overview") return;
@@ -93,8 +96,9 @@ export function FinanceWorkspace({ section = "overview", readOnly = false }: { s
           <FinanceRequestsTab
             purchaseRequests={purchaseRequests}
             onNewRequest={readOnly ? undefined : () => openModal("request")}
-            onApprove={readOnly ? undefined : (requestId) => updatePurchaseRequest(requestId, "approve")}
-            onReject={readOnly ? undefined : (requestId) => updatePurchaseRequest(requestId, "reject")}
+            onApprove={undefined}
+            onReject={undefined}
+            onProcess={readOnly ? undefined : setProcessingRequest}
           />
         );
       case "transactions":
@@ -123,15 +127,17 @@ export function FinanceWorkspace({ section = "overview", readOnly = false }: { s
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-6">
-      <FinanceHeader
-        pendingRequests={summary.pendingRequests}
-        netBalance={summary.netBalance}
-        budgetUtilization={summary.budgetUtilization}
-        onReviewRequests={goToRequests}
-        onAddExpenditure={() => openModal("expenditure")}
-        onAddIncome={() => openModal("income")}
-        readOnly={readOnly}
-      />
+      {section === "overview" && (
+        <FinanceHeader
+          pendingRequests={summary.pendingRequests}
+          netBalance={summary.netBalance}
+          budgetUtilization={summary.budgetUtilization}
+          onReviewRequests={goToRequests}
+          onAddExpenditure={() => openModal("expenditure")}
+          onAddIncome={() => openModal("income")}
+          readOnly={readOnly}
+        />
+      )}
 
       {section === "overview" ? (
         <>
@@ -215,10 +221,30 @@ export function FinanceWorkspace({ section = "overview", readOnly = false }: { s
           onClose={closeModal}
         />
       )}
+
+      {processingRequest && !readOnly && (
+        <ProcessPurchaseModal
+          request={processingRequest}
+          onClose={() => setProcessingRequest(null)}
+          onProcessed={() => {
+            setProcessingRequest(null);
+            fetchData();
+          }}
+        />
+      )}
     </div>
   );
 }
 
 export default function FinancePage() {
+  // VP Administration gets the procurement/budget dashboard (UC-85, UC-111);
+  // the Financial Officer keeps the shared read-only overview here.
+  const [role, setRole] = useState<string | null>(null);
+  useEffect(() => {
+    setRole(getAuthenticatedRole());
+  }, []);
+  if (role === "VP_ADMINISTRATION") {
+    return <VpFinanceDashboard />;
+  }
   return <FinanceWorkspace section="overview" readOnly />;
 }

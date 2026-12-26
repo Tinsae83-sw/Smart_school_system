@@ -140,7 +140,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-navy-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-slate-600 dark:text-slate-400">{t.common.loading}</p>
         </div>
       </div>
@@ -163,56 +163,7 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
         refreshUnreadCount: loadUnreadCount,
       }}
     >
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
-        {/* Top bar */}
-        <header data-app-navbar className="fixed top-0 left-0 right-0 z-40 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 shadow-sm">
-          <div className="flex items-center justify-between px-4 h-16">
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="lg:hidden p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition"
-              >
-                <svg className="w-6 h-6 text-slate-600 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              </button>
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 bg-gradient-to-br from-orange-500 to-orange-800 rounded-lg flex items-center justify-center shadow overflow-hidden">
-                  <img src="/school-logo.jpg" alt="School Logo" className="w-full h-full object-cover" />
-                  <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-                  </svg>
-                </div>
-                <span className="text-lg font-bold text-slate-900 dark:text-slate-100 hidden sm:block">Yekatit 25/67</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <NotificationCenter role="STUDENT" />
-              <ThemeToggle />
-              <LanguageToggle />
-              <div className="hidden sm:block text-right">
-                <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">{profile?.full_name || t.common.student}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{profile?.student_number || ""}</p>
-              </div>
-              <Link
-                href="/student/notifications"
-                title="View Notifications"
-                className="relative flex items-center justify-center w-9 h-9 rounded-full bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-300 font-bold text-sm hover:ring-2 hover:ring-orange-500 transition shadow-sm"
-              >
-                {profile?.full_name?.charAt(0) || "S"}
-              </Link>
-              <button
-                onClick={logout}
-                className="rounded-xl bg-slate-100 dark:bg-slate-700 px-3 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600 transition"
-              >
-                {t.common.logout}
-              </button>
-            </div>
-          </div>
-        </header>
-
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
         {sidebarOpen && (
           <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setSidebarOpen(false)} />
         )}
@@ -220,40 +171,97 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
         {/* Sidebar */}
         <aside
           data-app-sidebar
-          className={`fixed top-16 left-0 bottom-0 z-40 w-64 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 overflow-y-auto transition-transform duration-200 ${
+          className={`fixed inset-y-0 left-0 z-50 w-72 bg-white dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 transform transition-transform duration-200 lg:translate-x-0 ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
-          } lg:translate-x-0`}
+          }`}
         >
-          <nav className="p-3 space-y-1">
-            {navItems.map((item) => {
-              const isActive = pathname === item.href || (item.href !== "/student" && pathname.startsWith(item.href));
-              return (
+          <div className="flex h-full flex-col">
+            <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-700 px-6 py-5">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-600 text-white overflow-hidden">
+                <img src="/school-logo.jpg" alt="School Logo" className="w-full h-full object-cover" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Yekatit 25/67</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{t.common.student}</p>
+              </div>
+              <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
+                <svg className="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
+              {navItems.map((item) => {
+                const isActive = pathname === item.href || (item.href !== "/student" && pathname.startsWith(item.href));
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setSidebarOpen(false)}
+                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                      isActive
+                        ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
+                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
+                    }`}
+                  >
+                    <span className={isActive ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500"}>
+                      <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
+                      </svg>
+                    </span>
+                    {t.nav[item.labelKey as keyof typeof t.nav]}
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="border-t border-slate-200 dark:border-slate-700 px-4 py-4">
+              <div className="flex items-center gap-3 rounded-xl bg-slate-100 dark:bg-slate-700 px-3 py-3">
                 <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition ${
-                    isActive
-                      ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border border-orange-100 dark:border-orange-800"
-                      : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
-                  }`}
+                  href="/student/notifications"
+                  title="View Notifications"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-100 dark:bg-teal-900 text-teal-700 dark:text-teal-300 text-sm font-bold"
                 >
-                  <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={isActive ? 2 : 1.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d={item.icon} />
-                  </svg>
-                  {t.nav[item.labelKey as keyof typeof t.nav]}
+                  {profile?.full_name?.charAt(0)?.toUpperCase() || "S"}
                 </Link>
-              );
-            })}
-          </nav>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">{profile?.full_name || t.common.student}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{profile?.student_number || t.common.student}</p>
+                </div>
+                <button onClick={logout} title={t.common.logout} className="text-slate-400 dark:text-slate-500 hover:text-rose-500 transition">
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
         </aside>
 
         {/* Main content */}
-        <main className="lg:ml-64 pt-16 min-h-screen">
-          <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">
+        <div className="lg:pl-72">
+          <header data-app-navbar className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-800/80 backdrop-blur-md px-6">
+            <button className="lg:hidden" onClick={() => setSidebarOpen(true)}>
+              <svg className="w-6 h-6 text-slate-600 dark:text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+              </svg>
+            </button>
+            <div className="flex-1" />
+            <div className="flex items-center gap-3">
+              <NotificationCenter role="STUDENT" />
+              <LanguageToggle />
+              <ThemeToggle />
+              <span className="hidden sm:inline text-xs text-slate-500 dark:text-slate-400">
+                {new Date().toLocaleDateString(language === "am" ? "am-ET" : "en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+              </span>
+            </div>
+          </header>
+
+          <main data-app-content className="p-6 max-w-7xl mx-auto">
             {children}
-          </div>
-        </main>
+          </main>
+        </div>
       </div>
     </StudentContext.Provider>
   );

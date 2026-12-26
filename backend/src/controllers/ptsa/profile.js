@@ -1,5 +1,4 @@
 const { prisma, logError, isValidNotificationPreferences, normalizeNotificationPreferences, getPtsaRepId } = require('./shared');
-const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../../middleware/validators');
 
 
 /**
@@ -210,35 +209,17 @@ async function getPtsaSettingsProfile(req, res) {
 
 async function updatePtsaSettingsProfile(req, res) {
   try {
-    const { full_name, first_name, middle_name, last_name, email, phone_number, preferred_language } = req.body;
-    if (
-      full_name !== undefined ||
-      !validateSplitName({ first_name, middle_name, last_name }) ||
-      typeof email !== 'string' || !validateEmail(email.trim()) ||
-      (phone_number !== undefined && phone_number !== null && typeof phone_number !== 'string') ||
-      (preferred_language !== undefined && typeof preferred_language !== 'string')
-    ) {
+    // Personal identity fields (name, email, phone) are managed exclusively by
+    // the System Administrator via /api/admin/users; only the preferred
+    // language is editable here.
+    const { preferred_language } = req.body;
+    if (preferred_language !== undefined && typeof preferred_language !== 'string') {
       return res.status(400).json({ error: 'Invalid profile data' });
-    }
-
-    const currentUser = await prisma.user.findUnique({
-      where: { user_id: req.user.user_id },
-      select: { phone_number: true }
-    });
-    const cleanPhone = phone_number !== undefined ? (phone_number?.trim() || null) : currentUser?.phone_number;
-    if (phone_number !== undefined && cleanPhone !== currentUser?.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
-      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
     }
 
     const user = await prisma.user.update({
       where: { user_id: req.user.user_id },
       data: {
-        full_name: buildFullName({ first_name, middle_name, last_name }),
-        first_name: normalizeNamePart(first_name),
-        middle_name: normalizeNamePart(middle_name),
-        last_name: normalizeNamePart(last_name),
-        email: email.trim(),
-        ...(phone_number !== undefined && { phone_number }),
         ...(preferred_language !== undefined && { preferred_language })
       },
       select: {

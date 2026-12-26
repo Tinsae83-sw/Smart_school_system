@@ -144,8 +144,8 @@ export default function StudentAttendance() {
         <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-6 shadow-none">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-orange-50 border border-orange-200 text-orange-700 dark:bg-orange-900/30 dark:border-orange-800 dark:text-orange-300 mb-2">
-                <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-50 border border-teal-200 text-teal-700 dark:bg-teal-900/30 dark:border-teal-800 dark:text-teal-300 mb-2">
+                <span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
                 {t.liveOpen}
               </span>
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
@@ -159,11 +159,11 @@ export default function StudentAttendance() {
             <div>
               {session.hasMarked ? (
                 <div className="bg-slate-50 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 rounded-xl px-4 py-3 flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-orange-100 text-orange-600 dark:bg-orange-900/40 dark:text-orange-300 flex items-center justify-center font-bold">
+                  <div className="w-8 h-8 rounded-full bg-teal-100 text-teal-600 dark:bg-teal-900/40 dark:text-teal-300 flex items-center justify-center font-bold">
                     ✓
                   </div>
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                    <p className="text-xs font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">
                       {t.submitted}
                     </p>
                     <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -176,7 +176,7 @@ export default function StudentAttendance() {
                   type="button"
                   disabled={marking}
                   onClick={handleMarkAttendance}
-                  className="px-6 py-3 bg-orange-600 text-white font-bold text-sm rounded-xl hover:bg-orange-700 transition shadow-none disabled:opacity-50 flex items-center gap-2"
+                  className="px-6 py-3 bg-teal-600 text-white font-bold text-sm rounded-xl hover:bg-teal-700 transition shadow-none disabled:opacity-50 flex items-center gap-2"
                 >
                   {marking ? (
                     <>
@@ -197,7 +197,7 @@ export default function StudentAttendance() {
           </div>
 
           {sessionMessage && (
-            <div className="mt-4 p-3 bg-white/20 rounded-xl text-xs font-medium text-orange-50">
+            <div className="mt-4 p-3 bg-white/20 rounded-xl text-xs font-medium text-teal-50">
               {sessionMessage}
             </div>
           )}
@@ -231,7 +231,7 @@ export default function StudentAttendance() {
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.statuses.PRESENT}</p>
-          <p className="mt-2 text-3xl font-bold text-orange-600 dark:text-orange-400">{totalPresent}</p>
+          <p className="mt-2 text-3xl font-bold text-teal-600 dark:text-teal-400">{totalPresent}</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.statuses.ABSENT}</p>
@@ -249,7 +249,7 @@ export default function StudentAttendance() {
           onClick={() => setViewMode("daily")}
           className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
             viewMode === "daily"
-              ? "bg-orange-600 text-white"
+              ? "bg-teal-600 text-white"
               : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
@@ -259,7 +259,7 @@ export default function StudentAttendance() {
           onClick={() => setViewMode("summary")}
           className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
             viewMode === "summary"
-              ? "bg-orange-600 text-white"
+              ? "bg-teal-600 text-white"
               : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
@@ -280,7 +280,7 @@ export default function StudentAttendance() {
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold ${
                         entry.status === "PRESENT"
-                          ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400"
+                          ? "bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400"
                           : entry.status === "ABSENT"
                           ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400"
                           : "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400"
@@ -296,7 +296,7 @@ export default function StudentAttendance() {
                   <span
                     className={`rounded-full px-3 py-1 text-xs font-semibold ${
                       entry.status === "PRESENT"
-                        ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border border-orange-100 dark:border-orange-800"
+                        ? "bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400 border border-teal-100 dark:border-teal-800"
                         : entry.status === "ABSENT"
                         ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-800"
                         : "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-800"
@@ -332,13 +332,13 @@ export default function StudentAttendance() {
                 </div>
                 <div className="h-3 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden mb-3">
                   <div
-                    className="h-full bg-gradient-to-r from-orange-400 to-orange-600 rounded-full transition-all duration-500"
+                    className="h-full bg-gradient-to-r from-teal-400 to-teal-600 rounded-full transition-all duration-500"
                     style={{ width: `${Math.max(month.percentage, 5)}%` }}
                   />
                 </div>
                 <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="rounded-lg bg-orange-50 dark:bg-orange-900/20 py-2">
-                    <span className="font-bold text-orange-700 dark:text-orange-400">{month.present}</span> {t.statuses.PRESENT}
+                  <div className="rounded-lg bg-teal-50 dark:bg-teal-900/20 py-2">
+                    <span className="font-bold text-teal-700 dark:text-teal-400">{month.present}</span> {t.statuses.PRESENT}
                   </div>
                   <div className="rounded-lg bg-red-50 dark:bg-red-900/20 py-2">
                     <span className="font-bold text-red-600 dark:text-red-400">{month.absent}</span> {t.statuses.ABSENT}

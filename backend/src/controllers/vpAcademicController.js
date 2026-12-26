@@ -14,4 +14,6 @@ module.exports = {
   ...require('./vpAcademic/supervision'),
   ...require('./vpAcademic/settings'),
   ...require('./vpAcademic/auditLog'),
+  ...require('./vpAcademic/assignments'),
+  ...require('./vpAcademic/structure'),
 };

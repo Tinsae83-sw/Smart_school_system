@@ -200,6 +200,26 @@ export function useParentSection(section: string): ParentSectionContext {
           const notificationData = await parentApi<unknown>('/parent/notifications', token);
           if (!active) return;
           setRecords(asArray<Row>(notificationData));
+        } else if (section === 'conferences') {
+          const [scheduleData, historyData] = await Promise.all([
+            parentApi<Row>('/parent/conferences/schedule', token),
+            parentApi<Row>('/parent/conferences/history', token),
+          ]);
+          if (!active) return;
+          setData({
+            conferences: asArray<Row>(scheduleData?.conferences),
+            teachers_by_student: scheduleData?.teachers_by_student ?? {},
+            history: asArray<Row>(historyData?.history),
+          });
+          setRecords(asArray<Row>(historyData?.history));
+        } else if (section === 'support') {
+          const grievancesData = await parentApi<Row>('/parent/grievances', token).catch(() => ({ grievances: [] }));
+          if (!active) return;
+          setRecords(asArray<Row>(grievancesData?.grievances ?? grievancesData));
+          setData(null);
+        } else if (section === 'child-association') {
+          setData(null);
+          setRecords([]);
         } else if (section === 'profile') {
           setData(profile);
         } else if (section === 'payments') {

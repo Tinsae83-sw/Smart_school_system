@@ -550,7 +550,20 @@ async function updateRoleProfile(tx, userId, role, data) {
   if (profileData.access_level && !['SUPER', 'SCHOOL', 'DEPARTMENT'].includes(profileData.access_level)) {
     throw httpError(400, 'Access level is invalid.');
   }
+  const previousProfile = await tx[delegateName].findUnique({ where: { user_id: userId } });
   await tx[delegateName].update({ where: { user_id: userId }, data: profileData });
+  const oldValues = {};
+  const newValues = {};
+  for (const [key, value] of Object.entries(profileData)) {
+    const prev = previousProfile ? previousProfile[key] : null;
+    const prevSerialized = prev instanceof Date ? prev.toISOString() : prev;
+    const nextSerialized = value instanceof Date ? value.toISOString() : value;
+    if (JSON.stringify(prevSerialized) !== JSON.stringify(nextSerialized)) {
+      oldValues[key] = prevSerialized;
+      newValues[key] = nextSerialized;
+    }
+  }
+  return { oldValues, newValues };
 }
 
 async function getUsers(req, res) {
@@ -692,24 +705,42 @@ async function updateUser(req, res) {
       }, userId);
       if (conflict) throw httpError(409, conflict);
 
+      const userUpdateData = {
+        ...nextNames,
+        full_name: fullName,
+        email,
+        phone_number: phone,
+      };
       const user = await tx.user.update({
         where: { user_id: userId },
-        data: {
-          ...nextNames,
-          full_name: fullName,
-          email,
-          phone_number: phone,
-        },
+        data: userUpdateData,
         select: { user_id: true, role: true, email: true },
       });
-      await updateRoleProfile(tx, userId, existing.role, data);
+      const profileDiff = (await updateRoleProfile(tx, userId, existing.role, data)) || { oldValues: {}, newValues: {} };
+      const oldValues = { ...profileDiff.oldValues };
+      const newValues = { ...profileDiff.newValues };
+      for (const [key, value] of Object.entries(userUpdateData)) {
+        const prev = existing[key] ?? null;
+        if (prev !== value) {
+          oldValues[key] = prev;
+          newValues[key] = value;
+        }
+      }
       await writeAuditLog({
         client: tx,
         req,
         action: 'USER_UPDATED',
         targetType: 'USER',
         targetId: userId,
-        details: { role: user.role, email: user.email, fields: Object.keys(data).filter((key) => key !== 'role') },
+        details: {
+          actor_id: req.user?.user_id ?? null,
+          target_id: userId,
+          role: user.role,
+          email: user.email,
+          fields: Object.keys(newValues),
+          old_values: oldValues,
+          new_values: newValues,
+        },
       });
       return user;
     }, { isolationLevel: 'Serializable' });

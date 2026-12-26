@@ -311,7 +311,7 @@ export default function GradeApprovalsPage() {
                       <p className="text-xs text-slate-500 dark:text-slate-400">{sub.subject_name}</p>
                     </td>
                     <td className="px-5 py-4">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
                         {sub.assessment_type}
                       </span>
                     </td>
@@ -402,9 +402,9 @@ export default function GradeApprovalsPage() {
                 <p className="text-[11px] font-semibold text-teal-700 dark:text-teal-400">Class Average</p>
                 <p className="text-lg font-bold text-teal-900 dark:text-teal-200 mt-0.5">{avgScore} pts</p>
               </div>
-              <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-2xl border border-blue-100 dark:border-blue-800/40">
-                <p className="text-[11px] font-semibold text-blue-700 dark:text-blue-400">Highest Score</p>
-                <p className="text-lg font-bold text-blue-900 dark:text-blue-200 mt-0.5">{maxScore} pts</p>
+              <div className="p-3 bg-teal-50 dark:bg-teal-900/20 rounded-2xl border border-teal-100 dark:border-teal-800/40">
+                <p className="text-[11px] font-semibold text-teal-700 dark:text-teal-400">Highest Score</p>
+                <p className="text-lg font-bold text-teal-900 dark:text-teal-200 mt-0.5">{maxScore} pts</p>
               </div>
               <div className="p-3 bg-emerald-50 dark:bg-emerald-900/20 rounded-2xl border border-emerald-100 dark:border-emerald-800/40">
                 <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">Passing (≥50%)</p>
@@ -458,7 +458,7 @@ export default function GradeApprovalsPage() {
                           <td className="px-4 py-2.5 text-center">
                             <span className={`px-2 py-0.5 rounded font-bold ${
                               st.letter_grade === "A" ? "bg-emerald-100 text-emerald-700" :
-                              st.letter_grade === "B" ? "bg-blue-100 text-blue-700" :
+                              st.letter_grade === "B" ? "bg-teal-100 text-teal-700" :
                               st.letter_grade === "C" ? "bg-amber-100 text-amber-700" :
                               "bg-red-100 text-red-700"
                             }`}>

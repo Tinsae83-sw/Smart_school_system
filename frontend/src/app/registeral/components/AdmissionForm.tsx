@@ -300,7 +300,7 @@ export default function AdmissionForm() {
               type="button"
               onClick={resendCredentials}
               disabled={resendingCredentials}
-              className="mt-3 rounded-xl border border-orange-300 px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-50 disabled:opacity-50 dark:border-orange-700 dark:text-orange-300"
+              className="mt-3 rounded-xl border border-teal-300 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 disabled:opacity-50 dark:border-teal-700 dark:text-teal-300"
             >
               {tr(resendingCredentials ? "Resending..." : "Resend credentials")}
             </button>
@@ -329,7 +329,7 @@ export default function AdmissionForm() {
 
         <div className="flex gap-2 mb-6">
           {STEPS.map((s, i) => (
-            <div key={s} className={`h-2 flex-1 rounded-full ${i <= step ? "bg-orange-500" : "bg-slate-200 dark:bg-slate-700"}`} />
+            <div key={s} className={`h-2 flex-1 rounded-full ${i <= step ? "bg-teal-500" : "bg-slate-200 dark:bg-slate-700"}`} />
           ))}
         </div>
 
@@ -362,7 +362,7 @@ export default function AdmissionForm() {
                   if (!validateCurrent()) return;
                   setStep(s => s + 1);
                 }}
-                className="inline-flex items-center gap-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                className="inline-flex items-center gap-1 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
               >
                 {tr("Next")} <ChevronRight className="h-4 w-4" />
               </button>
@@ -371,7 +371,7 @@ export default function AdmissionForm() {
                 type="button"
                 disabled={submitting || uploading}
                 onClick={submit}
-                className="rounded-xl bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                className="rounded-xl bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
               >
                 {tr(submitting ? "Submitting..." : uploading ? "Uploading..." : "Submit application")}
               </button>

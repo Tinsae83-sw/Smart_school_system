@@ -1,5 +1,4 @@
 const { prisma, logError, getTeacherId } = require('./shared');
-const { validateSplitName, normalizeNamePart, buildFullName, validatePhone } = require('../../middleware/validators');
 
 
 /**
@@ -63,7 +62,9 @@ async function getTeacherProfile(req, res) {
 async function updateTeacherProfile(req, res) {
   try {
     const teacherId = await getTeacherId(req);
-    const { full_name, first_name, middle_name, last_name, phone_number, email, qualification, profile_picture_url } = req.body;
+    // Personal identity fields (name, email, phone) are managed exclusively by
+    // the System Administrator via /api/admin/users; they are ignored here.
+    const { qualification, profile_picture_url } = req.body;
 
     // Get teacher's user_id
     const teacher = await prisma.teacher.findUnique({
@@ -73,39 +74,13 @@ async function updateTeacherProfile(req, res) {
     if (!teacher) {
       return res.status(404).json({ error: 'Teacher not found' });
     }
-    if (phone_number !== undefined && phone_number !== null && typeof phone_number !== 'string') {
-      return res.status(400).json({ error: 'Phone number must be a string.' });
-    }
-    const currentUser = await prisma.user.findUnique({ where: { user_id: teacher.user_id } });
-    if (!currentUser) return res.status(404).json({ error: 'Teacher account not found' });
-    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
-      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
-    }
-    const cleanPhone = phone_number !== undefined ? (phone_number?.trim() || null) : currentUser.phone_number;
-    if (phone_number !== undefined && cleanPhone !== currentUser.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
-      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
-    }
 
-    // Update user profile
-    let updatedUser;
-    try {
-      updatedUser = await prisma.user.update({
+    // Update user profile (profile picture only — personal fields are admin-managed)
+    if (profile_picture_url !== undefined) {
+      await prisma.user.update({
         where: { user_id: teacher.user_id },
-        data: {
-          full_name: buildFullName({ first_name, middle_name, last_name }),
-          first_name: normalizeNamePart(first_name),
-          middle_name: normalizeNamePart(middle_name),
-          last_name: normalizeNamePart(last_name),
-          ...(phone_number !== undefined && { phone_number: cleanPhone }),
-          ...(email !== undefined && { email }),
-          ...(profile_picture_url !== undefined && { profile_picture_url })
-        }
+        data: { profile_picture_url }
       });
-    } catch (err) {
-      if (err?.code === 'P2002') {
-        return res.status(409).json({ error: 'That email or phone number is already in use by another account' });
-      }
-      throw err;
     }
 
     // Update teacher qualification if provided
@@ -333,7 +308,11 @@ async function getTeacherDashboard(req, res) {
         attendanceRate: parseFloat(attendanceRate)
       },
       todaySchedule,
-      recentActivity: recentSubmissions,
+      recentActivity: recentSubmissions.map((s) => ({
+        type: 'submission',
+        description: `${s.student?.user?.full_name || 'A student'} submitted "${s.assignment?.title || 'an assignment'}"`,
+        timestamp: s.submitted_at
+      })),
       upcomingDeadlines: upcomingAssignments
     });
   } catch (error) {

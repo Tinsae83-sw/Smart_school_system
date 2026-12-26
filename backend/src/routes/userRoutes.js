@@ -259,6 +259,10 @@ router.get('/', getUsersValidation, userLifecycleController.getUsers);
 // GET /api/admin/users/:id
 router.get('/:id', validate(idParam), userLifecycleController.getUserById);
 
+// Get audit history for a user (personal-info changes etc.)
+// GET /api/admin/users/:id/history
+router.get('/:id/history', validate(idParam), userController.getUserAuditHistory);
+
 // Update user
 // PUT /api/admin/users/:id
 router.put('/:id', sensitiveActionLimiter, ensureJsonBody, updateUserValidation, userLifecycleController.updateUser);

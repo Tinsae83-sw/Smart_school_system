@@ -193,6 +193,14 @@ model User {
   requested_role_changes         StaffRoleChangeRequest[] @relation("RoleChangeRequester")
   reviewed_role_changes          StaffRoleChangeRequest[] @relation("RoleChangeReviewer")
   role_change_duties             StaffRoleChangeDuty[] @relation("RoleChangeDutyRecipient")
+  annual_budgets_proposed        AnnualBudget[]            @relation("AnnualBudgetProposer")
+  annual_budgets_reviewed        AnnualBudget[]            @relation("AnnualBudgetReviewer")
+  purchase_approvals_made        PurchaseApproval[]        @relation("PurchaseApprover")
+  invoice_payments_received      InvoicePayment[]          @relation("InvoicePaymentReceiver")
+  reconciliations_created        FinancialReconciliation[] @relation("ReconciliationCreator")
+  financial_audit_logs           FinancialAuditLog[]       @relation("FinancialAuditUser")
+  expenditures_recorded          Expenditure[]             @relation("ExpenditureRecorder")
+  income_transactions_recorded   IncomeTransaction[]       @relation("IncomeRecorder")
 
   @@index([email])
   @@index([email, role])
@@ -256,9 +264,24 @@ model DepartmentHead {
   user                        User                       @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
   managed_departments         Department[]               @relation("DepartmentHead")
   department_head_evaluations DepartmentHeadEvaluation[]
+  head_assignments            DepartmentHeadAssignment[]
 
   @@index([department])
   @@map("department_heads")
+}
+
+model Faculty {
+  faculty_id  Int      @id @default(autoincrement()) @map("faculty_id")
+  name        String   @unique @db.VarChar(150)
+  code        String?  @unique @db.VarChar(20)
+  description String?  @db.Text
+  is_active   Boolean  @default(true)
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+
+  departments Department[]
+
+  @@map("faculties")
 }
 
 model Department {
@@ -266,15 +289,40 @@ model Department {
   name                  String   @unique @db.VarChar(100)
   code                  String?  @unique @db.VarChar(20)
   description           String?  @db.Text
+  faculty_id            Int?     @map("faculty_id")
   head_of_department_id Int?     @map("head_of_department_id")
   is_active             Boolean  @default(true)
   created_at            DateTime @default(now())
   updated_at            DateTime @updatedAt
 
-  head_of_department DepartmentHead? @relation("DepartmentHead", fields: [head_of_department_id], references: [dept_head_id], onDelete: SetNull)
+  faculty            Faculty?                @relation(fields: [faculty_id], references: [faculty_id], onDelete: SetNull)
+  head_of_department DepartmentHead?         @relation("DepartmentHead", fields: [head_of_department_id], references: [dept_head_id], onDelete: SetNull)
+  head_assignments   DepartmentHeadAssignment[]
   students           Student[]
+  annual_budgets     AnnualBudget[]
+  department_budgets DepartmentBudget[]
+  purchase_requests  PurchaseRequest[]
 
+  @@index([faculty_id])
   @@map("departments")
+}
+
+model DepartmentHeadAssignment {
+  assignment_id Int       @id @default(autoincrement()) @map("assignment_id")
+  department_id Int       @map("department_id")
+  dept_head_id  Int       @map("dept_head_id")
+  assigned_by   Int?      @map("assigned_by")
+  start_date    DateTime  @default(now()) @db.Date
+  end_date      DateTime? @db.Date
+  status        String    @default("ACTIVE") @db.VarChar(20)
+  created_at    DateTime  @default(now())
+
+  department Department     @relation(fields: [department_id], references: [department_id], onDelete: Cascade)
+  dept_head  DepartmentHead @relation(fields: [dept_head_id], references: [dept_head_id], onDelete: Cascade)
+
+  @@index([department_id, status])
+  @@index([dept_head_id])
+  @@map("department_head_assignments")
 }
 
 model PTSARepresentative {
@@ -330,6 +378,7 @@ model Teacher {
   department_head_evaluations   DepartmentHeadEvaluation[]
   evaluation_links              EvaluationLink[]
   teacher_settings              TeacherSettings?
+  course_assignment_requests    CourseAssignmentRequest[]
 
   @@index([user_id])
   @@index([teacher_id])
@@ -372,6 +421,7 @@ model Student {
   submissions               Submission[]
   student_parents           StudentParent[]
   payments                  Payment[]
+  invoices                  StudentInvoice[]
   performance_predictions   PerformancePrediction[]
   transcripts               Transcript[]
   exam_results              ExamResult[]                   @relation("ExamResultStudent")
@@ -436,6 +486,7 @@ model SchoolClass {
   grade_level         Int?    @map("grade_level")
   stream              String? @db.VarChar(30)
   capacity            Int     @default(40)
+  is_active           Boolean @default(true) @map("is_active")
 
   homeroom_teacher       Teacher                       @relation(fields: [homeroom_teacher_id], references: [teacher_id], onDelete: Restrict)
   students               Student[]
@@ -449,6 +500,7 @@ model SchoolClass {
   student_transfers      StudentTransfer[]
   promotion_requests_from StudentPromotionRequest[] @relation("PromotionSourceClass")
   promotion_requests_to   StudentPromotionRequest[] @relation("PromotionTargetClass")
+  course_assignment_requests CourseAssignmentRequest[]
 
   @@index([class_id])
   @@index([homeroom_teacher_id])
@@ -515,6 +567,7 @@ model Subject {
   class_schedules ClassSchedule[]
   curriculum_maps CurriculumMap[]
   ai_books        AIBook[]
+  course_assignment_requests CourseAssignmentRequest[]
 
   @@index([subject_id])
   @@index([subject_code])
@@ -542,6 +595,7 @@ model ClassSubject {
   discussion_forums DiscussionForum[]
   student_marks     StudentMark[]
   final_grades      SubjectFinalGrade[]
+  course_assignment_requests CourseAssignmentRequest[]
 
   @@unique([class_id, subject_id])
   @@index([class_id])
@@ -550,6 +604,35 @@ model ClassSubject {
   @@index([teacher_id, class_id])
   @@index([class_id, subject_id, teacher_id])
   @@map("class_subject")
+}
+
+model CourseAssignmentRequest {
+  request_id             Int       @id @default(autoincrement()) @map("request_id")
+  teacher_id             Int       @map("teacher_id")
+  class_id               Int       @map("class_id")
+  subject_id             Int       @map("subject_id")
+  academic_year          String    @db.VarChar(20)
+  credit_hour            Int       @default(3) @map("credit_hour")
+  status                 String    @default("PENDING") @db.VarChar(20)
+  qualification_warning  String?   @db.VarChar(500) @map("qualification_warning")
+  requested_by           Int       @map("requested_by")
+  requested_by_role      String?   @db.VarChar(30) @map("requested_by_role")
+  reviewed_by            Int?      @map("reviewed_by")
+  review_reason          String?   @db.Text @map("review_reason")
+  reviewed_at            DateTime? @map("reviewed_at")
+  class_subject_id       Int?      @map("class_subject_id")
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @updatedAt
+
+  teacher       Teacher        @relation(fields: [teacher_id], references: [teacher_id], onDelete: Cascade)
+  school_class  SchoolClass    @relation(fields: [class_id], references: [class_id], onDelete: Cascade)
+  subject       Subject        @relation(fields: [subject_id], references: [subject_id], onDelete: Cascade)
+  class_subject ClassSubject?  @relation(fields: [class_subject_id], references: [class_subject_id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([teacher_id])
+  @@index([class_id, subject_id])
+  @@map("course_assignment_requests")
 }
 
 // ----------------------------
@@ -1520,10 +1603,19 @@ model Expenditure {
   approved_by      Int?     @map("approved_by")
   status           String   @default("PENDING") @db.VarChar(20) // PENDING, APPROVED, REJECTED
   receipt_url      String?  @db.Text
+  department       String?  @db.VarChar(100)
+  department_budget_id Int? @map("department_budget_id")
+  category_id      Int?     @map("category_id")
+  transaction_reference String? @db.VarChar(100)
+  payment_method   String?  @db.VarChar(50)
+  recorded_by      Int?     @map("recorded_by")
   created_at       DateTime @default(now())
   updated_at       DateTime @default(now()) @updatedAt
 
   budget Budget @relation(fields: [budget_id], references: [budget_id], onDelete: Cascade)
+  department_budget DepartmentBudget? @relation(fields: [department_budget_id], references: [department_budget_id], onDelete: SetNull)
+  category_ref FinancialCategory? @relation("ExpenditureCategory", fields: [category_id], references: [category_id], onDelete: SetNull)
+  recorder User? @relation("ExpenditureRecorder", fields: [recorded_by], references: [user_id], onDelete: SetNull)
 
   @@map("expenditures")
 }
@@ -2553,11 +2645,22 @@ model PurchaseRequest {
   actual_delivery   DateTime?
   receipt_url       String?   @db.Text
   notes             String?   @db.Text
+  department_id     Int?      @map("department_id")
+  department_name   String?   @db.VarChar(100)
+  required_date     DateTime? @db.Date
+  rejection_reason  String?   @db.Text
+  processed_by      Int?      @map("processed_by")
+  processed_at      DateTime?
+  actual_cost       Decimal?  @db.Decimal(15, 2)
+  purchase_reference String?  @db.VarChar(100)
   created_at        DateTime  @default(now())
   updated_at        DateTime  @default(now()) @updatedAt
 
   supplier  Supplier? @relation(fields: [supplier_id], references: [supplier_id], onDelete: SetNull)
+  department Department? @relation(fields: [department_id], references: [department_id], onDelete: SetNull)
   requester User      @relation("PurchaseRequester", fields: [requested_by], references: [user_id], onDelete: Restrict)
+  items     PurchaseRequestItem[]
+  approvals PurchaseApproval[]
 
   @@map("purchase_requests")
 }
@@ -2653,8 +2756,14 @@ model IncomeTransaction {
   received_by   Int      @map("received_by")
   reference     String?  @db.VarChar(100)
   receipt_url   String?  @db.Text
+  payment_method String? @db.VarChar(50)
+  payer         String?  @db.VarChar(200)
+  category_id   Int?     @map("category_id")
   created_at    DateTime @default(now())
   updated_at    DateTime @default(now()) @updatedAt
+
+  category_ref FinancialCategory? @relation("IncomeCategory", fields: [category_id], references: [category_id], onDelete: SetNull)
+  recorder User? @relation("IncomeRecorder", fields: [received_by], references: [user_id], onDelete: SetNull)
 
   @@map("income_transactions")
 }
@@ -3497,4 +3606,196 @@ model StudentAcademicRecord {
 
   @@index([student_id])
   @@map("student_academic_records")
+}
+
+// ==================== MODULE J: FINANCE, BUDGET & PROCUREMENT ====================
+
+model FinancialCategory {
+  category_id   Int      @id @default(autoincrement()) @map("category_id")
+  name          String   @db.VarChar(100)
+  type          String   @db.VarChar(20) // INCOME, EXPENDITURE
+  description   String?  @db.Text
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @default(now()) @updatedAt
+
+  income_transactions     IncomeTransaction[] @relation("IncomeCategory")
+  expenditure_transactions Expenditure[]      @relation("ExpenditureCategory")
+
+  @@map("financial_categories")
+}
+
+model AnnualBudget {
+  annual_budget_id  Int       @id @default(autoincrement()) @map("annual_budget_id")
+  title             String    @db.VarChar(200)
+  academic_year     String    @db.VarChar(20)
+  status            String    @default("DRAFT") @db.VarChar(30) // DRAFT, SUBMITTED, APPROVED, REJECTED, REVISION_REQUESTED
+  proposed_by       Int       @map("proposed_by")
+  department_id     Int?      @map("department_id")
+  total_requested   Decimal   @db.Decimal(15, 2)
+  total_approved    Decimal?  @db.Decimal(15, 2)
+  submitted_at      DateTime?
+  reviewed_by       Int?      @map("reviewed_by")
+  reviewed_at       DateTime?
+  review_comments   String?   @db.Text
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @default(now()) @updatedAt
+
+  proposer          User          @relation("AnnualBudgetProposer", fields: [proposed_by], references: [user_id], onDelete: Restrict)
+  reviewer          User?         @relation("AnnualBudgetReviewer", fields: [reviewed_by], references: [user_id], onDelete: SetNull)
+  department        Department?   @relation(fields: [department_id], references: [department_id], onDelete: SetNull)
+  items             BudgetItem[]
+  department_budgets DepartmentBudget[]
+
+  @@map("annual_budgets")
+}
+
+model BudgetItem {
+  budget_item_id    Int      @id @default(autoincrement()) @map("budget_item_id")
+  annual_budget_id  Int      @map("annual_budget_id")
+  category          String   @db.VarChar(100)
+  description       String?  @db.Text
+  requested_amount  Decimal  @db.Decimal(15, 2)
+  approved_amount   Decimal? @db.Decimal(15, 2)
+  status            String   @default("PENDING") @db.VarChar(20) // PENDING, APPROVED, REJECTED
+  created_at        DateTime @default(now())
+  updated_at        DateTime @default(now()) @updatedAt
+
+  annual_budget AnnualBudget @relation(fields: [annual_budget_id], references: [annual_budget_id], onDelete: Cascade)
+
+  @@map("budget_items")
+}
+
+model DepartmentBudget {
+  department_budget_id Int      @id @default(autoincrement()) @map("department_budget_id")
+  annual_budget_id     Int      @map("annual_budget_id")
+  department_id        Int      @map("department_id")
+  department_name      String   @db.VarChar(100)
+  allocated_amount     Decimal  @db.Decimal(15, 2)
+  spent_amount         Decimal  @default(0) @db.Decimal(15, 2)
+  created_at           DateTime @default(now())
+  updated_at           DateTime @default(now()) @updatedAt
+
+  annual_budget AnnualBudget @relation(fields: [annual_budget_id], references: [annual_budget_id], onDelete: Cascade)
+  department    Department   @relation(fields: [department_id], references: [department_id], onDelete: Restrict)
+  expenditures   Expenditure[]
+
+  @@unique([annual_budget_id, department_id])
+  @@map("department_budgets")
+}
+
+model PurchaseRequestItem {
+  item_id             Int      @id @default(autoincrement()) @map("item_id")
+  purchase_request_id Int      @map("purchase_request_id")
+  item_name           String   @db.VarChar(200)
+  quantity            Int
+  unit_price          Decimal  @db.Decimal(15, 2)
+  total_price         Decimal  @db.Decimal(15, 2)
+  created_at          DateTime @default(now())
+
+  purchase_request PurchaseRequest @relation(fields: [purchase_request_id], references: [request_id], onDelete: Cascade)
+
+  @@map("purchase_request_items")
+}
+
+model PurchaseApproval {
+  approval_id         Int      @id @default(autoincrement()) @map("approval_id")
+  purchase_request_id Int      @map("purchase_request_id")
+  approver_id         Int      @map("approver_id")
+  action              String   @db.VarChar(20) // APPROVED, REJECTED, REVISION_REQUESTED
+  comments            String?  @db.Text
+  created_at          DateTime @default(now())
+
+  purchase_request PurchaseRequest @relation(fields: [purchase_request_id], references: [request_id], onDelete: Cascade)
+  approver         User             @relation("PurchaseApprover", fields: [approver_id], references: [user_id], onDelete: Restrict)
+
+  @@map("purchase_approvals")
+}
+
+model FeeStructure {
+  fee_structure_id Int      @id @default(autoincrement()) @map("fee_structure_id")
+  name             String   @db.VarChar(150)
+  fee_type         String   @db.VarChar(50) // TUITION, LAB, LIBRARY, EXTRACURRICULAR, TRANSPORT, BOARDING, OTHER
+  grade_level      Int // 9-12 or 0 for all grades
+  academic_year    String   @db.VarChar(20)
+  amount           Decimal  @db.Decimal(15, 2)
+  currency         String   @default("ETB") @db.VarChar(3)
+  description      String?  @db.Text
+  is_active        Boolean  @default(true)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @default(now()) @updatedAt
+
+  invoices StudentInvoice[]
+
+  @@map("fee_structures")
+}
+
+model StudentInvoice {
+  invoice_id        Int       @id @default(autoincrement()) @map("invoice_id")
+  invoice_number    String    @unique @db.VarChar(50)
+  student_id        Int       @map("student_id")
+  academic_year     String    @db.VarChar(20)
+  fee_structure_id  Int?      @map("fee_structure_id")
+  description       String?   @db.Text
+  total_amount      Decimal   @db.Decimal(15, 2)
+  paid_amount       Decimal   @default(0) @db.Decimal(15, 2)
+  status            String    @default("UNPAID") @db.VarChar(20) // UNPAID, PARTIAL, PAID, OVERDUE, CANCELLED
+  due_date          DateTime? @db.Date
+  issued_at         DateTime  @default(now())
+  created_at        DateTime  @default(now())
+  updated_at        DateTime  @default(now()) @updatedAt
+
+  student       Student        @relation(fields: [student_id], references: [student_id], onDelete: Restrict)
+  fee_structure FeeStructure?  @relation(fields: [fee_structure_id], references: [fee_structure_id], onDelete: SetNull)
+  payments      InvoicePayment[]
+
+  @@map("student_invoices")
+}
+
+model InvoicePayment {
+  invoice_payment_id Int      @id @default(autoincrement()) @map("invoice_payment_id")
+  invoice_id         Int      @map("invoice_id")
+  amount             Decimal  @db.Decimal(15, 2)
+  payment_method     String?  @db.VarChar(50)
+  reference          String?  @db.VarChar(100)
+  received_by        Int      @map("received_by")
+  paid_at            DateTime @default(now())
+  created_at         DateTime @default(now())
+
+  invoice  StudentInvoice @relation(fields: [invoice_id], references: [invoice_id], onDelete: Cascade)
+  receiver User           @relation("InvoicePaymentReceiver", fields: [received_by], references: [user_id], onDelete: Restrict)
+
+  @@unique([invoice_id, reference])
+  @@map("invoice_payments")
+}
+
+model FinancialReconciliation {
+  reconciliation_id Int       @id @default(autoincrement()) @map("reconciliation_id")
+  title            String?   @db.VarChar(200)
+  period_start     DateTime  @db.Date
+  period_end       DateTime  @db.Date
+  status           String    @default("COMPLETED") @db.VarChar(30) // COMPLETED, DISCREPANCIES_FOUND
+  summary          Json
+  discrepancies    Json?
+  created_by       Int       @map("created_by")
+  created_at       DateTime  @default(now())
+
+  creator User @relation("ReconciliationCreator", fields: [created_by], references: [user_id], onDelete: Restrict)
+
+  @@map("financial_reconciliations")
+}
+
+model FinancialAuditLog {
+  audit_id    Int      @id @default(autoincrement()) @map("audit_id")
+  user_id     Int?     @map("user_id")
+  action      String   @db.VarChar(100)
+  entity_type String   @db.VarChar(50)
+  entity_id   Int?
+  details     Json?
+  ip_address  String?  @db.VarChar(50)
+  created_at  DateTime @default(now())
+
+  user User? @relation("FinancialAuditUser", fields: [user_id], references: [user_id], onDelete: SetNull)
+
+  @@map("financial_audit_logs")
 }

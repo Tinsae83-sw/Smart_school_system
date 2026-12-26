@@ -214,7 +214,7 @@ export default function SettingsPage() {
             onClick={() => setActiveTab("categories")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "categories"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -224,7 +224,7 @@ export default function SettingsPage() {
             onClick={() => setActiveTab("suppliers")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "suppliers"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -234,7 +234,7 @@ export default function SettingsPage() {
             onClick={() => setActiveTab("preferences")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "preferences"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -255,7 +255,7 @@ export default function SettingsPage() {
                 <h3 className="text-sm font-semibold text-slate-700">{t.categoryManagement}</h3>
                 <button
                   onClick={() => openModal("category")}
-                  className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-700 transition"
+                  className="rounded-lg bg-navy-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy-700 transition"
                 >
                   {t.addCategory}
                 </button>
@@ -276,7 +276,7 @@ export default function SettingsPage() {
                         <td className="px-6 py-4 text-sm font-medium text-slate-900">{category.name}</td>
                         <td className="px-6 py-4 text-sm text-slate-600">{category.type}</td>
                         <td className="px-6 py-4">
-                          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${category.is_active ? "bg-orange-50 text-orange-700" : "bg-gray-50 text-gray-700"}`}>
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${category.is_active ? "bg-teal-50 text-teal-700" : "bg-gray-50 text-gray-700"}`}>
                             {category.is_active ? t.active : t.inactive}
                           </span>
                         </td>
@@ -284,7 +284,7 @@ export default function SettingsPage() {
                           <div className="flex items-center justify-end gap-2">
                             <button
                               onClick={() => toggleCategory(category.category_id, category.is_active)}
-                              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${category.is_active ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : "bg-orange-50 text-orange-700 hover:bg-orange-100"}`}
+                              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${category.is_active ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : "bg-teal-50 text-teal-700 hover:bg-teal-100"}`}
                             >
                               {category.is_active ? t.deactivate : t.activate}
                             </button>
@@ -317,7 +317,7 @@ export default function SettingsPage() {
                 <h3 className="text-sm font-semibold text-slate-700">{t.supplierDatabase}</h3>
                 <button
                   onClick={() => openModal("supplier")}
-                  className="rounded-lg bg-purple-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-purple-700 transition"
+                  className="rounded-lg bg-navy-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy-700 transition"
                 >
                   {t.addSupplier}
                 </button>
@@ -342,14 +342,14 @@ export default function SettingsPage() {
                         <td className="px-6 py-4 text-sm text-slate-600">{supplier.phone_number}</td>
                         <td className="px-6 py-4 text-sm text-slate-600">{supplier.email || "-"}</td>
                         <td className="px-6 py-4">
-                          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${supplier.is_approved ? "bg-orange-50 text-orange-700" : "bg-rose-50 text-rose-700"}`}>
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${supplier.is_approved ? "bg-teal-50 text-teal-700" : "bg-rose-50 text-rose-700"}`}>
                             {supplier.is_approved ? t.approved : t.notApproved}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-right">
                           <button
                             onClick={() => toggleSupplier(supplier.supplier_id, supplier.is_approved)}
-                            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${supplier.is_approved ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : "bg-orange-50 text-orange-700 hover:bg-orange-100"}`}
+                            className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${supplier.is_approved ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : "bg-teal-50 text-teal-700 hover:bg-teal-100"}`}
                           >
                             {supplier.is_approved ? t.revoke : t.approve}
                           </button>
@@ -386,7 +386,7 @@ export default function SettingsPage() {
                         {pref.preference_key === "email_notifications" || pref.preference_key === "push_notifications" ? (
                           <button
                             onClick={() => updatePreference(pref.preference_key, pref.preference_value === "true" ? "false" : "true")}
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${pref.preference_value === "true" ? "bg-purple-600" : "bg-gray-200"}`}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${pref.preference_value === "true" ? "bg-navy-600" : "bg-gray-200"}`}
                           >
                             <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${pref.preference_value === "true" ? "translate-x-6" : "translate-x-1"}`} />
                           </button>
@@ -395,7 +395,7 @@ export default function SettingsPage() {
                             type="text"
                             value={pref.preference_value}
                             onChange={(e) => updatePreference(pref.preference_key, e.target.value)}
-                            className="w-48 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                            className="w-48 rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                           />
                         )}
                       </div>
@@ -441,7 +441,7 @@ export default function SettingsPage() {
                       value={formData.name}
                       onChange={handleInputChange}
                       required
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                     />
                     {formErrors.name && <p className="mt-1 text-xs text-red-600">{formErrors.name}</p>}
                   </div>
@@ -452,7 +452,7 @@ export default function SettingsPage() {
                       value={formData.type}
                       onChange={handleInputChange}
                       required
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.type ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                     >
                       {categoryTypes.map(type => (
                         <option key={type} value={type}>{type === "ASSET" ? t.assetCategory : type === "FACILITY" ? t.facilityCategory : type === "EXPENDITURE" ? t.expenditureCategory : t.inventoryCategory}</option>
@@ -474,7 +474,7 @@ export default function SettingsPage() {
                         value={formData.supplier_name}
                         onChange={handleInputChange}
                         required
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.supplier_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.supplier_name ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                       />
                       {formErrors.supplier_name && <p className="mt-1 text-xs text-red-600">{formErrors.supplier_name}</p>}
                     </div>
@@ -486,7 +486,7 @@ export default function SettingsPage() {
                         value={formData.contact_person}
                         onChange={handleInputChange}
                         required
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.contact_person ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.contact_person ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                       />
                       {formErrors.contact_person && <p className="mt-1 text-xs text-red-600">{formErrors.contact_person}</p>}
                     </div>
@@ -503,7 +503,7 @@ export default function SettingsPage() {
                         name="email"
                         value={formData.email}
                         onChange={handleInputChange}
-                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.email ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-purple-500 focus:ring-purple-500"}`}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${formErrors.email ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-navy-500 focus:ring-navy-500"}`}
                       />
                       {formErrors.email && <p className="mt-1 text-xs text-red-600">{formErrors.email}</p>}
                     </div>
@@ -515,7 +515,7 @@ export default function SettingsPage() {
                       value={formData.address}
                       onChange={handleInputChange}
                       rows={2}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                 </>
@@ -531,7 +531,7 @@ export default function SettingsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 transition"
+                  className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 transition"
                 >
                   {modalType === "category" ? t.addCategory : t.addSupplier}
                 </button>

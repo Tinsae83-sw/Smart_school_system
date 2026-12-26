@@ -86,14 +86,14 @@ const STATUS_STYLES: Record<string, string> = {
   PENDING_APPROVAL: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300",
   ACTIVE: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
   REJECTED: "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
-  INCOMPLETE: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+  INCOMPLETE: "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300",
 };
 
 const DOC_STATUS_STYLES: Record<string, string> = {
   PENDING: "bg-amber-50 text-amber-700",
   VERIFIED: "bg-emerald-50 text-emerald-700",
   REJECTED: "bg-rose-50 text-rose-700",
-  CORRECTION_REQUIRED: "bg-blue-50 text-blue-700",
+  CORRECTION_REQUIRED: "bg-teal-50 text-teal-700",
 };
 
 const DOCUMENT_TYPE_LABELS: Record<string, string> = {
@@ -156,7 +156,7 @@ export default function ApplicationsPage() {
 
   useEffect(() => {
     const role = getAuthenticatedRole();
-    setCanApprove(role === "PRINCIPAL");
+    setCanApprove(role === "PRINCIPAL" || role === "REGISTRAR");
   }, []);
 
   const authHeaders = useCallback((): Record<string, string> => {
@@ -343,7 +343,7 @@ export default function ApplicationsPage() {
         </div>
         <Link
           href="/registeral/register"
-          className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
+          className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700"
         >
           <Plus className="h-4 w-4" /> {tr("New Application")}
         </Link>
@@ -409,7 +409,7 @@ export default function ApplicationsPage() {
                       <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_STYLES[a.status] || ""}`}>{tr(a.status.replace(/_/g, " "))}</span>
                     </td>
                     <td className="px-4 py-3">
-                      <button onClick={() => openDetail(a.application_id)} className="text-sm font-semibold text-orange-600 hover:text-orange-700">{tr("Review")}</button>
+                      <button onClick={() => openDetail(a.application_id)} className="text-sm font-semibold text-teal-600 hover:text-teal-700">{tr("Review")}</button>
                     </td>
                   </tr>
                 ))}
@@ -445,7 +445,7 @@ export default function ApplicationsPage() {
                       type="button"
                       onClick={resendCredentials}
                       disabled={credentialBusy}
-                      className="rounded-full border border-orange-300 px-3 py-1 text-xs font-semibold text-orange-700 disabled:opacity-50 dark:border-orange-700 dark:text-orange-300"
+                      className="rounded-full border border-teal-300 px-3 py-1 text-xs font-semibold text-teal-700 disabled:opacity-50 dark:border-teal-700 dark:text-teal-300"
                     >
                       {tr(credentialBusy ? "Resending..." : "Resend credentials")}
                     </button>
@@ -509,7 +509,7 @@ export default function ApplicationsPage() {
                       <div key={i} className="flex justify-between rounded-lg bg-slate-50 dark:bg-slate-700/40 px-3 py-2">
                         <span>{sp.parent.user.full_name} <span className="text-slate-500">({tr(sp.relationship || "")})</span></span>
                         <span className="text-slate-500">{sp.parent.user.email} {sp.parent.user.phone_number}</span>
-                        {sp.is_primary_contact && <span className="text-xs font-semibold text-orange-600">{tr("Primary")}</span>}
+                        {sp.is_primary_contact && <span className="text-xs font-semibold text-teal-600">{tr("Primary")}</span>}
                       </div>
                     ))}
                   </div>
@@ -530,7 +530,7 @@ export default function ApplicationsPage() {
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500">{tr("Documents")}</h3>
                     {!["ACTIVE", "REJECTED"].includes(detail.status) && (
-                      <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-orange-600">
+                      <label className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-teal-600">
                         <Upload className="h-3.5 w-3.5" /> {tr(uploading ? "Uploading..." : "Upload document")}
                         <input
                           type="file"
@@ -593,7 +593,7 @@ export default function ApplicationsPage() {
                             />
                             <button disabled={busyId === doc.document_id} onClick={() => docAction(doc.document_id, "verify")} className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">{tr("Verify")}</button>
                             <button disabled={busyId === doc.document_id} onClick={() => docAction(doc.document_id, "reject")} className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">{tr("Reject")}</button>
-                            <button disabled={busyId === doc.document_id} onClick={() => docAction(doc.document_id, "request-correction")} className="rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">{tr("Correction")}</button>
+                            <button disabled={busyId === doc.document_id} onClick={() => docAction(doc.document_id, "request-correction")} className="rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">{tr("Correction")}</button>
                           </div>
                         </div>
                       ))}
@@ -617,7 +617,7 @@ export default function ApplicationsPage() {
                     <button disabled={busyId === -1} onClick={() => applicationAction("approve")} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
                       <ShieldCheck className="h-4 w-4" /> Approve admission
                     </button>
-                    <button disabled={busyId === -1} onClick={() => applicationAction("request-information")} className="rounded-xl border border-blue-300 dark:border-blue-700 px-4 py-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 disabled:opacity-50">
+                    <button disabled={busyId === -1} onClick={() => applicationAction("request-information")} className="rounded-xl border border-teal-300 dark:border-teal-700 px-4 py-2 text-sm font-semibold text-teal-600 dark:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-900/30 disabled:opacity-50">
                       Request information
                     </button>
                     <button disabled={busyId === -1} onClick={() => applicationAction("reject")} className="rounded-xl border border-rose-300 dark:border-rose-700 px-4 py-2 text-sm font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/30 disabled:opacity-50">
@@ -721,11 +721,11 @@ export default function ApplicationsPage() {
                 },
                 "request-information": {
                   icon: Info,
-                  iconWrap: "bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400",
+                  iconWrap: "bg-teal-100 dark:bg-teal-900/40 text-teal-600 dark:text-teal-400",
                   title: "Request more information",
                   description: "The application will be moved back to INCOMPLETE until the missing information is provided.",
                   confirmLabel: "Send request",
-                  confirmClass: "bg-blue-600 hover:bg-blue-700",
+                  confirmClass: "bg-teal-600 hover:bg-teal-700",
                 },
               }[pendingAction.action];
               const Icon = config.icon;
@@ -764,7 +764,7 @@ export default function ApplicationsPage() {
                           placeholder={tr(pendingAction.action === "reject"
                             ? "e.g. Documents are incomplete or unreadable..."
                             : "e.g. Please provide a clearer copy of the birth certificate...")}
-                          className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500 resize-none"
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3.5 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"
                         />
                       </div>
                     ) : (

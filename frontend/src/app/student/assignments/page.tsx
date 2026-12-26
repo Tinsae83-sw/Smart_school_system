@@ -5,6 +5,7 @@ import { useStudent } from "../StudentContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { studentTranslations } from "@/translations/student";
 import { resolveFileUrl } from "@/lib/api";
+import { getFileName } from "@/lib/fileName";
 
 const allowedExtensions = ["pdf", "docx", "doc", "jpg", "jpeg", "png"];
 
@@ -90,7 +91,7 @@ export default function StudentAssignments() {
       </div>
 
       {feedback && (
-        <div className={`rounded-2xl p-4 text-sm ${feedback === t.submitSuccess ? "bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
+        <div className={`rounded-2xl p-4 text-sm ${feedback === t.submitSuccess ? "bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
           {feedback}
         </div>
       )}
@@ -103,7 +104,7 @@ export default function StudentAssignments() {
             onClick={() => setFilter(status)}
             className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
               filter === status
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             }`}
           >
@@ -129,7 +130,7 @@ export default function StudentAssignments() {
                     <div className="flex items-center gap-2 mb-1">
                       <p className="text-sm font-medium text-slate-500 dark:text-slate-400">{assignment.subject || `${t.classLabel} ${assignment.class_id}`}</p>
                       {assignment.is_individual && (
-                        <span className="rounded-full bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 px-2 py-0.5 text-xs font-semibold border border-orange-200 dark:border-orange-800">
+                        <span className="rounded-full bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400 px-2 py-0.5 text-xs font-semibold border border-teal-200 dark:border-teal-800">
                           🎯 {t.individualTask}
                         </span>
                       )}
@@ -139,8 +140,8 @@ export default function StudentAssignments() {
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${
                     assignment.status === "OPEN" ? "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400 border border-amber-100 dark:border-amber-800" :
                     assignment.status === "OVERDUE" ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 border border-red-100 dark:border-red-800" :
-                    assignment.status === "SUBMITTED" ? "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400 border border-blue-100 dark:border-blue-800" :
-                    assignment.status === "GRADED" ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border border-orange-100 dark:border-orange-800" :
+                    assignment.status === "SUBMITTED" ? "bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400 border border-teal-100 dark:border-teal-800" :
+                    assignment.status === "GRADED" ? "bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400 border border-teal-100 dark:border-teal-800" :
                     "bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-600"
                   }`}>
                     {t.statuses[assignment.status as keyof typeof t.statuses] || assignment.status}
@@ -161,9 +162,9 @@ export default function StudentAssignments() {
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{t.resources}</p>
                     <div className="flex flex-wrap gap-2">
                       {assignment.attachments.map((attachment: string) => (
-                        <span key={attachment} className="rounded-lg bg-slate-100 dark:bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600">
-                          {attachment}
-                        </span>
+                        <a key={attachment} href={resolveFileUrl(attachment) || '#'} target="_blank" rel="noreferrer" className="rounded-lg bg-slate-100 dark:bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:underline break-all">
+                          {getFileName(attachment)}
+                        </a>
                       ))}
                     </div>
                   </div>
@@ -182,7 +183,7 @@ export default function StudentAssignments() {
                       <button
                         onClick={() => handleSubmitAssignment(assignment.assignment_id)}
                         disabled={loading}
-                        className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:bg-slate-400 whitespace-nowrap"
+                        className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-slate-400 whitespace-nowrap"
                       >
                         {loading ? t.submitting : assignment.submission ? t.updateSubmission : t.submit}
                       </button>
@@ -199,8 +200,8 @@ export default function StudentAssignments() {
                     <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">{t.submission}</p>
                     <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
                       <p>{t.file}: {assignment.submission.file_url ? (
-                        <a href={resolveFileUrl(assignment.submission.file_url) || '#'} target="_blank" rel="noreferrer" className="font-medium text-orange-600 dark:text-orange-400 hover:underline">
-                          {assignment.submission.file_url.split("/").pop() || assignment.submission.file_url}
+                        <a href={resolveFileUrl(assignment.submission.file_url) || '#'} target="_blank" rel="noreferrer" className="font-medium text-teal-600 dark:text-teal-400 hover:underline">
+                          {getFileName(assignment.submission.file_url)}
                         </a>
                       ) : '—'}</p>
                       <p>{t.submittedAt}: {new Date(assignment.submission.submitted_at).toLocaleString()}</p>
@@ -210,7 +211,7 @@ export default function StudentAssignments() {
                     {assignment.submission.score != null && (
                       <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-600 space-y-1 text-sm">
                         <p>{t.score}: <span className="font-bold text-slate-900 dark:text-white">{assignment.submission.score}/{assignment.max_score}</span></p>
-                        <p>{t.grade}: <span className="font-bold text-orange-700 dark:text-orange-400">{assignment.submission.grade}</span></p>
+                        <p>{t.grade}: <span className="font-bold text-teal-700 dark:text-teal-400">{assignment.submission.grade}</span></p>
                         {assignment.submission.feedback && (
                           <p>{t.feedback}: <span className="text-slate-600 dark:text-slate-300">{assignment.submission.feedback}</span></p>
                         )}

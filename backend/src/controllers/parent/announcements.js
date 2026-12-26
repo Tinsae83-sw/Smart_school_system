@@ -124,16 +124,16 @@ exports.getPTSAAnnouncements = async (req, res) => {
       where: {
         is_active: true
       },
-      orderBy: { created_at: 'desc' },
+      orderBy: { published_at: 'desc' },
       take: 10
     });
 
     res.json({
       announcements: ptsaAnnouncements.map(a => ({
-        announcement_id: a.ptsa_announcement_id,
+        announcement_id: a.announcement_id,
         title: a.title,
         message: a.content,
-        published_at: a.created_at
+        published_at: a.published_at
       }))
     });
   } catch (error) {

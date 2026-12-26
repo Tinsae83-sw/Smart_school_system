@@ -7,6 +7,7 @@ import { vpAcademicTranslations } from "@/translations/vp-academic";
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type Teacher = {
   teacher_id: number;
@@ -234,18 +235,25 @@ export default function TeachersPage() {
 
     setIsSubmitting(true);
     try {
-      const payload = {
-        ...formData,
-        first_name: formData.first_name.trim(),
-        middle_name: formData.middle_name.trim(),
-        last_name: formData.last_name.trim(),
-        email: cleanEmail,
-        phone_number: editingTeacher && formData.phone_number === (editingTeacher.user.phone_number || "")
-          ? formData.phone_number || null
-          : normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
-        age: ageNum,
-        experience_years: expNum,
-      };
+      const payload = editingTeacher
+        ? {
+            department: formData.department,
+            degree_level: formData.degree_level,
+            age: ageNum,
+            experience_years: expNum,
+            grade_levels: formData.grade_levels,
+            subjects: formData.subjects,
+          }
+        : {
+            ...formData,
+            first_name: formData.first_name.trim(),
+            middle_name: formData.middle_name.trim(),
+            last_name: formData.last_name.trim(),
+            email: cleanEmail,
+            phone_number: normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
+            age: ageNum,
+            experience_years: expNum,
+          };
 
       const res = editingTeacher
         ? await vpAcademicApi.put(`/teachers/${editingTeacher.teacher_id}`, payload)
@@ -385,7 +393,7 @@ export default function TeachersPage() {
         <div
           className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
             statusMessage.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
+              ? "border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-300"
               : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-300"
           }`}
         >
@@ -404,7 +412,7 @@ export default function TeachersPage() {
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.totalTeachersCard}</p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{teachers.filter((t) => t.user.is_active).length}</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
               <span className="text-xl">👨‍🏫</span>
             </div>
           </div>
@@ -413,9 +421,9 @@ export default function TeachersPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.departmentsCard}</p>
-              <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{departments.length}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{departments.length}</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
               <span className="text-xl">🏢</span>
             </div>
           </div>
@@ -424,9 +432,9 @@ export default function TeachersPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.subjectsTaughtCard}</p>
-              <p className="text-2xl font-bold text-purple-600 dark:text-purple-400 mt-1">{availableSubjects.length}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{availableSubjects.length}</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-purple-50 dark:bg-purple-900/30 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
               <span className="text-xl">📚</span>
             </div>
           </div>
@@ -446,7 +454,7 @@ export default function TeachersPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : (
         <>
@@ -458,13 +466,13 @@ export default function TeachersPage() {
                 placeholder={t.searchTeachers}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-slate-800 dark:text-white"
               />
             </div>
             <select
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 dark:border-slate-600 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-800 dark:text-white"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-slate-800 dark:text-white"
             >
               <option value="">{t.allDepartments}</option>
               {departments.map((dept) => (
@@ -476,7 +484,7 @@ export default function TeachersPage() {
             <select
               value={gradeFilter}
               onChange={(e) => setGradeFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 dark:border-slate-600 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:bg-slate-800 dark:text-white"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:bg-slate-800 dark:text-white"
             >
               <option value="">{t.allGrades}</option>
               {availableGrades.map((grade) => (
@@ -557,13 +565,13 @@ export default function TeachersPage() {
                               const assigned = classes.find((c) => c.homeroom_teacher_id === teacher.teacher_id);
                               setHomeroomClassId(assigned ? String(assigned.class_id) : "");
                             }}
-                            className="rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-900/30 dark:border-emerald-800 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
+                            className="rounded-lg border border-teal-200 bg-white dark:bg-slate-800 dark:border-teal-800 px-2.5 py-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-teal-100"
                           >
                             Homeroom
                           </button>
                           <button
                             onClick={() => handleEdit(teacher)}
-                            className="rounded-lg bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition"
+                            className="rounded-lg bg-teal-50 dark:bg-teal-900/30 px-2.5 py-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition"
                           >
                             {t.edit}
                           </button>
@@ -620,10 +628,12 @@ export default function TeachersPage() {
             </div>
 
             {modalError && (
-              <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-300">
+              <div className="mb-4 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs text-rose-700 dark:border-rose-800 dark:bg-slate-800 dark:text-rose-300">
                 {modalError}
               </div>
             )}
+
+            {editingTeacher && <PersonalInfoReadOnlyNotice className="mb-4" />}
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
@@ -631,6 +641,7 @@ export default function TeachersPage() {
                   value={formData}
                   legacyFullName={editingTeacher?.user.full_name}
                   errors={fieldErrors}
+                  disabled={Boolean(editingTeacher)}
                   onChange={(patch) => {
                     setFormData((prev) => ({ ...prev, ...patch }));
                     setFieldErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
@@ -644,10 +655,10 @@ export default function TeachersPage() {
                     <input
                       type="text"
                       required
+                      disabled
+                      readOnly
                       value={formData.employee_id}
-                      onChange={(e) => setFormData({ ...formData, employee_id: e.target.value })}
-                      onBlur={() => handleFieldBlur("employee_id")}
-                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm opacity-60"
                     />
                     {fieldErrors.employee_id && <p className="mt-1 text-xs text-rose-600">{fieldErrors.employee_id}</p>}
                   </div>
@@ -658,7 +669,7 @@ export default function TeachersPage() {
                       type="text"
                       disabled
                       value="Auto-generated on save"
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-600 px-3 py-2 text-sm text-slate-500 dark:bg-slate-700/50 dark:text-slate-400"
+                      className="w-full rounded-lg border border-slate-200 bg-white dark:border-slate-600 px-3 py-2 text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-400"
                     />
                   </div>
                 )}
@@ -669,16 +680,18 @@ export default function TeachersPage() {
                     type="email"
                     required
                     value={formData.email}
+                    disabled={Boolean(editingTeacher)}
+                    readOnly={Boolean(editingTeacher)}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     onBlur={() => handleFieldBlur("email")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
+                    className={`w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-800 dark:text-white ${editingTeacher ? "opacity-60" : ""}`}
                   />
                   {fieldErrors.email && <p className="mt-1 text-xs text-rose-600">{fieldErrors.email}</p>}
                 </div>
 
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phoneNumber}</label>
-                  <EthiopianPhoneField id="vp-teacher-phone" label={t.phoneNumber} value={formData.phone_number} onChange={(phone_number) => setFormData({ ...formData, phone_number })} error={Boolean(fieldErrors.phone_number)} />
+                  <EthiopianPhoneField id="vp-teacher-phone" label={t.phoneNumber} value={formData.phone_number} disabled={Boolean(editingTeacher)} onChange={(phone_number) => setFormData({ ...formData, phone_number })} error={Boolean(fieldErrors.phone_number)} />
                   {fieldErrors.phone_number && <p className="mt-1 text-xs text-rose-600">{fieldErrors.phone_number}</p>}
                 </div>
 
@@ -689,7 +702,7 @@ export default function TeachersPage() {
                     value={formData.department}
                     onChange={(e) => setFormData({ ...formData, department: e.target.value })}
                     onBlur={() => handleFieldBlur("department")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-800 dark:text-white"
                   >
                     <option value="">Select department</option>
                     {departments.map((dept) => (
@@ -707,7 +720,7 @@ export default function TeachersPage() {
                     value={formData.degree_level}
                     onChange={(e) => setFormData({ ...formData, degree_level: e.target.value })}
                     onBlur={() => handleFieldBlur("degree_level")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-800 dark:text-white"
                   >
                     {degreeLevels.map((level) => (
                       <option key={level} value={level}>
@@ -722,9 +735,10 @@ export default function TeachersPage() {
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.gender} *</label>
                   <select
                     value={formData.gender}
+                    disabled={Boolean(editingTeacher)}
                     onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
                     onBlur={() => handleFieldBlur("gender")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
+                    className={`w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-800 dark:text-white ${editingTeacher ? "opacity-60" : ""}`}
                   >
                     {genders.map((gender) => (
                       <option key={gender} value={gender}>
@@ -744,7 +758,7 @@ export default function TeachersPage() {
                     value={formData.age}
                     onChange={(e) => setFormData({ ...formData, age: e.target.value })}
                     onBlur={() => handleFieldBlur("age")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-800 dark:text-white"
                   />
                   {fieldErrors.age && <p className="mt-1 text-xs text-rose-600">{fieldErrors.age}</p>}
                 </div>
@@ -757,7 +771,7 @@ export default function TeachersPage() {
                     value={formData.experience_years}
                     onChange={(e) => setFormData({ ...formData, experience_years: e.target.value })}
                     onBlur={() => handleFieldBlur("experience_years")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-800 dark:text-white"
                   />
                   {fieldErrors.experience_years && <p className="mt-1 text-xs text-rose-600">{fieldErrors.experience_years}</p>}
                 </div>
@@ -773,7 +787,7 @@ export default function TeachersPage() {
                       onClick={() => toggleGradeLevel(grade)}
                       className={`px-3 py-1.5 rounded-lg text-sm font-medium transition ${
                         formData.grade_levels.includes(grade)
-                          ? "bg-emerald-600 text-white"
+                          ? "bg-teal-600 text-white"
                           : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
                       }`}
                     >
@@ -793,7 +807,7 @@ export default function TeachersPage() {
                       onClick={() => toggleSubject(subject)}
                       className={`px-3 py-1.5 rounded-lg text-sm font-medium transition ${
                         formData.subjects.includes(subject)
-                          ? "bg-emerald-600 text-white"
+                          ? "bg-teal-600 text-white"
                           : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
                       }`}
                     >
@@ -818,7 +832,7 @@ export default function TeachersPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full sm:w-auto rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition disabled:opacity-50"
+                  className="w-full sm:w-auto rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
                 >
                   {isSubmitting ? t.loading : t.save}
                 </button>
@@ -847,7 +861,7 @@ export default function TeachersPage() {
                 value={homeroomClassId}
                 onChange={(e) => setHomeroomClassId(e.target.value)}
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
               >
                 <option value="">Select a class...</option>
                 {classes.map((cls) => (
@@ -867,7 +881,7 @@ export default function TeachersPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
                 >
                   Assign Homeroom
                 </button>
@@ -895,7 +909,7 @@ export default function TeachersPage() {
 
             {inspectLoading ? (
               <div className="flex justify-center py-8">
-                <div className="h-7 w-7 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent" />
+                <div className="h-7 w-7 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
               </div>
             ) : (
               <div className="space-y-4">
@@ -908,13 +922,13 @@ export default function TeachersPage() {
                   </div>
                   <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                     <p className="text-xs text-slate-500">Assigned Classes</p>
-                    <p className="text-xl font-bold text-emerald-600">
+                    <p className="text-xl font-bold text-teal-600">
                       {workloadData?.class_subjects?.length ?? 0}
                     </p>
                   </div>
                   <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                     <p className="text-xs text-slate-500">Avg Student Score</p>
-                    <p className="text-xl font-bold text-sky-600">
+                    <p className="text-xl font-bold text-teal-600">
                       {performanceData?.average_student_grade !== undefined
                         ? `${Number(performanceData.average_student_grade).toFixed(1)}%`
                         : "N/A"}

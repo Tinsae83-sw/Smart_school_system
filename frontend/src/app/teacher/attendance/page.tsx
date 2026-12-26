@@ -89,7 +89,7 @@ function ToastNotification({
       "bg-emerald-50 dark:bg-emerald-900/40 border-emerald-200 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300",
     error:
       "bg-red-50 dark:bg-red-900/40 border-red-200 dark:border-red-700 text-red-800 dark:text-red-300",
-    info: "bg-blue-50 dark:bg-blue-900/40 border-blue-200 dark:border-blue-700 text-blue-800 dark:text-blue-300",
+    info: "bg-teal-50 dark:bg-teal-900/40 border-teal-200 dark:border-teal-700 text-teal-800 dark:text-teal-300",
   };
 
   const icons = {
@@ -511,7 +511,7 @@ export default function AttendancePage() {
       value: "PRESENT",
       label: t.present,
       color: "border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300",
-      activeColor: "bg-orange-500 border-orange-500 text-white shadow-none",
+      activeColor: "bg-teal-500 border-teal-500 text-white shadow-none",
     },
     {
       value: "ABSENT",
@@ -529,7 +529,7 @@ export default function AttendancePage() {
       value: "EXCUSED",
       label: t.excused,
       color: "border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300",
-      activeColor: "bg-blue-500 border-blue-500 text-white shadow-none",
+      activeColor: "bg-teal-500 border-teal-500 text-white shadow-none",
     },
   ];
 
@@ -546,7 +546,7 @@ export default function AttendancePage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <div className="w-12 h-12 border-4 border-teal-200 dark:border-slate-600 border-t-teal-600 dark:border-t-teal-400 rounded-full animate-spin" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingClasses}</p>
         </div>
       </div>
@@ -598,7 +598,7 @@ export default function AttendancePage() {
               onClick={() => setActiveTab(tab.id as "mark" | "history")}
               className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold border-b-2 transition ${
                 activeTab === tab.id
-                  ? "border-orange-500 text-orange-600 dark:text-orange-400"
+                  ? "border-teal-500 text-teal-600 dark:text-teal-400"
                   : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               }`}
             >
@@ -648,7 +648,7 @@ export default function AttendancePage() {
                   <select
                     value={selectedClassSubject || ""}
                     onChange={(e) => setSelectedClassSubject(Number(e.target.value))}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
                   >
                     {classes.map((cls) => (
                       <option key={cls.class_subject_id} value={cls.class_subject_id}>
@@ -670,7 +670,7 @@ export default function AttendancePage() {
                   className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white bg-slate-50 dark:bg-slate-700 focus:outline-none focus:ring-2 transition ${
                     isSelectedDateFuture
                       ? "border-red-400 focus:ring-red-500"
-                      : "border-slate-200 dark:border-slate-600 focus:ring-orange-500"
+                      : "border-slate-200 dark:border-slate-600 focus:ring-teal-500"
                   }`}
                 />
               </div>
@@ -683,7 +683,7 @@ export default function AttendancePage() {
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                      <svg className="w-4 h-4 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg className="w-4 h-4 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                       </svg>
                       {t.allowSelfMarkTitle}
@@ -691,7 +691,7 @@ export default function AttendancePage() {
                     <span
                       className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
                         allowStudentMark
-                          ? "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300"
+                          ? "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-300"
                           : "bg-slate-200 text-slate-600 dark:bg-slate-600 dark:text-slate-300"
                       }`}
                     >
@@ -710,7 +710,7 @@ export default function AttendancePage() {
                     className={`text-xs px-4 py-2 rounded-xl font-semibold transition flex items-center gap-2 ${
                       allowStudentMark
                         ? "bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 dark:bg-red-900/30 dark:border-red-800 dark:text-red-300"
-                        : "bg-orange-600 text-white hover:bg-orange-700 shadow-none"
+                        : "bg-teal-600 text-white hover:bg-teal-700 shadow-none"
                     } disabled:opacity-50 disabled:cursor-not-allowed`}
                   >
                     {toggleLoading ? (
@@ -734,12 +734,12 @@ export default function AttendancePage() {
                         checked={giveMark}
                         disabled={isLocked}
                         onChange={(e) => setGiveMark(e.target.checked)}
-                        className="w-4 h-4 text-orange-600 rounded border-slate-300 focus:ring-orange-500 cursor-pointer disabled:cursor-not-allowed"
+                        className="w-4 h-4 text-teal-600 rounded border-slate-300 focus:ring-teal-500 cursor-pointer disabled:cursor-not-allowed"
                       />
                       {t.giveMarkLabel}
                     </label>
                     {giveMark && (
-                      <span className="text-xs px-2 py-0.5 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded font-semibold">
+                      <span className="text-xs px-2 py-0.5 bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 rounded font-semibold">
                         {t.autoScoringActive}
                       </span>
                     )}
@@ -806,16 +806,16 @@ export default function AttendancePage() {
                   {formatDisplayDate(selectedDate)} · {fmt(t.studentsEnrolled, { count: attendance.length })}
                 </p>
                 <div className="flex items-center gap-2 mt-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800">
-                    <span className="w-2 h-2 rounded-full bg-orange-500"></span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                    <span className="w-2 h-2 rounded-full bg-teal-500"></span>
                     {t.present}: {attendance.filter((a) => a.status === "PRESENT").length}
                   </span>
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800">
                     <span className="w-2 h-2 rounded-full bg-red-500"></span>
                     {t.absent}: {attendance.filter((a) => a.status === "ABSENT").length}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                    <span className="w-2 h-2 rounded-full bg-blue-500"></span>
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-100 dark:bg-teal-900/40 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800">
+                    <span className="w-2 h-2 rounded-full bg-teal-500"></span>
                     {t.excused}: {attendance.filter((a) => a.status === "EXCUSED").length}
                   </span>
                   {attendance.some((a) => a.status === "LATE") && (
@@ -833,7 +833,7 @@ export default function AttendancePage() {
                       type="button"
                       onClick={() => markAll("PRESENT")}
                       disabled={isLocked}
-                      className="rounded-xl bg-orange-50 dark:bg-orange-900/30 px-3.5 py-2 text-xs font-semibold text-orange-700 dark:text-orange-400 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition border border-orange-200 dark:border-orange-800 disabled:opacity-50"
+                      className="rounded-xl bg-teal-50 dark:bg-teal-900/30 px-3.5 py-2 text-xs font-semibold text-teal-700 dark:text-teal-400 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition border border-teal-200 dark:border-teal-800 disabled:opacity-50"
                     >
                       {t.markAllPresent}
                     </button>
@@ -854,7 +854,7 @@ export default function AttendancePage() {
                   className={`rounded-xl px-5 py-2 text-sm font-semibold text-white transition shadow-none ${
                     isLocked
                       ? "bg-slate-400 cursor-not-allowed shadow-none"
-                      : "bg-orange-600 hover:bg-orange-700 shadow-orange-500/20"
+                      : "bg-teal-600 hover:bg-teal-700 shadow-teal-500/20"
                   } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                   {saving ? (
@@ -880,7 +880,7 @@ export default function AttendancePage() {
             {attendanceLoading ? (
               <div className="flex items-center justify-center py-20">
                 <div className="flex flex-col items-center gap-3">
-                  <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin" />
+                  <div className="w-8 h-8 border-3 border-teal-200 border-t-teal-600 rounded-full animate-spin" />
                   <p className="text-sm text-slate-500 dark:text-slate-400">{t.loadingRoster}</p>
                 </div>
               </div>
@@ -927,7 +927,7 @@ export default function AttendancePage() {
                               </p>
                             </div>
                             {record.self_marked && (
-                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300 rounded-full font-bold border border-orange-300 dark:border-orange-700">
+                              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 rounded-full font-bold border border-teal-300 dark:border-teal-700">
                                 <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                                 </svg>
@@ -942,12 +942,12 @@ export default function AttendancePage() {
                               const isChecked = record.status === s.value;
                               const checkboxColor =
                                 s.value === "PRESENT"
-                                  ? "accent-orange-600"
+                                  ? "accent-teal-600"
                                   : s.value === "ABSENT"
                                   ? "accent-red-600"
                                   : s.value === "LATE"
                                   ? "accent-amber-500"
-                                  : "accent-blue-600";
+                                  : "accent-teal-600";
                               return (
                                 <label
                                   key={s.value}
@@ -964,7 +964,7 @@ export default function AttendancePage() {
                                     checked={isChecked}
                                     disabled={isLocked}
                                     onChange={() => handleStatusChange(record.student_id, s.value)}
-                                    className={`w-3.5 h-3.5 rounded border-slate-300 focus:ring-orange-500 ${checkboxColor} disabled:cursor-not-allowed`}
+                                    className={`w-3.5 h-3.5 rounded border-slate-300 focus:ring-teal-500 ${checkboxColor} disabled:cursor-not-allowed`}
                                   />
                                   {s.label}
                                 </label>
@@ -979,7 +979,7 @@ export default function AttendancePage() {
                             value={record.remarks || ""}
                             onChange={(e) => handleRemarksChange(record.student_id, e.target.value)}
                             placeholder={isLocked ? t.noRemarks : t.optionalRemarks}
-                            className="w-full text-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-orange-500 disabled:opacity-60"
+                            className="w-full text-xs rounded-lg border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-3 py-2 text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-teal-500 disabled:opacity-60"
                           />
                         </td>
                       </tr>
@@ -1005,7 +1005,7 @@ export default function AttendancePage() {
                 <select
                   value={selectedClassSubject || ""}
                   onChange={(e) => setSelectedClassSubject(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
                 >
                   {classes.map((cls) => (
                     <option key={cls.class_subject_id} value={cls.class_subject_id}>
@@ -1028,12 +1028,12 @@ export default function AttendancePage() {
                       setHistorySearchDate(e.target.value);
                       loadAttendanceForDay(e.target.value);
                     }}
-                    className="flex-1 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                    className="flex-1 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
                   />
                   <button
                     type="button"
                     onClick={() => loadAttendanceForDay(historySearchDate)}
-                    className="px-5 py-3 rounded-xl bg-orange-600 text-white text-sm font-semibold hover:bg-orange-700 transition flex items-center gap-1.5 shadow-none"
+                    className="px-5 py-3 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 transition flex items-center gap-1.5 shadow-none"
                   >
                     <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -1061,7 +1061,7 @@ export default function AttendancePage() {
                       }}
                       className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition ${
                         historySearchDate === d
-                          ? "bg-orange-600 border-orange-600 text-white"
+                          ? "bg-teal-600 border-teal-600 text-white"
                           : "bg-slate-50 dark:bg-slate-700 border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-600"
                       }`}
                     >
@@ -1076,7 +1076,7 @@ export default function AttendancePage() {
           {/* Specific Day Attendance View */}
           {historyDayLoading ? (
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-12 text-center">
-              <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin mx-auto mb-3" />
+              <div className="w-8 h-8 border-3 border-teal-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-3" />
               <p className="text-sm text-slate-500 dark:text-slate-400">{t.loadingDayAtt}</p>
             </div>
           ) : historyDayData && historyDayData.records && historyDayData.records.length > 0 ? (
@@ -1096,8 +1096,8 @@ export default function AttendancePage() {
                   </p>
                 </div>
                 <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 shadow-none">
-                  <p className="text-xs font-semibold text-orange-600 dark:text-orange-400 uppercase">{t.present}</p>
-                  <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">
+                  <p className="text-xs font-semibold text-teal-600 dark:text-teal-400 uppercase">{t.present}</p>
+                  <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">
                     {historyDayData.stats.present}
                   </p>
                 </div>
@@ -1126,7 +1126,7 @@ export default function AttendancePage() {
                       {t.lockedLabel}
                     </span>
                     {historyDayData.give_mark && (
-                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 font-semibold">
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 font-semibold">
                         {fmt(t.marksAwarded, { value: historyDayData.mark_value ?? 0 })}
                       </span>
                     )}
@@ -1177,12 +1177,12 @@ export default function AttendancePage() {
                             <span
                               className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${
                                 r.status === "PRESENT"
-                                  ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400"
+                                  ? "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400"
                                   : r.status === "ABSENT"
                                   ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
                                   : r.status === "LATE"
                                   ? "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400"
-                                  : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
+                                  : "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-400"
                               }`}
                             >
                               {r.status === "PRESENT" ? t.present : r.status === "ABSENT" ? t.absent : r.status === "LATE" ? t.late : t.excused}
@@ -1215,7 +1215,7 @@ export default function AttendancePage() {
           {/* Overall Metrics & Class Roster Analytics */}
           {summaryLoading ? (
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-8 text-center">
-              <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin mx-auto mb-2" />
+              <div className="w-8 h-8 border-3 border-teal-200 border-t-teal-600 rounded-full animate-spin mx-auto mb-2" />
               <p className="text-sm text-slate-500">{t.loadingSummary}</p>
             </div>
           ) : summary && (
@@ -1254,7 +1254,7 @@ export default function AttendancePage() {
                               <div
                                 className={`h-2 rounded-full transition-all duration-500 ${
                                   st.attendance_rate >= 85
-                                    ? "bg-orange-500"
+                                    ? "bg-teal-500"
                                     : st.attendance_rate >= 70
                                     ? "bg-amber-500"
                                     : "bg-red-500"
@@ -1268,7 +1268,7 @@ export default function AttendancePage() {
                           <span
                             className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold ${
                               st.attendance_rate >= 85
-                                ? "bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400"
+                                ? "bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400"
                                 : st.attendance_rate >= 70
                                 ? "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400"
                                 : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400"

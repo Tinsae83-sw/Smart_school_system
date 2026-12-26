@@ -21,11 +21,11 @@ export default function ReportsPage() {
   const [loading, setLoading] = useState(false);
 
   const reportTypes = [
-    { id: "asset" as ReportType, name: t.assetReport, description: t.assetReportDescription, icon: "📦", color: "bg-blue-500" },
-    { id: "financial" as ReportType, name: t.financialReport, description: t.financialReportDescription, icon: "💰", color: "bg-orange-500" },
-    { id: "facility" as ReportType, name: t.facilityUtilization, description: t.facilityUtilizationDescription, icon: "🏢", color: "bg-purple-500" },
-    { id: "staff" as ReportType, name: t.staffAttendance, description: t.staffAttendanceDescription, icon: "👥", color: "bg-orange-500" },
-    { id: "procurement" as ReportType, name: t.procurementReport, description: t.procurementReportDescription, icon: "🛒", color: "bg-pink-500" },
+    { id: "asset" as ReportType, name: t.assetReport, description: t.assetReportDescription, icon: "📦", color: "bg-teal-500" },
+    { id: "financial" as ReportType, name: t.financialReport, description: t.financialReportDescription, icon: "💰", color: "bg-teal-500" },
+    { id: "facility" as ReportType, name: t.facilityUtilization, description: t.facilityUtilizationDescription, icon: "🏢", color: "bg-navy-500" },
+    { id: "staff" as ReportType, name: t.staffAttendance, description: t.staffAttendanceDescription, icon: "👥", color: "bg-teal-500" },
+    { id: "procurement" as ReportType, name: t.procurementReport, description: t.procurementReportDescription, icon: "🛒", color: "bg-rose-500" },
     { id: "incident" as ReportType, name: t.incidentReport, description: t.incidentReportDescription, icon: "⚠️", color: "bg-red-500" },
   ];
 
@@ -84,9 +84,9 @@ export default function ReportsPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">{t.available}</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{reportTypes.length}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{reportTypes.length}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
               <span className="text-2xl">✅</span>
             </div>
           </div>
@@ -95,9 +95,9 @@ export default function ReportsPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">{t.formats}</p>
-              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">2</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">2</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
               <span className="text-2xl">📥</span>
             </div>
           </div>
@@ -106,9 +106,9 @@ export default function ReportsPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">{t.filters}</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{t.dateRange}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{t.dateRange}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
               <span className="text-2xl">📅</span>
             </div>
           </div>

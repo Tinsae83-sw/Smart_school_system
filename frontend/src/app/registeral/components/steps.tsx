@@ -442,7 +442,7 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
       <button
         type="button"
         onClick={() => set({ guardians: [...form.guardians, { first_name: "", middle_name: "", last_name: "", relationship: "Guardian", email: "", phone_number: "" }] })}
-        className="text-sm font-semibold text-orange-600 hover:text-orange-700"
+        className="text-sm font-semibold text-teal-600 hover:text-teal-700"
       >
         {tr("+ Add another guardian")}
       </button>

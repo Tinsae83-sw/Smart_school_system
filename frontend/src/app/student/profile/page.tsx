@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useStudent } from "../StudentContext";
 import { v, validateField, validateForm, normalizePhone } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 export default function StudentProfile() {
   const { profile, authFetch, refreshProfile } = useStudent();
@@ -116,7 +117,7 @@ export default function StudentProfile() {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin mx-auto mb-4"></div>
+          <div className="w-12 h-12 border-4 border-teal-200 dark:border-slate-600 border-t-teal-600 dark:border-t-teal-400 rounded-full animate-spin mx-auto mb-4"></div>
           <p className="text-slate-600 dark:text-slate-400">Loading profile...</p>
         </div>
       </div>
@@ -131,7 +132,7 @@ export default function StudentProfile() {
       </div>
 
       {feedback && (
-        <div className="rounded-2xl bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 p-4 text-sm text-orange-800 dark:text-orange-300">
+        <div className="rounded-2xl bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 p-4 text-sm text-teal-800 dark:text-teal-300">
           {feedback}
         </div>
       )}
@@ -139,7 +140,8 @@ export default function StudentProfile() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* FR-S04: Profile Details */}
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Personal Information</h2>
+          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Personal information</h2>
+          <PersonalInfoReadOnlyNotice className="mb-4" />
           <div className="space-y-4">
             <div className="flex items-center gap-4 mb-6">
               {profilePictureUrl ? (
@@ -150,7 +152,7 @@ export default function StudentProfile() {
                   onError={(e) => (e.currentTarget.style.display = 'none')}
                 />
               ) : (
-                <div className="w-20 h-20 rounded-2xl bg-orange-100 dark:bg-orange-900/50 flex items-center justify-center text-orange-700 dark:text-orange-400 font-bold text-2xl">
+                <div className="w-20 h-20 rounded-2xl bg-teal-100 dark:bg-teal-900/50 flex items-center justify-center text-teal-700 dark:text-teal-400 font-bold text-2xl">
                   {profileName.charAt(0).toUpperCase()}
                 </div>
               )}
@@ -194,7 +196,7 @@ export default function StudentProfile() {
             </div>
 
             <div>
-              <EthiopianPhoneField id="student-profile-phone" label="Phone" value={profilePhone} onChange={(phone) => { setProfilePhone(phone); setPhoneError(""); }} error={Boolean(phoneError)} />
+              <EthiopianPhoneField id="student-profile-phone" label="Phone" value={profilePhone} disabled onChange={(phone) => { setProfilePhone(phone); setPhoneError(""); }} error={Boolean(phoneError)} />
               {phoneError && (
                 <p className="text-xs text-red-600 dark:text-red-400 mt-1">{phoneError}</p>
               )}
@@ -202,7 +204,9 @@ export default function StudentProfile() {
 
             <button
               onClick={handleSaveProfile}
-              className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
+              disabled
+              title="Personal information is managed by the system administrator."
+              className="w-full rounded-xl bg-slate-300 px-4 py-2.5 text-sm font-semibold text-white cursor-not-allowed dark:bg-slate-600"
             >
               Save changes
             </button>
@@ -256,7 +260,7 @@ export default function StudentProfile() {
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">Change Password</h2>
             {passwordMessage && (
               <div className={`rounded-xl p-3 text-sm mb-4 ${
-                passwordMessage.includes("successfully") ? "bg-orange-50 dark:bg-orange-900/20 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800" : "bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
+                passwordMessage.includes("successfully") ? "bg-teal-50 dark:bg-teal-900/20 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800" : "bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800"
               }`}>
                 {passwordMessage}
               </div>
@@ -315,7 +319,7 @@ export default function StudentProfile() {
               </div>
               <button
                 onClick={handleChangePassword}
-                className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                className="w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition"
               >
                 Change password
               </button>

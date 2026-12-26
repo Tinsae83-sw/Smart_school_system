@@ -264,7 +264,7 @@ export default function FeedbackPage() {
   function feedbackBadgeClass(status: string): string {
     const s = status.toLowerCase();
     if (s === "pending") return "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
-    if (s === "reviewed") return "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300";
+    if (s === "reviewed") return "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300";
     return "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
   }
 

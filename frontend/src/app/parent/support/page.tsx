@@ -47,7 +47,7 @@ function statusClass(status?: string) {
       return "bg-emerald-100 text-emerald-700 border-emerald-200";
     case "UNDER_REVIEW":
     case "IN_PROGRESS":
-      return "bg-blue-100 text-blue-700 border-blue-200";
+      return "bg-teal-100 text-teal-700 border-teal-200";
     case "ESCALATED":
       return "bg-amber-100 text-amber-700 border-amber-200";
     default:
@@ -168,7 +168,7 @@ export default function ParentSupportPage() {
     }
   }
 
-  const inputClass = "w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500";
+  const inputClass = "w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500";
   const labelClass = "block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5";
 
   return (
@@ -293,7 +293,7 @@ export default function ParentSupportPage() {
                   type="button"
                   onClick={submitRequest}
                   disabled={submitting}
-                  className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60 transition"
+                  className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60 transition"
                 >
                   {submitting ? s.submitting : s.submit}
                 </button>

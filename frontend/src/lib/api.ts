@@ -123,6 +123,21 @@ export const financeApi = {
 };
 
 /**
+ * Department Head API helper
+ */
+export const departmentHeadApi = {
+  get: (endpoint: string) => apiFetch(`/department-head${endpoint}`, { method: 'GET' }),
+  post: (endpoint: string, data?: unknown) => apiFetch(`/department-head${endpoint}`, {
+    method: 'POST',
+    body: data === undefined ? undefined : JSON.stringify(data),
+  }),
+  put: (endpoint: string, data: unknown) => apiFetch(`/department-head${endpoint}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
+};
+
+/**
  * PTSA Representative API helper - authenticated fetch against /api/ptsa
  */
 export function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
@@ -147,10 +162,15 @@ export const adminApi = {
     method: 'POST',
     body: data === undefined ? undefined : JSON.stringify(data),
   }),
+  put: (endpoint: string, data: unknown) => apiFetch(`/admin${endpoint}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
   patch: (endpoint: string, data: unknown) => apiFetch(`/admin${endpoint}`, {
     method: 'PATCH',
     body: JSON.stringify(data),
   }),
+  delete: (endpoint: string) => apiFetch(`/admin${endpoint}`, { method: 'DELETE' }),
 };
 
 /**
@@ -206,6 +226,28 @@ export const admissionsApi = {
     return fetch(`${API_BASE}/admissions${endpoint}`, { method: 'POST', credentials: 'include', headers, body: formData });
   },
   downloadUrl: (documentId: number) => `${API_BASE}/admissions/documents/${documentId}/download`,
+};
+
+/**
+ * Own-profile API helper - works for whichever role is signed in
+ */
+export const profileApi = {
+  get: () => apiFetch('/auth/profile', { method: 'GET' }),
+  update: (data: { first_name: string; middle_name: string; last_name: string; phone_number?: string }) => apiFetch('/auth/profile', {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
+  uploadPhoto: (file: File) => {
+    const token = getAuthToken();
+    const headers: HeadersInit = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const formData = new FormData();
+    formData.append('file', file);
+    return fetch(`${API_BASE}/auth/profile/photo`, { method: 'POST', credentials: 'include', headers, body: formData });
+  },
+  removePhoto: () => apiFetch('/auth/profile/photo', { method: 'DELETE' }),
+  changePassword: (data: { currentPassword: string; newPassword: string; confirmPassword: string }) =>
+    apiFetch('/auth/change-password', { method: 'POST', body: JSON.stringify(data) }),
 };
 
 /**

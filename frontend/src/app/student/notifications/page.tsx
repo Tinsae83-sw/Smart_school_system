@@ -66,7 +66,7 @@ export default function StudentNotifications() {
         {unreadCount > 0 && (
           <button
             onClick={handleMarkAllRead}
-            className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
+            className="rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition"
           >
             {t.markAllRead} ({unreadCount})
           </button>
@@ -81,7 +81,7 @@ export default function StudentNotifications() {
             onClick={() => setFilter(type)}
             className={`rounded-xl px-3 py-2 text-sm font-medium transition ${
               filter === type
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             }`}
           >
@@ -95,16 +95,16 @@ export default function StudentNotifications() {
         {filtered.length > 0 ? (
           filtered.map((notification) => (
             <div key={notification.id} className={`bg-white dark:bg-slate-800 rounded-2xl border p-5 shadow-sm transition ${
-              notification.read ? "border-slate-200 dark:border-slate-700" : "border-orange-200 dark:border-orange-800 bg-orange-50/30 dark:bg-orange-900/20"
+              notification.read ? "border-slate-200 dark:border-slate-700" : "border-teal-200 dark:border-teal-800 bg-teal-50/30 dark:bg-teal-900/20"
             }`}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xs font-bold flex-shrink-0 ${
                     notification.type === "ASSIGNMENT" ? "bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-400" :
-                    notification.type === "GRADE" ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400" :
-                    notification.type === "ATTENDANCE" ? "bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-400" :
-                    notification.type === "MESSAGE" ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400" :
-                    notification.type === "EVALUATION" ? "bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400" :
+                    notification.type === "GRADE" ? "bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400" :
+                    notification.type === "ATTENDANCE" ? "bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400" :
+                    notification.type === "MESSAGE" ? "bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400" :
+                    notification.type === "EVALUATION" ? "bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400" :
                     "bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
                   }`}>
                     {notification.type === "ASSIGNMENT" ? "A" :
@@ -115,14 +115,14 @@ export default function StudentNotifications() {
                   </div>
                   <div className="flex-1">
                     <p className="font-semibold text-slate-900 dark:text-white text-sm">{notification.title}</p>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{notification.content}</p>
-                    <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{new Date(notification.sent_at).toLocaleString()}</p>
+                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{notification.body}</p>
+                    <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{new Date(notification.created_at).toLocaleString()}</p>
                     {notification.type === "EVALUATION" && notification.metadata?.evaluation_url && (
                       <a
                         href={notification.metadata.evaluation_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-3 inline-flex items-center gap-2 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 transition"
+                        className="mt-3 inline-flex items-center gap-2 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 transition"
                       >
                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
@@ -136,7 +136,7 @@ export default function StudentNotifications() {
                 {!notification.read && (
                   <button
                     onClick={() => handleMarkRead(notification.id)}
-                    className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-700 transition whitespace-nowrap"
+                    className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 transition whitespace-nowrap"
                   >
                     {t.markRead}
                   </button>

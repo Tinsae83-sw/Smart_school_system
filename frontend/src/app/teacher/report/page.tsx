@@ -23,17 +23,17 @@ interface Student {
 
 function letterBadgeColor(letter: string) {
   switch ((letter || "").toUpperCase()) {
-    case "A": return "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300";
-    case "B": return "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300";
+    case "A": return "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300";
+    case "B": return "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300";
     case "C": return "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300";
-    case "D": return "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300";
+    case "D": return "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300";
     default: return "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300";
   }
 }
 
 function scoreBarColor(pct: number) {
-  if (pct >= 80) return "bg-orange-500";
-  if (pct >= 65) return "bg-blue-500";
+  if (pct >= 80) return "bg-teal-500";
+  if (pct >= 65) return "bg-teal-500";
   if (pct >= 50) return "bg-amber-500";
   return "bg-rose-500";
 }
@@ -167,7 +167,7 @@ export default function ReportPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <div className="w-12 h-12 border-4 border-teal-200 dark:border-slate-600 border-t-teal-600 dark:border-t-teal-400 rounded-full animate-spin" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">{t.preparingReport}</p>
         </div>
       </div>
@@ -191,11 +191,11 @@ export default function ReportPage() {
 
       {/* Hero Header */}
       <div className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-none dark:border-slate-700 dark:bg-slate-800 sm:p-8">
-        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-orange-100/70 blur-2xl dark:bg-orange-900/20" />
+        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-teal-100/70 blur-2xl dark:bg-teal-900/20" />
         <div className="absolute -bottom-16 right-24 h-48 w-48 rounded-full bg-amber-100/70 blur-3xl dark:bg-amber-900/20" />
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 border border-orange-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-orange-700 dark:bg-orange-900/30 dark:border-orange-800 dark:text-orange-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-teal-700 dark:bg-teal-900/30 dark:border-teal-800 dark:text-teal-300">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
               </svg>
@@ -210,7 +210,7 @@ export default function ReportPage() {
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-bold text-white shadow-none transition hover:bg-orange-700 print:hidden"
+              className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-bold text-white shadow-none transition hover:bg-teal-700 print:hidden"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
@@ -233,11 +233,11 @@ export default function ReportPage() {
             onClick={() => setActiveTab(tab.id)}
             className={`rounded-2xl border p-4 text-left transition ${
               activeTab === tab.id
-                ? "border-orange-500 bg-orange-50 dark:bg-orange-900/20 ring-1 ring-orange-500"
-                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-orange-300"
+                ? "border-teal-500 bg-teal-50 dark:bg-teal-900/20 ring-1 ring-teal-500"
+                : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-teal-300"
             }`}
           >
-            <p className={`text-sm font-bold ${activeTab === tab.id ? "text-orange-700 dark:text-orange-400" : "text-slate-800 dark:text-slate-200"}`}>
+            <p className={`text-sm font-bold ${activeTab === tab.id ? "text-teal-700 dark:text-teal-400" : "text-slate-800 dark:text-slate-200"}`}>
               {tab.label}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{tab.desc}</p>
@@ -255,7 +255,7 @@ export default function ReportPage() {
             <select
               value={selectedClassId || ""}
               onChange={(e) => setSelectedClassId(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
             >
               {classes.map((cls) => {
                 const cid = cls.class_id || cls.school_class?.class_id || cls.class_subject_id;
@@ -276,7 +276,7 @@ export default function ReportPage() {
               <select
                 value={selectedStudentId || ""}
                 onChange={(e) => setSelectedStudentId(Number(e.target.value))}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
               >
                 {students.map((st) => (
                   <option key={st.student_id} value={st.student_id}>
@@ -291,7 +291,7 @@ export default function ReportPage() {
             type="button"
             disabled={generating}
             onClick={handleGenerateReport}
-            className="w-full rounded-xl bg-orange-600 px-6 py-3 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-none shadow-orange-600/20 disabled:opacity-60"
+            className="w-full rounded-xl bg-teal-600 px-6 py-3 text-sm font-semibold text-white hover:bg-teal-700 transition shadow-none shadow-teal-600/20 disabled:opacity-60"
           >
             {generating ? (
               <span className="inline-flex items-center gap-2">
@@ -311,7 +311,7 @@ export default function ReportPage() {
       {/* Loading state for report */}
       {generating && !hasReport && (
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-16 flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-orange-200 border-t-orange-600 rounded-full animate-spin" />
+          <div className="w-10 h-10 border-4 border-teal-200 border-t-teal-600 rounded-full animate-spin" />
           <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">{t.compilingReport}</p>
         </div>
       )}
@@ -322,7 +322,7 @@ export default function ReportPage() {
           {/* Official letterhead (print-friendly) */}
           <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-none overflow-hidden">
             <div className="bg-slate-50 dark:bg-slate-700/60 px-6 py-5 sm:px-8 border-b border-slate-200 dark:border-slate-600">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-600 dark:text-orange-400">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-600 dark:text-teal-400">
                 {t.schoolName}
               </p>
               <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">{t.classAcademicSummary}</h2>
@@ -334,8 +334,8 @@ export default function ReportPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {t.generatedLabel} {formatDisplayDate(classReport.generated_at || new Date())}
               </p>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 dark:bg-orange-900/30 px-3 py-1 text-[11px] font-bold text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
-                <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 dark:bg-teal-900/30 px-3 py-1 text-[11px] font-bold text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800">
+                <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
                 {t.officialReport}
               </span>
             </div>
@@ -399,7 +399,7 @@ export default function ReportPage() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">{tp.name}</p>
-                      <p className="text-xs font-bold text-orange-600 dark:text-orange-400">{tp.average}%</p>
+                      <p className="text-xs font-bold text-teal-600 dark:text-teal-400">{tp.average}%</p>
                     </div>
                   </div>
                 ))}
@@ -469,7 +469,7 @@ export default function ReportPage() {
           <div className="bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-none overflow-hidden">
             {/* Letterhead */}
             <div className="bg-slate-50 dark:bg-slate-700/60 px-6 py-6 sm:px-8 border-b border-slate-200 dark:border-slate-600">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-600 dark:text-orange-400">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-teal-600 dark:text-teal-400">
                 {t.schoolName}
               </p>
               <h2 className="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">{t.officialStudentTranscript}</h2>
@@ -484,7 +484,7 @@ export default function ReportPage() {
                 {t.dateIssued} {formatDisplayDate(studentReport.generated_at || new Date())}
               </p>
               {studentReport.class_rank > 0 && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-[11px] font-bold text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 dark:bg-teal-900/30 px-3 py-1 text-[11px] font-bold text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800">
                   {t.classRank}: #{studentReport.class_rank}{studentReport.total_in_class ? ` / ${studentReport.total_in_class}` : ""}
                 </span>
               )}
@@ -494,7 +494,7 @@ export default function ReportPage() {
             <div className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4 sm:p-8">
               <div className="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-700/30 p-5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.overallAverage}</p>
-                <p className="mt-2 text-3xl font-extrabold text-orange-600 dark:text-orange-400">
+                <p className="mt-2 text-3xl font-extrabold text-teal-600 dark:text-teal-400">
                   {isNaN(overallAvgNum) ? studentReport.overall_average : `${studentReport.overall_average}%`}
                 </p>
                 {!isNaN(overallAvgNum) && (
@@ -506,7 +506,7 @@ export default function ReportPage() {
 
               <div className="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-700/30 p-5">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.attendance}</p>
-                <p className="mt-2 text-3xl font-extrabold text-blue-600 dark:text-blue-400">
+                <p className="mt-2 text-3xl font-extrabold text-teal-600 dark:text-teal-400">
                   {attPct !== null && attPct !== undefined ? `${attPct}%` : "—"}
                 </p>
                 <p className="mt-1 text-xs text-slate-400">
@@ -539,8 +539,8 @@ export default function ReportPage() {
 
             {/* Remarks */}
             {studentReport.remarks && (
-              <div className="mx-6 mb-6 sm:mx-8 rounded-2xl border border-orange-200 dark:border-orange-800 bg-orange-50/70 dark:bg-orange-900/20 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-orange-700 dark:text-orange-400">{t.teachersRemarks}</p>
+              <div className="mx-6 mb-6 sm:mx-8 rounded-2xl border border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-900/20 p-4">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700 dark:text-teal-400">{t.teachersRemarks}</p>
                 <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{studentReport.remarks}</p>
               </div>
             )}
@@ -575,7 +575,7 @@ export default function ReportPage() {
                         <td className="px-6 py-3.5 text-center">
                           <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                             g.status === "PASS"
-                              ? "bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-400"
+                              ? "bg-teal-100 text-teal-700 dark:bg-teal-900/40 dark:text-teal-400"
                               : "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-400"
                           }`}>
                             {g.status === "PASS" ? t.passStatus : g.status === "FAIL" ? t.failStatus : g.status || "—"}
@@ -601,10 +601,10 @@ export default function ReportPage() {
               <h3 className="font-bold text-slate-900 dark:text-white">{t.attendanceRecord}</h3>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {[
-                  { label: t.present, value: studentReport.attendance_rate.present_days, cls: "text-orange-600 dark:text-orange-400" },
+                  { label: t.present, value: studentReport.attendance_rate.present_days, cls: "text-teal-600 dark:text-teal-400" },
                   { label: t.absent, value: studentReport.attendance_rate.absent_days, cls: "text-rose-600 dark:text-rose-400" },
                   { label: t.late, value: studentReport.attendance_rate.late_days, cls: "text-amber-600 dark:text-amber-400" },
-                  { label: t.excused, value: studentReport.attendance_rate.excused_days, cls: "text-blue-600 dark:text-blue-400" },
+                  { label: t.excused, value: studentReport.attendance_rate.excused_days, cls: "text-teal-600 dark:text-teal-400" },
                   { label: t.totalDays, value: studentReport.attendance_rate.total_days, cls: "text-slate-900 dark:text-white" },
                 ].map((s) => (
                   <div key={s.label} className="rounded-2xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-700/30 p-4 text-center">
@@ -660,7 +660,7 @@ export default function ReportPage() {
       {/* Empty state */}
       {!generating && !hasReport && (
         <div className="rounded-3xl border border-dashed border-slate-300 dark:border-slate-600 bg-white/60 dark:bg-slate-800/60 p-14 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400">
             <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>

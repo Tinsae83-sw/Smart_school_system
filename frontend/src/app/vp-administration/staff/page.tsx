@@ -7,6 +7,7 @@ import { vpAdministrationTranslations } from "@/translations/vp-administration";
 import { v, validateForm, validateField, normalizePhone, type Validator } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type StaffMember = {
   staff_id: number;
@@ -21,6 +22,12 @@ type StaffMember = {
   role: string;
   hire_date?: string;
   is_active: boolean;
+  security?: {
+    shift: string;
+    patrol_route?: string | null;
+    assigned_area?: string | null;
+    security_active: boolean;
+  } | null;
 };
 
 type AttendanceRecord = {
@@ -54,6 +61,8 @@ export default function StaffPage() {
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [deletingStaff, setDeletingStaff] = useState<StaffMember | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [editingStaff, setEditingStaff] = useState<StaffMember | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -68,9 +77,13 @@ export default function StaffPage() {
     role: "LIBRARIAN",
     hire_date: "",
     password: "",
+    shift: "MORNING",
+    patrol_route: "",
+    assigned_area: "",
   });
 
-  const roles = ["LIBRARIAN"];
+  const roles = ["LIBRARIAN", "LAB_TECHNICIAN", "CLEANER", "SECURITY", "SECRETARY", "DRIVER"];
+  const securityShifts = ["MORNING", "AFTERNOON", "NIGHT", "ROTATING"];
   const leaveTypes = ["ANNUAL", "SICK", "EMERGENCY", "MATERNITY", "PATERNITY"];
   const attendanceStatuses = ["PRESENT", "ABSENT", "LATE", "HALF_DAY"];
   const leaveStatuses = ["PENDING", "APPROVED", "REJECTED", "CANCELLED"];
@@ -87,9 +100,8 @@ export default function StaffPage() {
       phone_number: [v.phone("Phone number")],
       role: [v.required("Role"), v.enum(roles, "Role")],
       hire_date: [v.date("Hire date")],
-      password: editingStaff
-        ? [v.password("Password")]
-        : [v.required("Password"), v.password("Password")],
+      password: [v.password("Password")],
+      shift: formData.role === "SECURITY" ? [v.required("Shift"), v.enum(securityShifts, "Shift")] : [],
     };
   }
 
@@ -230,26 +242,46 @@ export default function StaffPage() {
         : '/non-academic-staff';
       const method = editingStaff ? "put" : "post";
       
-      const payload = {
-        ...formData,
-        first_name: formData.first_name.trim(),
-        middle_name: formData.middle_name.trim(),
-        last_name: formData.last_name.trim(),
-        email: formData.email.trim().toLowerCase(),
-        phone_number: phoneUnchanged
-          ? formData.phone_number || null
-          : normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
-        hire_date: formData.hire_date || null,
-      };
+      const isSecurity = formData.role === "SECURITY";
+      const payload = editingStaff
+        ? {
+            role: formData.role,
+            hire_date: formData.hire_date || null,
+            ...(isSecurity && {
+              shift: formData.shift,
+              patrol_route: formData.patrol_route || null,
+              assigned_area: formData.assigned_area || null,
+            }),
+          }
+        : {
+            ...formData,
+            first_name: formData.first_name.trim(),
+            middle_name: formData.middle_name.trim(),
+            last_name: formData.last_name.trim(),
+            email: formData.email.trim().toLowerCase(),
+            phone_number: normalizePhone(formData.phone_number.trim()) || formData.phone_number.trim() || null,
+            hire_date: formData.hire_date || null,
+            password: formData.password.trim() || undefined,
+            ...(isSecurity
+              ? {
+                  shift: formData.shift,
+                  patrol_route: formData.patrol_route || null,
+                  assigned_area: formData.assigned_area || null,
+                }
+              : {}),
+          };
 
       const res = await vpAdminApi[method](url, payload);
+      const responseData = await res.json().catch(() => ({}));
 
       if (res.ok) {
+        if (!editingStaff && responseData.temporary_password) {
+          alert(`${t.temporaryPasswordNotice || "A temporary password was generated"}:\n\n${responseData.temporary_password}\n\n${t.temporaryPasswordShare || "Share it with the staff member. They must change it on first login."}`);
+        }
         closeModal();
         await fetchData();
       } else {
-        const err = await res.json().catch(() => ({}));
-        setFormError(err.error || "Failed to save staff member.");
+        setFormError(responseData.error || responseData.message || "Failed to save staff member.");
       }
     } catch (error) {
       console.error("Failed to save staff:", error);
@@ -267,6 +299,26 @@ export default function StaffPage() {
       }
     } catch (error) {
       console.error("Failed to toggle staff status:", error);
+    }
+  }
+
+  async function handleDeleteStaff() {
+    if (!deletingStaff) return;
+    setIsDeleting(true);
+    try {
+      const res = await vpAdminApi.delete(`/non-academic-staff/${deletingStaff.staff_id}`);
+      if (res.ok || res.status === 204) {
+        setDeletingStaff(null);
+        await fetchData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Failed to delete staff member.");
+      }
+    } catch (error) {
+      console.error("Failed to delete staff:", error);
+      alert("Failed to delete staff member. Please try again.");
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -294,6 +346,9 @@ export default function StaffPage() {
       role: staffMember.role,
       hire_date: staffMember.hire_date || "",
       password: "",
+      shift: staffMember.security?.shift || "MORNING",
+      patrol_route: staffMember.security?.patrol_route || "",
+      assigned_area: staffMember.security?.assigned_area || "",
     });
     setShowModal(true);
   }
@@ -312,16 +367,19 @@ export default function StaffPage() {
       role: "LIBRARIAN",
       hire_date: "",
       password: "",
+      shift: "MORNING",
+      patrol_route: "",
+      assigned_area: "",
     });
   }
 
   function getStatusColor(status: string) {
     switch (status) {
-      case "PRESENT": return "bg-orange-100 text-orange-700 border-orange-200";
+      case "PRESENT": return "bg-teal-100 text-teal-700 border-teal-200";
       case "ABSENT": return "bg-rose-100 text-rose-700 border-rose-200";
       case "LATE": return "bg-amber-100 text-amber-700 border-amber-200";
-      case "HALF_DAY": return "bg-blue-100 text-blue-700 border-blue-200";
-      case "APPROVED": return "bg-orange-100 text-orange-700 border-orange-200";
+      case "HALF_DAY": return "bg-teal-100 text-teal-700 border-teal-200";
+      case "APPROVED": return "bg-teal-100 text-teal-700 border-teal-200";
       case "PENDING": return "bg-amber-100 text-amber-700 border-amber-200";
       case "REJECTED": return "bg-rose-100 text-rose-700 border-rose-200";
       case "CANCELLED": return "bg-gray-100 text-gray-700 border-gray-200";
@@ -344,7 +402,7 @@ export default function StaffPage() {
         {activeTab === "staff" && (
           <button
             onClick={() => { setFieldErrors({}); setFormError(""); setShowModal(true); }}
-            className="rounded-xl bg-orange-600 px-6 py-3 text-sm font-semibold text-white hover:bg-orange-700 transition w-full sm:w-auto shadow-lg shadow-orange-200"
+            className="rounded-xl bg-teal-600 px-6 py-3 text-sm font-semibold text-white hover:bg-teal-700 transition w-full sm:w-auto shadow-lg shadow-teal-200"
           >
             {t.addStaffMember}
           </button>
@@ -359,8 +417,8 @@ export default function StaffPage() {
               <p className="text-sm text-slate-500 dark:text-slate-400">{t.totalStaff}</p>
               <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{staff.length}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="h-6 w-6 text-sky-600 dark:text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="h-6 w-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v2c0 .656-.126 1.283-.356 1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283-.356-1.857m0 0a5.002 5.002 0 019.28 0 5.002 5.002 0 019.28 0M7 20v-2M12 12l9-4-9-4" />
               </svg>
             </div>
@@ -370,10 +428,10 @@ export default function StaffPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">{t.active}</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{staff.filter(s => s.is_active).length}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{staff.filter(s => s.is_active).length}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="h-6 w-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="h-6 w-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
               </svg>
             </div>
@@ -396,10 +454,10 @@ export default function StaffPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">{t.attendanceToday}</p>
-              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">{attendance.filter(a => a.date === new Date().toISOString().split('T')[0]).length}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{attendance.filter(a => a.date === new Date().toISOString().split('T')[0]).length}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-              <svg className="h-6 w-6 text-blue-600 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="h-6 w-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2zm-6 9l2 2 4-4" />
               </svg>
             </div>
@@ -413,7 +471,7 @@ export default function StaffPage() {
             onClick={() => setActiveTab("staff")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "staff"
-                ? "border-b-2 border-sky-600 text-sky-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -423,7 +481,7 @@ export default function StaffPage() {
             onClick={() => setActiveTab("attendance")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "attendance"
-                ? "border-b-2 border-sky-600 text-sky-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -433,7 +491,7 @@ export default function StaffPage() {
             onClick={() => setActiveTab("leave")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "leave"
-                ? "border-b-2 border-sky-600 text-sky-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -458,13 +516,13 @@ export default function StaffPage() {
                     placeholder={t.searchStaff}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-800 dark:text-white"
+                  className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="">{t.allStatuses}</option>
                   <option value="active">{t.active}</option>
@@ -518,7 +576,7 @@ export default function StaffPage() {
                             </span>
                           </td>
                           <td className="px-6 py-4">
-                            <span className={`inline-flex items-center rounded-lg border px-3 py-1 text-xs font-medium ${member.is_active ? "bg-orange-100 text-orange-700 border-orange-200" : "bg-rose-100 text-rose-700 border-rose-200"}`}>
+                            <span className={`inline-flex items-center rounded-lg border px-3 py-1 text-xs font-medium ${member.is_active ? "bg-teal-100 text-teal-700 border-teal-200" : "bg-rose-100 text-rose-700 border-rose-200"}`}>
                               {member.is_active ? t.active : t.inactive}
                             </span>
                           </td>
@@ -526,15 +584,21 @@ export default function StaffPage() {
                             <div className="flex items-center justify-end gap-2">
                               <button
                                 onClick={() => openEditModal(member)}
-                                className="rounded-lg bg-blue-50 dark:bg-blue-900/30 px-3 py-1.5 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition"
+                                className="rounded-lg bg-teal-50 dark:bg-teal-900/30 px-3 py-1.5 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition"
                               >
                                 {t.edit}
                               </button>
                               <button
                                 onClick={() => handleToggleStatus(member.staff_id, member.is_active)}
-                                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${member.is_active ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50" : "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900/50"}`}
+                                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${member.is_active ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50" : "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50"}`}
                               >
                                 {member.is_active ? t.deactivate : t.activate}
+                              </button>
+                              <button
+                                onClick={() => setDeletingStaff(member)}
+                                className="rounded-lg bg-rose-50 dark:bg-rose-900/30 px-3 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/50 transition"
+                              >
+                                {t.delete}
                               </button>
                             </div>
                           </td>
@@ -564,13 +628,13 @@ export default function StaffPage() {
                     placeholder={t.searchAttendance}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-800 dark:text-white"
+                  className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="">{t.allStatuses}</option>
                   {attendanceStatuses.map(status => (
@@ -645,13 +709,13 @@ export default function StaffPage() {
                     placeholder={t.searchLeaveRequests}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 dark:bg-slate-800 dark:text-white"
+                  className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="">{t.allStatuses}</option>
                   {leaveStatuses.map(status => (
@@ -711,7 +775,7 @@ export default function StaffPage() {
                               <div className="flex items-center justify-end gap-2">
                                 <button
                                   onClick={() => handleLeaveAction(request.leave_id, "approve")}
-                                  className="rounded-lg bg-orange-50 dark:bg-orange-900/30 px-3 py-1.5 text-xs font-medium text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition"
+                                  className="rounded-lg bg-teal-50 dark:bg-teal-900/30 px-3 py-1.5 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition"
                                 >
                                   {t.approve}
                                 </button>
@@ -743,8 +807,8 @@ export default function StaffPage() {
       )}
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-0 sm:p-4">
+          <div className="w-full max-w-2xl max-h-[100dvh] sm:max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white dark:bg-slate-800 p-4 sm:p-6 shadow-xl">
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
                 {editingStaff ? t.editStaffMember : t.addNewStaffMember}
@@ -770,11 +834,13 @@ export default function StaffPage() {
               {formError && (
                 <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">{formError}</div>
               )}
+              {editingStaff && <PersonalInfoReadOnlyNotice />}
               <div className="grid gap-4 sm:grid-cols-2">
                 <PersonNameFields
                   value={formData}
                   legacyFullName={editingStaff?.full_name}
                   errors={fieldErrors}
+                  disabled={Boolean(editingStaff)}
                   onChange={(patch) => {
                     setFormData((prev) => ({ ...prev, ...patch }));
                     setFieldErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
@@ -789,7 +855,9 @@ export default function StaffPage() {
                     value={formData.email}
                     onChange={handleInputChange}
                     required
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
+                    disabled={Boolean(editingStaff)}
+                    readOnly={Boolean(editingStaff)}
+                    className={`w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-700 dark:text-white ${editingStaff ? "opacity-60" : ""}`}
                   />
                   {fieldErrors.email && <p className="mt-1 text-xs text-rose-600">{fieldErrors.email}</p>}
                 </div>
@@ -798,7 +866,7 @@ export default function StaffPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phone}</label>
-                  <EthiopianPhoneField id="vp-admin-staff-phone" label={t.phone} value={formData.phone_number} onChange={(phone_number) => setFormData((prev) => ({ ...prev, phone_number }))} error={Boolean(fieldErrors.phone_number)} />
+                  <EthiopianPhoneField id="vp-admin-staff-phone" label={t.phone} value={formData.phone_number} disabled={Boolean(editingStaff)} onChange={(phone_number) => setFormData((prev) => ({ ...prev, phone_number }))} error={Boolean(fieldErrors.phone_number)} />
                   {fieldErrors.phone_number && <p className="mt-1 text-xs text-rose-600">{fieldErrors.phone_number}</p>}
                 </div>
                 <div>
@@ -808,7 +876,7 @@ export default function StaffPage() {
                     value={formData.role}
                     onChange={handleInputChange}
                     required
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-700 dark:text-white"
                   >
                     <option value="">{t.selectRole}</option>
                     {roles.map(role => (
@@ -826,22 +894,68 @@ export default function StaffPage() {
                   name="hire_date"
                   value={formData.hire_date}
                   onChange={handleInputChange}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-700 dark:text-white"
                 />
                 {fieldErrors.hire_date && <p className="mt-1 text-xs text-rose-600">{fieldErrors.hire_date}</p>}
               </div>
 
+              {formData.role === "SECURITY" && (
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-4">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{t.securityDetails || "Security Details"}</h3>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.shift || "Shift"} *</label>
+                      <select
+                        name="shift"
+                        value={formData.shift}
+                        onChange={handleInputChange}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-700 dark:text-white"
+                      >
+                        {securityShifts.map(shift => (
+                          <option key={shift} value={shift}>{shift.charAt(0) + shift.slice(1).toLowerCase().replace(/_/g, " ")}</option>
+                        ))}
+                      </select>
+                      {fieldErrors.shift && <p className="mt-1 text-xs text-rose-600">{fieldErrors.shift}</p>}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.assignedArea || "Assigned Area"}</label>
+                      <input
+                        type="text"
+                        name="assigned_area"
+                        value={formData.assigned_area}
+                        onChange={handleInputChange}
+                        placeholder={t.assignedAreaPlaceholder || "e.g., Main Gate, Dormitory Block A"}
+                        className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-700 dark:text-white"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.patrolRoute || "Patrol Route"}</label>
+                    <textarea
+                      name="patrol_route"
+                      value={formData.patrol_route}
+                      onChange={handleInputChange}
+                      rows={2}
+                      placeholder={t.patrolRoutePlaceholder || "Describe the patrol route or area coverage..."}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-700 dark:text-white"
+                    />
+                  </div>
+                </div>
+              )}
+
               {!editingStaff && (
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.password} *</label>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.password} ({t.optional || "optional"})</label>
                   <input
                     type="password"
                     name="password"
                     value={formData.password}
                     onChange={handleInputChange}
-                    required
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500 dark:bg-slate-700 dark:text-white"
+                    autoComplete="new-password"
+                    placeholder={t.passwordPlaceholder || "Leave blank to generate a temporary password"}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-700 dark:text-white"
                   />
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t.passwordHint || "If left blank, a temporary password will be generated and shown after saving."}</p>
                   {fieldErrors.password && <p className="mt-1 text-xs text-rose-600">{fieldErrors.password}</p>}
                 </div>
               )}
@@ -857,12 +971,51 @@ export default function StaffPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? t.saving : (editingStaff ? t.updateStaff : t.addStaff)}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {deletingStaff && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-rose-100 dark:bg-rose-900/40">
+                <svg className="h-6 w-6 text-rose-600 dark:text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.deleteStaffTitle}</h2>
+            </div>
+
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {t.deleteStaffMessage} <span className="font-semibold text-slate-900 dark:text-white">{deletingStaff.full_name}</span> ({deletingStaff.employee_id})?
+            </p>
+            <p className="mt-2 rounded-lg bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+              {t.deleteStaffWarning}
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                onClick={() => setDeletingStaff(null)}
+                disabled={isDeleting}
+                className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition disabled:opacity-50"
+              >
+                {t.cancel}
+              </button>
+              <button
+                onClick={handleDeleteStaff}
+                disabled={isDeleting}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {isDeleting ? t.deleting : t.delete}
+              </button>
+            </div>
           </div>
         </div>
       )}

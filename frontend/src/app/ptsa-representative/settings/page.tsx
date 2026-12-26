@@ -7,6 +7,7 @@ import { ptsaTranslations } from "@/translations/ptsa";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type UserProfile = {
   user_id: number;
@@ -168,11 +169,6 @@ export default function SettingsPage() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          first_name: userProfile.first_name.trim(),
-          middle_name: userProfile.middle_name.trim(),
-          last_name: userProfile.last_name.trim(),
-          email: userProfile.email.trim(),
-          phone_number: userProfile.phone_number?.trim() || null,
           preferred_language: userProfile.preferred_language,
         }),
       });
@@ -343,12 +339,14 @@ export default function SettingsPage() {
           {activeTab === "profile" && userProfile && (
             <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
               <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.tabPersonalProfile}</h2>
+              <PersonalInfoReadOnlyNotice className="mb-4" />
               <div className="grid gap-4 sm:grid-cols-2">
                 <PersonNameFields
                   value={userProfile}
                   legacyFullName={userProfile.full_name}
                   errors={profileErrors}
                   labels={{ first_name: "First name", middle_name: "Middle name", last_name: "Last name" }}
+                  disabled
                   onChange={(patch) => setUserProfile({ ...userProfile, ...patch })}
                   className="sm:col-span-2"
                 />
@@ -357,14 +355,15 @@ export default function SettingsPage() {
                   <input
                     type="email"
                     value={userProfile.email}
-                    onChange={(e) => setUserProfile({ ...userProfile, email: e.target.value })}
-                    className={`w-full rounded-xl border bg-white dark:bg-slate-700 p-3 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-teal-200 outline-none ${profileErrors.email ? "border-red-400 focus:border-red-500" : "border-slate-200 dark:border-slate-600 focus:border-teal-500"}`}
+                    disabled
+                    readOnly
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 p-3 text-sm text-slate-500 dark:text-slate-400 opacity-60"
                   />
                   {profileErrors.email && <p className="mt-1 text-xs text-red-600">{profileErrors.email}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.phoneNumber}</label>
-                  <EthiopianPhoneField id="ptsa-phone" label={t.phoneNumber} value={userProfile.phone_number || ""} onChange={(phone_number) => setUserProfile({ ...userProfile, phone_number })} error={Boolean(profileErrors.phone_number)} />
+                  <EthiopianPhoneField id="ptsa-phone" label={t.phoneNumber} value={userProfile.phone_number || ""} disabled onChange={(phone_number) => setUserProfile({ ...userProfile, phone_number })} error={Boolean(profileErrors.phone_number)} />
                   {profileErrors.phone_number && <p className="mt-1 text-xs text-red-600">{profileErrors.phone_number}</p>}
                 </div>
                 <div>

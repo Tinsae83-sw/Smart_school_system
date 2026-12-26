@@ -124,13 +124,13 @@ export default function StudentNotes() {
       case "PDF":
         return <FileText className="w-5 h-5 text-red-500" />;
       case "VIDEO":
-        return <Video className="w-5 h-5 text-orange-500" />;
+        return <Video className="w-5 h-5 text-teal-500" />;
       case "IMAGE":
-        return <ImageIcon className="w-5 h-5 text-blue-500" />;
+        return <ImageIcon className="w-5 h-5 text-teal-500" />;
       case "DOCX":
-        return <FileText className="w-5 h-5 text-blue-600" />;
+        return <FileText className="w-5 h-5 text-teal-600" />;
       case "PPTX":
-        return <FileText className="w-5 h-5 text-orange-500" />;
+        return <FileText className="w-5 h-5 text-teal-500" />;
       default:
         return <File className="w-5 h-5 text-gray-500" />;
     }
@@ -144,7 +144,7 @@ export default function StudentNotes() {
       </div>
 
       {feedback && (
-        <div className={`rounded-2xl p-4 text-sm ${feedback === t.noteUpdated || feedback === t.noteSaved || feedback === t.noteDeleted ? "bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
+        <div className={`rounded-2xl p-4 text-sm ${feedback === t.noteUpdated || feedback === t.noteSaved || feedback === t.noteDeleted ? "bg-teal-50 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300" : "bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"}`}>
           {feedback}
         </div>
       )}
@@ -156,7 +156,7 @@ export default function StudentNotes() {
             key={tab}
             onClick={() => setActiveTab(tab)}
             className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
-              activeTab === tab ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+              activeTab === tab ? "bg-teal-600 text-white" : "bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
             }`}
           >
             {tab === "materials" ? t.materials : t.myNotes}
@@ -178,7 +178,7 @@ export default function StudentNotes() {
                       <div>
                         <h3 className="font-semibold text-slate-900 dark:text-white">{material.title}</h3>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="rounded-full bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 px-2 py-0.5 text-xs font-medium border border-orange-100 dark:border-orange-800">
+                          <span className="rounded-full bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-400 px-2 py-0.5 text-xs font-medium border border-teal-100 dark:border-teal-800">
                             {material.subject_name}
                           </span>
                           <span className="text-xs text-slate-500 dark:text-slate-400">{material.class_name}</span>
@@ -200,7 +200,7 @@ export default function StudentNotes() {
                       href={resolveFileUrl(material.file_url) || '#'}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                      className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition"
                     >
                       <Download className="w-4 h-4" />
                       {t.download}
@@ -269,7 +269,7 @@ export default function StudentNotes() {
               <div className="flex gap-3">
                 <button
                   onClick={handleSaveNote}
-                  className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   {editingNoteId ? t.updateNote : t.saveNote}
                 </button>
@@ -293,7 +293,7 @@ export default function StudentNotes() {
               value={noteSearch}
               onChange={(e) => setNoteSearch(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+              className="w-full pl-9 pr-4 py-2.5 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
             />
           </div>
 

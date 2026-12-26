@@ -196,7 +196,8 @@ export default function TeachersPage() {
 
     try {
       const token = localStorage.getItem("dept_head_token");
-      
+
+      let pendingCount = 0;
       for (const classId of selectedClasses) {
         const res = await fetch(`${API_BASE}/teachers/assign`, {
           method: "POST",
@@ -212,13 +213,18 @@ export default function TeachersPage() {
           })
         });
 
+        const body = await res.json().catch(() => ({}));
         if (!res.ok) {
-          const error = await res.json();
-          throw new Error(error.error || error.message || "Failed to assign course");
+          throw new Error(body.error || body.message || "Failed to submit assignment request");
         }
+        if (body.status === "PENDING_APPROVAL") pendingCount += 1;
       }
 
-      toast.success("Course assigned successfully!");
+      toast.success(
+        pendingCount > 0
+          ? `${pendingCount} assignment request(s) submitted — pending VP Academic approval.`
+          : "Assignment request submitted."
+      );
       setShowAssignModal(false);
       setSelectedTeacher(null);
       setSelectedClasses([]);
@@ -238,12 +244,12 @@ export default function TeachersPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Department Teachers</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Manage teaching staff in <span className="font-medium text-orange-600">{department || "your department"}</span>
+            Manage teaching staff in <span className="font-medium text-teal-600">{department || "your department"}</span>
           </p>
         </div>
         <button
           onClick={() => setShowAddModal(true)}
-          className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+          className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
         >
           Add Teaching Assistant
         </button>
@@ -251,7 +257,7 @@ export default function TeachersPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : teachers.length === 0 ? (
         <div className="rounded-2xl bg-white p-12 text-center shadow-sm border border-slate-200">
@@ -284,7 +290,7 @@ export default function TeachersPage() {
                     <td className="px-6 py-4">
                       <div className="flex flex-wrap gap-1">
                         {teacher.subjects.map((subject, i) => (
-                          <span key={i} className="inline-flex items-center rounded-full bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700">
+                          <span key={i} className="inline-flex items-center rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700">
                             {subject}
                           </span>
                         ))}
@@ -308,7 +314,7 @@ export default function TeachersPage() {
                             onClick={() => setExpandedTeacherId(
                               expandedTeacherId === teacher.teacher_id ? null : teacher.teacher_id
                             )}
-                            className="inline-flex items-center gap-2 rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 transition"
+                            className="inline-flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-700 hover:bg-teal-100 transition"
                           >
                             {teacher.classes.length} {teacher.classes.length === 1 ? "class" : "classes"}
                             <svg
@@ -323,7 +329,7 @@ export default function TeachersPage() {
                           {expandedTeacherId === teacher.teacher_id && (
                             <div id={`assigned-classes-${teacher.teacher_id}`} className="mt-2 flex min-w-40 flex-col gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-sm">
                               {teacher.classes.map((cls, i) => (
-                                <span key={i} className="rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
+                                <span key={i} className="rounded-md bg-teal-50 px-2 py-1 text-xs font-medium text-teal-700">
                                   {cls.class_name} - {cls.subject}
                                 </span>
                               ))}
@@ -361,7 +367,7 @@ export default function TeachersPage() {
                         </button>
                         <Link
                           href={`/department-head/teachers/${teacher.teacher_id}/performance`}
-                          className="rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-100 transition"
+                          className="rounded-lg bg-teal-50 px-3 py-1.5 text-xs font-medium text-teal-700 hover:bg-teal-100 transition"
                         >
                           Performance
                         </Link>
@@ -398,7 +404,7 @@ export default function TeachersPage() {
                   name="email"
                   value={taForm.email}
                   onChange={handleTaInputChange}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.email ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.email ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500"}`}
                   placeholder="Enter email"
                 />
                 {taErrors.email && <p className="mt-1 text-xs text-red-600">{taErrors.email}</p>}
@@ -415,7 +421,7 @@ export default function TeachersPage() {
                   name="password"
                   value={taForm.password}
                   onChange={handleTaInputChange}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.password ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${taErrors.password ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500"}`}
                   placeholder="Enter password"
                 />
                 {taErrors.password && <p className="mt-1 text-xs text-red-600">{taErrors.password}</p>}
@@ -427,7 +433,7 @@ export default function TeachersPage() {
                   name="subjects"
                   value={taForm.subjects}
                   onChange={handleTaInputChange}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   placeholder="Math, Physics"
                 />
               </div>
@@ -438,7 +444,7 @@ export default function TeachersPage() {
                   name="grade_levels"
                   value={taForm.grade_levels}
                   onChange={handleTaInputChange}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   placeholder="9, 10, 11, 12"
                 />
               </div>
@@ -452,7 +458,7 @@ export default function TeachersPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  className="flex-1 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   Add TA
                 </button>
@@ -487,7 +493,7 @@ export default function TeachersPage() {
                               setSelectedClasses(selectedClasses.filter(id => id !== cls.class_id));
                             }
                           }}
-                          className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+                          className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
                         />
                         <span className="text-sm text-slate-700">
                           {cls.class_name} ({cls.academic_year})
@@ -503,7 +509,7 @@ export default function TeachersPage() {
                 <select
                   value={selectedSubject || ""}
                   onChange={(e) => setSelectedSubject(e.target.value ? Number(e.target.value) : null)}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${assignErrors.selectedSubject ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${assignErrors.selectedSubject ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500"}`}
                 >
                   <option value="">Select subject</option>
                   {subjects.map((subject) => (
@@ -523,7 +529,7 @@ export default function TeachersPage() {
                   step={1}
                   value={creditHour}
                   onChange={(e) => setCreditHour(e.target.value)}
-                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${assignErrors.creditHour ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500"}`}
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-1 ${assignErrors.creditHour ? "border-red-500 focus:border-red-500 focus:ring-red-500" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500"}`}
                 />
                 {assignErrors.creditHour && <p className="mt-1 text-xs text-red-600">{assignErrors.creditHour}</p>}
               </div>
@@ -544,7 +550,7 @@ export default function TeachersPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  className="flex-1 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   Assign
                 </button>

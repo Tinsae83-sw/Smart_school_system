@@ -1,4 +1,5 @@
 const { bcrypt, prisma, sendCredentialsEmail, isEmailConfigured, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseNonNegativeInt, normalizeTrimmedString, normalizeNamePart, validateSplitName, buildFullName, validatePhone, validateStaffBase, getVPAcademicId } = require('./shared');
+const { canStaffEndpointMutate } = require('../../utils/roleProtection');
 
 
 // ==================== TEACHER MANAGEMENT ====================
@@ -293,16 +294,12 @@ async function editTeacher(req, res) {
     if (!teacherId) {
       return res.status(400).json({ error: 'Invalid teacher ID.' });
     }
+    // Personal identity fields (name, email, phone, gender) are managed
+    // exclusively by the System Administrator via /api/admin/users; only
+    // role-specific staff fields are editable here.
     const {
-      full_name,
-      first_name,
-      middle_name,
-      last_name,
-      email,
-      phone_number,
       department,
       degree_level,
-      gender,
       age,
       experience_years,
       grade_levels,
@@ -315,28 +312,6 @@ async function editTeacher(req, res) {
     });
     if (!existingTeacher) {
       return res.status(404).json({ error: 'Teacher not found.' });
-    }
-
-    const baseErrors = validateStaffBase({ full_name, first_name, middle_name, last_name, email, phone_number, isCreate: false });
-    if (baseErrors.length > 0) {
-      return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
-    }
-    const cleanPhoneValue = phone_number !== undefined ? (normalizeTrimmedString(phone_number) || null) : existingTeacher.user.phone_number;
-    if (phone_number !== undefined && cleanPhoneValue !== existingTeacher.user.phone_number && cleanPhoneValue && !validatePhone(cleanPhoneValue)) {
-      return res.status(400).json({ error: 'Phone number must use the format +251[79]XXXXXXXX.' });
-    }
-
-    const cleanEmail = email !== undefined ? normalizeTrimmedString(email).toLowerCase() : undefined;
-    if (cleanEmail && cleanEmail !== existingTeacher.user.email) {
-      const taken = await prisma.user.findUnique({ where: { email: cleanEmail } });
-      if (taken) {
-        return res.status(409).json({ error: 'Email already registered.' });
-      }
-    }
-
-    const cleanGender = gender !== undefined ? (normalizeTrimmedString(gender).toUpperCase() || null) : undefined;
-    if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
-      return res.status(400).json({ error: 'Invalid gender. Allowed: MALE, FEMALE.' });
     }
 
     let parsedAge;
@@ -357,27 +332,11 @@ async function editTeacher(req, res) {
       parsedExp = e;
     }
 
-    const userUpdate = {};
-    userUpdate.first_name = normalizeNamePart(first_name);
-    userUpdate.middle_name = normalizeNamePart(middle_name);
-    userUpdate.last_name = normalizeNamePart(last_name);
-    userUpdate.full_name = buildFullName({ first_name, middle_name, last_name });
-    if (cleanEmail !== undefined) userUpdate.email = cleanEmail;
-    if (phone_number !== undefined) userUpdate.phone_number = cleanPhoneValue;
-
-    if (Object.keys(userUpdate).length > 0) {
-      await prisma.user.update({
-        where: { user_id: existingTeacher.user_id },
-        data: userUpdate
-      });
-    }
-
     const teacher = await prisma.teacher.update({
       where: { teacher_id: teacherId },
       data: {
         ...(department !== undefined && { department: normalizeTrimmedString(department) || null }),
         ...(degree_level !== undefined && { degree_level: normalizeTrimmedString(degree_level).toUpperCase() || null }),
-        ...(cleanGender !== undefined && { gender: cleanGender }),
         ...(parsedAge !== undefined && { age: parsedAge }),
         ...(parsedExp !== undefined && { experience_years: parsedExp }),
         ...(Array.isArray(grade_levels) && { grade_levels: grade_levels.map(Number).filter(n => n >= 1 && n <= 12) }),
@@ -476,8 +435,17 @@ async function removeTeacher(req, res) {
     const { id } = req.params;
     const { reason } = req.body;
 
+    const targetId = parseInt(id, 10);
+    const targetUser = await prisma.user.findUnique({
+      where: { user_id: targetId },
+      select: { user_id: true, role: true }
+    });
+    if (!canStaffEndpointMutate(targetUser, ['TEACHER'])) {
+      return res.status(403).json({ error: 'Only teacher accounts can be removed here.' });
+    }
+
     await prisma.user.update({
-      where: { user_id: parseInt(id) },
+      where: { user_id: targetId },
       data: { is_active: false }
     });
 
@@ -601,7 +569,7 @@ async function getTeacherPerformance(req, res) {
     });
   } catch (error) {
     logError('Get teacher performance error:', error);
-    return res.status(500).json({ error: 'Internal server error', details: error.message });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -661,7 +629,7 @@ async function getAllTeachersPerformance(req, res) {
     return res.json(performanceData);
   } catch (error) {
     logError('Get all teachers performance error:', error);
-    return res.status(500).json({ error: 'Internal server error', details: error.message });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 

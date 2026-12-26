@@ -6,6 +6,18 @@ export const FINANCE_PRIORITIES = ["LOW", "MEDIUM", "HIGH", "URGENT"];
 export const FINANCE_REQUEST_CATEGORIES = ["EQUIPMENT", "MATERIALS", "SUPPLIES", "SERVICES"];
 export const FINANCE_STATUSES = ["PENDING", "APPROVED", "REJECTED", "ORDERED", "RECEIVED"];
 
+// Shared premium surface styles for finance tables/cards
+export const financeSurfaceCls =
+  "overflow-hidden rounded-[1.75rem] border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(27,42,74,0.05),0_8px_24px_-12px_rgba(27,42,74,0.15)] dark:border-slate-700/80 dark:bg-slate-800/90";
+
+export const financeThCls =
+  "whitespace-nowrap px-5 py-3.5 text-left text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500";
+
+export const financeTdCls = "px-5 py-4 text-sm text-slate-600 dark:text-slate-300";
+
+export const financeBtnPrimary =
+  "inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#D96B43] to-[#C05A2E] px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_16px_-6px_rgba(217,107,67,0.6)] transition hover:brightness-110";
+
 export function formatFinanceCurrency(amount: number, language: string) {
   return new Intl.NumberFormat(language === "am" ? "am-ET" : "en-ET", {
     style: "currency",

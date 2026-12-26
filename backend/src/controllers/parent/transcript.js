@@ -120,7 +120,8 @@ exports.getCumulativeTranscript = async (req, res) => {
       where: {
         parent_id: parentId,
         student_id: parseInt(childId)
-      }
+      },
+      include: { student: { include: { user: true } } }
     });
 
     if (!studentParent) {

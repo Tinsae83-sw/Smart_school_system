@@ -268,7 +268,7 @@ export default function DepartmentsPage() {
         <div
           className={`mb-6 rounded-xl px-4 py-3 text-sm ${
             statusMessage.type === "success"
-              ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800"
+              ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
               : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
           }`}
         >
@@ -284,7 +284,7 @@ export default function DepartmentsPage() {
               placeholder={t.searchDepartments}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="rounded-lg border border-slate-300 dark:border-slate-600 pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 w-64"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 w-64"
             />
             <svg className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -301,7 +301,7 @@ export default function DepartmentsPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as "all" | "active" | "inactive")}
-            className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+            className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
           >
             <option value="all">{t.allStatus}</option>
             <option value="active">{t.active}</option>
@@ -329,7 +329,7 @@ export default function DepartmentsPage() {
             });
             setShowModal(true);
           }}
-          className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+          className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
         >
           {t.addDepartment}
         </button>
@@ -367,13 +367,13 @@ export default function DepartmentsPage() {
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                         department.is_active
-                          ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                          ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
                           : "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
                       }`}
                     >
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
-                          department.is_active ? "bg-orange-500" : "bg-rose-500"
+                          department.is_active ? "bg-teal-500" : "bg-rose-500"
                         }`}
                       />
                       {department.is_active ? t.active : t.inactive}
@@ -383,7 +383,7 @@ export default function DepartmentsPage() {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleEdit(department)}
-                        className="text-sm text-orange-600 hover:text-orange-700 dark:hover:text-orange-400"
+                        className="text-sm text-teal-600 hover:text-teal-700 dark:hover:text-teal-400"
                       >
                         {t.edit}
                       </button>
@@ -434,7 +434,7 @@ export default function DepartmentsPage() {
                     if (formErrors.name) setFormErrors({ ...formErrors, name: "" });
                   }}
                   onBlur={() => handleFieldBlur("name")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 />
                 {formErrors.name && <p className="mt-1 text-xs text-rose-600">{formErrors.name}</p>}
               </div>
@@ -449,7 +449,7 @@ export default function DepartmentsPage() {
                     if (formErrors.code) setFormErrors({ ...formErrors, code: "" });
                   }}
                   onBlur={() => handleFieldBlur("code")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 />
                 {formErrors.code && <p className="mt-1 text-xs text-rose-600">{formErrors.code}</p>}
               </div>
@@ -464,7 +464,7 @@ export default function DepartmentsPage() {
                   }}
                   onBlur={() => handleFieldBlur("description")}
                   rows={3}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 />
                 {formErrors.description && <p className="mt-1 text-xs text-rose-600">{formErrors.description}</p>}
               </div>
@@ -493,7 +493,7 @@ export default function DepartmentsPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full sm:w-auto rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full sm:w-auto rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? (editingDepartment ? t.updating : t.creating) : (editingDepartment ? t.update : t.create)}
                 </button>

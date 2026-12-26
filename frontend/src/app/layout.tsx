@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Outfit } from "next/font/google";
+import "@fontsource-variable/outfit";
 import "./globals.css";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
@@ -7,11 +7,6 @@ import { ToastContainer } from "@/components/Toast";
 import ApiAuthInterceptor from "@/components/ApiAuthInterceptor";
 import SessionGuard from "@/components/SessionGuard";
 import ResetPasswordOption from "@/components/ResetPasswordOption";
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  variable: "--font-outfit",
-});
 
 export const metadata: Metadata = {
   title: "Smart School Connect | Connected School Management Platform",
@@ -44,7 +39,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body suppressHydrationWarning className={`${outfit.variable} font-sans bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 selection:bg-teal-200 selection:text-teal-900 overflow-x-hidden`}>
+      <body suppressHydrationWarning className="font-sans bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 selection:bg-teal-200 selection:text-teal-900 overflow-x-hidden">
         <ThemeProvider>
           <LanguageProvider>
             <ApiAuthInterceptor />

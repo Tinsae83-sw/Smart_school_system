@@ -336,11 +336,11 @@ export default function AnnouncementsPage() {
                         ? t.priorityImportant
                         : t.priorityGeneral}
                     </span>
-                    <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
+                    <span className="rounded-full bg-teal-50 dark:bg-teal-900/30 px-2.5 py-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
                       {announcement.created_by_role}
                     </span>
                     {announcement.target_audience !== "ALL" && (
-                      <span className="rounded-full bg-purple-50 dark:bg-purple-900/30 px-2.5 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-300">
+                      <span className="rounded-full bg-navy-50 dark:bg-navy-900/30 px-2.5 py-0.5 text-xs font-medium text-navy-700 dark:text-navy-300">
                         {announcement.target_audience}
                       </span>
                     )}

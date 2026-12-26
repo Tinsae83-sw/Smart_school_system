@@ -1726,6 +1726,78 @@ const vpAcademic = {
       },
     },
   }),
+
+  // UC-106: teacher-course assignment approvals
+  courseAssignmentReject: validate({
+    body: {
+      fields: {
+        reason: reqStr('Rejection reason', { minLength: 3, maxLength: 1000 }),
+      },
+    },
+  }),
+  courseAssignmentQuery: validate({
+    query: {
+      fields: {
+        status: ciEnum(['PENDING', 'APPROVED', 'REJECTED'], { label: 'Status' }),
+        academic_year: optStr('Academic year', { maxLength: 20 }),
+        search: optStr('Search', { maxLength: 100 }),
+        page: int({ min: 1, max: 100000, label: 'Page' }),
+        limit: int({ min: 1, max: 100, label: 'Limit' }),
+      },
+    },
+  }),
+
+  // UC-60: faculties & departments
+  facultyWrite: validate({
+    body: {
+      fields: {
+        name: reqStr('Faculty name', { minLength: 2, maxLength: 150 }),
+        code: optStr('Faculty code', { maxLength: 20 }),
+        description: optStr('Description', { maxLength: 2000 }),
+        is_active: bool({ label: 'Active flag' }),
+      },
+    },
+  }),
+  departmentWrite: validate({
+    body: {
+      fields: {
+        name: reqStr('Department name', { minLength: 2, maxLength: 100 }),
+        code: optStr('Department code', { maxLength: 20 }),
+        description: optStr('Description', { maxLength: 2000 }),
+        faculty_id: intId({ label: 'Faculty ID' }),
+        is_active: bool({ label: 'Active flag' }),
+      },
+    },
+  }),
+  facultyUpdate: validate({
+    body: {
+      fields: {
+        name: optStr('Faculty name', { minLength: 2, maxLength: 150 }),
+        code: optStr('Faculty code', { maxLength: 20 }),
+        description: optStr('Description', { maxLength: 2000 }),
+        is_active: bool({ label: 'Active flag' }),
+      },
+    },
+  }),
+  departmentUpdate: validate({
+    body: {
+      fields: {
+        name: optStr('Department name', { minLength: 2, maxLength: 100 }),
+        code: optStr('Department code', { maxLength: 20 }),
+        description: optStr('Description', { maxLength: 2000 }),
+        // faculty_id may be null to clear the association
+        faculty_id: { type: 'any', label: 'Faculty ID' },
+        is_active: bool({ label: 'Active flag' }),
+      },
+    },
+  }),
+  departmentHeadAssign: validate({
+    body: {
+      fields: {
+        user_id: intId({ required: true, label: 'User ID' }),
+      },
+    },
+  }),
 };
 
 // ==========================================================================
@@ -1818,6 +1890,10 @@ const staffFields = {
   salary: num({ min: 0, label: 'Salary' }),
   work_schedule: { type: 'object', label: 'Work schedule' },
   is_active: bool({ label: 'Active' }),
+  // SecurityPersonnel profile fields (used when role is SECURITY)
+  shift: ciEnum(['MORNING', 'AFTERNOON', 'NIGHT', 'ROTATING'], { label: 'Shift' }),
+  patrol_route: optStr('Patrol route', { maxLength: 2000 }),
+  assigned_area: optStr('Assigned area', { maxLength: 100 }),
 };
 
 const disciplinaryFields = {
@@ -2008,6 +2084,47 @@ const foodInventoryFields = {
   last_restocked: optDate('Last restocked'),
 };
 
+const facilityBookingFields = {
+  facility_id: intId({ label: 'Facility ID' }),
+  booking_date: optDate('Booking date'),
+  start_time: timeStr('Start time'),
+  end_time: timeStr('End time'),
+  purpose: optStr('Purpose', { maxLength: 2000 }),
+};
+
+const facilityMaintenanceFields = {
+  facility_id: intId({ label: 'Facility ID' }),
+  issue_type: ciEnum(['REPAIR', 'CLEANING', 'RENOVATION', 'SAFETY'], { label: 'Issue type' }),
+  description: optStr('Description', { maxLength: 2000 }),
+  priority: ciEnum(['LOW', 'MEDIUM', 'HIGH', 'URGENT'], { label: 'Priority' }),
+  status: ciEnum(['PENDING', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'], { label: 'Status' }),
+  scheduled_date: optDate('Scheduled date'),
+  assigned_to: intId({ label: 'Assigned to (user ID)' }),
+  cost: num({ min: 0, label: 'Cost' }),
+  notes: optStr('Notes', { maxLength: 2000 }),
+};
+
+const assetAssignmentFields = {
+  assigned_to: optStr('Assigned to', { maxLength: 100 }),
+  assigned_date: optDate('Assigned date'),
+  return_date: optDate('Return date'),
+  status: ciEnum(['ASSIGNED', 'RETURNED', 'OVERDUE'], { label: 'Status' }),
+  condition_on_assign: ciEnum(['NEW', 'GOOD', 'FAIR', 'DAMAGED'], { label: 'Condition on assign' }),
+  condition_on_return: ciEnum(['NEW', 'GOOD', 'FAIR', 'DAMAGED'], { label: 'Condition on return' }),
+  notes: optStr('Notes', { maxLength: 2000 }),
+};
+
+const assetMaintenanceFields = {
+  maintenance_type: ciEnum(['ROUTINE', 'REPAIR', 'CALIBRATION', 'UPGRADE'], { label: 'Maintenance type' }),
+  description: optStr('Description', { maxLength: 2000 }),
+  scheduled_date: optDate('Scheduled date'),
+  completed_date: optDate('Completed date'),
+  performed_by: optStr('Performed by', { maxLength: 100 }),
+  cost: num({ min: 0, label: 'Cost' }),
+  status: ciEnum(['SCHEDULED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'], { label: 'Status' }),
+  notes: optStr('Notes', { maxLength: 2000 }),
+};
+
 const inventoryTransactionFields = {
   inventory_id: intId({ required: true, label: 'Inventory ID' }),
   transaction_type: ciEnum(['IN', 'OUT', 'ADJUSTMENT'], { required: true, label: 'Transaction type' }),
@@ -2038,6 +2155,63 @@ const vpAdmin = {
     },
   }),
   facilityUpdate: validate({ body: { fields: facilityFields, strict: true } }),
+
+  facilityBookingCreate: validate({
+    body: {
+      fields: {
+        ...facilityBookingFields,
+        facility_id: intId({ required: true, label: 'Facility ID' }),
+        booking_date: date({ required: true, label: 'Booking date' }),
+        start_time: timeStr('Start time', { required: true }),
+        end_time: timeStr('End time', { required: true }),
+        purpose: reqStr('Purpose', { minLength: 3, maxLength: 2000 }),
+      },
+      strict: true,
+    },
+  }),
+  facilityBookingUpdate: validate({
+    body: {
+      fields: {
+        ...facilityBookingFields,
+        status: ciEnum(['CANCELLED'], { label: 'Status' }),
+      },
+      strict: true,
+    },
+  }),
+
+  facilityMaintenanceCreate: validate({
+    body: {
+      fields: {
+        ...facilityMaintenanceFields,
+        facility_id: intId({ required: true, label: 'Facility ID' }),
+        issue_type: ciEnum(['REPAIR', 'CLEANING', 'RENOVATION', 'SAFETY'], { required: true, label: 'Issue type' }),
+        description: reqStr('Description', { minLength: 3, maxLength: 2000 }),
+      },
+      strict: true,
+    },
+  }),
+  facilityMaintenanceUpdate: validate({ body: { fields: facilityMaintenanceFields, strict: true } }),
+
+  assetAssign: validate({
+    body: {
+      fields: {
+        ...assetAssignmentFields,
+        assigned_to: reqStr('Assigned to', { minLength: 2, maxLength: 100 }),
+      },
+      strict: true,
+    },
+  }),
+  assetMaintenanceCreate: validate({
+    body: {
+      fields: {
+        ...assetMaintenanceFields,
+        maintenance_type: ciEnum(['ROUTINE', 'REPAIR', 'CALIBRATION', 'UPGRADE'], { required: true, label: 'Maintenance type' }),
+        description: reqStr('Description', { minLength: 3, maxLength: 2000 }),
+      },
+      strict: true,
+    },
+  }),
+  assetMaintenanceUpdate: validate({ body: { fields: assetMaintenanceFields, strict: true } }),
 
   expenditureCreate: validate({
     body: {
@@ -2080,10 +2254,12 @@ const vpAdmin = {
   staffCreate: validate({
     body: {
       fields: {
-        full_name: reqStr('Full name', { minLength: 2, maxLength: 120 }),
+        first_name: reqStr('First name', { minLength: 2, maxLength: 50 }),
+        middle_name: reqStr('Middle name', { minLength: 2, maxLength: 50 }),
+        last_name: reqStr('Last name', { minLength: 2, maxLength: 50 }),
         email: email({ required: true, label: 'Email', maxLength: 150 }),
         phone_number: phone({ label: 'Phone number' }),
-        password: reqStr('Password', { minLength: 8, maxLength: 100 }),
+        password: optStr('Password', { minLength: 8, maxLength: 100 }),
         ...staffFields,
       },
       strict: true,

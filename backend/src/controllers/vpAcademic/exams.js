@@ -133,7 +133,7 @@ async function getAllExams(req, res) {
     });
   } catch (error) {
     logError('Get all exams error:', error);
-    return res.status(500).json({ error: 'Internal server error', details: error.message });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 

@@ -1,6 +1,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { spawn } = require('node:child_process');
+const fs = require('node:fs');
 const path = require('node:path');
 const net = require('node:net');
 const bcrypt = require('bcrypt');
@@ -141,6 +142,27 @@ test('protected route rejects a garbage token', async () => {
 test('GET /uploads requires authentication', async () => {
   const res = await fetch(`${BASE}/uploads/nonexistent.png`);
   assert.strictEqual(res.status, 401);
+});
+
+test('bad requests get a 400 with a message the user can act on', async () => {
+  const badJson = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{"email":',
+  });
+  assert.strictEqual(badJson.status, 400);
+  assert.match((await badJson.json()).error, /JSON/);
+
+  const token = await loginPrincipal();
+  const form = new FormData();
+  form.append('file', new Blob(['MZ'], { type: 'application/x-msdownload' }), 'tool.exe');
+  const badFile = await fetch(`${BASE}/api/admissions/applications/1/documents`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  assert.strictEqual(badFile.status, 400);
+  assert.match((await badFile.json()).error, /File type not allowed/);
 });
 
 test('unknown API route returns 404', async () => {
@@ -661,24 +683,65 @@ test('CSV import preview rejects formula cells and non-Principal roles', async (
   assert.match(previewBody.rows[0].errors.join(' '), /Invalid role/i);
 });
 
-async function loginAdmin() {
+async function loginAs(email) {
   const response = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@school.edu', password: 'Password123!' }),
+    body: JSON.stringify({ email, password: 'Password123!' }),
   });
   assert.strictEqual(response.status, 200);
   return (await response.json()).token;
 }
 
-async function loginPrincipal() {
-  const response = await fetch(`${BASE}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: 'principal@school.edu', password: 'Password123!' }),
+const loginAdmin = () => loginAs('admin@school.edu');
+const loginPrincipal = () => loginAs('principal@school.edu');
+
+test('own profile can be read and updated, but not role, email, or invalid names', async () => {
+  const token = await loginAs('registration@school.edu');
+  const request = (method, body) => fetch(`${BASE}/api/auth/profile`, {
+    method,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: body && JSON.stringify(body),
   });
-  assert.strictEqual(response.status, 200);
-  return (await response.json()).token;
+
+  const { data: original } = await (await request('GET')).json();
+  assert.strictEqual(original.role, 'REGISTRAR');
+  assert.ok(!Object.hasOwn(original, 'password_hash'));
+
+  const names = { first_name: ' Sara ', middle_name: 'Alemu', last_name: 'Bekele' };
+  const updated = await request('PUT', names);
+  assert.strictEqual(updated.status, 200);
+  assert.strictEqual((await updated.json()).data.full_name, 'Sara Alemu Bekele');
+
+  for (const extra of [{ role: 'ADMIN' }, { email: 'other@example.test' }, { user_id: 1 }, { first_name: 'S4ra' }, { last_name: ' ' }]) {
+    const rejected = await request('PUT', { ...names, ...extra });
+    assert.strictEqual(rejected.status, 400, JSON.stringify(extra));
+  }
+
+  const { first_name, middle_name, last_name } = original;
+  assert.strictEqual((await request('PUT', { first_name, middle_name, last_name })).status, 200);
+});
+
+test('responses that include user rows never contain password hashes', async () => {
+  for (const [url, email] of [
+    ['/api/teacher/dashboard', 'jane.doe@school.edu'],
+    ['/api/principal/staff/senior', 'principal@school.edu'],
+    ['/api/vp-academic/students', 'vp.academic@school.edu'],
+  ]) {
+    const response = await fetch(`${BASE}${url}`, { headers: { Authorization: `Bearer ${await loginAs(email)}` } });
+    assert.strictEqual(response.status, 200, url);
+    assert.ok(!(await response.text()).includes('password_hash'), url);
+  }
+});
+
+const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
+
+async function uploadPdf(url, token, field) {
+  const form = new FormData();
+  form.append(field, new Blob(['%PDF-1.4\naccess test'], { type: 'application/pdf' }), 'access-test.pdf');
+  const response = await fetch(`${BASE}${url}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+  assert.ok(response.ok, `${url}: ${response.status}`);
+  return response.json();
 }
 
 async function loginRegistrar() {
@@ -698,6 +761,141 @@ async function loginRegistrar() {
   return (await response.json()).token;
 }
 
+async function assertFileAccess(url, expected, tokens) {
+  for (const [who, status] of Object.entries(expected)) {
+    const response = await fetch(`${BASE}${url}`, { headers: { Authorization: `Bearer ${tokens[who]}` } });
+    assert.strictEqual(response.status, status, `${who} opening ${url}`);
+  }
+}
+
+test('message attachments open only for the sender and the people they sent it to', async () => {
+  const [teacher, parent, student] = await Promise.all(
+    ['jane.doe@school.edu', 'mary.parent@school.edu', 'abebe.bikila@school.edu']
+      .map((email) => prisma.user.findUnique({ where: { email } }))
+  );
+  const tokens = {
+    teacher: await loginAs(teacher.email),
+    parent: await loginAs(parent.email),
+    student: await loginAs(student.email),
+    admin: await loginAdmin(),
+  };
+  const send = (sender, receiver, attachment) => prisma.message.create({
+    data: { sender_id: sender.user_id, receiver_id: receiver.user_id, content: 'file', attachment },
+  });
+  const olderName = `access-test-${Date.now()}-1.pdf`;
+  const files = [olderName];
+  const messages = [];
+  try {
+    const { url } = await uploadPdf('/api/teacher/messages/upload-attachment', tokens.teacher, 'attachment');
+    files.push(path.basename(url));
+    await assertFileAccess(url, { teacher: 200, parent: 403, student: 403 }, tokens);
+
+    messages.push(await send(teacher, parent, url));
+    messages.push(await send(student, student, url));
+    await assertFileAccess(url, { teacher: 200, parent: 200, student: 403, admin: 403 }, tokens);
+    assert.strictEqual((await fetch(`${BASE}${url}`)).status, 401);
+
+    for (const variant of [url.replace('messages/', 'messages%2F'), url.replace('/messages', '//messages'), url.replace('messages', 'Messages'), url.replace('messages', 'messages.')]) {
+      const response = await fetch(`${BASE}${variant}`, { headers: { Authorization: `Bearer ${tokens.student}` } });
+      assert.ok([403, 404].includes(response.status), `${variant}: ${response.status}`);
+    }
+
+    // Files stored before uploader ids were part of the name.
+    fs.writeFileSync(path.join(UPLOADS_DIR, 'messages', olderName), '%PDF-1.4');
+    const olderUrl = `/uploads/messages/${olderName}`;
+    messages.push(await send(parent, teacher, olderUrl));
+    messages.push(await send(student, student, olderUrl));
+    await assertFileAccess(olderUrl, { teacher: 200, parent: 200, student: 403 }, tokens);
+  } finally {
+    await prisma.message.deleteMany({ where: { message_id: { in: messages.map((m) => m.message_id) } } });
+    for (const name of files) fs.rmSync(path.join(UPLOADS_DIR, 'messages', name), { force: true });
+  }
+});
+
+test('assignment files open only for the students, parents and teacher they belong to', async () => {
+  const child = await prisma.student.findFirst({ where: { user: { email: 'john.student@school.edu' } } });
+  const classmate = await prisma.student.findFirst({ where: { user: { email: 'kenenisa.bekele@school.edu' } } });
+  assert.strictEqual(child.current_class_id, classmate.current_class_id);
+  const subject = await prisma.classSubject.findFirst({
+    where: { class_id: child.current_class_id },
+    include: { teacher: { include: { user: true } } },
+  });
+  const otherTeacher = await prisma.teacher.findFirst({
+    where: { teacher_id: { not: subject.teacher_id } },
+    include: { user: true },
+  });
+  const tokens = {
+    student: await loginAs('john.student@school.edu'),
+    parent: await loginAs('mary.parent@school.edu'),
+    teacher: await loginAs(subject.teacher.user.email),
+    classmate: await loginAs('kenenisa.bekele@school.edu'),
+    otherClass: await loginAs('abebe.bikila@school.edu'),
+    otherParent: await loginAs('bikila.demisse@school.edu'),
+    otherTeacher: await loginAs(otherTeacher.user.email),
+    principal: await loginPrincipal(),
+  };
+  const createAssignment = (attachments, studentId = null) => prisma.assignment.create({
+    data: {
+      class_subject_id: subject.class_subject_id,
+      title: 'File access test',
+      due_date: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      max_score: 10,
+      attachments,
+      student_id: studentId,
+    },
+  });
+  const outsiders = { otherClass: 403, otherParent: 403, otherTeacher: 403, principal: 403 };
+  const files = [];
+  const assignments = [];
+  try {
+    const { url } = await uploadPdf('/api/teacher/assignments/upload-attachment', tokens.teacher, 'file');
+    files.push(url);
+    await assertFileAccess(url, { teacher: 200, student: 403 }, tokens);
+    assignments.push(await createAssignment([url]));
+    await assertFileAccess(url, { teacher: 200, student: 200, parent: 200, classmate: 200, ...outsiders }, tokens);
+
+    const { url: individualUrl } = await uploadPdf('/api/teacher/assignments/upload-attachment', tokens.teacher, 'file');
+    files.push(individualUrl);
+    assignments.push(await createAssignment([individualUrl], child.student_id));
+    await assertFileAccess(individualUrl, { teacher: 200, student: 200, parent: 200, classmate: 403, ...outsiders }, tokens);
+
+    const { file_url: workUrl } = await uploadPdf(`/api/student/assignments/${assignments[0].assignment_id}/submit`, tokens.student, 'file');
+    files.push(workUrl);
+    // Listing someone's work as an attachment must not share it with the class.
+    assignments.push(await createAssignment([workUrl]));
+    await assertFileAccess(workUrl, { student: 200, parent: 200, teacher: 200, classmate: 403, ...outsiders }, tokens);
+  } finally {
+    await prisma.assignment.deleteMany({ where: { assignment_id: { in: assignments.map((a) => a.assignment_id) } } });
+    for (const file of files) fs.rmSync(path.join(UPLOADS_DIR, 'assignments', path.basename(file)), { force: true });
+  }
+});
+
+test('parent and vice principal read endpoints do not fail', async () => {
+  const parent = await prisma.studentParent.findFirst({
+    where: { parent: { user: { email: 'mary.parent@school.edu' } }, student: { current_class_id: { not: null } } },
+    include: { student: true },
+  });
+  const subject = await prisma.classSubject.findFirst({ where: { class_id: parent.student.current_class_id } });
+  const assignment = await prisma.assignment.findFirst();
+  const meeting = await prisma.pTSAMeeting.findFirst();
+  const child = `/api/parent/children/${parent.student_id}`;
+  const parentToken = await loginAs('mary.parent@school.edu');
+  const vpToken = await loginAs('vp.academic@school.edu');
+
+  for (const [url, token] of [
+    [`${child}/quick-stats`, parentToken],
+    [`${child}/subjects/${subject.subject_id}/performance`, parentToken],
+    [`${child}/transcript/cumulative`, parentToken],
+    [`${child}/assignments/${assignment.assignment_id}/files`, parentToken],
+    ['/api/parent/announcements/ptsa', parentToken],
+    ['/api/parent/ptsa/announcements', parentToken],
+    [`/api/parent/ptsa/meetings/${meeting.meeting_id}/minutes`, parentToken],
+    ['/api/vp-academic/reports', vpToken],
+  ]) {
+    const response = await fetch(`${BASE}${url}`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.strictEqual(response.status, 200, url);
+  }
+});
 test('admin dashboard is admin-only and existing admin user routes remain reachable', async () => {
   const adminToken = await loginAdmin();
   const dashboard = await fetch(`${BASE}/api/admin/dashboard`, {
@@ -852,6 +1050,8 @@ test('a file of exactly 15 MB is rejected and retry cannot duplicate the draft',
   const missingAcademicYear = new FormData();
   missingAcademicYear.append('file', new Blob(['%PDF-1.4\ntranscript'], { type: 'application/pdf' }), 'transcript-no-year.pdf');
   missingAcademicYear.append('document_type', 'TRANSCRIPT');
+  const listMaterials = () => fs.readdirSync(path.join(UPLOADS_DIR, 'materials')).sort();
+  const materialsBefore = listMaterials();
   const missingYearUpload = await fetch(`${BASE}/api/admissions/applications/${draft.application_id}/documents`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
@@ -859,6 +1059,8 @@ test('a file of exactly 15 MB is rejected and retry cannot duplicate the draft',
   });
   assert.strictEqual(missingYearUpload.status, 400);
   assert.match(await missingYearUpload.text(), /previous academic year/i);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  assert.deepStrictEqual(listMaterials(), materialsBefore, 'a rejected upload must not stay on disk');
 
   const transcript = new FormData();
   transcript.append('file', new Blob(['%PDF-1.4\ntranscript'], { type: 'application/pdf' }), 'transcript.pdf');

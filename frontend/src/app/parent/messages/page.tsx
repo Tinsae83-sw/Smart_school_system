@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useParent } from "../ParentContext";
 import { io, Socket } from "socket.io-client";
 import { API_ORIGIN } from "@/lib/api";
+import { getFileName } from "@/lib/fileName";
 import MessageNotification from "@/components/MessageNotification";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
@@ -37,7 +38,7 @@ function AttachmentPreview({ url, isMine }: { url: string; isMine: boolean }) {
   const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_ORIGIN;
   const fullUrl = url.startsWith("http") ? url : `${backendUrl}${url}`;
   const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
-  const filename = url.split("/").pop() || "attachment";
+  const filename = getFileName(url);
 
   if (isImage) {
     return (
@@ -389,7 +390,7 @@ export default function MessagePage() {
           <input
             type="text"
             placeholder={m.searchContacts}
-            className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm text-slate-900 dark:text-white"
+            className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm text-slate-900 dark:text-white"
           />
         </div>
 
@@ -412,12 +413,12 @@ export default function MessagePage() {
                 key={contact.user_id}
                 onClick={() => handleContactClick(contact)}
                 className={`flex items-center p-3 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700 transition ${
-                  selectedContact?.user_id === contact.user_id ? 'bg-orange-50 dark:bg-orange-900/30' : ''
+                  selectedContact?.user_id === contact.user_id ? 'bg-teal-50 dark:bg-teal-900/30' : ''
                 }`}
               >
                 {/* Avatar */}
                 <div className={`w-12 h-12 rounded-full flex items-center justify-center text-white font-semibold mr-3 ${
-                  contact.type === 'TEACHER' ? 'bg-purple-500' : 'bg-blue-500'
+                  contact.type === 'TEACHER' ? 'bg-navy-500' : 'bg-teal-500'
                 }`}>
                   {getContactAvatar(contact)}
                 </div>
@@ -427,7 +428,7 @@ export default function MessagePage() {
                   <div className="flex items-center justify-between">
                     <h3 className="font-semibold text-slate-900 dark:text-white truncate">{getContactName(contact)}</h3>
                     {isUnread(contact.user_id) && (
-                      <div className="ml-2 h-2 w-2 rounded-full bg-orange-500 flex-shrink-0"></div>
+                      <div className="ml-2 h-2 w-2 rounded-full bg-teal-500 flex-shrink-0"></div>
                     )}
                   </div>
                   <p className="text-sm text-slate-500 dark:text-slate-400 truncate">{getContactInfo(contact)}</p>
@@ -455,7 +456,7 @@ export default function MessagePage() {
                 </svg>
               </button>
               <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-semibold mr-3 flex-shrink-0 ${
-                selectedContact.type === 'TEACHER' ? 'bg-purple-500' : 'bg-blue-500'
+                selectedContact.type === 'TEACHER' ? 'bg-navy-500' : 'bg-teal-500'
               }`}>
                 {getContactAvatar(selectedContact)}
               </div>
@@ -481,7 +482,7 @@ export default function MessagePage() {
                     >
                       <div className={`max-w-[80%] sm:max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
                         isMine
-                          ? 'bg-orange-500 text-white'
+                          ? 'bg-teal-500 text-white'
                           : 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white'
                       }`}>
                         {/* Text content */}
@@ -493,7 +494,7 @@ export default function MessagePage() {
                           <AttachmentPreview url={msg.attachment} isMine={isMine} />
                         )}
                         <p className={`text-xs mt-2 ${
-                          isMine ? 'text-orange-100' : 'text-slate-400 dark:text-slate-500'
+                          isMine ? 'text-teal-100' : 'text-slate-400 dark:text-slate-500'
                         }`}>
                           {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </p>
@@ -546,7 +547,7 @@ export default function MessagePage() {
                   type="button"
                   title={m.attachFile}
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-500 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-slate-100 dark:hover:bg-slate-600 transition"
+                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-500 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-slate-100 dark:hover:bg-slate-600 transition"
                 >
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
@@ -558,12 +559,12 @@ export default function MessagePage() {
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   placeholder={m.typeMessage}
-                  className="flex-1 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-900 dark:text-white"
+                  className="flex-1 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white"
                 />
                 <button
                   type="submit"
                   disabled={sending || uploading || (!draft.trim() && !attachmentFile)}
-                  className="px-6 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition font-semibold disabled:bg-slate-300 disabled:cursor-not-allowed"
+                  className="px-6 py-2 bg-teal-500 text-white rounded-lg hover:bg-teal-600 transition font-semibold disabled:bg-slate-300 disabled:cursor-not-allowed"
                 >
                   {uploading ? m.uploading : sending ? m.sending : m.send}
                 </button>
@@ -609,7 +610,7 @@ export default function MessagePage() {
                     value={composeForm.receiver_id || ''}
                     onChange={(e) => setComposeForm({ ...composeForm, receiver_id: Number(e.target.value) })}
                     required
-                    className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-900 dark:text-white"
+                    className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white"
                   >
                     <option value="">{m.selectRecipient}</option>
                     <optgroup label={m.teachersGroup}>
@@ -636,12 +637,12 @@ export default function MessagePage() {
                   onChange={(e) => setComposeForm({ ...composeForm, content: e.target.value })}
                   rows={4}
                   required
-                  className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-900 dark:text-white"
+                  className="w-full px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 text-slate-900 dark:text-white"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full px-6 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition font-semibold"
+                className="w-full px-6 py-2 bg-teal-500 text-white rounded-lg hover:bg-teal-600 transition font-semibold"
               >
                 {m.sendMessage}
               </button>

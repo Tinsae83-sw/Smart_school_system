@@ -6,6 +6,9 @@ import { principalTranslations } from "@/translations/principal";
 import { principalApi } from "@/lib/api";
 import { triggerPrincipalNotificationRefresh } from "@/lib/principalValidation";
 import { v, validateField, type Validator } from "@/lib/validation";
+import { BudgetOverviewPanel } from "@/components/finance-module/BudgetOverviewPanel";
+import { PrincipalProposalReview } from "@/components/finance-module/PrincipalProposalReview";
+import { financeModuleTranslations } from "@/translations/finance-module";
 
 type FinancialSummary = {
   budget_id?: number | null;
@@ -74,7 +77,12 @@ type PurchaseRequest = {
   priority: string;
   status: string;
   justification: string;
-  requested_by_name: string;
+  requested_by_name?: string;
+  requester?: { full_name?: string };
+  department_name?: string | null;
+  rejection_reason?: string | null;
+  required_date?: string | null;
+  actual_cost?: number | null;
   created_at: string;
 };
 
@@ -179,7 +187,7 @@ export default function FinancialOversightPage() {
   const [facilityBookings, setFacilityBookings] = useState<FacilityBooking[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingKey, setProcessingKey] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "allocations" | "expenses" | "transactions" | "requests" | "facilities">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "allocations" | "budgets" | "expenses" | "transactions" | "requests" | "facilities">("overview");
   const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   // Set Yearly Budget modal state
@@ -215,6 +223,9 @@ export default function FinancialOversightPage() {
   // Allocation flag/reject modal state
   const [rejectingAllocation, setRejectingAllocation] = useState<BudgetAllocation | null>(null);
   const [rejectionNote, setRejectionNote] = useState("");
+  const [purchaseDecision, setPurchaseDecision] = useState<{ request: PurchaseRequest; decision: "APPROVED" | "REJECTED" } | null>(null);
+  const [decisionComments, setDecisionComments] = useState("");
+  const [isDeciding, setIsDeciding] = useState(false);
   const [downloadingReport, setDownloadingReport] = useState(false);
 
   async function fetchFinancialData() {
@@ -225,7 +236,7 @@ export default function FinancialOversightPage() {
         principalApi.get("/financial/allocations"),
         principalApi.get("/financial/expenses"),
         principalApi.get("/financial/income"),
-        principalApi.get("/financial/purchase-requests"),
+        principalApi.get("/financial/purchase-requests/detailed"),
         principalApi.get("/financial/facilities"),
       ]);
 
@@ -382,10 +393,30 @@ export default function FinancialOversightPage() {
     }
   }
 
-  async function handlePurchaseDecision(requestId: number, approval: boolean) {
+  function openPurchaseDecision(request: PurchaseRequest, decision: "APPROVED" | "REJECTED") {
+    setPurchaseDecision({ request, decision });
+    setDecisionComments("");
+    setStatusMessage(null);
+  }
+
+  async function confirmPurchaseDecision() {
+    if (!purchaseDecision) return;
+    const { request, decision } = purchaseDecision;
+    const approval = decision === "APPROVED";
+    const comments = decisionComments.trim();
+    const fmT = financeModuleTranslations[language === "am" ? "am" : "en"];
+    if (!approval && comments.length < 3) {
+      setStatusMessage({ type: "error", message: fmT.required });
+      return;
+    }
+    const requestId = request.request_id;
     setProcessingKey(`pr-${requestId}`);
+    setIsDeciding(true);
     try {
-      const res = await principalApi.put(`/financial/purchase-requests/${requestId}/approve`, { approval });
+      const res = await principalApi.post(`/financial/purchase-requests/${requestId}/review`, {
+        decision,
+        comments: comments || undefined,
+      });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
         setStatusMessage({
@@ -393,14 +424,16 @@ export default function FinancialOversightPage() {
           message: `Purchase request ${approval ? "approved" : "rejected"} successfully.`,
         });
         triggerPrincipalNotificationRefresh();
+        setPurchaseDecision(null);
         await fetchFinancialData();
       } else {
-        setStatusMessage({ type: "error", message: data.error || "Failed to update purchase request." });
+        setStatusMessage({ type: "error", message: data.error || data.message || "Failed to update purchase request." });
       }
     } catch {
       setStatusMessage({ type: "error", message: "Failed to update purchase request." });
     } finally {
       setProcessingKey(null);
+      setIsDeciding(false);
     }
   }
 
@@ -592,6 +625,7 @@ export default function FinancialOversightPage() {
         {[
           { key: "overview" as const, label: t.overview, badge: 0 },
           { key: "allocations" as const, label: t.budgetAllocations, badge: pendingAllocationsCount },
+          { key: "budgets" as const, label: financeModuleTranslations[language === "am" ? "am" : "en"].budgetProposals, badge: 0 },
           { key: "expenses" as const, label: `${t.expenses} (${expenses.length})`, badge: pendingExpensesCount },
           { key: "transactions" as const, label: `${t.incomeAndExpenditure} (${financeLedgerEntries.length})`, badge: 0 },
           { key: "requests" as const, label: `Purchase Requests (${purchaseRequests.length})`, badge: pendingRequestsCount },
@@ -779,6 +813,13 @@ export default function FinancialOversightPage() {
             </div>
           )}
 
+          {activeTab === "budgets" && (
+            <div className="space-y-6">
+              <BudgetOverviewPanel apiGet={(p) => principalApi.get(p)} overviewPath="/financial/budget-overview" />
+              <PrincipalProposalReview />
+            </div>
+          )}
+
           {activeTab === "expenses" && (
             <div className="rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 overflow-hidden">
               <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-700">
@@ -949,7 +990,10 @@ export default function FinancialOversightPage() {
                           </td>
                           <td className="px-5 text-xs text-slate-500 dark:text-slate-400">{pr.category}</td>
                           <td className="px-5 text-sm font-semibold text-slate-900 dark:text-white">{formatCurrency(pr.total_cost)}</td>
-                          <td className="px-5 text-xs text-slate-500 dark:text-slate-400">{pr.requested_by_name}</td>
+                          <td className="px-5 text-xs text-slate-500 dark:text-slate-400">
+                            {pr.requester?.full_name || pr.requested_by_name || "—"}
+                            {pr.department_name ? <span className="block text-[10px] text-slate-400">{pr.department_name}</span> : null}
+                          </td>
                           <td className="px-5">
                             <StatusBadge status={pr.status} />
                           </td>
@@ -958,7 +1002,7 @@ export default function FinancialOversightPage() {
                               <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => handlePurchaseDecision(pr.request_id, true)}
+                                  onClick={() => openPurchaseDecision(pr, "APPROVED")}
                                   disabled={processingKey === `pr-${pr.request_id}`}
                                   className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                                 >
@@ -966,7 +1010,7 @@ export default function FinancialOversightPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handlePurchaseDecision(pr.request_id, false)}
+                                  onClick={() => openPurchaseDecision(pr, "REJECTED")}
                                   disabled={processingKey === `pr-${pr.request_id}`}
                                   className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 disabled:opacity-50"
                                 >
@@ -1222,6 +1266,113 @@ export default function FinancialOversightPage() {
           </div>
         </div>
       )}
+
+      {/* Purchase Request Decision Modal */}
+      {purchaseDecision && (() => {
+        const fmT = financeModuleTranslations[language === "am" ? "am" : "en"];
+        const pr = purchaseDecision.request;
+        const isApprove = purchaseDecision.decision === "APPROVED";
+        const accent = isApprove
+          ? { ring: "border-emerald-200 dark:border-emerald-800", icon: "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400", btn: "bg-emerald-600 hover:bg-emerald-700" }
+          : { ring: "border-rose-200 dark:border-rose-800", icon: "bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400", btn: "bg-rose-600 hover:bg-rose-700" };
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            <div className={`w-full max-w-lg rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-xl border ${accent.ring}`}>
+              <div className="flex items-start gap-3">
+                <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${accent.icon}`}>
+                  {isApprove ? (
+                    <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  ) : (
+                    <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  )}
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                    {isApprove ? `${fmT.approve} ${fmT.purchaseRequests}?` : `${fmT.reject} ${fmT.purchaseRequests}?`}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {pr.request_number} · {pr.item_name}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPurchaseDecision(null)}
+                  className="ml-auto rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700 hover:text-slate-600 dark:hover:text-slate-300"
+                >
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4 text-sm">
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-slate-400">{fmT.totalCost || "Total Cost"}</p>
+                  <p className="font-semibold text-slate-900 dark:text-white">{formatCurrency(pr.total_cost)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-slate-400">{fmT.quantity || "Quantity"}</p>
+                  <p className="font-semibold text-slate-900 dark:text-white">{pr.quantity} × {formatCurrency(pr.unit_cost)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-slate-400">{fmT.category || "Category"}</p>
+                  <p className="font-semibold text-slate-900 dark:text-white">{pr.category || "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-slate-400">{fmT.requester}</p>
+                  <p className="font-semibold text-slate-900 dark:text-white">
+                    {pr.requester?.full_name || pr.requested_by_name || "—"}
+                    {pr.department_name ? <span className="block text-[10px] font-normal text-slate-400">{pr.department_name}</span> : null}
+                  </p>
+                </div>
+              </div>
+
+              {pr.justification && (
+                <div className="mt-3">
+                  <p className="text-[11px] uppercase tracking-wide text-slate-400 mb-1">{fmT.justification || "Justification"}</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-700/50 rounded-lg px-3 py-2">{pr.justification}</p>
+                </div>
+              )}
+
+              <div className="mt-4">
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {fmT.reviewComments}{!isApprove && " *"}
+                </label>
+                <textarea
+                  rows={3}
+                  value={decisionComments}
+                  onChange={(e) => setDecisionComments(e.target.value)}
+                  placeholder={isApprove ? (fmT.optionalComments || "Optional comments...") : (fmT.rejectionReasonPlaceholder || "Reason for rejection (required)...")}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-700 dark:text-white"
+                />
+              </div>
+
+              <div className="mt-5 flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setPurchaseDecision(null)}
+                  disabled={isDeciding}
+                  className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition disabled:opacity-50"
+                >
+                  {t.cancel}
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmPurchaseDecision}
+                  disabled={isDeciding || (!isApprove && decisionComments.trim().length < 3)}
+                  className={`rounded-xl px-4 py-2 text-sm font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed ${accent.btn}`}
+                >
+                  {isDeciding ? "..." : isApprove ? fmT.approve : fmT.reject}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

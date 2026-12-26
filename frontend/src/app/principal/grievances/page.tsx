@@ -315,7 +315,7 @@ export default function GrievancesPage() {
         <div
           className={`mb-6 rounded-xl px-4 py-3 text-sm ${
             statusMessage.type === "success"
-              ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800"
+              ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
               : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
           }`}
         >
@@ -387,7 +387,7 @@ export default function GrievancesPage() {
                                 ? "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
                                 : grievance.priority === "MEDIUM"
                                 ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
-                                : "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300"
+                                : "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
                             }`}
                           >
                             {getLabel(grievance.priority)}
@@ -400,11 +400,11 @@ export default function GrievancesPage() {
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                               grievance.status === "RESOLVED"
-                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
                                 : grievance.status === "ESCALATED"
                                 ? "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
                                 : grievance.status === "IN_PROGRESS"
-                                ? "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300"
+                                ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
                                 : "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
                             }`}
                           >
@@ -417,7 +417,7 @@ export default function GrievancesPage() {
                               <button
                                 onClick={() => handleResolveGrievance(grievance)}
                                 disabled={isSubmitting}
-                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                                className="text-xs font-medium text-teal-600 hover:text-teal-700"
                               >
                                 {t.resolve}
                               </button>
@@ -479,7 +479,7 @@ export default function GrievancesPage() {
                                 ? "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
                                 : record.severity === "MEDIUM"
                                 ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
-                                : "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300"
+                                : "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
                             }`}
                           >
                             {getLabel(record.severity)}
@@ -493,7 +493,7 @@ export default function GrievancesPage() {
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                               record.status === "APPROVED" || record.status === "CLOSED"
-                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
                                 : record.status === "PENDING"
                                 ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
                                 : "bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
@@ -508,7 +508,7 @@ export default function GrievancesPage() {
                               <button
                                 onClick={() => handleDisciplineDecision(record.record_id, true)}
                                 disabled={isSubmitting}
-                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                                className="text-xs font-medium text-teal-600 hover:text-teal-700"
                               >
                                 {t.approve}
                               </button>
@@ -568,7 +568,7 @@ export default function GrievancesPage() {
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                               reqItem.status === "APPROVED"
-                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
                                 : reqItem.status === "PENDING"
                                 ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
                                 : "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
@@ -583,7 +583,7 @@ export default function GrievancesPage() {
                               <button
                                 onClick={() => handleApproveLeave(reqItem.leave_id)}
                                 disabled={isSubmitting}
-                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                                className="text-xs font-medium text-teal-600 hover:text-teal-700"
                               >
                                 {t.approve}
                               </button>
@@ -649,7 +649,7 @@ export default function GrievancesPage() {
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
                               tr.status === "COMPLETED" || tr.status === "APPROVED"
-                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
                                 : tr.status === "PENDING"
                                 ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
                                 : "bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300"
@@ -664,7 +664,7 @@ export default function GrievancesPage() {
                               <button
                                 onClick={() => handleTransferDecision(tr.transfer_id, true)}
                                 disabled={isSubmitting}
-                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                                className="text-xs font-medium text-teal-600 hover:text-teal-700"
                               >
                                 {t.approve}
                               </button>
@@ -837,7 +837,7 @@ export default function GrievancesPage() {
                     const msg = validateField(resolutionForm.resolution, resolutionValidators);
                     if (msg) setResolutionError(msg);
                   }}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   placeholder={t.enterResolution}
                 />
                 {resolutionError && <p className="mt-1 text-xs text-rose-600">{resolutionError}</p>}
@@ -857,7 +857,7 @@ export default function GrievancesPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
                 >
                   {isSubmitting ? t.submitting : t.submitResolution}
                 </button>

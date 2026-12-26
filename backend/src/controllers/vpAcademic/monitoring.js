@@ -32,7 +32,7 @@ async function getReportsOverview(req, res) {
 
     // Get compliance reports
     const complianceReports = await prisma.complianceReport.findMany({
-      orderBy: { generated_at: 'desc' },
+      orderBy: { created_at: 'desc' },
       take: 20
     });
 
@@ -139,7 +139,7 @@ async function getReportsOverview(req, res) {
     });
   } catch (error) {
     logError('Get reports overview error:', error);
-    return res.status(500).json({ error: 'Internal server error', details: error.message });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 

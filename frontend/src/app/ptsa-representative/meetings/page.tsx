@@ -31,7 +31,7 @@ type MeetingMinutes = {
 
 const STATUS_STYLES: Record<string, string> = {
   Upcoming: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
-  Completed: "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300",
+  Completed: "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300",
   Cancelled: "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300",
   SCHEDULED: "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300",
   APPROVED: "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300",
@@ -596,7 +596,7 @@ export default function MeetingsPage() {
                       </button>
                       <button
                         onClick={() => openMinutesForm(meeting.meeting_id, meetingMinutes[0])}
-                        className="rounded-lg bg-blue-50 dark:bg-blue-900/30 px-3 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100 transition"
+                        className="rounded-lg bg-teal-50 dark:bg-teal-900/30 px-3 py-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-teal-100 transition"
                       >
                         {meetingMinutes.length > 0 ? "Edit Minutes" : t.addMinutes}
                       </button>

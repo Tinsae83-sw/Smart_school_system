@@ -1,5 +1,6 @@
 const { prisma, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, validateSeniorStaffAge, parsePositiveInt, parseNonNegativeInt, parseValidDate, normalizeTrimmedString, normalizeNamePart, buildFullName, validatePhone, validateStaffBase, PRINCIPAL_STAFF_ROLES, NON_ACADEMIC_ROLES, getPrincipalId, recordAuditLog, deliverCredentialsEmail } = require('./shared');
 const { containsUnicodeNumber } = require('../../utils/registrationRules');
+const { canStaffEndpointMutate } = require('../../utils/roleProtection');
 
 
 // ==================== STAFF MANAGEMENT ====================
@@ -283,7 +284,10 @@ async function updateSeniorStaff(req, res) {
     if (!userId) {
       return res.status(400).json({ error: 'Invalid staff user ID' });
     }
-    const { full_name, first_name, middle_name, last_name, email, phone_number, department } = req.body;
+    // Personal identity fields (name, email, phone) are managed exclusively by
+    // the System Administrator via /api/admin/users; only the department
+    // assignment is editable here. ADMIN is never manageable by the principal.
+    const { department } = req.body;
 
     const user = await prisma.user.findUnique({
       where: { user_id: userId }
@@ -294,25 +298,8 @@ async function updateSeniorStaff(req, res) {
     }
 
     // Check if user is principal-manageable staff
-    if (!PRINCIPAL_STAFF_ROLES.includes(user.role)) {
+    if (!canStaffEndpointMutate(user, PRINCIPAL_STAFF_ROLES)) {
       return res.status(403).json({ error: 'Can only update staff managed by the principal' });
-    }
-
-    const baseErrors = validateStaffBase({ first_name, middle_name, last_name, full_name, email, phone_number, isCreate: false });
-    if (baseErrors.length > 0) {
-      return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
-    }
-    const cleanPhone = phone_number !== undefined ? (normalizeTrimmedString(phone_number) || null) : user.phone_number;
-    if (phone_number !== undefined && cleanPhone !== user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
-      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
-    }
-
-    const cleanEmail = email !== undefined ? normalizeTrimmedString(email).toLowerCase() : undefined;
-    if (cleanEmail !== undefined && cleanEmail !== user.email) {
-      const emailTaken = await prisma.user.findUnique({ where: { email: cleanEmail } });
-      if (emailTaken) {
-        return res.status(409).json({ error: 'Email already registered' });
-      }
     }
 
     const cleanDept = department !== undefined ? normalizeTrimmedString(department) : undefined;
@@ -326,20 +313,7 @@ async function updateSeniorStaff(req, res) {
       return res.status(400).json({ error: 'Department cannot be empty for a Department Head.' });
     }
 
-    // Build user update data
-    const userData = {};
-    userData.first_name = normalizeNamePart(first_name);
-    userData.middle_name = normalizeNamePart(middle_name);
-    userData.last_name = normalizeNamePart(last_name);
-    userData.full_name = buildFullName({ first_name, middle_name, last_name });
-    if (cleanEmail !== undefined) userData.email = cleanEmail;
-    if (phone_number !== undefined) userData.phone_number = cleanPhone;
-
-    // Update user
-    const updatedUser = await prisma.user.update({
-      where: { user_id: userId },
-      data: userData
-    });
+    const updatedUser = user;
 
     // Update department if department head
     let updatedDepartment = null;
@@ -476,7 +450,7 @@ async function terminateSeniorStaff(req, res) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    if (!PRINCIPAL_STAFF_ROLES.includes(user.role)) {
+    if (!canStaffEndpointMutate(user, PRINCIPAL_STAFF_ROLES)) {
       return res.status(403).json({ error: 'Can only terminate staff managed by the principal' });
     }
 
@@ -843,7 +817,7 @@ async function getTeachers(req, res) {
     return res.json(teacherData);
   } catch (error) {
     logError('Get teachers error:', error);
-    return res.status(500).json({ error: 'Internal server error', details: error.message });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -999,10 +973,7 @@ async function createTeacher(req, res) {
     if (error.code === 'P2002') {
       return res.status(409).json({ error: 'Email or employee ID already exists' });
     }
-    return res.status(500).json({
-      error: 'Internal server error',
-      ...(process.env.NODE_ENV !== 'production' && { details: error.message })
-    });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -1017,7 +988,10 @@ async function updateTeacher(req, res) {
     if (!userId) {
       return res.status(400).json({ error: 'Invalid teacher user ID' });
     }
-    const { full_name, first_name, middle_name, last_name, email, phone_number, department, qualification, years_of_experience, gender, age } = req.body;
+    // Personal identity fields (name, email, phone, gender) are managed
+    // exclusively by the System Administrator via /api/admin/users; only
+    // role-specific staff fields are editable here.
+    const { department, qualification, years_of_experience, age } = req.body;
 
     const user = await prisma.user.findUnique({
       where: { user_id: userId }
@@ -1027,25 +1001,8 @@ async function updateTeacher(req, res) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    if (user.role !== 'TEACHER') {
+    if (!canStaffEndpointMutate(user, ['TEACHER'])) {
       return res.status(403).json({ error: 'Can only update teachers' });
-    }
-
-    const baseErrors = validateStaffBase({ first_name, middle_name, last_name, full_name, email, phone_number, isCreate: false });
-    if (baseErrors.length > 0) {
-      return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
-    }
-    const cleanPhone = phone_number !== undefined ? (normalizeTrimmedString(phone_number) || null) : user.phone_number;
-    if (phone_number !== undefined && cleanPhone !== user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
-      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
-    }
-
-    const cleanEmail = email !== undefined ? normalizeTrimmedString(email).toLowerCase() : undefined;
-    if (cleanEmail !== undefined && cleanEmail !== user.email) {
-      const emailTaken = await prisma.user.findUnique({ where: { email: cleanEmail } });
-      if (emailTaken) {
-        return res.status(409).json({ error: 'Email already registered' });
-      }
     }
 
     const validQualifications = ['BACHELOR', 'MASTER', 'PHD', 'DIPLOMA', 'OTHER'];
@@ -1054,14 +1011,6 @@ async function updateTeacher(req, res) {
       cleanQualification = normalizeTrimmedString(qualification).toUpperCase() || null;
       if (cleanQualification && !validQualifications.includes(cleanQualification)) {
         return res.status(400).json({ error: 'Invalid qualification. Allowed: BACHELOR, MASTER, PHD, DIPLOMA, OTHER.' });
-      }
-    }
-
-    let cleanGender;
-    if (gender !== undefined) {
-      cleanGender = normalizeTrimmedString(gender).toUpperCase() || null;
-      if (cleanGender && !ALLOWED_GENDERS.includes(cleanGender)) {
-        return res.status(400).json({ error: 'Invalid gender. Allowed: MALE, FEMALE.' });
       }
     }
 
@@ -1087,27 +1036,11 @@ async function updateTeacher(req, res) {
       }
     }
 
-    // Build update data object only with provided fields
-    const userData = {};
-    userData.first_name = normalizeNamePart(first_name);
-    userData.middle_name = normalizeNamePart(middle_name);
-    userData.last_name = normalizeNamePart(last_name);
-    userData.full_name = buildFullName({ first_name, middle_name, last_name });
-    if (cleanEmail !== undefined) userData.email = cleanEmail;
-    if (phone_number !== undefined) userData.phone_number = cleanPhone;
-
-    // Update user
-    const updatedUser = await prisma.user.update({
-      where: { user_id: userId },
-      data: userData
-    });
-
-    // Build teacher update data
+    // Build teacher update data (personal fields are admin-managed)
     const teacherData = {};
     if (department !== undefined) teacherData.department = normalizeTrimmedString(department) || null;
     if (qualification !== undefined) teacherData.degree_level = cleanQualification;
     if (parsedExperience !== undefined) teacherData.experience_years = parsedExperience;
-    if (gender !== undefined) teacherData.gender = cleanGender;
     if (age !== undefined) teacherData.age = parsedAge;
 
     // Update teacher record
@@ -1118,15 +1051,15 @@ async function updateTeacher(req, res) {
 
     return res.json({
       message: 'Teacher updated successfully',
-      user_id: updatedUser.user_id,
+      user_id: user.user_id,
       staff: {
-        user_id: updatedUser.user_id,
-        full_name: updatedUser.full_name,
-        first_name: updatedUser.first_name,
-        middle_name: updatedUser.middle_name,
-        last_name: updatedUser.last_name,
-        email: updatedUser.email,
-        phone_number: updatedUser.phone_number,
+        user_id: user.user_id,
+        full_name: user.full_name,
+        first_name: user.first_name,
+        middle_name: user.middle_name,
+        last_name: user.last_name,
+        email: user.email,
+        phone_number: user.phone_number,
         role: 'TEACHER',
         employee_id: updatedTeacher.employee_id,
         department: updatedTeacher.department,
@@ -1134,7 +1067,7 @@ async function updateTeacher(req, res) {
         years_of_experience: updatedTeacher.experience_years,
         gender: updatedTeacher.gender,
         age: updatedTeacher.age,
-        status: updatedUser.is_active ? 'ACTIVE' : 'INACTIVE'
+        status: user.is_active ? 'ACTIVE' : 'INACTIVE'
       }
     });
   } catch (error) {
@@ -1163,7 +1096,7 @@ async function deleteTeacher(req, res) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    if (user.role !== 'TEACHER') {
+    if (!canStaffEndpointMutate(user, ['TEACHER'])) {
       return res.status(403).json({ error: 'Can only delete teachers' });
     }
 
@@ -1223,7 +1156,7 @@ async function updateStaffStatus(req, res) {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    const allowed = user.role === 'TEACHER' || PRINCIPAL_STAFF_ROLES.includes(user.role);
+    const allowed = canStaffEndpointMutate(user, ['TEACHER', ...PRINCIPAL_STAFF_ROLES]);
     if (!allowed) {
       return res.status(403).json({ error: 'Can only update staff managed by the principal' });
     }

@@ -5,6 +5,7 @@ import { useParent } from "./ParentContext";
 import { MOCK_DASHBOARD, MOCK_DASHBOARD_2, MOCK_NOTIFICATIONS } from "./mockData";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
+import { CHART_PALETTE, PortalDonutChart, PortalTrendChart } from "@/components/charts/PortalCharts";
 
 export default function ParentDashboard() {
   const { selectedChildId, selectedChild, authFetch } = useParent();
@@ -94,8 +95,8 @@ export default function ParentDashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-5 h-5 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
               </svg>
             </div>
@@ -108,8 +109,8 @@ export default function ParentDashboard() {
 
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-5 h-5 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             </div>
@@ -122,8 +123,8 @@ export default function ParentDashboard() {
 
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-5 h-5 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
               </svg>
             </div>
@@ -136,8 +137,8 @@ export default function ParentDashboard() {
 
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-5 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-5 h-5 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-5 h-5 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.058-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
               </svg>
             </div>
@@ -184,7 +185,7 @@ export default function ParentDashboard() {
                     ? "bg-red-50 dark:bg-red-900/30 border-red-100 dark:border-red-800"
                     : alert.type === "LOW_GRADE"
                     ? "bg-amber-50 dark:bg-amber-900/30 border-amber-100 dark:border-amber-800"
-                    : "bg-blue-50 dark:bg-blue-900/30 border-blue-100 dark:border-blue-800"
+                    : "bg-teal-50 dark:bg-teal-900/30 border-teal-100 dark:border-teal-800"
                 }`}
               >
                 <div className="flex items-center gap-2 mb-2">
@@ -193,7 +194,7 @@ export default function ParentDashboard() {
                       ? "text-red-600 dark:text-red-400"
                       : alert.type === "LOW_GRADE"
                       ? "text-amber-600 dark:text-amber-400"
-                      : "text-blue-600 dark:text-blue-400"
+                      : "text-teal-600 dark:text-teal-400"
                   }`}>
                     {alert.type === "ABSENCE" ? d.absence : alert.type === "LOW_GRADE" ? d.lowGrade : d.deadline}
                   </span>
@@ -207,48 +208,53 @@ export default function ParentDashboard() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* FR-P12: Performance Trend Chart */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.performanceTrend}</h2>
-          {dashboard?.performance_trend?.length > 0 ? (
-            <div className="space-y-3">
-              {dashboard.performance_trend.map((point: any) => (
-                <div key={point.month} className="flex items-center gap-4">
-                  <span className="w-12 text-sm font-medium text-slate-600 dark:text-slate-400">{point.month}</span>
-                  <div className="flex-1 h-6 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-emerald-400 to-emerald-600 rounded-full flex items-center justify-end pr-2 transition-all duration-500"
-                      style={{ width: `${Math.max(point.score, 8)}%` }}
-                    >
-                      <span className="text-xs font-bold text-white">{point.score}%</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">{d.noPerformanceData}</p>
-          )}
-        </div>
+        <PortalTrendChart
+          title={d.performanceTrend}
+          subtitle={`${d.avgGrade}: ${dashboard?.summary?.average_grade ?? "—"}`}
+          data={(dashboard?.performance_trend || []).map((point: any) => ({
+            month: point.month,
+            score: Number(point.score) || 0,
+          }))}
+          xKey="month"
+          series={[{ key: "score", label: d.avgGrade, color: CHART_PALETTE.teal }]}
+          emptyMessage={d.noPerformanceData}
+        />
 
-        {/* FR-P13: Recent Announcements */}
-        <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.recentAnnouncements}</h2>
-          {dashboard?.announcements?.length > 0 ? (
-            <div className="space-y-3">
-              {dashboard.announcements.map((announcement: any) => (
-                <div key={announcement.announcement_id} className="rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 p-4">
-                  <p className="font-semibold text-slate-900 dark:text-white text-sm">{announcement.title}</p>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{announcement.body}</p>
-                  {announcement.created_at && (
-                    <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{new Date(announcement.created_at).toLocaleDateString()}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-slate-500 dark:text-slate-400">{d.noAnnouncements}</p>
-          )}
-        </div>
+        {/* Assignment Progress Donut */}
+        <PortalDonutChart
+          title={d.submitted}
+          subtitle={`${dashboard?.summary?.assignments_submitted ?? 0}/${dashboard?.summary?.total_assignments ?? 0}`}
+          data={[
+            { name: d.submitted, value: Number(dashboard?.summary?.assignments_submitted ?? 0), color: CHART_PALETTE.teal },
+            {
+              name: d.deadline,
+              value: Math.max(0, Number(dashboard?.summary?.total_assignments ?? 0) - Number(dashboard?.summary?.assignments_submitted ?? 0)),
+              color: CHART_PALETTE.gold,
+            },
+          ]}
+          centerLabel={d.submitted}
+          emptyMessage={d.noPerformanceData}
+        />
+      </div>
+
+      {/* FR-P13: Recent Announcements */}
+      <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.recentAnnouncements}</h2>
+        {dashboard?.announcements?.length > 0 ? (
+          <div className="space-y-3">
+            {dashboard.announcements.map((announcement: any) => (
+              <div key={announcement.announcement_id} className="rounded-xl bg-slate-50 dark:bg-slate-700 border border-slate-100 dark:border-slate-600 p-4">
+                <p className="font-semibold text-slate-900 dark:text-white text-sm">{announcement.title}</p>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{announcement.body}</p>
+                {announcement.created_at && (
+                  <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{new Date(announcement.created_at).toLocaleDateString()}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500 dark:text-slate-400">{d.noAnnouncements}</p>
+        )}
       </div>
 
       {/* Upcoming School Events */}
@@ -278,35 +284,35 @@ export default function ParentDashboard() {
       <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
         <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{d.quickActions}</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <a href="/parent/grades" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <a href="/parent/grades" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-100 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition">
+            <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{d.viewGrades}</span>
+            <span className="text-sm font-medium text-teal-700 dark:text-teal-300">{d.viewGrades}</span>
           </a>
-          <a href="/parent/attendance" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <a href="/parent/attendance" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-100 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition">
+            <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{d.attendance}</span>
+            <span className="text-sm font-medium text-teal-700 dark:text-teal-300">{d.attendance}</span>
           </a>
-          <a href="/parent/messages" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <a href="/parent/messages" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-100 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition">
+            <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{d.messageTeacher}</span>
+            <span className="text-sm font-medium text-teal-700 dark:text-teal-300">{d.messageTeacher}</span>
           </a>
-          <a href="/parent/conferences" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <a href="/parent/conferences" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-100 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition">
+            <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{t.conferences.title}</span>
+            <span className="text-sm font-medium text-teal-700 dark:text-teal-300">{t.conferences.title}</span>
           </a>
-          <a href="/parent/support" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-100 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50 transition">
-            <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <a href="/parent/support" className="flex flex-col items-center gap-2 p-4 rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-100 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/50 transition">
+            <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-5 0a4 4 0 11-8 0 4 4 0 018 0z" />
             </svg>
-            <span className="text-sm font-medium text-orange-700 dark:text-orange-300">{t.support.title}</span>
+            <span className="text-sm font-medium text-teal-700 dark:text-teal-300">{t.support.title}</span>
           </a>
         </div>
       </div>

@@ -137,7 +137,7 @@ export default function GrievancesPage() {
       return "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300";
     }
     if (status === "In Progress" || status === "UNDER_REVIEW") {
-      return "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300";
+      return "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300";
     }
     if (status === "Resolved" || status === "RESOLVED" || status === "CLOSED") {
       return "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
@@ -223,7 +223,7 @@ export default function GrievancesPage() {
             </div>
             <div className="rounded-2xl bg-white dark:bg-slate-800 p-5 shadow-sm border border-slate-200 dark:border-slate-700">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.statusInProgress}</p>
-              <p className="text-3xl font-bold text-blue-600 mt-2">{statusCounts.In_Progress}</p>
+              <p className="text-3xl font-bold text-teal-600 mt-2">{statusCounts.In_Progress}</p>
             </div>
             <div className="rounded-2xl bg-white dark:bg-slate-800 p-5 shadow-sm border border-slate-200 dark:border-slate-700">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{t.statusResolved}</p>

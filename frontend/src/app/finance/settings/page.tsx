@@ -8,6 +8,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
 import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type TabType = "account" | "security" | "appearance";
 
@@ -22,7 +23,7 @@ type Profile = {
 };
 
 const inputBase =
-  "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100";
+  "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100";
 
 function Field({
   label,
@@ -230,7 +231,7 @@ export default function FinanceSettingsPage() {
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-orange-200 border-t-orange-600" />
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-teal-200 border-t-teal-600" />
       </div>
     );
   }
@@ -264,7 +265,7 @@ export default function FinanceSettingsPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`shrink-0 rounded-xl px-4 py-2.5 text-left text-sm font-semibold transition ${
                 activeTab === tab.id
-                  ? "bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
+                  ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300"
                   : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700"
               }`}
             >
@@ -281,38 +282,33 @@ export default function FinanceSettingsPage() {
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">{t.accountInfo}</h2>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.accountInfoDesc}</p>
               </div>
+              <PersonalInfoReadOnlyNotice />
               <div className="grid gap-6 md:grid-cols-2">
                 <Field label={t.fullName} error={accountErrors.full_name}>
                   <input
                     type="text"
                     value={accountForm.full_name}
-                    onChange={(e) => {
-                      setAccountForm({ ...accountForm, full_name: e.target.value });
-                      setAccountErrors((p) => ({ ...p, full_name: "" }));
-                    }}
-                    className={inputBase}
+                    disabled
+                    readOnly
+                    className={`${inputBase} opacity-60`}
                   />
                 </Field>
                 <Field label={t.emailAddress} error={accountErrors.email}>
                   <input
                     type="email"
                     value={accountForm.email}
-                    onChange={(e) => {
-                      setAccountForm({ ...accountForm, email: e.target.value });
-                      setAccountErrors((p) => ({ ...p, email: "" }));
-                    }}
-                    className={inputBase}
+                    disabled
+                    readOnly
+                    className={`${inputBase} opacity-60`}
                   />
                 </Field>
                 <Field label={t.phoneNumber} error={accountErrors.phone_number}>
                   <input
                     type="tel"
                     value={accountForm.phone_number}
-                    onChange={(e) => {
-                      setAccountForm({ ...accountForm, phone_number: e.target.value });
-                      setAccountErrors((p) => ({ ...p, phone_number: "" }));
-                    }}
-                    className={inputBase}
+                    disabled
+                    readOnly
+                    className={`${inputBase} opacity-60`}
                   />
                 </Field>
                 <Field label={t.role}>
@@ -321,10 +317,11 @@ export default function FinanceSettingsPage() {
               </div>
               <button
                 type="submit"
-                disabled={saving}
-                className="rounded-xl bg-orange-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-600"
+                disabled
+                title="Personal information is managed by the system administrator."
+                className="rounded-xl bg-slate-300 px-8 py-3 text-sm font-semibold text-white cursor-not-allowed dark:bg-slate-600"
               >
-                {saving ? t.saving : t.saveChanges}
+                {t.saveChanges}
               </button>
             </form>
           )}
@@ -379,7 +376,7 @@ export default function FinanceSettingsPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-orange-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-600"
+                className="rounded-xl bg-teal-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-teal-700 disabled:bg-slate-300 dark:disabled:bg-slate-600"
               >
                 {saving ? t.changing : t.changePassword}
               </button>
@@ -421,7 +418,7 @@ export default function FinanceSettingsPage() {
               <button
                 type="button"
                 onClick={handleSaveAppearance}
-                className="rounded-xl bg-orange-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-orange-700"
+                className="rounded-xl bg-teal-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-teal-700"
               >
                 {t.savePreferences}
               </button>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import React, { useEffect, useState } from "react";
 import { DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { CHART_PALETTE, PortalBarChart, PortalDonutChart } from "@/components/charts/PortalCharts";
 
 type DashboardMetrics = {
   total_teachers: number;
@@ -85,38 +86,70 @@ export default function DepartmentHeadDashboardPage() {
 
   const statCards = [
     { label: "Total Teachers", value: metrics?.total_teachers ?? 0, icon: <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342M6.75 15a.75.75 0 100-1.5.75.75 0 000 1.5zm0 0v-3.675A55.378 55.378 0 0112 8.443m-7.007 11.55A5.981 5.981 0 006.75 15.75v-1.5" /></svg>, color: "bg-amber-50 text-amber-600" },
-    { label: "Total Students", value: metrics?.total_students ?? 0, icon: <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342" /></svg>, color: "bg-sky-50 text-sky-600" },
+    { label: "Total Students", value: metrics?.total_students ?? 0, icon: <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342" /></svg>, color: "bg-teal-50 text-teal-600" },
     { label: "Pending Lesson Plans", value: metrics?.pending_lesson_plans ?? 0, icon: <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6.642A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>, color: "bg-emerald-50 text-emerald-600" },
-    { label: "Dept. Performance", value: metrics?.department_performance ? `${metrics.department_performance}%` : "0%", icon: <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75z" /></svg>, color: "bg-purple-50 text-purple-600" },
+    { label: "Dept. Performance", value: metrics?.department_performance ? `${metrics.department_performance}%` : "0%", icon: <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75z" /></svg>, color: "bg-navy-50 text-navy-600" },
     { label: "Upcoming Evaluations", value: metrics?.upcoming_evaluations ?? 0, icon: <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>, color: "bg-navy-50 text-navy-600" },
     { label: "Resource Requests", value: metrics?.resource_requests ?? 0, icon: <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25m-17.25 0a2.25 2.25 0 012.25-2.25h12.75a2.25 2.25 0 012.25 2.25m-2.25 0h.008v.008h-.008V7.5z" /></svg>, color: "bg-rose-50 text-rose-600" },
+  ];
+
+  const teacherPerfData = teachers.slice(0, 8).map((teacher) => ({
+    name: teacher.full_name.split(" ")[0] || teacher.full_name,
+    score: Number(teacher.performance_score) || 0,
+  }));
+
+  const pendingPlansCount = lessonPlans.filter((p) => p.status === "Pending").length;
+  const approvedPlansCount = lessonPlans.filter((p) => p.status === "Approved").length;
+  const otherPlansCount = Math.max(0, lessonPlans.length - pendingPlansCount - approvedPlansCount);
+  const lessonPlanBreakdown = [
+    { name: "Approved", value: approvedPlansCount, color: CHART_PALETTE.teal },
+    { name: "Pending", value: pendingPlansCount, color: CHART_PALETTE.gold },
+    { name: "Other", value: otherPlansCount, color: CHART_PALETTE.navy },
   ];
 
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900">Department Head Dashboard</h1>
-        <p className="mt-1 text-sm text-slate-500">Welcome back. Here is your department overview.</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Department Head Dashboard</h1>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Welcome back. Here is your department overview.</p>
       </div>
 
       {statusMessage && (
-        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{statusMessage}</div>
+        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-300">{statusMessage}</div>
       )}
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 mb-8">
         {statCards.map((card) => (
-          <div key={card.label} className="rounded-2xl bg-white p-5 shadow-sm border border-slate-200">
+          <div key={card.label} className="rounded-2xl bg-white dark:bg-slate-800 p-5 shadow-sm border border-slate-200 dark:border-slate-700">
             <div className="flex items-center justify-between gap-3">
               <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${card.color}`}>
                 {card.icon}
               </div>
               <div className="text-right">
-                <p className="text-2xl font-bold text-slate-900">{typeof card.value === 'number' ? formatNumber(card.value) : card.value}</p>
-                <p className="text-xs text-slate-500">{card.label}</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100">{typeof card.value === 'number' ? formatNumber(card.value) : card.value}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{card.label}</p>
               </div>
             </div>
           </div>
         ))}
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-2 mb-8">
+        <PortalBarChart
+          title="Teacher Performance Overview"
+          subtitle="Performance scores across department teachers"
+          data={teacherPerfData}
+          xKey="name"
+          series={[{ key: "score", label: "Score (%)", color: CHART_PALETTE.teal }]}
+          emptyMessage="No teacher performance records yet."
+        />
+        <PortalDonutChart
+          title="Lesson Plan Status Breakdown"
+          subtitle="Current review pipeline in your department"
+          data={lessonPlanBreakdown}
+          centerLabel="Plans"
+          emptyMessage="No lesson plans submitted yet."
+        />
       </section>
 
       <div className="grid gap-6 xl:grid-cols-[1.4fr_0.6fr]">
@@ -127,7 +160,7 @@ export default function DepartmentHeadDashboardPage() {
                 <h2 className="text-lg font-bold text-slate-900">Department Teachers</h2>
                 <p className="text-sm text-slate-500">Manage teaching staff</p>
               </div>
-              <Link href="/department-head/teachers" className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition">
+              <Link href="/department-head/teachers" className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition">
                 View all
               </Link>
             </div>
@@ -173,7 +206,7 @@ export default function DepartmentHeadDashboardPage() {
             </div>
             <div className="space-y-3">
               {lessonPlans.slice(0, 5).map((plan) => (
-                <div key={plan.plan_id} className="rounded-xl border border-slate-200 p-4 hover:border-orange-300 transition">
+                <div key={plan.plan_id} className="rounded-xl border border-slate-200 p-4 hover:border-teal-300 transition">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="font-medium text-slate-900 text-sm">{plan.teacher_name}</p>
@@ -227,7 +260,7 @@ export default function DepartmentHeadDashboardPage() {
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-2.48 7.234a9 9 0 1110.87-10.87A9.01 9.01 0 0117.52 17.984z" /></svg>
                 Grade Approvals
               </Link>
-              <Link href="/department-head/teachers" className="flex items-center gap-3 rounded-xl bg-orange-50 px-4 py-3 text-sm font-medium text-orange-700 hover:bg-orange-100 transition">
+              <Link href="/department-head/teachers" className="flex items-center gap-3 rounded-xl bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700 hover:bg-teal-100 transition">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z" /></svg>
                 Manage teachers
               </Link>
@@ -235,11 +268,11 @@ export default function DepartmentHeadDashboardPage() {
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M12 6.642A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" /></svg>
                 Review lesson plans
               </Link>
-              <Link href="/department-head/evaluations" className="flex items-center gap-3 rounded-xl bg-purple-50 px-4 py-3 text-sm font-medium text-purple-700 hover:bg-purple-100 transition">
+              <Link href="/department-head/evaluations" className="flex items-center gap-3 rounded-xl bg-navy-50 px-4 py-3 text-sm font-medium text-navy-700 hover:bg-navy-100 transition">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 Teacher evaluations
               </Link>
-              <Link href="/department-head/resources" className="flex items-center gap-3 rounded-xl bg-sky-50 px-4 py-3 text-sm font-medium text-sky-700 hover:bg-sky-100 transition">
+              <Link href="/department-head/resources" className="flex items-center gap-3 rounded-xl bg-teal-50 px-4 py-3 text-sm font-medium text-teal-700 hover:bg-teal-100 transition">
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25m-17.25 0a2.25 2.25 0 012.25-2.25h12.75a2.25 2.25 0 012.25 2.25m-2.25 0h.008v.008h-.008V7.5z" /></svg>
                 Allocate resources
               </Link>

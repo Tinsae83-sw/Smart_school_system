@@ -58,7 +58,7 @@ function proposalStatusBadge(status: string): string {
     return "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
   }
   if (s === "under review") {
-    return "bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300";
+    return "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300";
   }
   if (s === "rejected") {
     return "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300";
@@ -292,7 +292,7 @@ export default function CompliancePage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-2">
-                        <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
+                        <span className="rounded-full bg-teal-50 dark:bg-teal-900/30 px-2.5 py-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
                           {report.report_type}
                         </span>
                         {report.academic_year && (
@@ -337,7 +337,7 @@ export default function CompliancePage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2 mb-2">
-                        <span className="rounded-full bg-purple-50 dark:bg-purple-900/30 px-2.5 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-300">
+                        <span className="rounded-full bg-navy-50 dark:bg-navy-900/30 px-2.5 py-0.5 text-xs font-medium text-navy-700 dark:text-navy-300">
                           {proposal.category}
                         </span>
                         {proposal.priority && (
@@ -383,7 +383,7 @@ export default function CompliancePage() {
             <div className="flex items-start justify-between gap-3 mb-4">
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
+                  <span className="rounded-full bg-teal-50 dark:bg-teal-900/30 px-2.5 py-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
                     {selectedReport.report_type}
                   </span>
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${reportStatusBadge(selectedReport.status)}`}>

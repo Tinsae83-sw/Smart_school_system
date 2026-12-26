@@ -152,9 +152,9 @@ export default function CommunicationsPage() {
   function getTypeColor(type: string) {
     switch (type) {
       case "URGENT": return "bg-rose-50 text-rose-700";
-      case "ADMINISTRATIVE": return "bg-purple-50 text-purple-700";
+      case "ADMINISTRATIVE": return "bg-navy-50 text-navy-700";
       case "MAINTENANCE": return "bg-amber-50 text-amber-700";
-      default: return "bg-blue-50 text-blue-700";
+      default: return "bg-teal-50 text-teal-700";
     }
   }
 
@@ -191,7 +191,7 @@ export default function CommunicationsPage() {
         {activeTab === "announcements" && (
           <button
             onClick={() => { setFieldErrors({}); setFormError(""); setShowModal(true); }}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 transition"
+            className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 transition"
           >
             {t.postAnnouncement}
           </button>
@@ -204,7 +204,7 @@ export default function CommunicationsPage() {
             onClick={() => setActiveTab("announcements")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "announcements"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -214,7 +214,7 @@ export default function CommunicationsPage() {
             onClick={() => setActiveTab("messages")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "messages"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -257,7 +257,7 @@ export default function CommunicationsPage() {
                         <td className="px-6 py-4 text-sm text-slate-600">{announcement.created_by}</td>
                         <td className="px-6 py-4 text-sm text-slate-600">{new Date(announcement.created_at).toLocaleDateString()}</td>
                         <td className="px-6 py-4">
-                          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${announcement.is_active ? "bg-orange-50 text-orange-700" : "bg-gray-50 text-gray-700"}`}>
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${announcement.is_active ? "bg-teal-50 text-teal-700" : "bg-gray-50 text-gray-700"}`}>
                             {announcement.is_active ? t.active : t.inactive}
                           </span>
                         </td>
@@ -267,7 +267,7 @@ export default function CommunicationsPage() {
                               <>
                                 <button
                                   onClick={() => toggleAnnouncement(announcement.announcement_id, announcement.is_active)}
-                                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${announcement.is_active ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : "bg-orange-50 text-orange-700 hover:bg-orange-100"}`}
+                                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${announcement.is_active ? "bg-amber-50 text-amber-700 hover:bg-amber-100" : "bg-teal-50 text-teal-700 hover:bg-teal-100"}`}
                                 >
                                   {announcement.is_active ? t.deactivate : t.activate}
                                 </button>
@@ -317,7 +317,7 @@ export default function CommunicationsPage() {
                         <td className="px-6 py-4 text-sm text-slate-700 max-w-xs truncate">{message.content}</td>
                         <td className="px-6 py-4 text-sm text-slate-600">{new Date(message.timestamp).toLocaleString()}</td>
                         <td className="px-6 py-4">
-                          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${message.is_read ? "bg-orange-50 text-orange-700" : "bg-amber-50 text-amber-700"}`}>
+                          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${message.is_read ? "bg-teal-50 text-teal-700" : "bg-amber-50 text-amber-700"}`}>
                             {message.is_read ? t.read : t.unread}
                           </span>
                         </td>

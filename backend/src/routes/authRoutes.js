@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const authController = require('../controllers/authController');
+const profileController = require('../controllers/profileController');
 const { authenticate } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
 const { getSetting } = require('../utils/systemSettings');
@@ -171,6 +172,27 @@ const changePasswordValidation = validate({
   }
 });
 
+const updateProfileValidation = validate({
+  body: {
+    fields: {
+      first_name: { type: 'string', required: true, maxLength: 50, label: 'First name' },
+      middle_name: { type: 'string', required: true, maxLength: 50, label: 'Middle name' },
+      last_name: { type: 'string', required: true, maxLength: 50, label: 'Last name' },
+      phone_number: { type: 'phone', maxLength: 20, label: 'Phone number' }
+    },
+    strict: true
+  }
+});
+
+const uploadProfilePhoto = (req, res, next) => {
+  req.upload.single('file')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({ error: err.message || 'File upload failed.' });
+    }
+    next();
+  });
+};
+
 /**
  * AUTHENTICATION ROUTES
  * All routes are prefixed with /api/auth
@@ -203,6 +225,13 @@ router.get('/verify', authController.verifyToken);
 // Logout - Revoke the current session
 // POST /api/auth/logout
 router.post('/logout', authenticate, authController.logout);
+
+// Own profile - Any signed-in user can view and edit their own details
+// GET, PUT /api/auth/profile and POST, DELETE /api/auth/profile/photo
+router.get('/profile', authenticate, profileController.getProfile);
+router.put('/profile', authenticate, ensureJsonBody, updateProfileValidation, profileController.updateProfile);
+router.post('/profile/photo', authenticate, uploadProfilePhoto, profileController.uploadPhoto);
+router.delete('/profile/photo', authenticate, profileController.deletePhoto);
 
 module.exports = router;
 module.exports.resetLoginLimiter = resetLoginLimiter;

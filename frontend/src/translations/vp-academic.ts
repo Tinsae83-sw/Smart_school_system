@@ -261,6 +261,13 @@ export const vpAcademicTranslations = {
     save: "Save",
     cancel: "Cancel",
     submit: "Submit",
+    // Academic structure & approvals
+    classes: "Classes",
+    departments: "Departments",
+    assignments: "Course Approvals",
+    manageClasses: "Manage classes & rosters",
+    manageDepartments: "Manage faculties & departments",
+    approveAssignments: "Approve teacher-course assignments",
   },
   am: {
     dashboard: "ዳሽቦርድ",
@@ -524,6 +531,13 @@ export const vpAcademicTranslations = {
     save: "አስቀምጥ",
     cancel: "ተው",
     submit: "አስገባ",
+    // Academic structure & approvals
+    classes: "ክፍሎች",
+    departments: "ክፍሎች እና የትምህርት ክፍሎች",
+    assignments: "የኮርስ ፍቃዶች",
+    manageClasses: "ክፍሎችን እና ዝርዝሮችን ያስተዳድሩ",
+    manageDepartments: "የትምህርት ክፍሎችን እና ክፍሎችን ያስተዳድሩ",
+    approveAssignments: "የኮርስ ተመደቦችን ያጸድቁ",
   },
 };
 

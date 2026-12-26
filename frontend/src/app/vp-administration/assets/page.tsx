@@ -342,7 +342,7 @@ export default function AssetsPage() {
   function getStatusColor(status: string) {
     switch (status) {
       case "AVAILABLE": return "bg-emerald-50 text-emerald-700";
-      case "IN_USE": return "bg-blue-50 text-blue-700";
+      case "IN_USE": return "bg-teal-50 text-teal-700";
       case "MAINTENANCE": return "bg-amber-50 text-amber-700";
       case "RETIRED": return "bg-rose-50 text-rose-700";
       default: return "bg-gray-50 text-gray-700";
@@ -352,7 +352,7 @@ export default function AssetsPage() {
   function getConditionColor(condition: string) {
     switch (condition) {
       case "NEW": return "bg-emerald-50 text-emerald-700";
-      case "GOOD": return "bg-blue-50 text-blue-700";
+      case "GOOD": return "bg-teal-50 text-teal-700";
       case "FAIR": return "bg-amber-50 text-amber-700";
       case "DAMAGED": return "bg-rose-50 text-rose-700";
       default: return "bg-gray-50 text-gray-700";
@@ -368,7 +368,7 @@ export default function AssetsPage() {
         </div>
         <button
           onClick={() => { setFieldErrors({}); setFormError(""); setShowModal(true); }}
-          className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 transition w-full sm:w-auto"
+          className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 transition w-full sm:w-auto"
         >
           {tr("Add New Asset")}</button>
       </div>
@@ -431,7 +431,7 @@ export default function AssetsPage() {
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => openEditModal(asset)}
-                          className="rounded bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700 hover:bg-blue-100 transition"
+                          className="rounded bg-teal-50 px-2 py-1 text-[10px] font-medium text-teal-700 hover:bg-teal-100 transition"
                         >
                           {tr("Edit")}</button>
                         <button
@@ -490,7 +490,7 @@ export default function AssetsPage() {
               {/* Basic Information Section */}
               <div>
                 <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
-                  <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-4 w-4 text-navy-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   {tr("Basic Information")}</h3>
@@ -504,7 +504,7 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       required
                       placeholder={tr("e.g., Dell Latitude Laptop")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                     {fieldErrors.asset_name && <p className="mt-1 text-xs text-rose-600">{fieldErrors.asset_name}</p>}
                   </div>
@@ -517,7 +517,7 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       required
                       placeholder={tr("e.g., AST-2024-001")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                     {fieldErrors.asset_code && <p className="mt-1 text-xs text-rose-600">{fieldErrors.asset_code}</p>}
                   </div>
@@ -527,7 +527,7 @@ export default function AssetsPage() {
               {/* Classification Section */}
               <div>
                 <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
-                  <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-4 w-4 text-navy-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
                   </svg>
                   {tr("Classification")}</h3>
@@ -539,7 +539,7 @@ export default function AssetsPage() {
                       value={formData.category}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     >
                       <option value="">{tr("Select category")}</option>
                       {categories.map(cat => (
@@ -558,7 +558,7 @@ export default function AssetsPage() {
                       required
                       min="1"
                       placeholder="1"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                     {fieldErrors.quantity && <p className="mt-1 text-xs text-rose-600">{fieldErrors.quantity}</p>}
                   </div>
@@ -569,7 +569,7 @@ export default function AssetsPage() {
                       value={formData.condition}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     >
                       {conditions.map(cond => (
                         <option key={cond} value={cond}>{tr(cond)}</option>
@@ -582,7 +582,7 @@ export default function AssetsPage() {
               {/* Financial Information Section */}
               <div>
                 <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
-                  <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-4 w-4 text-navy-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                   {tr("Financial Information")}</h3>
@@ -596,7 +596,7 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       step="0.01"
                       placeholder="0.00"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                     {fieldErrors.unit_cost && <p className="mt-1 text-xs text-rose-600">{fieldErrors.unit_cost}</p>}
                   </div>
@@ -607,7 +607,7 @@ export default function AssetsPage() {
                       name="purchase_date"
                       value={formData.purchase_date}
                       onChange={handleInputChange}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                     {fieldErrors.purchase_date && <p className="mt-1 text-xs text-rose-600">{fieldErrors.purchase_date}</p>}
                   </div>
@@ -619,7 +619,7 @@ export default function AssetsPage() {
                       value={formData.supplier}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., ABC Technology Solutions")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                 </div>
@@ -628,7 +628,7 @@ export default function AssetsPage() {
               {/* Product Details Section */}
               <div>
                 <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
-                  <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-4 w-4 text-navy-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
                   </svg>
                   {tr("Product Details")}</h3>
@@ -641,7 +641,7 @@ export default function AssetsPage() {
                       value={formData.brand}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., Dell, HP, Samsung")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                   <div>
@@ -652,7 +652,7 @@ export default function AssetsPage() {
                       value={formData.model}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., Latitude 5420")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                   <div>
@@ -663,7 +663,7 @@ export default function AssetsPage() {
                       value={formData.serial_number}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., SN123456789")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                   <div>
@@ -673,7 +673,7 @@ export default function AssetsPage() {
                       name="warranty_expiry"
                       value={formData.warranty_expiry}
                       onChange={handleInputChange}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                     {fieldErrors.warranty_expiry && <p className="mt-1 text-xs text-rose-600">{fieldErrors.warranty_expiry}</p>}
                   </div>
@@ -683,7 +683,7 @@ export default function AssetsPage() {
               {/* Location & Assignment Section */}
               <div>
                 <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
-                  <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-4 w-4 text-navy-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
@@ -697,7 +697,7 @@ export default function AssetsPage() {
                       value={formData.location}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., Computer Lab 1, Room 201")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                   <div>
@@ -708,7 +708,7 @@ export default function AssetsPage() {
                       value={formData.assigned_to}
                       onChange={handleInputChange}
                       placeholder={tr("e.g., John Doe or IT Department")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                   <div>
@@ -718,7 +718,7 @@ export default function AssetsPage() {
                       value={formData.status}
                       onChange={handleInputChange}
                       required
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     >
                       {statuses.map(stat => (
                         <option key={stat} value={stat}>{tr(stat.replace(/_/g, " "))}</option>
@@ -731,7 +731,7 @@ export default function AssetsPage() {
               {/* Description Section */}
               <div>
                 <h3 className="text-xs font-semibold text-slate-900 mb-2 flex items-center gap-2">
-                  <svg className="h-4 w-4 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-4 w-4 text-navy-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
                   {tr("Description & Notes")}</h3>
@@ -744,7 +744,7 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       rows={2}
                       placeholder={tr("Provide a detailed description of the asset...")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                   <div>
@@ -755,7 +755,7 @@ export default function AssetsPage() {
                       onChange={handleInputChange}
                       rows={2}
                       placeholder={tr("Any additional information or special instructions...")}
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
                     />
                   </div>
                 </div>
@@ -771,7 +771,7 @@ export default function AssetsPage() {
                   {tr("Cancel")}</button>
                 <button
                   type="submit"
-                  className="w-full rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 transition sm:w-auto"
+                  className="w-full rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 transition sm:w-auto"
                 >
                   {tr(editingAsset ? "Update Asset" : "Add Asset")}
                 </button>

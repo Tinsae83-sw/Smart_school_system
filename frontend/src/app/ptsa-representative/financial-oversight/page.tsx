@@ -124,14 +124,14 @@ function statusBadge(status: string) {
     APPROVED: "bg-emerald-50 text-emerald-700",
     RECEIVED: "bg-emerald-50 text-emerald-700",
     COMPLETED: "bg-emerald-50 text-emerald-700",
-    ORDERED: "bg-blue-50 text-blue-700",
+    ORDERED: "bg-teal-50 text-teal-700",
     PENDING: "bg-amber-50 text-amber-700",
     CONTRIBUTION: "bg-emerald-50 text-emerald-700",
     EXPENSE: "bg-rose-50 text-rose-700",
-    TRANSFER: "bg-blue-50 text-blue-700",
+    TRANSFER: "bg-teal-50 text-teal-700",
     CLOSED: "bg-slate-100 text-slate-600",
     REJECTED: "bg-rose-50 text-rose-700",
-    REVIEWED: "bg-blue-50 text-blue-700",
+    REVIEWED: "bg-teal-50 text-teal-700",
     ACCEPTED: "bg-emerald-50 text-emerald-700",
   };
   return map[normalized] || "bg-slate-100 text-slate-600";

@@ -13,4 +13,5 @@ module.exports = Object.assign({},
   require('./vpAdmin/transport'),
   require('./vpAdmin/catering'),
   require('./vpAdmin/activity'),
+  require('./vpAdmin/reports'),
 );

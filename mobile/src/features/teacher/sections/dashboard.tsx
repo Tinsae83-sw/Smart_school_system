@@ -1,6 +1,16 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Card, EmptyState, Icon, SectionHeader, StatCard, TText } from '@/components/student/ui';
+import {
+  Badge,
+  BarChartCard,
+  Card,
+  EmptyState,
+  Icon,
+  RatioChartCard,
+  SectionHeader,
+  StatCard,
+  TText,
+} from '@/components/student/ui';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -13,21 +23,18 @@ const quickActions = [
     title: 'Take Attendance',
     subtitle: 'Mark student attendance',
     icon: commonIcons.check,
-    tint: 'success' as const,
   },
   {
     id: 'assignments',
     title: 'Manage Assignments',
     subtitle: 'Create and grade assignments',
     icon: commonIcons.file,
-    tint: 'primary' as const,
   },
   {
     id: 'grades',
     title: 'Enter Grades',
     subtitle: 'Grade student work',
     icon: commonIcons.chart,
-    tint: 'warning' as const,
   },
 ];
 
@@ -43,28 +50,55 @@ export function DashboardSection({ ctx }: SectionProps) {
   const stats = (data.stats ?? {}) as Row;
   const pendingTasks = (stats.pendingTasks ?? {}) as Row;
   const schedule = asArray<Row>(data.todaySchedule);
+  const announcements = asArray<Row>(data.announcements);
   const activity = asArray<Row>(data.recentActivity);
+
+  const totalClasses = Number(stats.totalClasses ?? 0) || 0;
+  const totalStudents = Number(stats.totalStudents ?? 0) || 0;
+  const ungradedSubmissions = Number(pendingTasks.ungradedSubmissions ?? 0) || 0;
+  const attendanceRate = Number(stats.attendanceRate ?? 0) || 0;
 
   return (
     <View>
       <SectionHeader title="Dashboard" subtitle="Your teaching overview for today" />
 
+      {/* Website-matched Quick Stats */}
       <View style={styles.statsGrid}>
-        <StatCard label="Total Classes" value={stats.totalClasses ?? 0} icon={commonIcons.users} tint="navy" />
-        <StatCard label="Total Students" value={stats.totalStudents ?? 0} icon={commonIcons.user} tint="success" />
+        <StatCard label="Total Classes" value={totalClasses} icon={commonIcons.users} tint="navy" />
+        <StatCard label="Total Students" value={totalStudents} icon={commonIcons.user} tint="primary" />
         <StatCard
-          label="Pending Submissions"
-          value={pendingTasks.ungradedSubmissions ?? 0}
+          label="Pending"
+          value={ungradedSubmissions}
           icon={commonIcons.file}
-          tint="warning"
+          tint="gold"
         />
         <StatCard
-          label="Today's Attendance"
-          value={`${stats.attendanceRate ?? 0}%`}
+          label="Attendance"
+          value={`${attendanceRate}%`}
           icon={commonIcons.calendar}
           tint="primary"
         />
       </View>
+
+      {/* Website-matched Visualizations */}
+      <BarChartCard
+        title="Dashboard"
+        subtitle="Total Classes · Total Students · Pending Submissions"
+        data={[
+          { label: 'Classes', value: totalClasses },
+          { label: 'Students', value: totalStudents },
+          { label: 'Pending', value: ungradedSubmissions },
+        ]}
+      />
+
+      <RatioChartCard
+        title="Today's Attendance"
+        subtitle={`${attendanceRate}%`}
+        segments={[
+          { label: 'Present (%)', value: attendanceRate },
+          { label: 'Absent (%)', value: Math.max(0, 100 - attendanceRate), color: '#F4B942' },
+        ]}
+      />
 
       <Card style={{ marginBottom: 14 }}>
         <TText style={[styles.cardTitle, { color: colors.text }]}>Today’s Schedule</TText>
@@ -97,6 +131,48 @@ export function DashboardSection({ ctx }: SectionProps) {
         )}
       </Card>
 
+      {/* Website-matched School Announcements & Alerts */}
+      <Card style={{ marginBottom: 14 }}>
+        <TText style={[styles.cardTitle, { color: colors.text }]}>School Announcements & Alerts</TText>
+        {announcements.length === 0 ? (
+          <TText style={{ color: colors.muted, fontSize: 13 }}>No announcements available.</TText>
+        ) : (
+          announcements.slice(0, 10).map((item, idx) => {
+            const urgent = item.kind === 'URGENT_ALERT' || item.is_urgent;
+            return (
+              <View
+                key={item.announcement_id ?? idx}
+                style={[
+                  styles.scheduleRow,
+                  {
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    gap: 6,
+                    backgroundColor: urgent ? colors.dangerSoft : colors.surfaceAlt,
+                    borderColor: urgent ? colors.dangerBorder : colors.border,
+                  },
+                ]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <TText style={{ flex: 1, color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
+                    {item.title ?? '—'}
+                  </TText>
+                  {urgent ? <Badge tone="danger">{item.severity || 'Urgent'}</Badge> : null}
+                </View>
+                <TText style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18 }}>
+                  {item.content ?? item.body ?? ''}
+                </TText>
+                {item.created_at ? (
+                  <TText style={{ color: colors.faint, fontSize: 11 }}>
+                    {formatDisplayDateTime(item.created_at)}
+                  </TText>
+                ) : null}
+              </View>
+            );
+          })
+        )}
+      </Card>
+
+      {/* Website-matched Quick Actions */}
       <View style={styles.actionsGrid}>
         {quickActions.map((action) => (
           <Pressable
@@ -105,7 +181,11 @@ export function DashboardSection({ ctx }: SectionProps) {
             onPress={() => ctx.navigate(action.id)}
             style={({ pressed }) => [
               styles.actionCard,
-              { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.75 : 1 },
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.78 : 1,
+              },
             ]}>
             <View style={[styles.actionIconWrap, { backgroundColor: colors.primarySoft }]}>
               <Icon {...action.icon} size={20} color={colors.primary} />
@@ -164,7 +244,7 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     marginBottom: 12,
     letterSpacing: -0.2,
   },
@@ -173,7 +253,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     padding: 13,
     marginBottom: 8,
@@ -193,7 +273,7 @@ const styles = StyleSheet.create({
   actionIconWrap: {
     width: 42,
     height: 42,
-    borderRadius: 13,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },

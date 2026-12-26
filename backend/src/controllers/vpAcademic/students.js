@@ -681,68 +681,6 @@ async function editStudent(req, res) {
 
 
 /**
- * Promote Students
- * POST /api/vp-academic/students/promote
- */
-async function promoteStudents(req, res) {
-  try {
-    const { from_grade, to_grade, academic_year } = req.body;
-    const fromGradeNum = parsePositiveInt(from_grade);
-    const toGradeNum = parsePositiveInt(to_grade);
-    if (!fromGradeNum || !toGradeNum || fromGradeNum > 12 || toGradeNum > 12) {
-      return res.status(400).json({ error: 'Valid from_grade and to_grade (1-12) are required' });
-    }
-    if (fromGradeNum === toGradeNum) {
-      return res.status(400).json({ error: 'Source and target grade levels must be different' });
-    }
-
-    const students = await prisma.student.findMany({
-      where: {
-        current_class: {
-          class_name: { contains: from_grade.toString() }
-        }
-      },
-      include: {
-        current_class: true
-      }
-    });
-
-    const targetClasses = await prisma.schoolClass.findMany({
-      where: {
-        class_name: { contains: to_grade.toString() },
-        academic_year
-      }
-    });
-
-    const promoted = [];
-    for (const student of students) {
-      const targetClass = targetClasses.find(c => 
-        c.class_name.replace(/\d+/, to_grade.toString()) === 
-        student.current_class.class_name.replace(/\d+/, to_grade.toString())
-      );
-
-      if (targetClass) {
-        const updated = await prisma.student.update({
-          where: { student_id: student.student_id },
-          data: { current_class_id: targetClass.class_id }
-        });
-        promoted.push(updated);
-      }
-    }
-
-    return res.json({
-      message: 'Students promoted successfully',
-      count: promoted.length,
-      students: promoted
-    });
-  } catch (error) {
-    logError('Promote students error:', error);
-    return res.status(500).json({ error: 'Internal server error' });
-  }
-}
-
-
-/**
  * Transfer Student
  * PUT /api/vp-academic/students/:id/transfer
  */
@@ -912,7 +850,6 @@ module.exports = {
   getAcademicOptions,
   getAllStudents,
   editStudent,
-  promoteStudents,
   transferStudent,
   archiveStudent,
   deleteStudent,

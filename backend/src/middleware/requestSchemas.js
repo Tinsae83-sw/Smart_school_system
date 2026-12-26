@@ -8,6 +8,7 @@
  */
 
 const { validate } = require('./schemaValidator');
+const { containsUnicodeNumber } = require('../utils/registrationRules');
 
 // ---------------------------------------------------------------------------
 // Field-spec helpers
@@ -116,6 +117,40 @@ const teacher = {
           },
         },
       },
+    },
+  }),
+
+  bulkMarks: validate({
+    body: {
+      fields: {
+        class_id: intId({ required: true, label: 'Class ID' }),
+        subject_id: intId({ required: true, label: 'Subject ID' }),
+        semester: int({ required: true, min: 1, max: 2, label: 'Semester' }),
+        submit_for_approval: bool({ label: 'Submit for approval' }),
+        grades: {
+          type: 'array', required: true, minLength: 1, maxLength: 500,
+          label: 'Grades',
+          each: {
+            type: 'object',
+            fields: {
+              student_id: intId({ required: true, label: 'Student ID' }),
+              type: ciEnum(['QUIZ', 'TEST', 'ASSIGNMENT', 'MID', 'FINAL', 'ATTENDANCE', 'OTHER'], { required: true, label: 'Assessment type' }),
+              score: num({ required: true, min: 0, max: 100, label: 'Score' }),
+              class_id: intId({ label: 'Class ID' }),
+            },
+          },
+        },
+      },
+    },
+  }),
+
+  submitFinalGrades: validate({
+    body: {
+      fields: {
+        class_subject_id: intId({ required: true, label: 'Class subject ID' }),
+        semester: int({ required: true, min: 1, max: 2, label: 'Semester' }),
+      },
+      strict: true,
     },
   }),
 
@@ -571,7 +606,10 @@ const principal = {
   departmentWrite: validate({
     body: {
       fields: {
-        name: reqStr('Name', { minLength: 2, maxLength: 120 }),
+        name: reqStr('Name', {
+          minLength: 2, maxLength: 120,
+          custom: (value) => containsUnicodeNumber(value) ? 'must not contain numbers' : null
+        }),
         code: optStr('Code', { maxLength: 20 }),
         description: optStr('Description', { maxLength: 1000 }),
         head_of_department_id: intId({ label: 'Department head ID' }),
@@ -583,7 +621,10 @@ const principal = {
   departmentUpdate: validate({
     body: {
       fields: {
-        name: optStr('Name', { minLength: 2, maxLength: 120 }),
+        name: optStr('Name', {
+          minLength: 2, maxLength: 120,
+          custom: (value) => containsUnicodeNumber(value) ? 'must not contain numbers' : null
+        }),
         code: optStr('Code', { maxLength: 20 }),
         description: optStr('Description', { maxLength: 1000 }),
         head_of_department_id: intId({ label: 'Department head ID' }),
@@ -646,7 +687,7 @@ const principal = {
         year_name: reqStr('Year name', { minLength: 4, maxLength: 20 }),
         start_date: date({ required: true, label: 'Start date' }),
         end_date: date({ required: true, label: 'End date' }),
-        terms: { type: 'array', required: true, label: 'Terms', minLength: 1, maxLength: 10 },
+        terms: { type: 'array', label: 'Terms', maxLength: 10 },
         breaks: { type: 'array', label: 'Breaks', maxLength: 10 },
       },
     },
@@ -1452,16 +1493,6 @@ const vpAcademic = {
         phone_number: phone({ label: 'Phone number' }),
         class_id: intId({ label: 'Class ID' }),
         gender: ciEnum(['MALE', 'FEMALE'], { label: 'Gender' }),
-      },
-    },
-  }),
-
-  promoteStudents: validate({
-    body: {
-      fields: {
-        from_grade: int({ required: true, min: 1, max: 12, label: 'From grade' }),
-        to_grade: int({ required: true, min: 1, max: 12, label: 'To grade' }),
-        academic_year: reqStr('Academic year', { minLength: 4, maxLength: 20 }),
       },
     },
   }),

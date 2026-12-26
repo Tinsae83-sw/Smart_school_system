@@ -154,8 +154,11 @@ export default function DepartmentsPage() {
   }
 
   // Shared validators for blur + submit integration.
+  const noUnicodeNumbers: Validator = (value) => /\p{N}/u.test(String(value ?? ""))
+    ? language === "am" ? "የክፍል ስም ቁጥሮችን መያዝ የለበትም።" : "Department name must not contain numbers."
+    : null;
   const fieldValidators: Record<string, Validator[]> = {
-    name: [v.required("Department name"), v.name("Department name"), v.noDigits("Department name")],
+    name: [v.required("Department name"), v.name("Department name"), noUnicodeNumbers],
     code: [v.pattern(/^[A-Za-z0-9_-]{2,20}$/, "Code must be 2–20 alphanumeric characters (dashes/underscores allowed).")],
     description: [v.maxLength(500, "Description")],
   };

@@ -2,9 +2,10 @@ const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { getDepartmentHeadId } = require('./shared');
 const {
-  emitNewNotification,
   createNotificationsForUsers,
 } = require('../../utils/notificationEvents');
+const { writeAuditLog } = require('../../utils/auditLog');
+const { notifyDecision } = require('../../utils/communicationNotifications');
 
 async function notifyApprovedGradeRecipients(req, metadata) {
   if (metadata.type !== 'GRADE_APPROVAL' || !Number.isInteger(Number(metadata.class_id))) return;
@@ -266,14 +267,72 @@ async function reviewGradeApprovalSubmission(req, res) {
       reviewed_by: deptHeadUser?.full_name || 'Department Head'
     };
 
-    // Update the notification
-    await prisma.notification.update({
-      where: { notification_id: parseInt(id) },
-      data: {
-        is_read: true,
-        metadata: updatedMeta
+    await prisma.$transaction(async (tx) => {
+      const subjectGradeIds = Array.isArray(meta.subject_final_grade_ids)
+        ? meta.subject_final_grade_ids.map((value) => Number(value)).filter(Number.isInteger)
+        : [];
+
+      if (subjectGradeIds.length) {
+        const submitted = await tx.subjectFinalGrade.findMany({
+          where: {
+            subject_final_grade_id: { in: subjectGradeIds },
+            status: 'SUBMITTED',
+          },
+          select: { subject_final_grade_id: true },
+        });
+        if (submitted.length !== subjectGradeIds.length) {
+          throw Object.assign(new Error('One or more final-grade records were already reviewed or are no longer submitted.'), { status: 409 });
+        }
+
+        const reviewResult = await tx.subjectFinalGrade.updateMany({
+          where: {
+            subject_final_grade_id: { in: subjectGradeIds },
+            status: 'SUBMITTED',
+          },
+          data: newStatus === 'APPROVED'
+            ? {
+                status: 'APPROVED',
+                approved_by: user_id,
+                approved_at: new Date(),
+                reviewed_by: user_id,
+                reviewed_at: new Date(),
+                review_reason: review_comments || null,
+              }
+            : {
+                status: 'REJECTED',
+                reviewed_by: user_id,
+                reviewed_at: new Date(),
+                review_reason: review_comments || 'Returned for revision.',
+              },
+        });
+        if (reviewResult.count !== subjectGradeIds.length) {
+          throw Object.assign(new Error('Final-grade records changed during review.'), { status: 409 });
+        }
       }
-    });
+
+      await tx.notification.update({
+        where: { notification_id: parseInt(id) },
+        data: {
+          is_read: true,
+          metadata: updatedMeta,
+        },
+      });
+      await writeAuditLog({
+        client: tx,
+        req,
+        action: newStatus === 'APPROVED'
+          ? 'SUBJECT_FINAL_GRADES_APPROVED'
+          : 'SUBJECT_FINAL_GRADES_REJECTED',
+        targetType: 'ClassSubject',
+        targetId: meta.class_subject_id || null,
+        details: {
+          academic_year: meta.academic_year || null,
+          semester: meta.semester || null,
+          subject_final_grade_ids: subjectGradeIds,
+          review_comments: review_comments || null,
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
 
     // Notify the teacher
     if (meta.teacher_id) {
@@ -284,27 +343,19 @@ async function reviewGradeApprovalSubmission(req, res) {
 
       if (teacher?.user_id) {
         const isApproved = newStatus === 'APPROVED';
-        const notification = await prisma.notification.create({
-          data: {
-            user_id: teacher.user_id,
-            type: 'GRADE',
-            title: isApproved
-              ? `Grade Submission Approved: ${meta.class_name || 'Class'} (${meta.subject_name || 'Subject'})`
-              : `Grade Submission Returned for Revision: ${meta.class_name || 'Class'} (${meta.subject_name || 'Subject'})`,
-            content: isApproved
-              ? `Department Head ${deptHeadUser?.full_name || 'Department Head'} has approved your ${meta.assessment_type || 'grade'} submission for ${meta.class_name || 'Class'} - ${meta.subject_name || 'Subject'}.${review_comments ? ` Notes: "${review_comments}"` : ''}`
-              : `Department Head ${deptHeadUser?.full_name || 'Department Head'} has requested revisions for your ${meta.assessment_type || 'grade'} submission for ${meta.class_name || 'Class'} - ${meta.subject_name || 'Subject'}.${review_comments ? ` Reason: "${review_comments}"` : ''}`,
-            is_read: false,
-            is_sent: true,
-            metadata: {
-              type: 'GRADE_APPROVAL_FEEDBACK',
-              status: newStatus,
-              approval_id: notif.notification_id,
-              review_comments: review_comments || ''
-            }
-          }
+        await notifyDecision({
+          recipientId: teacher.user_id,
+          actorId: req.user?.user_id,
+          event: isApproved ? 'GRADE_APPROVED' : 'GRADE_RETURNED',
+          title: isApproved
+            ? `Grade Submission Approved: ${meta.class_name || 'Class'} (${meta.subject_name || 'Subject'})`
+            : `Grade Submission Returned for Revision: ${meta.class_name || 'Class'} (${meta.subject_name || 'Subject'})`,
+          content: isApproved
+            ? `Department Head ${deptHeadUser?.full_name || 'Department Head'} has approved your ${meta.assessment_type || 'grade'} submission for ${meta.class_name || 'Class'} - ${meta.subject_name || 'Subject'}.${review_comments ? ` Notes: "${review_comments}"` : ''}`
+            : `Department Head ${deptHeadUser?.full_name || 'Department Head'} has requested revisions for your ${meta.assessment_type || 'grade'} submission for ${meta.class_name || 'Class'} - ${meta.subject_name || 'Subject'}.${review_comments ? ` Reason: "${review_comments}"` : ''}`,
+          linkPath: '/teacher/grade',
+          recordId: notif.notification_id,
         });
-        emitNewNotification(req.app.get('io'), notification);
       }
     }
 
@@ -319,7 +370,9 @@ async function reviewGradeApprovalSubmission(req, res) {
     });
   } catch (error) {
     logError('Error reviewing grade submission:', error);
-    res.status(500).json({ error: 'Failed to review grade submission' });
+    res.status(error.status || 500).json({
+      error: error.status ? error.message : 'Failed to review grade submission',
+    });
   }
 }
 

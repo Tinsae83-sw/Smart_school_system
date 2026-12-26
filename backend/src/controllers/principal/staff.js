@@ -1,4 +1,5 @@
 const { prisma, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, validateSeniorStaffAge, parsePositiveInt, parseNonNegativeInt, parseValidDate, normalizeTrimmedString, normalizeNamePart, buildFullName, validatePhone, validateStaffBase, PRINCIPAL_STAFF_ROLES, NON_ACADEMIC_ROLES, getPrincipalId, recordAuditLog, deliverCredentialsEmail } = require('./shared');
+const { containsUnicodeNumber } = require('../../utils/registrationRules');
 
 
 // ==================== STAFF MANAGEMENT ====================
@@ -600,6 +601,9 @@ async function createDepartment(req, res) {
     if (!cleanName || cleanName.length < 2 || cleanName.length > 100) {
       return res.status(400).json({ error: 'Department name must be between 2 and 100 characters.' });
     }
+    if (containsUnicodeNumber(cleanName)) {
+      return res.status(400).json({ error: 'Department name must not contain numbers.' });
+    }
 
     if (cleanCode && !/^[A-Z0-9_-]{2,20}$/.test(cleanCode)) {
       return res.status(400).json({ error: 'Department code must be 2–20 alphanumeric characters (dashes/underscores allowed).' });
@@ -685,6 +689,9 @@ async function updateDepartment(req, res) {
 
     if (cleanName !== undefined && (cleanName.length < 2 || cleanName.length > 100)) {
       return res.status(400).json({ error: 'Department name must be between 2 and 100 characters.' });
+    }
+    if (cleanName !== undefined && containsUnicodeNumber(cleanName)) {
+      return res.status(400).json({ error: 'Department name must not contain numbers.' });
     }
 
     if (cleanCode && !/^[A-Z0-9_-]{2,20}$/.test(cleanCode)) {

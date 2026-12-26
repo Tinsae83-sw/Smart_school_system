@@ -1,6 +1,7 @@
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { getDepartmentHeadId } = require('./shared');
+const { notifyDecision } = require('../../utils/communicationNotifications');
 
 // ==================== LESSON PLAN MANAGEMENT ====================
 
@@ -109,6 +110,16 @@ async function reviewLessonPlan(req, res) {
         teacher: { include: { user: true } },
         class_subject: { include: { subject: true } }
       }
+    });
+
+    await notifyDecision({
+      recipientId: updated.teacher?.user_id,
+      actorId: req.user?.user_id,
+      event: status === 'APPROVED' ? 'LESSON_PLAN_APPROVED' : 'LESSON_PLAN_RETURNED',
+      title: status === 'APPROVED' ? 'Lesson plan approved' : 'Lesson plan returned for revision',
+      content: `Your lesson plan for ${updated.class_subject?.subject?.subject_name || 'Subject'} was ${status.toLowerCase()}.${review_comments ? ` Reason: ${review_comments}` : ''}`,
+      linkPath: '/teacher/lesson-plans',
+      recordId: updated.lesson_plan_id,
     });
 
     res.json({

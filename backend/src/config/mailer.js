@@ -63,6 +63,15 @@ function getFrontendBaseUrl() {
   return configuredUrl || process.env.APP_URL || 'http://localhost:3000';
 }
 
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 async function sendTemporaryPasswordEmail(email, temporaryPassword, expiresAt) {
   if (!isEmailConfigured()) {
     throw new Error('SMTP is not configured');
@@ -93,34 +102,42 @@ async function sendTemporaryPasswordEmail(email, temporaryPassword, expiresAt) {
   });
 }
 
-async function sendCredentialsEmail(email, fullName, password, role, employeeId = null) {
+async function sendCredentialsEmail(email, fullName, password, role, employeeId = null, expiresAt = null) {
   if (!isEmailConfigured()) {
     throw new Error('SMTP is not configured');
   }
 
   const loginUrl = new URL('/login', getFrontendBaseUrl()).toString();
   const roleLabel = String(role || 'STAFF').replace(/_/g, ' ');
+  const expiryText = expiresAt
+    ? `Temporary password expires on ${expiresAt.toUTCString()}.`
+    : 'Change the temporary password after signing in.';
   const idLineText = employeeId ? `Employee ID: ${employeeId}\n` : '';
   const idRowHtml = employeeId
-    ? `<tr><td style="padding:4px 16px 4px 0;color:#64748B">Employee ID</td><td><strong>${employeeId}</strong></td></tr>`
+    ? `<tr><td style="padding:4px 16px 4px 0;color:#64748B">Employee ID</td><td><strong>${escapeHtml(employeeId)}</strong></td></tr>`
     : '';
+  const safeName = escapeHtml(fullName);
+  const safeRole = escapeHtml(roleLabel);
+  const safeEmail = escapeHtml(email);
+  const safePassword = escapeHtml(password);
 
   return getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Your Smart School Connect account credentials',
-    text: `Hello ${fullName},\n\nAn account has been created for you on Smart School Connect.\n\nRole: ${roleLabel}\n${idLineText}Username (Email): ${email}\nTemporary password: ${password}\n\nSign in at ${loginUrl} and change your password on first login.\n\nIf you did not expect this account, please contact your school administrator.`,
+    text: `Hello ${fullName},\n\nAn account has been created for you on Smart School Connect.\n\nRole: ${roleLabel}\n${idLineText}Username (Email): ${email}\nTemporary password: ${password}\n${expiryText}\n\nSign in at ${loginUrl} and change your password on first login.\n\nIf you did not expect this account, please contact your school administrator.`,
     html: `
       <div style="font-family:Arial,sans-serif;color:#16233E;line-height:1.6">
         <h2>Your account credentials</h2>
-        <p>Hello ${fullName},</p>
+        <p>Hello ${safeName},</p>
         <p>An account has been created for you on Smart School Connect.</p>
         <table style="border-collapse:collapse;margin:16px 0">
-          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Role</td><td><strong>${roleLabel}</strong></td></tr>
+          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Role</td><td><strong>${safeRole}</strong></td></tr>
           ${idRowHtml}
-          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Username (Email)</td><td><strong>${email}</strong></td></tr>
-          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Temporary password</td><td><strong style="font-size:16px;letter-spacing:1px">${password}</strong></td></tr>
+          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Username (Email)</td><td><strong>${safeEmail}</strong></td></tr>
+          <tr><td style="padding:4px 16px 4px 0;color:#64748B">Temporary password</td><td><strong style="font-size:16px;letter-spacing:1px">${safePassword}</strong></td></tr>
         </table>
+        <p>${escapeHtml(expiryText)}</p>
         <p><a href="${loginUrl}" style="display:inline-block;background:#F4B942;color:#16233E;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Sign in</a></p>
         <p>Please change your password after signing in. If you did not expect this account, contact your school administrator.</p>
       </div>
@@ -148,6 +165,36 @@ async function sendAdmissionApprovedEmail(email, fullName, role) {
         <p><a href="${loginUrl}" style="display:inline-block;background:#F4B942;color:#16233E;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Log in</a></p>
       </div>
     `
+  });
+}
+
+async function sendAdmissionStatusEmail(email, fullName, status, reason, applicationNumber) {
+  if (!isEmailConfigured()) {
+    throw new Error('SMTP is not configured');
+  }
+  const loginUrl = new URL('/login', getFrontendBaseUrl()).toString();
+  const safeName = escapeHtml(fullName);
+  const safeStatus = escapeHtml(status);
+  const safeReason = escapeHtml(reason || '');
+  const safeApplicationNumber = escapeHtml(applicationNumber || '');
+  const subject = status === 'INCOMPLETE'
+    ? `Action required for admission ${applicationNumber}`
+    : `Admission ${applicationNumber} update`;
+
+  return getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
+    to: email,
+    subject,
+    text: `Hello ${fullName},\n\nAdmission ${applicationNumber}: ${status}.\n\n${reason || 'Please contact the Registrar for more information.'}\n\nSign in at ${loginUrl} for the application page.\n`,
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#16233E;line-height:1.6">
+        <h2>Admission update</h2>
+        <p>Hello ${safeName},</p>
+        <p><strong>Application ${safeApplicationNumber}</strong> is <strong>${safeStatus}</strong>.</p>
+        <p>${safeReason || 'Please contact the Registrar for more information.'}</p>
+        <p><a href="${loginUrl}" style="display:inline-block;background:#F4B942;color:#16233E;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Sign in</a></p>
+      </div>
+    `,
   });
 }
 
@@ -219,6 +266,7 @@ module.exports = {
   sendOtpEmail,
   sendCredentialsEmail,
   sendAdmissionApprovedEmail,
+  sendAdmissionStatusEmail,
   sendMeetingInvitationEmail,
   sendNotificationEmail,
 };

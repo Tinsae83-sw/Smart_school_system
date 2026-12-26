@@ -5,6 +5,7 @@ const { authenticatePrincipal } = require('../middleware/principalAuth');
 const { principal: V } = require('../middleware/requestSchemas');
 const { validate, intParams } = require('../middleware/apiValidation');
 const { requirePermission } = require('../middleware/authMiddleware');
+const staffRoleChange = require('../controllers/principal/staffRoleChange');
 
 /**
  * PRINCIPAL ROUTES
@@ -35,6 +36,62 @@ router.get('/alerts', principalController.getRecentAlerts);
 router.get('/notifications/summary', principalController.getNotificationSummary);
 
 // ==================== STAFF MANAGEMENT ====================
+
+router.get('/staff/role-changes', staffRoleChange.listRoleChanges);
+router.get('/staff/:id/id-card', validate({ params: intParams('id') }), staffRoleChange.getStaffIdCard);
+router.post('/staff/:id/role-change', validate({
+  params: intParams('id'),
+  body: {
+    fields: {
+      to_role: { type: 'string', required: true, maxLength: 30, label: 'Target role' },
+      reason: { type: 'string', required: true, minLength: 3, maxLength: 2000, label: 'Reason' },
+      effective_date: { type: 'string', required: true, maxLength: 10, label: 'Effective date' },
+      handover_notes: { type: 'string', maxLength: 5000, label: 'Handover notes' },
+      exception_reason: { type: 'string', maxLength: 2000, label: 'Qualification exception reason' },
+      target_department: { type: 'string', maxLength: 100, label: 'Target department' },
+      duty_recipients: { type: 'object', label: 'Duty recipients' },
+    },
+    strict: true,
+  }
+}), staffRoleChange.requestRoleChange);
+router.patch('/staff/role-changes/:id/duties/:dutyId/acknowledge', validate({
+  params: intParams('id', 'dutyId'),
+  body: {
+    fields: {
+      acknowledgement: { type: 'string', required: true, minLength: 3, maxLength: 2000, label: 'Acknowledgement' },
+    },
+    strict: true,
+  }
+}), staffRoleChange.acknowledgeRoleDuty);
+router.patch('/staff/role-changes/:id/approve', validate({ params: intParams('id') }), staffRoleChange.approveRoleChange);
+router.patch('/staff/role-changes/:id/reject', validate({
+  params: intParams('id'),
+  body: {
+    fields: {
+      reason: { type: 'string', required: true, minLength: 3, maxLength: 1000, label: 'Reason' },
+    },
+    strict: true,
+  }
+}), staffRoleChange.rejectRoleChangeRequest);
+router.get('/staff/:id/qualifications', validate({ params: intParams('id') }), staffRoleChange.listQualifications);
+router.post('/staff/:id/qualifications', (req, res, next) => {
+  req.upload.single('file')(req, res, (err) => {
+    if (err) return res.status(400).json({ error: err.message || 'Invalid qualification upload.' });
+    next();
+  });
+}, validate({ params: intParams('id') }), staffRoleChange.uploadQualification);
+router.patch('/staff/qualifications/:evidenceId/verify', validate({
+  params: intParams('evidenceId'),
+  body: {
+    fields: {
+      status: { type: 'string', required: true, maxLength: 20, label: 'Verification status' },
+      reason: { type: 'string', maxLength: 1000, label: 'Rejection reason' },
+      notes: { type: 'string', maxLength: 2000, label: 'Notes' },
+    },
+    strict: true,
+  }
+}), staffRoleChange.verifyQualification);
+router.get('/staff/qualifications/:evidenceId/download', validate({ params: intParams('evidenceId') }), staffRoleChange.downloadQualification);
 
 // Register Senior Staff (VP Academic, VP Admin, Department Head)
 // POST /api/principal/staff/register

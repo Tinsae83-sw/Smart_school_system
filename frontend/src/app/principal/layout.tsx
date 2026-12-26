@@ -15,6 +15,7 @@ import NotificationCenter from "@/components/NotificationCenter";
 import ThemeToggle from "@/components/ThemeToggle";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
+import { admissionsApi } from "@/lib/api";
 
 type NavItem = {
   labelKey: keyof typeof principalTranslations.en;
@@ -47,6 +48,11 @@ const navigation: NavItem[] = [
     labelKey: "staffManagement",
     href: "/principal/staff-management",
     icon: <Icon><path d="M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></Icon>,
+  },
+  {
+    labelKey: "admissions",
+    href: "/principal/admissions",
+    icon: <Icon><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6M8 9h8"/></Icon>,
   },
   {
     labelKey: "departments",
@@ -105,6 +111,7 @@ export default function PrincipalLayout({
     full_name: string;
     role: string;
   } | null>(null);
+  const [pendingAdmissions, setPendingAdmissions] = useState(0);
 
   useEffect(() => {
     if (!isAuthenticated("PRINCIPAL")) {
@@ -119,6 +126,13 @@ export default function PrincipalLayout({
     }
 
     setLoading(false);
+    admissionsApi.get("/applications/pending-count")
+      .then(async (response) => {
+        if (!response.ok) return;
+        const body = await response.json();
+        setPendingAdmissions(body.pending_count || body.data?.pending_count || 0);
+      })
+      .catch(() => setPendingAdmissions(0));
   }, [router]);
 
   useEffect(() => {
@@ -168,6 +182,11 @@ export default function PrincipalLayout({
           {item.icon}
         </span>
         <span className="flex-1">{t[item.labelKey]}</span>
+        {item.href === "/principal/admissions" && pendingAdmissions > 0 && (
+          <span className="rounded-full bg-amber-400 px-2 py-0.5 text-xs font-bold text-slate-900">
+            {pendingAdmissions}
+          </span>
+        )}
         {active && <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />}
       </Link>
     );

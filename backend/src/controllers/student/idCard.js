@@ -25,7 +25,8 @@ async function getStudentIdCard(req, res) {
           select: {
             full_name: true,
             phone_number: true,
-            profile_picture_url: true
+            profile_picture_url: true,
+            is_active: true
           }
         },
         admission_application: {
@@ -38,7 +39,7 @@ async function getStudentIdCard(req, res) {
       return res.status(404).json({ error: 'Student not found.' });
     }
 
-    if (student.admission_application?.status !== 'ACTIVE') {
+    if (student.admission_application?.status !== 'ACTIVE' || !student.user.is_active) {
       return res.status(403).json({
         code: 'ADMISSION_NOT_APPROVED',
         error: 'Your ID card is available after your admission is approved.'

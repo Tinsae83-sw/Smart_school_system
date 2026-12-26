@@ -36,6 +36,7 @@ const {
   getClassGrades,
   enterExamGrades,
   bulkEnterGrades,
+  submitSubjectFinalGrades,
   
   // Conduct
   getClassConduct,
@@ -102,7 +103,6 @@ const {
   validateGradeSubmission,
   validateBulkGrade,
   validateAttendance,
-  validateBulkMarks,
   validateConduct,
   validateLessonPlan,
   validateCourseMaterial,
@@ -224,8 +224,11 @@ router.post('/assignments/:assignmentId/bulk-grade', validateBulkGrade, bulkGrad
 // GET /api/teacher/grades/:classId - Get grades for a class
 router.get('/grades/:classId', getClassGrades);
 
+// POST /api/teacher/grades/final - Submit immutable semester final-grade snapshots
+router.post('/grades/final', teacherV.submitFinalGrades, submitSubjectFinalGrades);
+
 // POST /api/teacher/grades/bulk - Bulk enter student marks (test/mid/final/other)
-router.post('/grades/bulk', validateBulkMarks, bulkEnterGrades);
+router.post('/grades/bulk', teacherV.bulkMarks, bulkEnterGrades);
 
 // POST /api/teacher/exam-grades - Enter exam grades
 router.post('/exam-grades', teacherV.examGrades, enterExamGrades);

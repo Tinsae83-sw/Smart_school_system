@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { principalTranslations } from "@/translations/principal";
 import { PRINCIPAL_API_BASE } from "@/lib/api";
@@ -16,6 +15,7 @@ import {
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import { StudentIdCard, printIdCard } from "@/app/registeral/components/StudentIdCard";
 
 type StaffMember = {
   user_id: number;
@@ -68,6 +68,19 @@ export default function StaffManagementPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ staff: StaffMember; tab: "senior" | "teachers" } | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<{ staff: StaffMember; tab: "senior" | "teachers" } | null>(null);
+  const [idCardTarget, setIdCardTarget] = useState<StaffMember | null>(null);
+  const [roleChangeTarget, setRoleChangeTarget] = useState<StaffMember | null>(null);
+  const [roleChangeForm, setRoleChangeForm] = useState({
+    to_role: "",
+    reason: "",
+    effective_date: new Date().toISOString().slice(0, 10),
+    handover_notes: "",
+    target_department: "",
+  });
+  const [qualificationTarget, setQualificationTarget] = useState<StaffMember | null>(null);
+  const [qualificationFile, setQualificationFile] = useState<File | null>(null);
+  const [qualificationTitle, setQualificationTitle] = useState("");
+  const [qualificationField, setQualificationField] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
@@ -126,7 +139,7 @@ export default function StaffManagementPage() {
         ]);
         setSeniorStaff(seniorData);
         setTeachers(teachersData);
-        setDepartments(deptsData.map((d: any) => d.name));
+        setDepartments(deptsData.map((department: { name: string }) => department.name));
       }
     } catch (error) {
       console.error(error);
@@ -161,6 +174,80 @@ export default function StaffManagementPage() {
       age: staff.age || 0,
     });
     setShowModal(true);
+  }
+
+  const ROLE_COLORS: Record<string, string> = {
+    VP_ACADEMIC: "#1d4ed8",
+    VP_ADMINISTRATION: "#7c3aed",
+    DEPARTMENT_HEAD: "#047857",
+    REGISTRAR: "#b45309",
+    FINANCIAL_OFFICER: "#0f766e",
+  };
+
+  function allowedRoleTargets(fromRole: string): string[] {
+    const map: Record<string, string[]> = {
+      TEACHER: ["DEPARTMENT_HEAD", "VP_ACADEMIC", "VP_ADMINISTRATION"],
+      DEPARTMENT_HEAD: ["TEACHER", "VP_ACADEMIC", "VP_ADMINISTRATION"],
+      VP_ACADEMIC: ["DEPARTMENT_HEAD", "VP_ADMINISTRATION"],
+      VP_ADMINISTRATION: ["DEPARTMENT_HEAD", "VP_ACADEMIC"],
+      NON_ACADEMIC_STAFF: ["REGISTRAR", "FINANCIAL_OFFICER"],
+      REGISTRAR: ["NON_ACADEMIC_STAFF", "FINANCIAL_OFFICER"],
+      FINANCIAL_OFFICER: ["NON_ACADEMIC_STAFF", "REGISTRAR"],
+    };
+    return map[fromRole] || [];
+  }
+
+  async function submitRoleChange() {
+    if (!roleChangeTarget) return;
+    if (!roleChangeForm.reason.trim() || !roleChangeForm.to_role) {
+      setStatusMessage({ type: "error", message: "Target role and reason are required." });
+      return;
+    }
+    const response = await fetch(`${PRINCIPAL_API_BASE}/staff/${roleChangeTarget.user_id}/role-change`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${getToken("PRINCIPAL")}`,
+      },
+      body: JSON.stringify({
+        ...roleChangeForm,
+        target_department: roleChangeForm.target_department || undefined,
+      }),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      setStatusMessage({ type: "error", message: body?.error || "Unable to request role change." });
+      return;
+    }
+    setStatusMessage({ type: "success", message: "Role change submitted for handover acknowledgement." });
+    setRoleChangeTarget(null);
+  }
+
+  async function uploadQualification() {
+    if (!qualificationTarget || !qualificationFile || !qualificationTitle.trim()) {
+      setStatusMessage({ type: "error", message: "Qualification title and document are required." });
+      return;
+    }
+    const form = new FormData();
+    form.append("file", qualificationFile);
+    form.append("document_type", "QUALIFICATION");
+    form.append("title", qualificationTitle.trim());
+    form.append("field_of_study", qualificationField.trim());
+    const response = await fetch(`${PRINCIPAL_API_BASE}/staff/${qualificationTarget.user_id}/qualifications`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${getToken("PRINCIPAL")}` },
+      body: form,
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      setStatusMessage({ type: "error", message: body?.error || "Unable to upload qualification." });
+      return;
+    }
+    setStatusMessage({ type: "success", message: "Qualification uploaded and awaiting Principal verification." });
+    setQualificationTarget(null);
+    setQualificationFile(null);
+    setQualificationTitle("");
+    setQualificationField("");
   }
 
   function handleDeactivate(staff: StaffMember) {
@@ -703,6 +790,45 @@ export default function StaffManagementPage() {
                       >
                         {t.edit}
                       </button>
+                      {allowedRoleTargets(staff.role).length > 0 && staff.status === "ACTIVE" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRoleChangeTarget(staff);
+                            setRoleChangeForm({
+                              to_role: "",
+                              reason: "",
+                              effective_date: new Date().toISOString().slice(0, 10),
+                              handover_notes: "",
+                              target_department: "",
+                            });
+                          }}
+                          className="rounded-lg border border-indigo-200 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300"
+                        >
+                          Change role
+                        </button>
+                      )}
+                      {["VP_ACADEMIC", "VP_ADMINISTRATION", "DEPARTMENT_HEAD", "REGISTRAR", "FINANCIAL_OFFICER"].includes(staff.role) && staff.status === "ACTIVE" && (
+                        <button
+                          type="button"
+                          onClick={() => setIdCardTarget(staff)}
+                          className="rounded-lg border border-teal-200 px-2.5 py-1 text-xs font-semibold text-teal-700 hover:bg-teal-50 dark:border-teal-800 dark:text-teal-300"
+                        >
+                          ID card
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQualificationTarget(staff);
+                          setQualificationFile(null);
+                          setQualificationTitle("");
+                          setQualificationField("");
+                        }}
+                        className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300"
+                      >
+                        Qualifications
+                      </button>
                       {staff.status === "ACTIVE" ? (
                         <button
                           onClick={() => handleDeactivate(staff)}
@@ -1125,6 +1251,102 @@ export default function StaffManagementPage() {
                   </>
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {roleChangeTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-800">
+            <h2 className="text-lg font-bold">Change staff role</h2>
+            <p className="mt-1 text-sm text-slate-500">{roleChangeTarget.full_name} — {formatRole(roleChangeTarget.role)}</p>
+            <div className="mt-4 space-y-3">
+              <label className="block text-sm font-semibold">Target role
+                <select value={roleChangeForm.to_role} onChange={(event) => setRoleChangeForm((form) => ({ ...form, to_role: event.target.value }))}
+                  className="mt-1 w-full rounded-xl border px-3 py-2 dark:border-slate-600 dark:bg-slate-700">
+                  <option value="">Select role</option>
+                  {allowedRoleTargets(roleChangeTarget.role).map((role) => <option key={role} value={role}>{formatRole(role)}</option>)}
+                </select>
+              </label>
+              {roleChangeForm.to_role === "DEPARTMENT_HEAD" && (
+                <label className="block text-sm font-semibold">Target department
+                  <select value={roleChangeForm.target_department} onChange={(event) => setRoleChangeForm((form) => ({ ...form, target_department: event.target.value }))}
+                    className="mt-1 w-full rounded-xl border px-3 py-2 dark:border-slate-600 dark:bg-slate-700">
+                    <option value="">Select department</option>
+                    {departments.map((department) => <option key={department} value={department}>{department}</option>)}
+                  </select>
+                </label>
+              )}
+              <label className="block text-sm font-semibold">Reason
+                <textarea value={roleChangeForm.reason} onChange={(event) => setRoleChangeForm((form) => ({ ...form, reason: event.target.value }))}
+                  className="mt-1 w-full rounded-xl border px-3 py-2 dark:border-slate-600 dark:bg-slate-700" rows={3} />
+              </label>
+              <label className="block text-sm font-semibold">Effective date
+                <input type="date" value={roleChangeForm.effective_date} readOnly
+                  className="mt-1 w-full rounded-xl border px-3 py-2 dark:border-slate-600 dark:bg-slate-700" />
+              </label>
+              <label className="block text-sm font-semibold">Handover notes
+                <textarea value={roleChangeForm.handover_notes} onChange={(event) => setRoleChangeForm((form) => ({ ...form, handover_notes: event.target.value }))}
+                  placeholder="Open items, deadlines, documents and assets"
+                  className="mt-1 w-full rounded-xl border px-3 py-2 dark:border-slate-600 dark:bg-slate-700" rows={3} />
+              </label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setRoleChangeTarget(null)} className="rounded-xl border px-4 py-2">Cancel</button>
+              <button type="button" onClick={submitRoleChange} className="rounded-xl bg-indigo-700 px-4 py-2 font-semibold text-white">Submit handover</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {qualificationTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-800">
+            <h2 className="text-lg font-bold">Qualification evidence</h2>
+            <p className="mt-1 text-sm text-slate-500">{qualificationTarget.full_name}</p>
+            <div className="mt-4 space-y-3">
+              <input value={qualificationTitle} onChange={(event) => setQualificationTitle(event.target.value)} placeholder="Qualification title"
+                className="w-full rounded-xl border px-3 py-2 dark:border-slate-600 dark:bg-slate-700" />
+              <input value={qualificationField} onChange={(event) => setQualificationField(event.target.value)} placeholder="Field of study"
+                className="w-full rounded-xl border px-3 py-2 dark:border-slate-600 dark:bg-slate-700" />
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(event) => setQualificationFile(event.target.files?.[0] || null)}
+                className="w-full text-sm" />
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setQualificationTarget(null)} className="rounded-xl border px-4 py-2">Cancel</button>
+              <button type="button" onClick={uploadQualification} className="rounded-xl bg-teal-700 px-4 py-2 font-semibold text-white">Upload</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {idCardTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setIdCardTarget(null)}>
+          <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-800" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-4 flex justify-between">
+              <h2 className="text-lg font-bold">Staff ID card</h2>
+              <button type="button" onClick={() => setIdCardTarget(null)}>Close</button>
+            </div>
+            <StudentIdCard
+              student={{
+                student_id: idCardTarget.user_id,
+                student_number: idCardTarget.employee_id,
+                name: idCardTarget.full_name,
+                phone: idCardTarget.phone_number,
+              }}
+              roleLabel={formatRole(idCardTarget.role)}
+              roleColor={ROLE_COLORS[idCardTarget.role]}
+              className={idCardTarget.department}
+            />
+            <div className="mt-4 flex justify-end">
+              <button type="button" onClick={() => printIdCard({
+                student_id: idCardTarget.user_id,
+                student_number: idCardTarget.employee_id,
+                name: idCardTarget.full_name,
+                phone: idCardTarget.phone_number,
+              }, idCardTarget.department, undefined, language, formatRole(idCardTarget.role))}
+                className="rounded-xl bg-teal-700 px-4 py-2 font-semibold text-white">Print / Save PDF</button>
             </div>
           </div>
         </div>

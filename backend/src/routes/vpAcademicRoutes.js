@@ -170,10 +170,6 @@ router.get('/students/academic-options', vpAcademicController.getAcademicOptions
 // GET /api/vp-academic/students
 router.get('/students', vpAcademicController.getAllStudents);
 
-// Promote Students
-// POST /api/vp-academic/students/promote
-router.post('/students/promote', V.promoteStudents, vpAcademicController.promoteStudents);
-
 // Get Parent-Student Relationships
 // GET /api/vp-academic/parent-student-relationships
 router.get('/parent-student-relationships', vpAcademicController.getParentStudentRelationships);

@@ -1,4 +1,8 @@
 const { prisma, logError, validateEmail, validatePhone, parsePositiveInt, parseValidDate, normalizeTrimmedString, getPrincipalId, recordAuditLog, buildTwoTermCalendar } = require('./shared');
+const {
+  parseConsecutiveAcademicYearName,
+  findAcademicYearConflictInDatabase
+} = require('../../services/academicYearValidation');
 
 
 // ==================== SCHOOL SETTINGS ====================
@@ -403,25 +407,38 @@ async function updateAcademicCalendar(req, res) {
       });
     }
 
-    const currentYear = await prisma.academicYear.findFirst({
-      where: { is_current: true }
-    });
+    const updatedYear = await prisma.$transaction(async (tx) => {
+      const currentYear = await tx.academicYear.findFirst({ where: { is_current: true } });
+      if (!parseConsecutiveAcademicYearName(cleanYear) && cleanYear !== currentYear?.year_name) {
+        throw Object.assign(new Error('Academic year must use consecutive Gregorian years in YYYY-YYYY format.'), { statusCode: 400 });
+      }
 
-    let updatedYear;
-
-    if (currentYear) {
-      updatedYear = await prisma.academicYear.update({
-        where: { year_id: currentYear.year_id },
-        data: {
-          year_name: cleanYear,
-          start_date: yearStartDate,
-          end_date: yearEndDate,
-          terms: normalizedTerms,
-          breaks: break_periods !== undefined ? break_periods : currentYear.breaks
-        }
+      const conflict = await findAcademicYearConflictInDatabase(tx, {
+        yearName: cleanYear,
+        startDate: yearStartDate,
+        endDate: yearEndDate,
+        excludeYearId: currentYear?.year_id
       });
-    } else {
-      updatedYear = await prisma.academicYear.create({
+      if (conflict) {
+        const message = conflict.type === 'duplicate'
+          ? `Academic year "${cleanYear}" already exists.`
+          : `The dates overlap academic year "${conflict.year.year_name}".`;
+        throw Object.assign(new Error(message), { statusCode: 409 });
+      }
+
+      if (currentYear) {
+        return tx.academicYear.update({
+          where: { year_id: currentYear.year_id },
+          data: {
+            year_name: cleanYear,
+            start_date: yearStartDate,
+            end_date: yearEndDate,
+            terms: normalizedTerms,
+            breaks: break_periods !== undefined ? break_periods : currentYear.breaks
+          }
+        });
+      }
+      return tx.academicYear.create({
         data: {
           year_name: cleanYear,
           start_date: yearStartDate,
@@ -431,7 +448,7 @@ async function updateAcademicCalendar(req, res) {
           is_current: true
         }
       });
-    }
+    }, { isolationLevel: 'Serializable' });
 
     const principalId = await getPrincipalId(req).catch(() => null);
     await recordAuditLog(principalId, 'UPDATE_ACADEMIC_CALENDAR', {
@@ -455,6 +472,10 @@ async function updateAcademicCalendar(req, res) {
     return res.json(calendar);
   } catch (error) {
     logError('Update academic calendar error:', error);
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    if (error.code === 'P2002' || error.code === 'P2034') {
+      return res.status(409).json({ error: 'Academic year already exists or conflicts with another year. Refresh and retry.' });
+    }
     return res.status(500).json({ error: error.message || 'Internal server error' });
   }
 }
@@ -471,8 +492,8 @@ async function createAcademicYear(req, res) {
     const startDate = parseValidDate(start_date);
     const endDate = parseValidDate(end_date);
 
-    if (!cleanYear || !/^\d{4}(-\d{4})?$/.test(cleanYear)) {
-      return res.status(400).json({ error: 'Academic year name is required (e.g. 2025-2026).' });
+    if (!parseConsecutiveAcademicYearName(cleanYear)) {
+      return res.status(400).json({ error: 'Academic year must use consecutive Gregorian years in YYYY-YYYY format (e.g. 2025-2026).' });
     }
     if (!startDate || !endDate) {
       return res.status(400).json({ error: 'Valid start_date and end_date are required.' });
@@ -481,12 +502,18 @@ async function createAcademicYear(req, res) {
       return res.status(400).json({ error: 'End date must be after start date.' });
     }
 
-    const duplicateYear = await prisma.academicYear.findUnique({ where: { year_name: cleanYear } });
-    if (duplicateYear) {
-      return res.status(409).json({ error: `Academic year "${cleanYear}" already exists.` });
-    }
-
     const academicYear = await prisma.$transaction(async (tx) => {
+      const conflict = await findAcademicYearConflictInDatabase(tx, {
+        yearName: cleanYear,
+        startDate,
+        endDate
+      });
+      if (conflict) {
+        const message = conflict.type === 'duplicate'
+          ? `Academic year "${cleanYear}" already exists.`
+          : `The dates overlap academic year "${conflict.year.year_name}".`;
+        throw Object.assign(new Error(message), { statusCode: 409 });
+      }
       await tx.academicYear.updateMany({
         data: { is_current: false }
       });
@@ -501,11 +528,15 @@ async function createAcademicYear(req, res) {
           breaks: breaks ?? []
         }
       });
-    });
+    }, { isolationLevel: 'Serializable' });
 
     return res.status(201).json(academicYear);
   } catch (error) {
     logError('Create academic year error:', error);
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    if (error.code === 'P2002' || error.code === 'P2034') {
+      return res.status(409).json({ error: 'Academic year already exists or conflicts with another year. Refresh and retry.' });
+    }
     return res.status(500).json({ error: 'Internal server error' });
   }
 }

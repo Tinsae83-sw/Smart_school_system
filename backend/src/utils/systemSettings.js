@@ -8,6 +8,26 @@ const DEFAULTS = Object.freeze({
   upload_limit_bytes: Object.freeze({ bytes: 50 * 1024 * 1024 }),
   email_gateway_status: Object.freeze({ enabled: false }),
   sms_gateway_status: Object.freeze({ configured: false }),
+  promotion_policy: Object.freeze({
+    minimum_overall_average: 50,
+    minimum_subject_mark: 50,
+    component_weights: Object.freeze({
+      QUIZ: 10,
+      TEST: 10,
+      ASSIGNMENT: 10,
+      MID: 20,
+      FINAL: 50,
+    }),
+    semester_weights: Object.freeze({ semester_1: 50, semester_2: 50 }),
+  }),
+  staff_qualification_policy: Object.freeze({
+    TEACHER: { minimum_degree: 'BACHELOR', teaching_qualification_required: true, minimum_experience_years: 0 },
+    DEPARTMENT_HEAD: { minimum_degree: 'BACHELOR', teaching_qualification_required: true, minimum_experience_years: 3 },
+    VP_ACADEMIC: { minimum_degree: 'BACHELOR', teaching_qualification_required: true, minimum_experience_years: 5, minimum_lead_years: 2 },
+    VP_ADMINISTRATION: { minimum_degree: 'BACHELOR', minimum_experience_years: 5, minimum_lead_years: 2 },
+    REGISTRAR: { minimum_degree: 'DIPLOMA', minimum_experience_years: 1, computer_competence_required: true },
+    FINANCIAL_OFFICER: { minimum_degree: 'DIPLOMA', minimum_experience_years: 2, field_of_study_required: ['accounting', 'finance'] },
+  }),
 });
 
 const ALLOWED_KEYS = Object.freeze(Object.keys(DEFAULTS));
@@ -43,6 +63,44 @@ function validateSetting(key, value) {
     case 'sms_gateway_status':
       if (typeof value.configured !== 'boolean') throw new TypeError('sms_gateway_status.configured must be boolean.');
       break;
+    case 'promotion_policy': {
+      for (const field of ['minimum_overall_average', 'minimum_subject_mark']) {
+        if (typeof value[field] !== 'number' || !Number.isFinite(value[field]) || value[field] < 0 || value[field] > 100) {
+          throw new TypeError(`promotion_policy.${field} must be a number from 0 to 100.`);
+        }
+      }
+
+      const validateWeights = (weights, expectedKeys, label) => {
+        if (!weights || typeof weights !== 'object' || Array.isArray(weights) ||
+            Object.keys(weights).sort().join(',') !== [...expectedKeys].sort().join(',')) {
+          throw new TypeError(`promotion_policy.${label} must contain exactly: ${expectedKeys.join(', ')}.`);
+        }
+        for (const key of expectedKeys) {
+          if (typeof weights[key] !== 'number' || !Number.isFinite(weights[key]) || weights[key] < 0 || weights[key] > 100) {
+            throw new TypeError(`promotion_policy.${label}.${key} must be a number from 0 to 100.`);
+          }
+        }
+        if (expectedKeys.reduce((total, key) => total + weights[key], 0) !== 100) {
+          throw new TypeError(`promotion_policy.${label} weights must total 100.`);
+        }
+      };
+
+      validateWeights(value.component_weights, ['QUIZ', 'TEST', 'ASSIGNMENT', 'MID', 'FINAL'], 'component_weights');
+      validateWeights(value.semester_weights, ['semester_1', 'semester_2'], 'semester_weights');
+      break;
+    }
+    case 'staff_qualification_policy': {
+      const requiredRoles = ['TEACHER', 'DEPARTMENT_HEAD', 'VP_ACADEMIC', 'VP_ADMINISTRATION', 'REGISTRAR', 'FINANCIAL_OFFICER'];
+      for (const role of requiredRoles) {
+        if (!value[role] || typeof value[role] !== 'object') {
+          throw new TypeError(`staff_qualification_policy.${role} is required.`);
+        }
+        if (!Number.isInteger(value[role].minimum_experience_years) || value[role].minimum_experience_years < 0) {
+          throw new TypeError(`staff_qualification_policy.${role}.minimum_experience_years must be non-negative.`);
+        }
+      }
+      break;
+    }
   }
   return value;
 }

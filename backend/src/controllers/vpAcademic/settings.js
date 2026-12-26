@@ -1,4 +1,8 @@
 const { bcrypt, prisma, logError, parseValidDate, normalizeTrimmedString, normalizeNamePart, buildFullName, validatePhone, validateStaffBase, validatePassword, getVPAcademicId } = require('./shared');
+const {
+  parseConsecutiveAcademicYearName,
+  findAcademicYearConflictInDatabase
+} = require('../../services/academicYearValidation');
 
 
 // ==================== SETTINGS & PREFERENCES ====================
@@ -14,26 +18,43 @@ async function manageAcademicCalendar(req, res) {
     const parsedStart = parseValidDate(start_date);
     const parsedEnd = parseValidDate(end_date);
 
-    if (!cleanYearName || cleanYearName.length < 4) {
-      return res.status(400).json({ error: 'Academic year name is required (at least 4 characters).' });
+    if (!parseConsecutiveAcademicYearName(cleanYearName)) {
+      return res.status(400).json({ error: 'Academic year must use consecutive Gregorian years in YYYY-YYYY format (e.g. 2025-2026).' });
     }
     if (!parsedStart || !parsedEnd || parsedEnd <= parsedStart) {
       return res.status(400).json({ error: 'End date must be after start date.' });
     }
 
-    const academicYear = await prisma.academicYear.create({
-      data: {
-        year_name: cleanYearName,
-        start_date: parsedStart,
-        end_date: parsedEnd,
-        is_current: Boolean(is_current),
-        terms: Array.isArray(terms) ? terms : []
+    const academicYear = await prisma.$transaction(async (tx) => {
+      const conflict = await findAcademicYearConflictInDatabase(tx, {
+        yearName: cleanYearName,
+        startDate: parsedStart,
+        endDate: parsedEnd
+      });
+      if (conflict) {
+        const message = conflict.type === 'duplicate'
+          ? `Academic year "${cleanYearName}" already exists.`
+          : `The dates overlap academic year "${conflict.year.year_name}".`;
+        throw Object.assign(new Error(message), { statusCode: 409 });
       }
-    });
+      return tx.academicYear.create({
+        data: {
+          year_name: cleanYearName,
+          start_date: parsedStart,
+          end_date: parsedEnd,
+          is_current: Boolean(is_current),
+          terms: Array.isArray(terms) ? terms : []
+        }
+      });
+    }, { isolationLevel: 'Serializable' });
 
     return res.json(academicYear);
   } catch (error) {
     logError('Manage academic calendar error:', error);
+    if (error.statusCode) return res.status(error.statusCode).json({ error: error.message });
+    if (error.code === 'P2002' || error.code === 'P2034') {
+      return res.status(409).json({ error: 'Academic year already exists or conflicts with another year. Refresh and retry.' });
+    }
     return res.status(500).json({ error: 'Internal server error' });
   }
 }

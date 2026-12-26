@@ -33,6 +33,7 @@ interface Student {
 
 const ASSESSMENT_TYPES = [
   { id: "QUIZ", label: "Quiz / Class Test", defaultMax: 10 },
+  { id: "TEST", label: "Test", defaultMax: 10 },
   { id: "MID", label: "Midterm Examination", defaultMax: 30 },
   { id: "ASSIGNMENT", label: "Assignment", defaultMax: 20 },
   { id: "FINAL", label: "Final Examination", defaultMax: 50 },
@@ -56,6 +57,7 @@ export default function GradePage() {
   const [token, setToken] = useState("");
   const [classes, setClasses] = useState<ClassSubject[]>([]);
   const [selectedClassId, setSelectedClassId] = useState<number | null>(null);
+  const [semester, setSemester] = useState<1 | 2>(1);
 
   // scores[student_id][assessmentType] = score string
   const [scores, setScores] = useState<Record<number, Record<string, string>>>({});
@@ -281,7 +283,8 @@ export default function GradePage() {
             body: JSON.stringify({
               class_id: selectedClassId,
               subject_id: resolvedSubjectId,
-              submit_for_approval: submitForApproval,
+              submit_for_approval: false,
+              semester,
               grades: gradeEntries,
             }),
           },
@@ -291,6 +294,16 @@ export default function GradePage() {
       }
 
       if (submitForApproval) {
+        const classSubjectId = selectedClass?.class_subject_id;
+        if (!classSubjectId) throw new Error("The selected class subject could not be identified.");
+        await authFetch(
+          "/api/teacher/grades/final",
+          {
+            method: "POST",
+            body: JSON.stringify({ class_subject_id: classSubjectId, semester }),
+          },
+          token,
+        );
         setGradeStatus("SUBMITTED");
         showToast(fmt(t.gradesSubmitted, { count: savedTypes }), "success");
       } else {
@@ -432,6 +445,19 @@ export default function GradePage() {
                   </option>
                 );
               })}
+            </select>
+          </div>
+          <div className="mt-4">
+            <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">
+              Semester
+            </label>
+            <select
+              value={semester}
+              onChange={(event) => setSemester(Number(event.target.value) as 1 | 2)}
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white"
+            >
+              <option value={1}>Semester 1</option>
+              <option value={2}>Semester 2</option>
             </select>
           </div>
         </div>

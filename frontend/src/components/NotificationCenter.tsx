@@ -5,6 +5,7 @@ import { io, Socket } from "socket.io-client";
 import { API_BASE, API_ORIGIN } from "@/lib/api";
 import { getAuthenticatedRole, getToken, UserRole } from "@/lib/auth";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useRouter } from "next/navigation";
 
 type NotificationItem = {
   id: number;
@@ -13,6 +14,7 @@ type NotificationItem = {
   body: string;
   read: boolean;
   createdAt: string;
+  linkUrl?: string | null;
 };
 
 type NotificationResponse = {
@@ -22,6 +24,7 @@ type NotificationResponse = {
 
 export default function NotificationCenter({ role: panelRole }: { role?: UserRole }) {
   const { language } = useLanguage();
+  const router = useRouter();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -173,7 +176,10 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
               <button
                 type="button"
                 key={notification.id}
-                onClick={() => { if (!notification.read) void markRead(notification.id); }}
+                onClick={() => {
+                  if (!notification.read) void markRead(notification.id);
+                  if (notification.linkUrl?.startsWith("/")) router.push(notification.linkUrl);
+                }}
                 className={`block w-full border-b border-slate-100 px-4 py-3 text-left last:border-0 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700/60 ${notification.read ? "" : "bg-teal-50/60 dark:bg-teal-900/20"}`}
               >
                 <span className="flex items-start justify-between gap-3">

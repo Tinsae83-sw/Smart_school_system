@@ -4,9 +4,11 @@ const { logError } = require('../utils/safeLog');
 const { writeAuditLog } = require('../utils/auditLog');
 const { generateTemporaryPassword, getTemporaryPasswordExpiry } = require('../utils/temporaryPassword');
 const { MAX_IMPORT_ROWS, parseCsv, csvTemplate } = require('../utils/userCsv');
-const { validatePhone, validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
+const { validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
 const { resetLoginLimiter } = require('../routes/authRoutes');
 const { sendCredentialsEmail } = require('../config/mailer');
+const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../utils/accountIdentity');
+const { assertActivePositionAvailable } = require('../services/staffIntegrity');
 
 const REGISTRABLE_ROLES = ['PRINCIPAL'];
 const EMPLOYEE_ROLES = ['PRINCIPAL'];
@@ -78,9 +80,9 @@ function validateAccountInput(data) {
   if (!validateSplitName(data)) {
     errors.push('First, middle, and last names are required and must be valid.');
   }
-  const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
+  const email = normalizeEmail(data.email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push('A valid email is required.');
-  if (data.phone_number && !validatePhone(data.phone_number)) {
+  if (data.phone_number && !normalizeEthiopianPhone(data.phone_number)) {
     errors.push('Phone must match +251[79]XXXXXXXX.');
   }
   for (const field of ['date_of_birth', 'hire_date', 'appointment_date', 'term_start', 'term_end', 'enrollment_date']) {
@@ -127,23 +129,8 @@ function validateAccountInput(data) {
 }
 
 async function findIdentifierConflict(tx, data, excludeUserId) {
-  if (data.email) {
-    const email = data.email.trim().toLowerCase();
-    const existingEmail = await tx.user.findFirst({
-      where: { email: { equals: email, mode: 'insensitive' }, ...(excludeUserId ? { user_id: { not: excludeUserId } } : {}) },
-      select: { user_id: true },
-    });
-    if (existingEmail) return 'Email already registered.';
-  }
-
-  if (data.phone_number) {
-    const phone = data.phone_number.trim();
-    const phones = await tx.user.findMany({
-      where: { phone_number: { not: null }, ...(excludeUserId ? { user_id: { not: excludeUserId } } : {}) },
-      select: { user_id: true, phone_number: true },
-    });
-    if (phones.some((user) => user.phone_number?.trim() === phone)) return 'Phone number already registered.';
-  }
+  const identityConflict = await findAccountIdentityConflict(tx, data, excludeUserId);
+  if (identityConflict) return identityConflict.message;
 
   if (data.employee_id) {
     const employeeId = normalizeIdentifier(data.employee_id);
@@ -312,13 +299,7 @@ async function createUserInTransaction(tx, req, data, password) {
   }
   const conflict = await findIdentifierConflict(tx, data);
   if (conflict) throw httpError(409, conflict, conflict === 'Email already registered.' ? 'email' : null);
-  if (data.role === 'PRINCIPAL') {
-    const activePrincipal = await tx.user.findFirst({
-      where: { role: 'PRINCIPAL', is_active: true },
-      select: { user_id: true },
-    });
-    if (activePrincipal) throw httpError(409, 'An active Principal already exists.', 'role');
-  }
+  await assertActivePositionAvailable(tx, data.role);
 
   const names = {
     first_name: normalizeNamePart(data.first_name),
@@ -330,8 +311,8 @@ async function createUserInTransaction(tx, req, data, password) {
     data: {
       ...names,
       full_name: buildFullName(names),
-      email: data.email.trim().toLowerCase(),
-      phone_number: data.phone_number?.trim() || null,
+      email: normalizeEmail(data.email),
+      phone_number: normalizeEthiopianPhone(data.phone_number),
       password_hash: await bcrypt.hash(password, 10),
       role: data.role,
       is_active: true,
@@ -674,9 +655,11 @@ async function updateUser(req, res) {
       if (data.full_name !== undefined) {
         throw httpError(400, 'Update first_name, middle_name, and last_name instead of full_name.');
       }
-      const email = (data.email || existing.email).trim().toLowerCase();
-      const phone = data.phone_number === undefined ? existing.phone_number : (data.phone_number?.trim() || null);
-      if (phone && !validatePhone(phone)) throw httpError(400, 'Phone must match +251[79]XXXXXXXX.');
+      const email = normalizeEmail(data.email || existing.email);
+      const phone = data.phone_number === undefined
+        ? existing.phone_number
+        : (data.phone_number?.trim() ? normalizeEthiopianPhone(data.phone_number) : null);
+      if (data.phone_number && !phone) throw httpError(400, 'Phone must match +251[79]XXXXXXXX.');
       if (data.employee_id !== undefined && data.employee_id.trim().length < 3) {
         throw httpError(400, 'Employee ID must contain at least three characters.');
       }
@@ -777,13 +760,7 @@ async function toggleUserStatus(req, res) {
       if (!existing) throw httpError(404, 'User not found.');
       if (!isActive && userId === req.user.user_id) throw httpError(403, 'You cannot deactivate your own account.');
       if (!isActive) await assertAdminRemains(tx, existing);
-      if (isActive && existing.role === 'PRINCIPAL') {
-        const otherActivePrincipal = await tx.user.findFirst({
-          where: { role: 'PRINCIPAL', is_active: true, user_id: { not: userId } },
-          select: { user_id: true },
-        });
-        if (otherActivePrincipal) throw httpError(409, 'An active principal already exists.');
-      }
+      if (isActive) await assertActivePositionAvailable(tx, existing.role, userId);
       const updated = await tx.user.update({
         where: { user_id: userId },
         data: {

@@ -3,6 +3,7 @@ const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../../middleware/validators');
 const { isAdminUser } = require('../../utils/roleProtection');
+const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../../utils/accountIdentity');
 
 function generatePassword(length = 12) {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*';
@@ -75,28 +76,38 @@ exports.createNonAcademicStaff = async (req, res) => {
     if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
       return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
     }
-    if (!validateEmail(email)) {
+    const cleanEmail = normalizeEmail(email);
+    if (!validateEmail(cleanEmail)) {
       return res.status(400).json({ error: 'A valid email is required.' });
     }
     if (password !== undefined && password !== null && password !== '' && (typeof password !== 'string' || password.length < 8)) {
       return res.status(400).json({ error: 'Password must be at least 8 characters when provided.' });
     }
-    if (phone_number && !validatePhone(phone_number)) {
+    const cleanPhone = phone_number ? normalizeEthiopianPhone(phone_number) : null;
+    if (phone_number && (!cleanPhone || !validatePhone(cleanPhone))) {
       return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
     }
-    const existingUser = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } });
-    if (existingUser) return res.status(409).json({ error: 'Email is already registered.' });
     const employeeId = `STAFF-${Date.now()}`;
     const generatedPassword = (!password || password === '') ? generatePassword() : null;
     const { user, staff } = await prisma.$transaction(async (tx) => {
+      const identityConflict = await findAccountIdentityConflict(tx, {
+        email: cleanEmail,
+        phone_number: cleanPhone,
+      });
+      if (identityConflict) {
+        const error = new Error(identityConflict.message);
+        error.status = 409;
+        error.field = identityConflict.field;
+        throw error;
+      }
       const createdUser = await tx.user.create({
         data: {
           full_name: buildFullName({ first_name, middle_name, last_name }),
           first_name: normalizeNamePart(first_name),
           middle_name: normalizeNamePart(middle_name),
           last_name: normalizeNamePart(last_name),
-          email: email.trim().toLowerCase(),
-          phone_number: phone_number || null,
+          email: cleanEmail,
+          phone_number: cleanPhone,
           password_hash: await bcrypt.hash(generatedPassword || password, 10),
           role: 'NON_ACADEMIC_STAFF',
           is_active: true,
@@ -127,7 +138,7 @@ exports.createNonAcademicStaff = async (req, res) => {
         });
       }
       return { user: createdUser, staff: createdStaff };
-    });
+    }, { isolationLevel: 'Serializable' });
 
     res.status(201).json({
       ...staff,
@@ -141,6 +152,12 @@ exports.createNonAcademicStaff = async (req, res) => {
     });
   } catch (error) {
     logError('Create staff error:', error);
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({ error: error.message || 'The account changed during this operation. Please retry.' });
+    }
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'Email, phone number, or employee ID is already registered.' });
+    }
     res.status(500).json({ error: 'Failed to create staff' });
   }
 };

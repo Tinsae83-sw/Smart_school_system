@@ -1,5 +1,9 @@
 const { prisma, logError, getVPAcademicId } = require('./shared');
 const { createNotificationsForUsers } = require('../../utils/notificationEvents');
+const {
+  assignDepartmentHead,
+  renameDepartmentReferences,
+} = require('../../services/staffIntegrity');
 
 const DEPARTMENT_INCLUDE = {
   faculty: { select: { faculty_id: true, name: true, code: true } },
@@ -213,14 +217,34 @@ async function updateDepartment(req, res) {
     }
     if (is_active !== undefined) data.is_active = Boolean(is_active);
 
-    const department = await prisma.department.update({
-      where: { department_id: departmentId },
-      data,
-      include: DEPARTMENT_INCLUDE,
-    });
+    const department = await prisma.$transaction(async (tx) => {
+      const current = await tx.department.findUnique({
+        where: { department_id: departmentId },
+        select: { department_id: true, name: true },
+      });
+      if (!current) {
+        const error = new Error('Department not found.');
+        error.status = 404;
+        throw error;
+      }
+      const updated = await tx.department.update({
+        where: { department_id: departmentId },
+        data,
+      });
+      if (data.name !== undefined && current.name !== updated.name) {
+        await renameDepartmentReferences(tx, current.name, updated.name);
+      }
+      return tx.department.findUnique({
+        where: { department_id: departmentId },
+        include: DEPARTMENT_INCLUDE,
+      });
+    }, { isolationLevel: 'Serializable' });
     await recordAudit(await getVPAcademicId(req), 'DEPARTMENT_UPDATED', { department_id: departmentId, changes: Object.keys(data) }, req);
     return res.json(department);
   } catch (error) {
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({ error: error.message || 'Department changed during this operation. Please retry.' });
+    }
     const handled = handleUniqueError(error, res, 'A department with this name or code already exists.');
     if (handled) return handled;
     logError('Update department error:', error);
@@ -290,66 +314,30 @@ async function assignDepartmentHeadToDepartment(req, res) {
     if (user.role !== 'DEPARTMENT_HEAD') {
       return res.status(400).json({ error: 'Only users with the DEPARTMENT_HEAD role can head a department.' });
     }
+    if (!user.is_active) {
+      return res.status(409).json({ error: 'Only active Department Head accounts can be assigned.' });
+    }
 
     const reviewerId = await getVPAcademicId(req);
 
     const result = await prisma.$transaction(async (tx) => {
-      // Reuse the user's DepartmentHead profile or create one.
-      let deptHead = user.department_head;
-      if (!deptHead) {
-        deptHead = await tx.departmentHead.create({
-          data: {
-            user_id: userId,
-            employee_id: await generateDeptHeadEmployeeId(),
-            department: department.name,
-            appointment_date: new Date(),
-          },
-        });
-      }
-
-      // End the previous head's active assignment history for this department.
-      await tx.departmentHeadAssignment.updateMany({
-        where: { department_id: departmentId, status: 'ACTIVE' },
-        data: { status: 'ENDED', end_date: new Date() },
-      });
-
-      // If this head currently heads another department, release it.
-      const otherDepartments = await tx.department.findMany({
-        where: { head_of_department_id: deptHead.dept_head_id, department_id: { not: departmentId } },
-        select: { department_id: true },
-      });
-      for (const other of otherDepartments) {
-        await tx.departmentHeadAssignment.updateMany({
-          where: { department_id: other.department_id, status: 'ACTIVE' },
-          data: { status: 'ENDED', end_date: new Date() },
-        });
-        await tx.department.update({
-          where: { department_id: other.department_id },
-          data: { head_of_department_id: null },
-        });
-      }
-
-      await tx.departmentHead.update({
-        where: { dept_head_id: deptHead.dept_head_id },
-        data: { department: department.name, appointment_date: new Date() },
-      });
-
-      await tx.department.update({
-        where: { department_id: departmentId },
-        data: { head_of_department_id: deptHead.dept_head_id },
-      });
-
-      const history = await tx.departmentHeadAssignment.create({
+      const currentHead = await tx.departmentHead.findUnique({ where: { user_id: userId } });
+      const deptHead = currentHead || await tx.departmentHead.create({
         data: {
-          department_id: departmentId,
-          dept_head_id: deptHead.dept_head_id,
-          assigned_by: reviewerId,
-          status: 'ACTIVE',
+          user_id: userId,
+          employee_id: await generateDeptHeadEmployeeId(),
+          department: null,
+          appointment_date: new Date(),
         },
       });
-
+      const history = await assignDepartmentHead(tx, {
+        departmentId,
+        deptHeadId: deptHead.dept_head_id,
+        assignedBy: reviewerId,
+        replace: true,
+      });
       return { deptHead, history };
-    });
+    }, { isolationLevel: 'Serializable' });
 
     await createNotificationsForUsers(prisma, req.app?.get?.('io'), [userId], {
       type: 'SYSTEM',
@@ -370,6 +358,9 @@ async function assignDepartmentHeadToDepartment(req, res) {
     });
     return res.json({ message: 'Department head assigned.', department: updated, assignment: result.history });
   } catch (error) {
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({ error: error.message || 'Department assignment changed during this operation. Please retry.' });
+    }
     if (error.code === 'P2002') {
       return res.status(409).json({ error: 'This user is already registered as a department head.' });
     }
@@ -400,16 +391,10 @@ async function removeDepartmentHead(req, res) {
       select: { user_id: true },
     }).then((dh) => dh?.user_id).catch(() => null);
 
-    await prisma.$transaction(async (tx) => {
-      await tx.departmentHeadAssignment.updateMany({
-        where: { department_id: departmentId, status: 'ACTIVE' },
-        data: { status: 'ENDED', end_date: new Date() },
-      });
-      await tx.department.update({
-        where: { department_id: departmentId },
-        data: { head_of_department_id: null },
-      });
-    });
+    await prisma.$transaction(
+      (tx) => assignDepartmentHead(tx, { departmentId, deptHeadId: null }),
+      { isolationLevel: 'Serializable' },
+    );
 
     if (previousHeadUserId) {
       await createNotificationsForUsers(prisma, req.app?.get?.('io'), [previousHeadUserId], {

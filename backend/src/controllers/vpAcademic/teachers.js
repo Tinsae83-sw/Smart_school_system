@@ -1,5 +1,7 @@
-const { bcrypt, prisma, sendCredentialsEmail, isEmailConfigured, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseNonNegativeInt, normalizeTrimmedString, normalizeNamePart, validateSplitName, buildFullName, validatePhone, validateStaffBase, getVPAcademicId } = require('./shared');
+const { bcrypt, prisma, sendCredentialsEmail, isEmailConfigured, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseNonNegativeInt, normalizeTrimmedString, normalizeNamePart, validateSplitName, buildFullName, validateStaffBase, getVPAcademicId } = require('./shared');
 const { canStaffEndpointMutate } = require('../../utils/roleProtection');
+const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../../utils/accountIdentity');
+const { requireActiveDepartment } = require('../../services/staffIntegrity');
 
 
 // ==================== TEACHER MANAGEMENT ====================
@@ -31,14 +33,19 @@ async function registerTeacher(req, res) {
     if (baseErrors.length > 0) {
       return res.status(400).json({ error: baseErrors[0], errors: baseErrors });
     }
-    if (phone_number && !validatePhone(normalizeTrimmedString(phone_number))) {
+    const cleanPhone = phone_number ? normalizeEthiopianPhone(phone_number) : null;
+    if (phone_number && !cleanPhone) {
       return res.status(400).json({ error: 'Phone number must use the format +251[79]XXXXXXXX.' });
     }
 
     const cleanName = buildFullName({ first_name, middle_name, last_name });
-    const cleanEmail = normalizeTrimmedString(email).toLowerCase();
-    const cleanPhone = normalizeTrimmedString(phone_number) || null;
-    const cleanDept = normalizeTrimmedString(department) || null;
+    const cleanEmail = normalizeEmail(email);
+    let cleanDept;
+    try {
+      cleanDept = (await requireActiveDepartment(prisma, normalizeTrimmedString(department))).name;
+    } catch (error) {
+      return res.status(error.status || 400).json({ error: error.message });
+    }
 
     const validDegrees = ['BACHELOR', 'MASTER', 'PHD', 'DIPLOMA', 'OTHER'];
     const cleanDegree = normalizeTrimmedString(degree_level).toUpperCase() || null;
@@ -69,16 +76,22 @@ async function registerTeacher(req, res) {
       parsedExp = e;
     }
 
-    const existing = await prisma.user.findUnique({ where: { email: cleanEmail } });
-    if (existing) {
-      return res.status(409).json({ error: 'Email already registered' });
-    }
-
     const plainPassword = password ? String(password) : generateStrongPassword();
     const password_hash = await bcrypt.hash(plainPassword, 10);
     const generatedEmployeeId = await generateEmployeeId('TEACHER', new Date());
 
     const { user, teacher } = await prisma.$transaction(async (tx) => {
+      const departmentRecord = await requireActiveDepartment(tx, cleanDept);
+      const identityConflict = await findAccountIdentityConflict(tx, {
+        email: cleanEmail,
+        phone_number: cleanPhone,
+      });
+      if (identityConflict) {
+        const error = new Error(identityConflict.message);
+        error.status = 409;
+        error.field = identityConflict.field;
+        throw error;
+      }
       const createdUser = await tx.user.create({
         data: {
           full_name: cleanName,
@@ -98,7 +111,7 @@ async function registerTeacher(req, res) {
         data: {
           user_id: createdUser.user_id,
           employee_id: generatedEmployeeId,
-          department: cleanDept,
+          department: departmentRecord.name,
           degree_level: cleanDegree,
           gender: cleanGender,
           age: parsedAge,
@@ -110,7 +123,7 @@ async function registerTeacher(req, res) {
       });
 
       return { user: createdUser, teacher: createdTeacher };
-    });
+    }, { isolationLevel: 'Serializable' });
 
     let emailSent = false;
     let emailError = null;
@@ -142,6 +155,9 @@ async function registerTeacher(req, res) {
     });
   } catch (error) {
     logError('Register teacher error:', error);
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({ error: error.message || 'The account changed during this operation. Please retry.' });
+    }
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -165,38 +181,60 @@ async function registerTeachingAssistant(req, res) {
       employee_id
     } = req.body;
 
-    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name }) || !email || !password) {
+    const cleanEmail = normalizeEmail(email);
+    const cleanPhone = phone_number ? normalizeEthiopianPhone(phone_number) : null;
+    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name }) ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || !password) {
       return res.status(400).json({ error: 'first_name, middle_name, last_name, email, and password are required' });
     }
-    if (phone_number && !validatePhone(normalizeTrimmedString(phone_number))) {
+    if (phone_number && !cleanPhone) {
       return res.status(400).json({ error: 'Phone number must use the format +251[79]XXXXXXXX.' });
+    }
+    let departmentRecord;
+    try {
+      departmentRecord = await requireActiveDepartment(prisma, normalizeTrimmedString(department));
+    } catch (error) {
+      return res.status(error.status || 400).json({ error: error.message });
     }
 
     const password_hash = await bcrypt.hash(String(password), 10);
-
-    const user = await prisma.user.create({
-      data: {
-        full_name: buildFullName({ first_name, middle_name, last_name }),
-        first_name: normalizeNamePart(first_name),
-        middle_name: normalizeNamePart(middle_name),
-        last_name: normalizeNamePart(last_name),
-        email,
-        phone_number,
-        password_hash,
-        role: 'TEACHER',
-        is_active: true
+    const { teacher } = await prisma.$transaction(async (tx) => {
+      const activeDepartment = await requireActiveDepartment(tx, departmentRecord.name);
+      const identityConflict = await findAccountIdentityConflict(tx, {
+        email: cleanEmail,
+        phone_number: cleanPhone,
+      });
+      if (identityConflict) {
+        const error = new Error(identityConflict.message);
+        error.status = 409;
+        error.field = identityConflict.field;
+        throw error;
       }
-    });
-
-    const teacher = await prisma.teacher.create({
-      data: {
-        user_id: user.user_id,
-        employee_id,
-        department,
-        degree_level: 'DIPLOMA',
-        hire_date: new Date()
-      }
-    });
+      const createdUser = await tx.user.create({
+        data: {
+          full_name: buildFullName({ first_name, middle_name, last_name }),
+          first_name: normalizeNamePart(first_name),
+          middle_name: normalizeNamePart(middle_name),
+          last_name: normalizeNamePart(last_name),
+          email: cleanEmail,
+          phone_number: cleanPhone,
+          password_hash,
+          role: 'TEACHER',
+          is_active: true,
+          must_change_password: true,
+        },
+      });
+      const createdTeacher = await tx.teacher.create({
+        data: {
+          user_id: createdUser.user_id,
+          employee_id,
+          department: activeDepartment.name,
+          degree_level: 'DIPLOMA',
+          hire_date: new Date(),
+        },
+      });
+      return { user: createdUser, teacher: createdTeacher };
+    }, { isolationLevel: 'Serializable' });
 
     return res.json({
       message: 'Teaching Assistant registered successfully',
@@ -204,6 +242,9 @@ async function registerTeachingAssistant(req, res) {
     });
   } catch (error) {
     logError('Register TA error:', error);
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({ error: error.message || 'The account changed during this operation. Please retry.' });
+    }
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -313,6 +354,15 @@ async function editTeacher(req, res) {
     if (!existingTeacher) {
       return res.status(404).json({ error: 'Teacher not found.' });
     }
+    let departmentRecord;
+    try {
+      departmentRecord = await requireActiveDepartment(
+        prisma,
+        department === undefined ? existingTeacher.department : normalizeTrimmedString(department),
+      );
+    } catch (error) {
+      return res.status(error.status || 400).json({ error: error.message });
+    }
 
     let parsedAge;
     if (age !== undefined && age !== null && age !== '' && Number(age) !== 0) {
@@ -332,22 +382,28 @@ async function editTeacher(req, res) {
       parsedExp = e;
     }
 
-    const teacher = await prisma.teacher.update({
-      where: { teacher_id: teacherId },
-      data: {
-        ...(department !== undefined && { department: normalizeTrimmedString(department) || null }),
-        ...(degree_level !== undefined && { degree_level: normalizeTrimmedString(degree_level).toUpperCase() || null }),
-        ...(parsedAge !== undefined && { age: parsedAge }),
-        ...(parsedExp !== undefined && { experience_years: parsedExp }),
-        ...(Array.isArray(grade_levels) && { grade_levels: grade_levels.map(Number).filter(n => n >= 1 && n <= 12) }),
-        ...(Array.isArray(subjects) && { subjects: subjects.map(String).filter(Boolean) }),
-      },
-      include: { user: { select: { user_id: true, full_name: true, email: true, phone_number: true, is_active: true } } }
-    });
+    const teacher = await prisma.$transaction(async (tx) => {
+      const activeDepartment = await requireActiveDepartment(tx, departmentRecord.name);
+      return tx.teacher.update({
+        where: { teacher_id: teacherId },
+        data: {
+          department: department === undefined ? existingTeacher.department : activeDepartment.name,
+          ...(degree_level !== undefined && { degree_level: normalizeTrimmedString(degree_level).toUpperCase() || null }),
+          ...(parsedAge !== undefined && { age: parsedAge }),
+          ...(parsedExp !== undefined && { experience_years: parsedExp }),
+          ...(Array.isArray(grade_levels) && { grade_levels: grade_levels.map(Number).filter(n => n >= 1 && n <= 12) }),
+          ...(Array.isArray(subjects) && { subjects: subjects.map(String).filter(Boolean) }),
+        },
+        include: { user: { select: { user_id: true, full_name: true, email: true, phone_number: true, is_active: true } } },
+      });
+    }, { isolationLevel: 'Serializable' });
 
     return res.json(teacher);
   } catch (error) {
     logError('Edit teacher error:', error);
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({ error: error.message || 'The account changed during this operation. Please retry.' });
+    }
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -361,15 +417,21 @@ async function assignTeacherToDepartment(req, res) {
   try {
     const { id } = req.params;
     const { department } = req.body;
-
-    const teacher = await prisma.teacher.update({
-      where: { teacher_id: parseInt(id) },
-      data: { department }
-    });
+    const departmentRecord = await requireActiveDepartment(prisma, department);
+    const teacher = await prisma.$transaction(async (tx) => {
+      const activeDepartment = await requireActiveDepartment(tx, departmentRecord.name);
+      return tx.teacher.update({
+        where: { teacher_id: parseInt(id) },
+        data: { department: activeDepartment.name },
+      });
+    }, { isolationLevel: 'Serializable' });
 
     return res.json(teacher);
   } catch (error) {
     logError('Assign teacher to department error:', error);
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({ error: error.message || 'The account changed during this operation. Please retry.' });
+    }
     return res.status(500).json({ error: 'Internal server error' });
   }
 }

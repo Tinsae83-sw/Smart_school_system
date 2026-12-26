@@ -1,7 +1,9 @@
 const prisma = require('../../config/prisma');
 const { logError } = require('../../utils/safeLog');
 const { getDepartmentHeadId } = require('./shared');
-const { validateSplitName, normalizeNamePart, buildFullName, validateEmail, validatePhone, validatePassword } = require('../../middleware/validators');
+const { validateSplitName, normalizeNamePart, buildFullName, validateEmail, validatePassword } = require('../../middleware/validators');
+const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../../utils/accountIdentity');
+const { requireActiveDepartment } = require('../../services/staffIntegrity');
 
 // ==================== TEACHER MANAGEMENT ====================
 
@@ -115,10 +117,12 @@ async function addTeachingAssistant(req, res) {
     if (!validateSplitName({ first_name, middle_name, last_name })) {
       return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
     }
-    if (!validateEmail(email) || !validatePassword(password).isValid) {
+    const cleanEmail = normalizeEmail(email);
+    const cleanPhone = phone_number ? normalizeEthiopianPhone(phone_number) : null;
+    if (!validateEmail(cleanEmail) || !validatePassword(password).isValid) {
       return res.status(400).json({ error: 'A valid email and strong password are required.' });
     }
-    if (phone_number && !validatePhone(phone_number)) {
+    if (phone_number && !cleanPhone) {
       return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
     }
 
@@ -129,11 +133,11 @@ async function addTeachingAssistant(req, res) {
     if (!deptHead) {
       return res.status(404).json({ error: 'Department Head not found' });
     }
-
-    // Check if email exists
-    const existingUser = await prisma.user.findUnique({ where: { email } });
-    if (existingUser) {
-      return res.status(400).json({ error: 'Email already exists' });
+    let departmentRecord;
+    try {
+      departmentRecord = await requireActiveDepartment(prisma, deptHead.department);
+    } catch (error) {
+      return res.status(error.status || 400).json({ error: error.message });
     }
 
     // Generate employee ID
@@ -143,29 +147,44 @@ async function addTeachingAssistant(req, res) {
     const bcrypt = require('bcrypt');
     const password_hash = await bcrypt.hash(password, 10);
 
-    const user = await prisma.user.create({
-      data: {
-        full_name: buildFullName({ first_name, middle_name, last_name }),
-        first_name: normalizeNamePart(first_name),
-        middle_name: normalizeNamePart(middle_name),
-        last_name: normalizeNamePart(last_name),
-        email: String(email).trim().toLowerCase(),
-        phone_number: phone_number || null,
-        password_hash,
-        role: 'TEACHER',
-        teacher: {
-          create: {
-            employee_id,
-            department: deptHead.department,
-            subjects,
-            grade_levels,
-            degree_level: 'DIPLOMA',
-            hire_date: new Date()
+    const user = await prisma.$transaction(async (tx) => {
+      const activeDepartment = await requireActiveDepartment(tx, departmentRecord.name);
+      const identityConflict = await findAccountIdentityConflict(tx, {
+        email: cleanEmail,
+        phone_number: cleanPhone,
+      });
+      if (identityConflict) {
+        const error = new Error(identityConflict.message);
+        error.status = 409;
+        error.field = identityConflict.field;
+        throw error;
+      }
+      return tx.user.create({
+        data: {
+          full_name: buildFullName({ first_name, middle_name, last_name }),
+          first_name: normalizeNamePart(first_name),
+          middle_name: normalizeNamePart(middle_name),
+          last_name: normalizeNamePart(last_name),
+          email: cleanEmail,
+          phone_number: cleanPhone,
+          password_hash,
+          role: 'TEACHER',
+          is_active: true,
+          must_change_password: true,
+          teacher: {
+            create: {
+              employee_id,
+              department: activeDepartment.name,
+              subjects,
+              grade_levels,
+              degree_level: 'DIPLOMA',
+              hire_date: new Date()
+            }
           }
-        }
-      },
-      include: { teacher: true }
-    });
+        },
+        include: { teacher: true }
+      });
+    }, { isolationLevel: 'Serializable' });
 
     res.status(201).json({
       message: 'Teaching Assistant added successfully',
@@ -178,6 +197,12 @@ async function addTeachingAssistant(req, res) {
     });
   } catch (error) {
     logError('Error adding teaching assistant:', error);
+    if (error.status || error.code === 'P2034') {
+      return res.status(error.status || 409).json({ error: error.message || 'The account changed during this operation. Please retry.' });
+    }
+    if (error.code === 'P2002') {
+      return res.status(409).json({ error: 'Email, phone number, or employee ID is already registered.' });
+    }
     res.status(500).json({ error: 'Failed to add teaching assistant' });
   }
 }

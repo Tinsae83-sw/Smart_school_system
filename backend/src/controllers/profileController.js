@@ -4,6 +4,7 @@ const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
 const { writeAuditLog } = require('../utils/auditLog');
 const { validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
+const { findAccountIdentityConflict, normalizeEthiopianPhone } = require('../utils/accountIdentity');
 
 const PHOTOS_DIR = path.join(__dirname, '../../uploads/photos');
 const PHOTO_URL_PREFIX = '/uploads/photos/';
@@ -61,32 +62,62 @@ async function getProfile(req, res) {
  */
 async function updateProfile(req, res) {
   try {
+    if (req.user?.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Contact the system administrator to change this information' });
+    }
     const { first_name, middle_name, last_name, phone_number } = req.body;
     if (!validateSplitName({ first_name, middle_name, last_name })) {
       return res.status(400).json({ error: 'First, middle, and last name are required and may contain letters only.' });
     }
-    const existing = await prisma.user.findUnique({
-      where: { user_id: req.user.user_id },
-      select: {
-        full_name: true,
-        first_name: true,
-        middle_name: true,
-        last_name: true,
-        phone_number: true,
-      },
-    });
+    const normalizedPhone = phone_number === undefined
+      ? undefined
+      : (phone_number ? normalizeEthiopianPhone(phone_number) : null);
+    if (phone_number && !normalizedPhone) {
+      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
+    }
     const nextData = {
       full_name: buildFullName({ first_name, middle_name, last_name }),
       first_name: normalizeNamePart(first_name),
       middle_name: normalizeNamePart(middle_name),
       last_name: normalizeNamePart(last_name),
-      ...(phone_number !== undefined && { phone_number: phone_number || null }),
+      ...(phone_number !== undefined && { phone_number: normalizedPhone }),
     };
-    const profile = await prisma.user.update({
-      where: { user_id: req.user.user_id },
-      data: nextData,
-      select: PROFILE_FIELDS,
-    });
+    const { existing, profile } = await prisma.$transaction(async (tx) => {
+      const current = await tx.user.findUnique({
+        where: { user_id: req.user.user_id },
+        select: {
+          full_name: true,
+          first_name: true,
+          middle_name: true,
+          last_name: true,
+          phone_number: true,
+        },
+      });
+      if (!current) {
+        const error = new Error('User not found.');
+        error.status = 404;
+        throw error;
+      }
+      if (normalizedPhone !== undefined && normalizedPhone !== current.phone_number) {
+        const conflict = await findAccountIdentityConflict(
+          tx,
+          { phone_number: normalizedPhone },
+          req.user.user_id,
+        );
+        if (conflict) {
+          const error = new Error(conflict.message);
+          error.status = 409;
+          error.field = conflict.field;
+          throw error;
+        }
+      }
+      const updatedProfile = await tx.user.update({
+        where: { user_id: req.user.user_id },
+        data: nextData,
+        select: PROFILE_FIELDS,
+      });
+      return { existing: current, profile: updatedProfile };
+    }, { isolationLevel: 'Serializable' });
     const oldValues = {};
     const newValues = {};
     for (const [key, value] of Object.entries(nextData)) {
@@ -114,6 +145,15 @@ async function updateProfile(req, res) {
     res.json({ success: true, data: profile });
   } catch (error) {
     logError('Update profile error:', error);
+    if (error.status) {
+      return res.status(error.status).json({
+        error: error.message,
+        ...(error.field ? { field: error.field } : {}),
+      });
+    }
+    if (error.code === 'P2034') {
+      return res.status(409).json({ error: 'The account changed during this update. Please retry.' });
+    }
     res.status(500).json({ error: 'Unable to update your profile.' });
   }
 }

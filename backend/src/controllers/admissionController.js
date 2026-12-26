@@ -3,7 +3,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
-const { sendCredentialsEmail, sendAdmissionApprovedEmail, isEmailConfigured } = require('../config/mailer');
+const { sendCredentialsEmail, sendAdmissionApprovedEmail, sendAdmissionStatusEmail, isEmailConfigured } = require('../config/mailer');
 const { logError } = require('../utils/safeLog');
 const { emitNewNotifications } = require('../utils/notificationEvents');
 const { writeAuditLog } = require('../utils/auditLog');
@@ -11,6 +11,18 @@ const { clearanceForStudent, transferOutOfSchool } = require('../services/studen
 const { generateOfficialTranscript, revokeTranscript, verifyTranscriptBySerial } = require('../services/officialTranscriptService');
 const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../middleware/validators');
 const { assignStudentToClass, enrollApprovedStudent, unassignStudent } = require('../services/studentEnrollmentService');
+const {
+  lookupReturningStudent,
+  reviewPromotionRequest,
+  submitPromotionRequest
+} = require('../services/studentPromotionService');
+const {
+  normalizeComparableName,
+  isValidEmergencyContactNamePart,
+  isForbiddenPreviousSchoolName,
+  isAtLeastAgeOnDate
+} = require('../utils/registrationRules');
+const { notifyDecision, notifySubmission } = require('../utils/communicationNotifications');
 
 const ADMISSION_ROLES = ['PRINCIPAL', 'REGISTRAR'];
 const APPROVER_ROLES = ['PRINCIPAL', 'REGISTRAR'];
@@ -47,16 +59,27 @@ async function notifyAdmissionRoles(req, roles, title, content, applicationId) {
     });
     if (recipients.length === 0) return;
 
-    await prisma.notification.createMany({
-      data: recipients.map(({ user_id }) => ({
-        user_id,
-        type: 'SYSTEM',
-        title,
-        content,
-        metadata: { kind: 'ADMISSION', application_id: applicationId },
-      })),
-    });
-    emitNewNotifications(req.app.get('io'), recipients.map(({ user_id }) => user_id));
+    await Promise.all(recipients.map(({ user_id }) =>
+      roles.includes('PRINCIPAL')
+        ? notifySubmission({
+            recipientId: user_id,
+            actorId: req.user?.user_id,
+            event: 'ADMISSION_SUBMITTED',
+            title,
+            content,
+            linkPath: `/principal/admissions?application=${applicationId}`,
+            recordId: applicationId,
+          })
+        : notifyDecision({
+            recipientId: user_id,
+            actorId: req.user?.user_id,
+            event: 'ADMISSION_DECISION',
+            title,
+            content,
+            linkPath: `/registeral/applications?application=${applicationId}`,
+            recordId: applicationId,
+          })
+    ));
   } catch (error) {
     logError('Admission notification delivery failed:', error);
   }
@@ -261,8 +284,23 @@ exports.createApplication = async (req, res) => {
     if (!student || !academic || !Array.isArray(guardians) || guardians.length === 0) {
       return res.status(400).json({ error: 'student, academic, and at least one guardian are required.' });
     }
+    if (Object.prototype.hasOwnProperty.call(student, 'nationality')) {
+      return res.status(400).json({ error: 'Nationality is no longer collected during registration.' });
+    }
     if (student.full_name !== undefined || !validateSplitName(student) || !student.gender || !student.date_of_birth) {
       return res.status(400).json({ error: 'first_name, middle_name, last_name, gender, and date_of_birth are required and must be valid.' });
+    }
+    const emergencyContactFields = [
+      ['emergency_contact_first_name', student.emergency_contact_first_name],
+      ['emergency_contact_middle_name', student.emergency_contact_middle_name],
+      ['emergency_contact_last_name', student.emergency_contact_last_name]
+    ];
+    for (const [field, value] of emergencyContactFields) {
+      if (!isValidEmergencyContactNamePart(value)) {
+        return res.status(400).json({
+          error: `${field} is required and must be 2 to 50 Latin or Ethiopic letters, spaces, apostrophes, or hyphens.`
+        });
+      }
     }
     if (!student.student_email) {
       return res.status(400).json({ error: 'Student email is required.' });
@@ -335,8 +373,15 @@ exports.createApplication = async (req, res) => {
     if (!guardians.every(g => g && g.first_name && g.middle_name && g.last_name && g.relationship)) {
       return res.status(400).json({ error: 'Each guardian requires first_name, middle_name, last_name, and relationship.' });
     }
+    const normalizedStudentName = normalizeComparableName(buildFullName(student));
+    if (guardians.some((guardian) => normalizeComparableName(buildFullName(guardian)) === normalizedStudentName)) {
+      return res.status(400).json({ error: 'Student full name must be different from every guardian full name.' });
+    }
     if (academic.admission_type === 'TRANSFER' && !academic.previous_school_name) {
       return res.status(400).json({ error: 'Transfer students require a previous school name.' });
+    }
+    if (academic.admission_type === 'TRANSFER' && isForbiddenPreviousSchoolName(academic.previous_school_name)) {
+      return res.status(400).json({ error: 'Yekatit 25/67 is not a valid previous school.' });
     }
     const previousYear = await previousAcademicYear();
 
@@ -344,10 +389,7 @@ exports.createApplication = async (req, res) => {
     if (isNaN(dob.getTime())) {
       return res.status(400).json({ error: 'Invalid date_of_birth.' });
     }
-    const cutoff = new Date();
-    cutoff.setHours(0, 0, 0, 0);
-    cutoff.setFullYear(cutoff.getFullYear() - 14);
-    if (dob.getTime() > cutoff.getTime()) {
+    if (!isAtLeastAgeOnDate(dob, new Date(), 14)) {
       return res.status(400).json({ error: 'Student must be at least 14 years old on the registration date.' });
     }
 
@@ -355,8 +397,7 @@ exports.createApplication = async (req, res) => {
     const studentFieldLimits = {
       student_phone: 20, emergency_contact_phone: 20, student_email: 150,
       first_name: 100, middle_name: 100, last_name: 100,
-      place_of_birth: 100, nationality: 50, religion: 50,
-      emergency_contact_name: 100, photo_url: 500
+      place_of_birth: 100, religion: 50, photo_url: 500
     };
     for (const [field, max] of Object.entries(studentFieldLimits)) {
       if (student[field] != null && String(student[field]).length > max) {
@@ -372,6 +413,9 @@ exports.createApplication = async (req, res) => {
     const studentPassword = generateTempPassword();
     const passwordHash = await bcrypt.hash(studentPassword, 10);
     const fullName = buildFullName(student);
+    const emergencyContactName = emergencyContactFields
+      .map(([, value]) => normalizeNamePart(value))
+      .join(' ');
 
     const emailBase = String(student.student_email).trim().toLowerCase();
 
@@ -404,10 +448,12 @@ exports.createApplication = async (req, res) => {
           grade_level: academic.grade_level ? Number(academic.grade_level) : null,
           date_of_birth: dob,
           gender,
-          nationality: student.nationality || null,
           religion: student.religion || null,
           home_address: student.home_address || null,
-          emergency_contact_name: student.emergency_contact_name || null,
+          emergency_contact_name: emergencyContactName.length <= 100 ? emergencyContactName : null,
+          emergency_contact_first_name: normalizeNamePart(student.emergency_contact_first_name),
+          emergency_contact_middle_name: normalizeNamePart(student.emergency_contact_middle_name),
+          emergency_contact_last_name: normalizeNamePart(student.emergency_contact_last_name),
           emergency_contact_phone: student.emergency_contact_phone || null,
           first_name: normalizeNamePart(student.first_name),
           middle_name: normalizeNamePart(student.middle_name),
@@ -574,6 +620,19 @@ exports.listApplications = async (req, res) => {
   }
 };
 
+exports.getPendingAdmissionCount = async (req, res) => {
+  try {
+    if (!isAdmissionAdmin(req)) return res.status(403).json({ error: 'Forbidden.' });
+    const count = await prisma.admissionApplication.count({
+      where: { status: 'PENDING_APPROVAL' },
+    });
+    return res.json({ success: true, pending_count: count, data: { pending_count: count } });
+  } catch (error) {
+    logError('Pending admission count error:', error);
+    return res.status(500).json({ error: 'Unable to get pending admission count.' });
+  }
+};
+
 /**
  * GET /api/admissions/applications/:id
  */
@@ -618,7 +677,35 @@ exports.getApplication = async (req, res) => {
       return res.status(404).json({ error: 'Application not found.' });
     }
 
-    res.json({ success: true, data: application });
+    const timeline = await prisma.auditLog.findMany({
+      where: {
+        target_type: 'ADMISSION_APPLICATION',
+        target_id: String(application.application_id),
+      },
+      include: { user: { select: { user_id: true, full_name: true, role: true } } },
+      orderBy: { timestamp: 'asc' },
+      take: 100,
+    });
+
+    res.json({
+      success: true,
+      data: {
+        ...application,
+        existing_number_issued_too_early:
+          application.status !== 'ACTIVE' && Boolean(application.student?.student_number),
+        timeline: timeline.map((entry) => ({
+          log_id: entry.log_id,
+          action: entry.action,
+          at: entry.timestamp,
+          actor: entry.user ? {
+            user_id: entry.user.user_id,
+            full_name: entry.user.full_name,
+            role: entry.user.role,
+          } : null,
+          details: entry.details,
+        })),
+      },
+    });
   } catch (error) {
     logError('Get application error:', error);
     res.status(500).json({ error: 'Unable to fetch the application.' });
@@ -827,15 +914,59 @@ async function setDocumentVerification(req, res, status) {
       return res.status(400).json({ error: 'A comment/reason is required.' });
     }
 
-    const document = await prisma.studentDocument.update({
-      where: { document_id: documentId },
-      data: {
-        verification_status: status,
-        verification_comment: comment || null,
-        verified_by: req.user.user_id,
-        verified_at: new Date()
+    const document = await prisma.$transaction(async (tx) => {
+      const updated = await tx.studentDocument.update({
+        where: { document_id: documentId },
+        data: {
+          verification_status: status,
+          verification_comment: comment || null,
+          verified_by: req.user.user_id,
+          verified_at: new Date()
+        }
+      });
+      await writeAuditLog({
+        client: tx,
+        req,
+        action: `ADMISSION_DOCUMENT_${status}`,
+        targetType: 'ADMISSION_APPLICATION',
+        targetId: String(updated.application_id),
+        details: { document_id: documentId, document_type: updated.document_type, comment: comment || null },
+      });
+      if (updated.application_id) {
+        const application = await tx.admissionApplication.findUnique({
+          where: { application_id: updated.application_id },
+          include: {
+            student: {
+              select: {
+                user_id: true,
+                student_parents: {
+                  select: { parent: { select: { user_id: true } } },
+                },
+              },
+            },
+          },
+        });
+        const recipients = new Set([
+          application?.student?.user_id,
+          ...(application?.student?.student_parents || []).map((relation) => relation.parent?.user_id),
+        ].filter(Number.isInteger));
+        // Direct notification dispatch occurs outside the transaction in setDocumentVerification.
+        updated._notificationRecipients = [...recipients];
       }
+      return updated;
     });
+
+    for (const recipientId of document._notificationRecipients || []) {
+      await notifyDecision({
+        recipientId,
+        actorId: req.user?.user_id,
+        event: `ADMISSION_DOCUMENT_${status}`,
+        title: status === 'VERIFIED' ? 'Admission document verified' : 'Admission document needs attention',
+        content: `${document.document_type.replace(/_/g, ' ')} was ${status === 'VERIFIED' ? 'verified' : 'returned for correction'}.${comment ? ` Comment: ${comment}` : ''}`,
+        linkPath: `/student/admissions?document=${document.document_id}`,
+        recordId: document.document_id,
+      });
+    }
 
     res.json({ success: true, data: document });
   } catch (error) {
@@ -954,6 +1085,14 @@ exports.submitApplication = async (req, res) => {
           previous_academic_year: previousYear,
           rejection_reason: null
         }
+      });
+      await writeAuditLog({
+        client: tx,
+        req,
+        action: 'ADMISSION_SUBMITTED',
+        targetType: 'ADMISSION_APPLICATION',
+        targetId: String(applicationId),
+        details: { student_id: application.student_id, admission_type: application.admission_type },
       });
     }, { timeout: 15000 });
 
@@ -1290,15 +1429,72 @@ async function transitionApplication(req, res, action) {
       if (!reason) {
         return res.status(400).json({ error: 'A rejection reason is required.' });
       }
-      await prisma.admissionApplication.update({
-        where: { application_id: applicationId },
-        data: {
-          status: 'REJECTED',
-          reviewed_by: reviewerId,
-          reviewed_at: new Date(),
-          rejection_reason: String(reason)
+      await prisma.$transaction(async (tx) => {
+        await tx.admissionApplication.update({
+          where: { application_id: applicationId },
+          data: {
+            status: 'REJECTED',
+            reviewed_by: reviewerId,
+            reviewed_at: new Date(),
+            rejection_reason: String(reason)
+          }
+        });
+        await writeAuditLog({
+          client: tx,
+          req,
+          action: 'ADMISSION_REJECTED',
+          targetType: 'ADMISSION_APPLICATION',
+          targetId: String(applicationId),
+          details: {
+            student_id: application.student_id,
+            admission_type: application.admission_type,
+            reason: String(reason),
+          },
+        });
+
+        if (['NEW_ADMISSION', 'TRANSFER'].includes(application.admission_type)) {
+          const parentIds = (application.student.student_parents || [])
+            .map(relation => relation.parent?.parent_id)
+            .filter(Boolean);
+
+          await tx.student.delete({ where: { student_id: application.student_id } });
+          await tx.user.delete({ where: { user_id: application.student.user_id } });
+
+          for (const parentId of [...new Set(parentIds)]) {
+            const remainingLink = await tx.studentParent.findFirst({
+              where: { parent_id: parentId },
+              select: { student_parent_id: true },
+            });
+            if (!remainingLink) {
+              const parent = await tx.parent.findUnique({
+                where: { parent_id: parentId },
+                select: { user_id: true },
+              });
+              if (parent) await tx.parent.delete({ where: { parent_id: parentId } });
+              if (parent?.user_id) {
+                await tx.user.delete({ where: { user_id: parent.user_id } }).catch(() => null);
+              }
+            }
+          }
         }
-      });
+      }, { isolationLevel: 'Serializable', timeout: 30000 });
+
+      if (isEmailConfigured()) {
+        const recipients = new Set();
+        if (application.student.user?.email) recipients.add(application.student.user.email);
+        for (const relation of application.student.student_parents || []) {
+          if (relation.parent?.user?.email) recipients.add(relation.parent.user.email);
+        }
+        for (const email of recipients) {
+          sendAdmissionStatusEmail(
+            email,
+            application.student.user.full_name,
+            'REJECTED',
+            String(reason),
+            application.application_number,
+          ).catch(err => logError('Admission rejection email failed', err));
+        }
+      }
       await notifyAdmissionRoles(
         req,
         ['REGISTRAR'],
@@ -1322,6 +1518,30 @@ async function transitionApplication(req, res, action) {
         rejection_reason: String(reason)
       }
     });
+    await writeAuditLog({
+      req,
+      action: 'ADMISSION_INFORMATION_REQUESTED',
+      targetType: 'ADMISSION_APPLICATION',
+      targetId: String(applicationId),
+      details: { student_id: application.student_id, reason: String(reason) },
+    });
+
+    if (isEmailConfigured()) {
+      const recipients = new Set();
+      if (application.student.user?.email) recipients.add(application.student.user.email);
+      for (const relation of application.student.student_parents || []) {
+        if (relation.parent?.user?.email) recipients.add(relation.parent.user.email);
+      }
+      for (const email of recipients) {
+        sendAdmissionStatusEmail(
+          email,
+          application.student.user.full_name,
+          'INCOMPLETE',
+          String(reason),
+          application.application_number,
+        ).catch(err => logError('Admission information email failed', err));
+      }
+    }
     await notifyAdmissionRoles(
       req,
       ['REGISTRAR'],
@@ -2021,5 +2241,134 @@ exports.verifyOfficialTranscript = async (req, res) => {
   } catch (error) {
     logError('Verify official transcript error:', error);
     res.status(500).json({ error: 'Unable to verify transcript.' });
+  }
+};
+
+exports.lookupReturningStudent = async (req, res) => {
+  if (req.user?.role !== 'REGISTRAR') {
+    return res.status(403).json({ error: 'Only a Registrar can look up a returning student.' });
+  }
+  try {
+    const data = await lookupReturningStudent(req.query.student_number);
+    return res.json({ success: true, data });
+  } catch (error) {
+    logError('Returning student lookup error:', error);
+    return res.status(error.status || 500).json({
+      error: error.status ? error.message : 'Unable to look up the returning student.',
+      ...(error.details ? { details: error.details } : {}),
+    });
+  }
+};
+
+exports.createReturningRequest = async (req, res) => {
+  if (req.user?.role !== 'REGISTRAR') {
+    return res.status(403).json({ error: 'Only a Registrar can submit a returning-student request.' });
+  }
+  try {
+    const request = await submitPromotionRequest({
+      req,
+      studentId: req.body.student_id,
+      requestType: req.body.request_type,
+      targetStream: req.body.target_stream,
+      actorId: req.user.user_id,
+    });
+    return res.status(201).json({ success: true, data: request });
+  } catch (error) {
+    logError('Returning student request submission error:', error);
+    return res.status(error.status || 500).json({
+      error: error.status ? error.message : 'Unable to submit the returning-student request.',
+      ...(error.details ? { details: error.details } : {}),
+    });
+  }
+};
+
+exports.listReturningRequests = async (req, res) => {
+  if (!isAdmissionAdmin(req)) return res.status(403).json({ error: 'Forbidden.' });
+  try {
+    const status = req.query.status ? String(req.query.status).toUpperCase() : undefined;
+    const where = {
+      ...(status && status !== 'ALL' ? { status } : {}),
+      ...(req.query.request_type ? { request_type: String(req.query.request_type).toUpperCase() } : {}),
+    };
+    const search = String(req.query.search || '').trim();
+    if (search) {
+      where.student = {
+        OR: [
+          { student_number: { contains: search, mode: 'insensitive' } },
+          { user: { full_name: { contains: search, mode: 'insensitive' } } },
+        ],
+      };
+    }
+    const requests = await prisma.studentPromotionRequest.findMany({
+      where,
+      include: {
+        student: {
+          include: {
+            user: { select: { full_name: true, email: true, is_active: true } },
+            current_class: { select: { class_name: true, academic_year: true, grade_level: true, stream: true } },
+          },
+        },
+        requester: { select: { full_name: true } },
+        reviewer: { select: { full_name: true } },
+      },
+      orderBy: { submitted_at: 'desc' },
+      take: 100,
+    });
+    return res.json({
+      success: true,
+      data: requests.map((request) => ({
+        promotion_request_id: request.promotion_request_id,
+        request_type: request.request_type,
+        status: request.status,
+        source_grade: request.source_grade,
+        target_grade: request.target_grade,
+        source_academic_year: request.source_academic_year,
+        target_academic_year: request.target_academic_year,
+        target_stream: request.target_stream,
+        second_repeat_flag: request.second_repeat_flag,
+        submitted_at: request.submitted_at,
+        decision_reason: request.decision_reason,
+        submitted_snapshot: request.submitted_snapshot,
+        decision_snapshot: request.decision_snapshot,
+        student: {
+          student_id: request.student_id,
+          student_number: request.student.student_number,
+          full_name: request.student.user?.full_name,
+          email: request.student.user?.email,
+          is_active: request.student.user?.is_active,
+          class_name: request.student.current_class?.class_name,
+          current_academic_year: request.student.current_class?.academic_year,
+          current_grade: request.student.current_class?.grade_level,
+          current_stream: request.student.current_class?.stream,
+        },
+        requested_by: request.requester?.full_name,
+        reviewed_by: request.reviewer?.full_name,
+      })),
+    });
+  } catch (error) {
+    logError('List returning-student requests error:', error);
+    return res.status(500).json({ error: 'Unable to load returning-student requests.' });
+  }
+};
+
+exports.reviewReturningRequest = async (req, res) => {
+  if (req.user?.role !== 'PRINCIPAL') {
+    return res.status(403).json({ error: 'Only the Principal can approve or reject returning-student requests.' });
+  }
+  try {
+    const result = await reviewPromotionRequest({
+      req,
+      requestId: req.params.id,
+      action: req.path.endsWith('/approve') ? 'APPROVE' : 'REJECT',
+      reason: req.body.reason,
+      actorId: req.user.user_id,
+    });
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    logError('Returning-student request review error:', error);
+    return res.status(error.status || 500).json({
+      error: error.status ? error.message : 'Unable to review the returning-student request.',
+      ...(error.details ? { details: error.details } : {}),
+    });
   }
 };

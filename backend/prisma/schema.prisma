@@ -182,6 +182,17 @@ model User {
   ptsa_fund_transactions_created PTSAFundTransaction[]     @relation("PTSAFundTransactionCreator")
   ptsa_announcements_created     PTSAAnnouncement[]        @relation("PTSAAnnouncementCreator")
   purchase_requests_requested    PurchaseRequest[]         @relation("PurchaseRequester")
+  submitted_subject_final_grades SubjectFinalGrade[]      @relation("SubjectFinalGradeSubmitter")
+  approved_subject_final_grades  SubjectFinalGrade[]      @relation("SubjectFinalGradeApprover")
+  reviewed_subject_final_grades  SubjectFinalGrade[]      @relation("SubjectFinalGradeReviewer")
+  submitted_promotion_requests   StudentPromotionRequest[] @relation("PromotionRequestSubmitter")
+  reviewed_promotion_requests    StudentPromotionRequest[] @relation("PromotionRequestReviewer")
+  staff_qualification_evidence   StaffQualificationEvidence[] @relation("QualificationStaff")
+  verified_qualification_evidence StaffQualificationEvidence[] @relation("QualificationVerifier")
+  staff_role_change_requests     StaffRoleChangeRequest[] @relation("RoleChangeStaff")
+  requested_role_changes         StaffRoleChangeRequest[] @relation("RoleChangeRequester")
+  reviewed_role_changes          StaffRoleChangeRequest[] @relation("RoleChangeReviewer")
+  role_change_duties             StaffRoleChangeDuty[] @relation("RoleChangeDutyRecipient")
   annual_budgets_proposed        AnnualBudget[]            @relation("AnnualBudgetProposer")
   annual_budgets_reviewed        AnnualBudget[]            @relation("AnnualBudgetReviewer")
   purchase_approvals_made        PurchaseApproval[]        @relation("PurchaseApprover")
@@ -390,6 +401,9 @@ model Student {
   religion                String?   @db.VarChar(50)
   home_address            String?   @db.Text
   emergency_contact_name  String?   @db.VarChar(100)
+  emergency_contact_first_name  String?   @db.VarChar(50)
+  emergency_contact_middle_name String?   @db.VarChar(50)
+  emergency_contact_last_name   String?   @db.VarChar(50)
   emergency_contact_phone String?   @db.VarChar(20)
   first_name              String?   @db.VarChar(100)
   middle_name             String?   @db.VarChar(100)
@@ -436,6 +450,8 @@ model Student {
   academic_records          StudentAcademicRecord[]
   enrollment_history        StudentEnrollmentHistory[]
   student_transfers         StudentTransfer[]
+  subject_final_grades        SubjectFinalGrade[]
+  promotion_requests          StudentPromotionRequest[]
 
   @@index([user_id])
   @@index([current_class_id])
@@ -482,6 +498,8 @@ model SchoolClass {
   attendance_submissions StudentAttendanceSubmission[]
   enrollment_history     StudentEnrollmentHistory[]
   student_transfers      StudentTransfer[]
+  promotion_requests_from StudentPromotionRequest[] @relation("PromotionSourceClass")
+  promotion_requests_to   StudentPromotionRequest[] @relation("PromotionTargetClass")
   course_assignment_requests CourseAssignmentRequest[]
 
   @@index([class_id])
@@ -576,6 +594,7 @@ model ClassSubject {
   course_materials  CourseMaterial[]
   discussion_forums DiscussionForum[]
   student_marks     StudentMark[]
+  final_grades      SubjectFinalGrade[]
   course_assignment_requests CourseAssignmentRequest[]
 
   @@unique([class_id, subject_id])
@@ -755,6 +774,71 @@ model StudentMark {
 
   @@unique([student_id, class_subject_id, type])
   @@map("student_marks")
+}
+
+model SubjectFinalGrade {
+  subject_final_grade_id Int      @id @default(autoincrement()) @map("subject_final_grade_id")
+  student_id             Int      @map("student_id")
+  class_subject_id       Int      @map("class_subject_id")
+  academic_year          String   @db.VarChar(20)
+  semester               Int      @db.SmallInt
+  version                Int      @default(1)
+  component_snapshot     Json
+  result                 Decimal  @db.Decimal(8, 4)
+  status                 String   @default("DRAFT") @db.VarChar(20)
+  submitted_by           Int      @map("submitted_by")
+  submitted_at           DateTime? @db.Timestamp(3)
+  approved_by            Int?     @map("approved_by")
+  reviewed_by            Int?     @map("reviewed_by")
+  approved_at            DateTime? @db.Timestamp(3)
+  reviewed_at            DateTime? @db.Timestamp(3)
+  review_reason          String?  @db.Text
+  created_at             DateTime @default(now()) @db.Timestamp(3)
+
+  student       Student      @relation(fields: [student_id], references: [student_id], onDelete: Restrict)
+  class_subject ClassSubject @relation(fields: [class_subject_id], references: [class_subject_id], onDelete: Restrict)
+  submitter     User         @relation("SubjectFinalGradeSubmitter", fields: [submitted_by], references: [user_id], onDelete: Restrict)
+  approver      User?        @relation("SubjectFinalGradeApprover", fields: [approved_by], references: [user_id], onDelete: Restrict)
+  reviewer      User?        @relation("SubjectFinalGradeReviewer", fields: [reviewed_by], references: [user_id], onDelete: Restrict)
+
+  @@unique([student_id, class_subject_id, academic_year, semester, version])
+  @@index([status, academic_year, submitted_at])
+  @@index([student_id, academic_year, class_subject_id, semester, version])
+  @@map("subject_final_grades")
+}
+
+model StudentPromotionRequest {
+  promotion_request_id Int       @id @default(autoincrement()) @map("promotion_request_id")
+  student_id           Int       @map("student_id")
+  source_class_id      Int       @map("source_class_id")
+  target_class_id      Int?      @map("target_class_id")
+  enrollment_history_id Int?     @map("enrollment_history_id")
+  request_type         String    @db.VarChar(20)
+  source_grade         Int       @db.SmallInt
+  target_grade         Int       @db.SmallInt
+  source_academic_year String    @db.VarChar(20)
+  target_academic_year String    @db.VarChar(20)
+  target_stream        String?   @db.VarChar(30)
+  status               String    @default("PENDING_APPROVAL") @db.VarChar(20)
+  submitted_snapshot   Json
+  decision_snapshot    Json?
+  second_repeat_flag   Boolean   @default(false)
+  requested_by         Int       @map("requested_by")
+  reviewed_by          Int?      @map("reviewed_by")
+  submitted_at         DateTime  @default(now()) @db.Timestamp(3)
+  reviewed_at          DateTime? @db.Timestamp(3)
+  decision_reason      String?   @db.Text
+  created_at           DateTime  @default(now()) @db.Timestamp(3)
+
+  student      Student      @relation(fields: [student_id], references: [student_id], onDelete: Restrict)
+  source_class SchoolClass  @relation("PromotionSourceClass", fields: [source_class_id], references: [class_id], onDelete: Restrict)
+  target_class SchoolClass? @relation("PromotionTargetClass", fields: [target_class_id], references: [class_id], onDelete: Restrict)
+  requester    User         @relation("PromotionRequestSubmitter", fields: [requested_by], references: [user_id], onDelete: Restrict)
+  reviewer     User?        @relation("PromotionRequestReviewer", fields: [reviewed_by], references: [user_id], onDelete: Restrict)
+
+  @@index([student_id, source_academic_year, created_at])
+  @@index([status, submitted_at])
+  @@map("student_promotion_requests")
 }
 
 // ----------------------------
@@ -2308,6 +2392,89 @@ model SICPartnershipTracking {
 // ----------------------------
 // 14. VP ADMINISTRATION SPECIFIC TABLES
 // ----------------------------
+
+model StaffQualificationEvidence {
+  evidence_id        Int      @id @default(autoincrement()) @map("evidence_id")
+  user_id            Int      @map("user_id")
+  document_type      String   @db.VarChar(50)
+  title              String   @db.VarChar(200)
+  field_of_study     String?  @db.VarChar(150)
+  institution        String?  @db.VarChar(200)
+  award_year         Int?
+  storage_key        String   @db.VarChar(500)
+  file_name          String   @db.VarChar(255)
+  mime_type          String   @db.VarChar(100)
+  file_size          Int
+  verification_status String  @default("PENDING") @db.VarChar(20)
+  verified_by        Int?
+  verified_at        DateTime?
+  rejection_reason   String?  @db.Text
+  notes              String?  @db.Text
+  is_current         Boolean  @default(true)
+  replaced_by        Int?
+  replaced_at        DateTime?
+  created_at         DateTime @default(now())
+  updated_at         DateTime @updatedAt
+
+  staff    User @relation("QualificationStaff", fields: [user_id], references: [user_id], onDelete: Cascade)
+  verifier User? @relation("QualificationVerifier", fields: [verified_by], references: [user_id], onDelete: SetNull)
+
+  @@index([user_id, is_current, verification_status])
+  @@index([verified_by])
+  @@map("staff_qualification_evidence")
+}
+
+model StaffRoleChangeRequest {
+  role_change_id      Int      @id @default(autoincrement()) @map("role_change_id")
+  user_id             Int      @map("user_id")
+  from_role           String   @db.VarChar(30)
+  to_role             String   @db.VarChar(30)
+  reason              String   @db.Text
+  effective_date      DateTime @db.Date
+  handover_notes      String?  @db.Text
+  exception_reason    String?  @db.Text
+  status              String   @default("PENDING_ACKNOWLEDGEMENT") @db.VarChar(30)
+  qualification_snapshot Json
+  duty_snapshot           Json
+  requested_by        Int      @map("requested_by")
+  reviewed_by         Int?
+  target_department   String?
+  submitted_at        DateTime @default(now())
+  acknowledged_at     DateTime?
+  reviewed_at         DateTime?
+  completed_at        DateTime?
+  rejection_reason    String?
+
+  staff     User @relation("RoleChangeStaff", fields: [user_id], references: [user_id], onDelete: Cascade)
+  requester User @relation("RoleChangeRequester", fields: [requested_by], references: [user_id], onDelete: Restrict)
+  reviewer  User? @relation("RoleChangeReviewer", fields: [reviewed_by], references: [user_id], onDelete: SetNull)
+  duties    StaffRoleChangeDuty[]
+
+  @@index([user_id, status, effective_date])
+  @@index([status, effective_date])
+  @@map("staff_role_change_requests")
+}
+
+model StaffRoleChangeDuty {
+  duty_id             Int      @id @default(autoincrement()) @map("duty_id")
+  role_change_id      Int      @map("role_change_id")
+  duty_category       String   @db.VarChar(50)
+  duty_key            String   @db.VarChar(100)
+  description         String   @db.Text
+  recipient_user_id   Int?
+  status              String   @default("PENDING_ACKNOWLEDGEMENT") @db.VarChar(30)
+  acknowledged_at     DateTime?
+  acknowledgement    String?  @db.Text
+  reassigned          Boolean  @default(false)
+  reassignment_details Json?
+
+  role_change StaffRoleChangeRequest @relation(fields: [role_change_id], references: [role_change_id], onDelete: Cascade)
+  recipient   User? @relation("RoleChangeDutyRecipient", fields: [recipient_user_id], references: [user_id], onDelete: SetNull)
+
+  @@index([role_change_id, status])
+  @@index([recipient_user_id, status])
+  @@map("staff_role_change_duties")
+}
 
 // Non-Academic Staff
 model NonAcademicStaff {

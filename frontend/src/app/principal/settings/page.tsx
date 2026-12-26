@@ -90,6 +90,15 @@ type RegistrationWindow = {
 
 const cardClass = "rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800";
 
+function isConsecutiveAcademicYearName(value: string) {
+  const match = value.trim().match(/^(\d{4})-(\d{4})$/);
+  return Boolean(match && Number(match[2]) === Number(match[1]) + 1);
+}
+
+function canonicalAcademicYearName(value: string) {
+  return value.trim().replace(/^(\d{4})\/(\d{4})$/, "$1-$2");
+}
+
 export default function SchoolSettingsPage() {
   const { language } = useLanguage();
   const t = principalTranslations[language];
@@ -143,7 +152,17 @@ export default function SchoolSettingsPage() {
   };
 
   const calendarFieldValidators: Record<string, Validator[]> = {
-    academic_year: [v.required("Academic year"), v.pattern(/^\d{4}(-\d{4})?$/, "Enter a valid academic year (e.g. 2025-2026).")],
+    academic_year: [
+      v.required("Academic year"),
+      (value) => {
+        const name = String(value || "").trim();
+        return isConsecutiveAcademicYearName(name) || name === calendar?.academic_year
+          ? null
+          : language === "am"
+            ? "የትምህርት ዓመቱ ተከታታይ የግሪጎሪያን ዓመታትን በYYYY-YYYY ቅርጸት መጠቀም አለበት።"
+            : "Academic year must use consecutive Gregorian years in YYYY-YYYY format.";
+      }
+    ],
   };
 
   const policyFieldValidators: Record<string, Validator[]> = {
@@ -154,7 +173,14 @@ export default function SchoolSettingsPage() {
   };
 
   const yearFieldValidators: Record<string, Validator[]> = {
-    year_name: [v.required("Academic year"), v.pattern(/^\d{4}(-\d{4})?$/, "Enter a valid year format (e.g. 2025-2026).")],
+    year_name: [
+      v.required("Academic year"),
+      (value) => isConsecutiveAcademicYearName(String(value || ""))
+        ? null
+        : language === "am"
+          ? "የትምህርት ዓመቱ ተከታታይ የግሪጎሪያን ዓመታትን በYYYY-YYYY ቅርጸት መጠቀም አለበት።"
+          : "Academic year must use consecutive Gregorian years in YYYY-YYYY format."
+    ],
     start_date: [v.required("Start date"), v.date("Start date")],
     end_date: [v.required("End date"), v.date("End date"), v.dateAfter("start_date", "End date", "End date must be after start date.")],
   };
@@ -393,6 +419,22 @@ export default function SchoolSettingsPage() {
     if (term2.exam_start_date && term2.exam_end_date && !isDateAfter(term2.exam_start_date, term2.exam_end_date, true)) {
       errors.t2_exam = "Term 2 exam end cannot be before exam start.";
     }
+    const updatedYearName = String(calendarFormData.academic_year || "").trim();
+    const yearBeingUpdated = calendarFormData.calendar_id ?? calendar?.calendar_id;
+    const otherYears = academicYears.filter((year) => year.year_id !== yearBeingUpdated);
+    if (updatedYearName && otherYears.some((year) => canonicalAcademicYearName(year.year_name) === canonicalAcademicYearName(updatedYearName))) {
+      errors.academic_year = language === "am" ? "ይህ የትምህርት ዓመት አስቀድሞ አለ።" : "This academic year already exists.";
+    }
+    if (term1.start_date && term2.end_date) {
+      const start = new Date(`${term1.start_date}T00:00:00Z`).getTime();
+      const end = new Date(`${term2.end_date}T00:00:00Z`).getTime();
+      if (!Number.isNaN(start) && !Number.isNaN(end) &&
+          otherYears.some((year) => start <= new Date(year.end_date).getTime() && end >= new Date(year.start_date).getTime())) {
+        errors.t1_start = language === "am"
+          ? "የቀን ክልሉ ከሌላ የትምህርት ዓመት ጋር ይደራረባል።"
+          : "These dates overlap another academic year.";
+      }
+    }
     // Merge shared validators for fields not covered above.
     for (const [field, rules] of Object.entries(calendarFieldValidators)) {
       if (!errors[field]) {
@@ -523,13 +565,31 @@ export default function SchoolSettingsPage() {
   async function handleSaveAcademicYear(e: React.FormEvent) {
     e.preventDefault();
     const errors: Record<string, string> = {};
-    if (!/^\d{4}(-\d{4})?$/.test(yearForm.year_name.trim())) {
-      errors.year_name = "Enter a valid year format (e.g. 2025-2026).";
+    const yearName = yearForm.year_name.trim();
+    if (!isConsecutiveAcademicYearName(yearName)) {
+      errors.year_name = language === "am"
+        ? "የትምህርት ዓመቱ ተከታታይ የግሪጎሪያን ዓመታትን በYYYY-YYYY ቅርጸት መጠቀም አለበት።"
+        : "Academic year must use consecutive Gregorian years in YYYY-YYYY format.";
     }
     if (!yearForm.start_date) errors.start_date = "Start date is required.";
     if (!yearForm.end_date) errors.end_date = "End date is required.";
     else if (yearForm.start_date && !isDateAfter(yearForm.start_date, yearForm.end_date)) {
       errors.end_date = "End date must be after start date.";
+    }
+    if (yearName && isConsecutiveAcademicYearName(yearName)) {
+      if (academicYears.some((year) => canonicalAcademicYearName(year.year_name) === yearName)) {
+        errors.year_name = language === "am" ? "ይህ የትምህርት ዓመት አስቀድሞ አለ።" : "This academic year already exists.";
+      }
+      if (yearForm.start_date && yearForm.end_date) {
+        const start = new Date(`${yearForm.start_date}T00:00:00Z`).getTime();
+        const end = new Date(`${yearForm.end_date}T00:00:00Z`).getTime();
+        if (!Number.isNaN(start) && !Number.isNaN(end) &&
+            academicYears.some((year) => start <= new Date(year.end_date).getTime() && end >= new Date(year.start_date).getTime())) {
+          errors.start_date = language === "am"
+            ? "የቀን ክልሉ ከሌላ የትምህርት ዓመት ጋር ይደራረባል።"
+            : "These dates overlap another academic year.";
+        }
+      }
     }
     // Merge shared validators.
     for (const [field, rules] of Object.entries(yearFieldValidators)) {

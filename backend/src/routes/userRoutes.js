@@ -58,14 +58,8 @@ const importLimiter = rateLimit({
  * All routes are prefixed with /api/admin/users
  */
 
-// The DB UserRole enum contains more values, but account creation intentionally
-// restricts administrators to this registrable role list.
-const REGISTRABLE_ROLES = [
-  'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
-  'DEPARTMENT_HEAD', 'TEACHER', 'STUDENT', 'PARENT',
-  'PTSA_REPRESENTATIVE', 'SIC_MEMBER', 'FINANCIAL_OFFICER',
-  'REGISTRAR', 'NON_ACADEMIC_STAFF'
-];
+// This panel is the only account-creation path for the system Principal.
+const REGISTRABLE_ROLES = ['PRINCIPAL'];
 // Full DB UserRole enum — used for the GET /?role= filter only.
 const ALL_USER_ROLES = [
   'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
@@ -157,20 +151,6 @@ const registerUserValidation = validate({
   }
 });
 
-const registerFinancialOfficerValidation = validate({
-  body: {
-    fields: {
-      first_name: { ...profileFields.first_name, required: true },
-      middle_name: { ...profileFields.middle_name, required: true },
-      last_name: { ...profileFields.last_name, required: true },
-      email: { type: 'email', required: true, normalize: 'lower', maxLength: 100, label: 'Email' },
-      phone_number: { type: 'phone', maxLength: 30, label: 'Phone number' },
-      preferred_language: { type: 'string', maxLength: 20, label: 'Preferred language' }
-    },
-    strict: true
-  }
-});
-
 const linkParentValidation = validate({
   body: {
     fields: {
@@ -244,10 +224,6 @@ const ensureJsonBody = (req, res, next) => {
   next();
 };
 
-const resetPasswordValidation = validate({
-  params: idParam.params
-});
-
 const deleteUserValidation = validate({
   params: idParam.params,
   body: {
@@ -262,12 +238,10 @@ const unlockUserValidation = validate({ params: idParam.params });
 
 router.use(authenticate, authorizeRoles('ADMIN'), requirePermission('users.manage'));
 
-// Register new user (Teacher, Student, or Parent)
+// Register the one system Principal.
 // POST /api/admin/users
 router.post('/', accountCreationLimiter, registerUserValidation, userLifecycleController.createUser);
-
-// Register a financial officer (administrator only)
-router.post('/financial-officers', accountCreationLimiter, registerFinancialOfficerValidation, userLifecycleController.createFinancialOfficer);
+router.post('/:id/resend-credentials', sensitiveActionLimiter, validate(idParam), userLifecycleController.resendCredentials);
 
 router.get('/import/template', userLifecycleController.getImportTemplate);
 router.post('/import/preview', importLimiter, csvUploadWithErrors, userLifecycleController.importPreview);
@@ -296,10 +270,6 @@ router.put('/:id', sensitiveActionLimiter, ensureJsonBody, updateUserValidation,
 // Toggle user status (enable/disable)
 // PATCH /api/admin/users/:id/status
 router.patch('/:id/status', sensitiveActionLimiter, toggleStatusValidation, userLifecycleController.toggleUserStatus);
-
-// Reset user password
-// POST /api/admin/users/:id/reset-password
-router.post('/:id/reset-password', sensitiveActionLimiter, resetPasswordValidation, userLifecycleController.resetPassword);
 
 router.post('/:id/unlock', sensitiveActionLimiter, unlockUserValidation, userLifecycleController.unlockUser);
 

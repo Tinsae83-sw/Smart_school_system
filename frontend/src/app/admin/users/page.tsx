@@ -46,6 +46,7 @@ type TemporaryCredential = {
   temporary_password: string;
   temporary_password_expires_at: string;
 };
+type EmailDelivery = { sent: boolean; retry_available: boolean; error?: string };
 
 type ImportPreview = {
   rowCount: number;
@@ -56,7 +57,7 @@ type ImportPreview = {
 
 type ImportResult = {
   importedCount: number;
-  imported: (TemporaryCredential & { rowNumber: number; user_id: number })[];
+  imported: (TemporaryCredential & { rowNumber: number; user_id: number; email_delivery: EmailDelivery })[];
   errors: { rowNumber: number; errors: string[] }[];
 };
 
@@ -65,7 +66,7 @@ type DialogState =
   | { kind: "edit"; user: UserAccount }
   | { kind: "view"; user: UserAccount }
   | { kind: "delete"; user: UserAccount }
-  | { kind: "credentials"; credentials: TemporaryCredential[] };
+  | { kind: "credentials"; credentials: TemporaryCredential[]; userId?: number; emailSent?: boolean; deliveryError?: string };
 
 type AccountForm = Record<string, string>;
 
@@ -139,7 +140,12 @@ async function adminFetch(path: string, init: RequestInit = {}) {
       "error" in payload && typeof payload.error === "string"
       ? payload.error
       : `Request failed (${response.status}).`;
-    throw new Error(message);
+    const requestError = new Error(message) as Error & { fieldErrors?: Record<string, string> };
+    if (typeof payload === "object" && payload !== null &&
+      "fieldErrors" in payload && typeof payload.fieldErrors === "object" && payload.fieldErrors !== null) {
+      requestError.fieldErrors = payload.fieldErrors as Record<string, string>;
+    }
+    throw requestError;
   }
   return payload;
 }
@@ -162,6 +168,8 @@ export default function AdminUsersPage() {
   const [loadError, setLoadError] = useState("");
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [form, setForm] = useState<AccountForm>(EMPTY_FORM);
+  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -197,14 +205,24 @@ export default function AdminUsersPage() {
 
   function updateForm(field: string, value: string) {
     setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
   }
 
   function openCreate() {
     setForm({ ...EMPTY_FORM });
+    setFormError("");
+    setFieldErrors({});
     setDialog({ kind: "create" });
   }
 
   function openEdit(user: UserAccount) {
+    setFormError("");
+    setFieldErrors({});
     setForm({
       ...EMPTY_FORM,
       first_name: user.first_name || "",
@@ -242,16 +260,21 @@ export default function AdminUsersPage() {
   async function submitAccount(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!dialog || (dialog.kind !== "create" && dialog.kind !== "edit")) return;
+    setFormError("");
+    setFieldErrors({});
     setSaving(true);
     try {
       if (dialog.kind === "create") {
         const response = await adminFetch("", {
           method: "POST",
           body: JSON.stringify(createPayload()),
-        }) as { email: string; temporary_password: string; temporary_password_expires_at: string };
+        }) as TemporaryCredential & { user_id: number; email_delivery: EmailDelivery };
         toast.success(tr("createSuccess"));
         setDialog({
           kind: "credentials",
+          userId: response.user_id,
+          emailSent: response.email_delivery.sent,
+          deliveryError: response.email_delivery.error,
           credentials: [{
             email: response.email,
             temporary_password: response.temporary_password,
@@ -274,7 +297,10 @@ export default function AdminUsersPage() {
       }
       await loadAccounts();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : tr("requestFailed"));
+      setFormError(error instanceof Error ? error.message : tr("requestFailed"));
+      setFieldErrors(error instanceof Error && "fieldErrors" in error && error.fieldErrors
+        ? error.fieldErrors as Record<string, string>
+        : {});
     } finally {
       setSaving(false);
     }
@@ -295,12 +321,12 @@ export default function AdminUsersPage() {
     }
   }
 
-  async function resetPassword(user: UserAccount) {
-    if (!window.confirm(tr("confirmResetPassword"))) return;
+  async function resendCredentials(userId: number, email: string) {
+    if (!window.confirm(tr("confirmResendCredentials"))) return;
     try {
-      const response = await adminFetch(`/${user.user_id}/reset-password`, { method: "POST" }) as TemporaryCredential;
-      toast.success(tr("passwordIssued"));
-      setDialog({ kind: "credentials", credentials: [response] });
+      const response = await adminFetch(`/${userId}/resend-credentials`, { method: "POST" }) as TemporaryCredential;
+      toast.success(tr("credentialsSent"));
+      setDialog({ kind: "credentials", userId, emailSent: true, credentials: [{ ...response, email: response.email || email }] });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : tr("requestFailed"));
     }
@@ -398,8 +424,11 @@ export default function AdminUsersPage() {
           type={type}
           value={form[name] || ""}
           onChange={(event) => updateForm(name, event.target.value)}
+          aria-invalid={Boolean(fieldErrors[name])}
+          aria-describedby={fieldErrors[name] ? `${name}-error` : undefined}
           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 outline-none focus:border-teal-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
         />
+        {fieldErrors[name] ? <span id={`${name}-error`} className="mt-1 block text-xs text-rose-700 dark:text-rose-300">{fieldErrors[name]}</span> : null}
       </label>
     );
   }
@@ -517,7 +546,17 @@ export default function AdminUsersPage() {
             <p className="mt-1 text-sm">{tr("importPasswordsNotice")}</p>
             <div className="mt-3 space-y-2">
               {importResult.imported.map((item) => (
-                <CredentialRow key={item.user_id} credential={item} tr={tr} onCopy={copyCredential} />
+                <div key={item.user_id}>
+                  <CredentialRow credential={item} tr={tr} onCopy={copyCredential} />
+                  <p className={`mt-1 text-xs ${item.email_delivery.sent ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
+                    {item.email_delivery.sent ? tr("credentialsSent") : item.email_delivery.error || tr("emailDeliveryFailed")}
+                  </p>
+                  {!item.email_delivery.sent && (
+                    <button type="button" onClick={() => void resendCredentials(item.user_id, item.email)} className="mt-1 text-sm text-teal-700 underline dark:text-teal-300">
+                      {tr("resendCredentials")}
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
             {importResult.errors.map((item) => (
@@ -571,7 +610,7 @@ export default function AdminUsersPage() {
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => void openView(user)} className="text-teal-700 underline dark:text-teal-300">{tr("viewAccount")}</button>
                       <button type="button" onClick={() => openEdit(user)} className="text-teal-700 underline dark:text-teal-300">{tr("editAccount")}</button>
-                      <button type="button" onClick={() => void resetPassword(user)} className="text-teal-700 underline dark:text-teal-300">{tr("resetPassword")}</button>
+                      {user.role === "PRINCIPAL" && user.is_active && <button type="button" onClick={() => void resendCredentials(user.user_id, user.email)} className="text-teal-700 underline dark:text-teal-300">{tr("resendCredentials")}</button>}
                       {user.is_locked && <button type="button" onClick={() => void unlockAccount(user)} className="text-amber-700 underline dark:text-amber-300">{tr("unlock")}</button>}
                       <button type="button" onClick={() => void setAccountStatus(user, !user.is_active)} className="text-teal-700 underline dark:text-teal-300">{user.is_active ? tr("deactivate") : tr("activate")}</button>
                       <button type="button" onClick={() => { setConfirmationEmail(""); setDialog({ kind: "delete", user }); }} className="text-rose-700 underline dark:text-rose-300">{tr("delete")}</button>
@@ -608,11 +647,9 @@ export default function AdminUsersPage() {
                       <div className="grid gap-4 sm:grid-cols-3">
                         {renderField("email", "email", true, "email")}
                         {renderField("phoneNumber", "phone_number")}
-                        <label className="block text-sm font-medium">{tr("role")}
-                          <select value={form.role} onChange={(event) => updateForm("role", event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-600 dark:bg-slate-900">
-                            {USER_ROLES.map((item) => <option key={item} value={item}>{tr(ROLE_LABEL_KEYS[item])}</option>)}
-                          </select>
-                        </label>
+                        <div className="text-sm font-medium">{tr("role")}
+                          <p className="mt-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 dark:border-slate-600 dark:bg-slate-900">{tr("rolePrincipal")}</p>
+                        </div>
                       </div>
                       {roleFields()}
                     </>
@@ -626,6 +663,7 @@ export default function AdminUsersPage() {
                       <p className="self-end pb-2 text-sm text-slate-500 dark:text-slate-400">{tr(ROLE_LABEL_KEYS[dialog.user.role])}</p>
                     </div>
                   )}
+                  {formError ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{formError}</p> : null}
                   <div className="flex justify-end gap-3">
                     <button type="button" onClick={() => setDialog(null)} className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600">{tr("close")}</button>
                     <button type="submit" disabled={saving} className="rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? tr("saving") : dialog.kind === "create" ? tr("register") : tr("save")}</button>
@@ -670,6 +708,16 @@ export default function AdminUsersPage() {
               <>
                 <h2 className="text-xl font-bold">{tr("temporaryPassword")}</h2>
                 <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{tr("importPasswordsNotice")}</p>
+                {dialog.emailSent ? (
+                  <p role="status" className="mt-2 text-sm text-emerald-700 dark:text-emerald-300">{tr("credentialsSent")}</p>
+                ) : (
+                  <>
+                    <p role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-300">{dialog.deliveryError || tr("emailDeliveryFailed")}</p>
+                    {dialog.userId && <button type="button" onClick={() => {
+                      if (dialog.userId) void resendCredentials(dialog.userId, dialog.credentials[0]?.email || "");
+                    }} className="mt-2 text-sm text-teal-700 underline dark:text-teal-300">{tr("resendCredentials")}</button>}
+                  </>
+                )}
                 <div className="mt-4 space-y-3">
                   {dialog.credentials.map((credential) => <CredentialRow key={credential.email} credential={credential} tr={tr} onCopy={copyCredential} />)}
                 </div>

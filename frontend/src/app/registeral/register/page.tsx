@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getAuthenticatedRole, UserRole } from "@/lib/auth";
 import AdmissionForm from "../components/AdmissionForm";
+import ReturningStudentRegistration from "../components/ReturningStudentRegistration";
 import { admissionsApi } from "@/lib/api";
 import { useRegistrarTranslation } from "@/translations/registrar";
 
@@ -14,6 +15,7 @@ export default function RegisterPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [registrationOpen, setRegistrationOpen] = useState<boolean | null>(null);
   const [registrationError, setRegistrationError] = useState("");
+  const [mode, setMode] = useState<"NEW_TRANSFER" | "RETURNING">("NEW_TRANSFER");
 
   useEffect(() => {
     const role = getAuthenticatedRole();
@@ -72,5 +74,19 @@ export default function RegisterPage() {
     );
   }
 
-  return <AdmissionForm />;
+  return (
+    <div className="space-y-5">
+      <div className="flex gap-2 rounded-xl border border-slate-200 p-1 dark:border-slate-700">
+        <button type="button" onClick={() => setMode("NEW_TRANSFER")}
+          className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${mode === "NEW_TRANSFER" ? "bg-teal-700 text-white" : "text-slate-600 dark:text-slate-300"}`}>
+          Grade 9 / Transfer
+        </button>
+        <button type="button" onClick={() => setMode("RETURNING")}
+          className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold ${mode === "RETURNING" ? "bg-teal-700 text-white" : "text-slate-600 dark:text-slate-300"}`}>
+          Returning Student
+        </button>
+      </div>
+      {mode === "NEW_TRANSFER" ? <AdmissionForm /> : <ReturningStudentRegistration />}
+    </div>
+  );
 }

@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const admissionController = require('../controllers/admissionController');
-const { authenticate, requirePermission } = require('../middleware/authMiddleware');
+const { authenticate, authorizeRoles, requirePermission } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
+const { isValidEmergencyContactNamePart, isAtLeastAgeOnDate } = require('../utils/registrationRules');
 
 // Enum values mirrored from admissionController.js (kept in sync manually —
 // the controller remains the authority and re-checks them).
@@ -31,10 +32,7 @@ const validBirthDate = (value) => {
   if (Number.isNaN(d.getTime())) return 'must be a valid date';
   if (d.getTime() > Date.now()) return 'must not be in the future';
   if (d.getFullYear() < 1900) return 'must be after 1900';
-  const cutoff = new Date();
-  cutoff.setHours(0, 0, 0, 0);
-  cutoff.setFullYear(cutoff.getFullYear() - 14);
-  if (d.getTime() > cutoff.getTime()) return 'student must be at least 14 years old on the registration date';
+  if (!isAtLeastAgeOnDate(d, new Date(), 14)) return 'student must be at least 14 years old on the registration date';
   return null;
 };
 
@@ -73,10 +71,29 @@ const createApplicationValidation = validate({
           student_phone: { type: 'phone', maxLength: 30, label: 'Student phone' },
           emergency_contact_phone: { type: 'phone', maxLength: 30, label: 'Emergency contact phone' },
           student_email: { type: 'email', required: true, normalize: 'lower', maxLength: 150, label: 'Student email' },
-          nationality: { type: 'string', maxLength: 50, label: 'Nationality' },
           religion: { type: 'string', maxLength: 50, label: 'Religion' },
           home_address: { type: 'string', maxLength: 2000, label: 'Home address' },
-          emergency_contact_name: { type: 'string', maxLength: 100, label: 'Emergency contact name' },
+          emergency_contact_first_name: {
+            type: 'string', required: true, minLength: 2, maxLength: 50,
+            custom: (value) => isValidEmergencyContactNamePart(value)
+              ? null
+              : 'must be 2 to 50 Latin or Ethiopic letters, spaces, apostrophes, or hyphens',
+            label: 'Emergency contact first name'
+          },
+          emergency_contact_middle_name: {
+            type: 'string', required: true, minLength: 2, maxLength: 50,
+            custom: (value) => isValidEmergencyContactNamePart(value)
+              ? null
+              : 'must be 2 to 50 Latin or Ethiopic letters, spaces, apostrophes, or hyphens',
+            label: 'Emergency contact middle name'
+          },
+          emergency_contact_last_name: {
+            type: 'string', required: true, minLength: 2, maxLength: 50,
+            custom: (value) => isValidEmergencyContactNamePart(value)
+              ? null
+              : 'must be 2 to 50 Latin or Ethiopic letters, spaces, apostrophes, or hyphens',
+            label: 'Emergency contact last name'
+          },
           place_of_birth: { type: 'string', maxLength: 100, label: 'Place of birth' },
           photo_url: { type: 'string', maxLength: 500, label: 'Photo URL' }
         }
@@ -248,10 +265,55 @@ const assignStudentValidation = validate({
   }
 });
 
+const returningStudentLookupValidation = validate({
+  query: {
+    fields: {
+      student_number: { type: 'string', required: true, minLength: 2, maxLength: 20, label: 'Student ID' },
+    },
+  },
+});
+
+const createReturningRequestValidation = validate({
+  body: {
+    fields: {
+      student_id: { type: 'integer', required: true, min: 1, label: 'Student ID' },
+      request_type: { type: 'string', required: true, values: ['PROMOTION', 'REPEAT'], label: 'Request type' },
+      target_stream: { type: 'string', values: STREAM_VALUES, label: 'Target stream' },
+    },
+    strict: true,
+  },
+});
+
+const returningRequestsValidation = validate({
+  query: {
+    fields: {
+      status: { type: 'string', normalize: 'upper', values: ['ALL', 'PENDING_APPROVAL', 'APPROVED', 'REJECTED'], label: 'Status' },
+      request_type: { type: 'string', normalize: 'upper', values: ['PROMOTION', 'REPEAT'], label: 'Request type' },
+      search: { type: 'string', maxLength: 100, label: 'Search' },
+    },
+  },
+});
+
+const returningDecisionValidation = (required) => validate({
+  params: intParam('id', 'Request ID').params,
+  body: {
+    fields: {
+      reason: { type: 'string', required, minLength: required ? 3 : undefined, maxLength: 1000, label: 'Reason' },
+    },
+    strict: true,
+  },
+});
+
 router.use(authenticate);
 
 // Applications
 router.get('/registration-status', admissionController.getRegistrationStatus);
+router.get('/applications/pending-count', admissionController.getPendingAdmissionCount);
+router.get('/students/lookup', authorizeRoles('REGISTRAR'), returningStudentLookupValidation, admissionController.lookupReturningStudent);
+router.post('/returning-requests', authorizeRoles('REGISTRAR'), createReturningRequestValidation, admissionController.createReturningRequest);
+router.get('/returning-requests', returningRequestsValidation, admissionController.listReturningRequests);
+router.patch('/returning-requests/:id/approve', authorizeRoles('PRINCIPAL'), returningDecisionValidation(false), admissionController.reviewReturningRequest);
+router.patch('/returning-requests/:id/reject', authorizeRoles('PRINCIPAL'), returningDecisionValidation(true), admissionController.reviewReturningRequest);
 router.post('/applications', createApplicationValidation, admissionController.createApplication);
 router.get('/applications', listApplicationsValidation, admissionController.listApplications);
 router.get('/applications/:id', validate(intParam('id', 'Application ID')), admissionController.getApplication);

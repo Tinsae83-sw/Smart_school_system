@@ -25,12 +25,14 @@ const initialDocuments = (): StagedDocument[] => [
 function initialForm(): FormState {
   return {
     first_name: "", middle_name: "", last_name: "",
-    gender: "", date_of_birth: "", place_of_birth: "", nationality: "",
+    gender: "", date_of_birth: "", place_of_birth: "",
     student_phone: "", student_email: "",
     current_class_id: "", admission_type: "NEW_ADMISSION",
     grade_level: "", stream: "",
     previous_school_name: "", previous_grade: "", previous_academic_year: "", transfer_date: "",
-    home_address: "", emergency_contact_name: "", emergency_contact_phone: "",
+    home_address: "",
+    emergency_contact_first_name: "", emergency_contact_middle_name: "",
+    emergency_contact_last_name: "", emergency_contact_phone: "",
     photo: null,
     guardians: [{ first_name: "", middle_name: "", last_name: "", relationship: "Father", email: "", phone_number: "" }],
     declaration: false,
@@ -126,11 +128,12 @@ export default function AdmissionForm() {
           gender: form.gender,
           date_of_birth: form.date_of_birth,
           place_of_birth: form.place_of_birth || undefined,
-          nationality: form.nationality || undefined,
           student_phone: normalizePhone(form.student_phone) || undefined,
           student_email: form.student_email.trim().toLowerCase() || undefined,
           home_address: form.home_address || undefined,
-          emergency_contact_name: form.emergency_contact_name || undefined,
+          emergency_contact_first_name: form.emergency_contact_first_name,
+          emergency_contact_middle_name: form.emergency_contact_middle_name,
+          emergency_contact_last_name: form.emergency_contact_last_name,
           emergency_contact_phone: normalizePhone(form.emergency_contact_phone) || undefined,
         },
         academic: {
@@ -156,7 +159,36 @@ export default function AdmissionForm() {
       const res = await admissionsApi.post("/applications", payload);
       const data = await res.json().catch(() => null);
       if (!res.ok) {
-        setError(data?.error || "Submission failed.");
+        const details = Array.isArray(data?.details) ? data.details.filter((detail: unknown): detail is string => typeof detail === "string") : [];
+        const emergencyFieldLabels: Record<string, string> = {
+          "Emergency contact first name": "emergency_contact_first_name",
+          "Emergency contact middle name": "emergency_contact_middle_name",
+          "Emergency contact last name": "emergency_contact_last_name",
+        };
+        const mappedFieldErrors: Record<string, string> = {};
+        const remainingDetails: string[] = [];
+        for (const detail of details) {
+          const matchingLabel = Object.keys(emergencyFieldLabels).find((label) => detail.startsWith(`${label}:`));
+          if (!matchingLabel) {
+            remainingDetails.push(detail);
+            continue;
+          }
+          const message = /required/i.test(detail)
+            ? "Emergency contact name is required."
+            : /at least|at most|characters/i.test(detail)
+              ? "Emergency contact name must be 2 to 50 characters."
+              : "Emergency contact name may use only Latin or Ethiopic letters, spaces, apostrophes, or hyphens.";
+          mappedFieldErrors[emergencyFieldLabels[matchingLabel]] = message;
+        }
+        if (data?.error === "Student full name must be different from every guardian full name.") {
+          mappedFieldErrors.guardian_0_first_name = "Student full name must differ from every guardian full name.";
+        }
+        if (Object.keys(mappedFieldErrors).length > 0) {
+          setFieldErrors((previous) => ({ ...previous, ...mappedFieldErrors }));
+        }
+        setError(data?.error === "Validation failed" && Object.keys(mappedFieldErrors).length > 0
+          ? remainingDetails.length ? remainingDetails.join("; ") : "Please correct the highlighted fields."
+          : data?.error || "Submission failed.");
         return;
       }
 
@@ -273,7 +305,7 @@ export default function AdmissionForm() {
               {tr(resendingCredentials ? "Resending..." : "Resend credentials")}
             </button>
           )}
-          {error && <div role="alert" className="mt-3 text-sm text-rose-600 dark:text-rose-400">{error}</div>}
+          {error && <div role="alert" className="mt-3 text-sm text-rose-600 dark:text-rose-400">{tr(error)}</div>}
           <div className="mt-6 flex flex-col gap-3">
             <button
               onClick={() => { setFormState(initialForm()); setDocuments(initialDocuments()); setResult(null); setStep(0); }}

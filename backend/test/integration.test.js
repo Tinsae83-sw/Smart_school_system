@@ -3,6 +3,7 @@ const assert = require('node:assert');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const net = require('node:net');
 const bcrypt = require('bcrypt');
 const prisma = require('../src/config/prisma');
 const userLifecycleController = require('../src/controllers/userLifecycleController');
@@ -12,10 +13,64 @@ const { generateTemporaryPassword } = require('../src/utils/temporaryPassword');
 const PORT = 5199;
 const BASE = `http://127.0.0.1:${PORT}`;
 let server;
+let smtpServer;
+const smtpMessages = [];
+let smtpRejectNextMessage = false;
 
 before(async () => {
+  smtpServer = net.createServer((socket) => {
+    let buffer = '';
+    let dataMode = false;
+    let message = '';
+    socket.write('220 localhost test SMTP\r\n');
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString('utf8');
+      let end;
+      while ((end = buffer.indexOf('\r\n')) !== -1) {
+        const line = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        if (dataMode) {
+          if (line === '.') {
+            if (smtpRejectNextMessage) {
+              smtpRejectNextMessage = false;
+              socket.write('550 Mock SMTP delivery failure\r\n');
+            } else {
+              smtpMessages.push(message);
+              socket.write('250 Message accepted\r\n');
+            }
+            message = '';
+            dataMode = false;
+          } else {
+            message += `${line}\r\n`;
+          }
+        } else if (line.startsWith('EHLO') || line.startsWith('HELO')) {
+          socket.write('250 localhost\r\n');
+        } else if (line.startsWith('MAIL FROM') || line.startsWith('RCPT TO')) {
+          socket.write('250 Accepted\r\n');
+        } else if (line === 'DATA') {
+          dataMode = true;
+          socket.write('354 End data with <CR><LF>.<CR><LF>\r\n');
+        } else if (line === 'QUIT') {
+          socket.write('221 Bye\r\n');
+          socket.end();
+        } else {
+          socket.write('250 Accepted\r\n');
+        }
+      }
+    });
+  });
+  await new Promise((resolve) => smtpServer.listen(0, '127.0.0.1', resolve));
+  const smtpPort = smtpServer.address().port;
+  const childEnv = {
+    ...process.env,
+    PORT: String(PORT),
+    NODE_ENV: 'test',
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: String(smtpPort),
+  };
+  delete childEnv.SMTP_URL;
   server = spawn(process.execPath, [path.join(__dirname, '..', 'src', 'server.js')], {
-    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'test' },
+    env: childEnv,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   server.stderr.on('data', d => process.stderr.write(d));
@@ -35,6 +90,7 @@ before(async () => {
 
 after(() => {
   if (server) server.kill();
+  if (smtpServer) smtpServer.close();
 });
 
 test('GET /health returns OK', async () => {
@@ -187,86 +243,29 @@ test('POST /api/public/register no longer works', async () => {
   assert.strictEqual(res.status, 404);
 });
 
-test('ADMIN can create account types and created accounts can log in', async () => {
+test('ADMIN account creation is restricted to PRINCIPAL only', async () => {
   const stamp = Date.now();
-  const createdUserIds = [];
-  const loginAdmin = await fetch(`${BASE}/api/auth/login`, {
+  const adminLogin = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: 'admin@school.edu', password: 'Password123!' }),
   });
-  assert.strictEqual(loginAdmin.status, 200);
-  const adminBody = await loginAdmin.json();
+  assert.strictEqual(adminLogin.status, 200);
+  const admin = await adminLogin.json();
 
-  const roles = [
-    'ADMIN', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
-    'DEPARTMENT_HEAD', 'TEACHER', 'STUDENT', 'PARENT',
-    'PTSA_REPRESENTATIVE', 'SIC_MEMBER', 'FINANCIAL_OFFICER',
-    'REGISTRAR', 'NON_ACADEMIC_STAFF'
-  ];
-  const employeePrefixes = {
-    ADMIN: 'ADM',
-    PRINCIPAL: 'PRI',
-    VP_ACADEMIC: 'VPA',
-    VP_ADMINISTRATION: 'VPD',
-    DEPARTMENT_HEAD: 'DEP',
-    TEACHER: 'TCH',
-    NON_ACADEMIC_STAFF: 'NAS',
-  };
-
-  try {
-  for (const role of roles) {
-    const email = `${role.toLowerCase()}-${stamp}@example.test`;
-    const payload = {
-      first_name: 'Test',
-      middle_name: 'Integration',
-      last_name: role.replaceAll('_', '-'),
-      email,
-      role,
-      employee_id: employeePrefixes[role] ? `${employeePrefixes[role]}-${stamp}` : undefined,
-      department: role === 'TEACHER' || role === 'DEPARTMENT_HEAD' ? 'Science' : undefined,
-      degree_level: role === 'TEACHER' ? 'BACHELOR' : undefined,
-      grade_levels: role === 'TEACHER' ? [9] : undefined,
-      age: role === 'TEACHER' ? 30 : undefined,
-      experience_years: role === 'TEACHER' ? 5 : undefined,
-      hire_date: role === 'TEACHER' ? '2020-01-01' : undefined,
-      gender: role === 'TEACHER' ? 'MALE' : undefined,
-      student_number: role === 'STUDENT' ? `STU-${String(stamp).slice(-4)}-${String(stamp).slice(-4)}` : undefined,
-      enrollment_date: role === 'STUDENT' ? '2026-01-01' : undefined,
-      current_class_name: role === 'STUDENT' ? 'Grade 9A' : undefined,
-      relationship: role === 'PARENT' ? 'Guardian' : undefined,
-      position: role === 'PTSA_REPRESENTATIVE' ? 'Representative' : undefined,
-      sic_role: role === 'SIC_MEMBER' ? 'Member' : undefined,
-      staff_role: role === 'NON_ACADEMIC_STAFF' ? 'SECRETARY' : undefined,
-    };
-
-    const create = await fetch(`${BASE}/api/admin/users`, {
+  for (const role of ['REGISTRAR', 'TEACHER', 'STUDENT', 'PARENT']) {
+    const rejected = await fetch(`${BASE}/api/admin/users`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminBody.token}` },
-      body: JSON.stringify(payload),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${admin.token}` },
+      body: JSON.stringify({
+        first_name: 'Test',
+        middle_name: 'Role',
+        last_name: role,
+        email: `restricted-${role.toLowerCase()}-${stamp}@example.test`,
+        role,
+      }),
     });
-    if (create.status !== 201) {
-      throw new Error(`${role} creation failed: ${await create.text()}`);
-    }
-    const created = await create.json();
-    createdUserIds.push(created.user_id);
-    assert.ok(created.temporary_password);
-    assert.ok(new Date(created.temporary_password_expires_at).getTime() > Date.now());
-
-    const login = await fetch(`${BASE}/api/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password: created.temporary_password }),
-    });
-    if (login.status !== 200) {
-      throw new Error(`${role} login failed: ${await login.text()}`);
-    }
-    assert.strictEqual((await login.json()).mustChangePassword, true);
-  }
-  } finally {
-    if (createdUserIds.length) {
-      await prisma.user.deleteMany({ where: { user_id: { in: createdUserIds } } });
-    }
+    assert.strictEqual(rejected.status, 400);
   }
 });
 
@@ -370,10 +369,10 @@ test('non-admin cannot use the admin account-creation endpoint', async () => {
   }
 });
 
-test('created users receive an expiring one-time password and cannot change roles in place', async () => {
+test('only the system administrator can create a Principal account', async () => {
   const token = await loginAdmin();
   const stamp = Date.now();
-  const email = `temporary-${stamp}@example.test`;
+  const email = `wrong-role-${stamp}@example.test`;
   const response = await fetch(`${BASE}/api/admin/users`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -382,32 +381,129 @@ test('created users receive an expiring one-time password and cannot change role
       middle_name: 'Password',
       last_name: 'Account',
       email,
-      role: 'FINANCIAL_OFFICER',
+      role: 'TEACHER',
     }),
   });
-  assert.strictEqual(response.status, 201);
-  const created = await response.json();
-  const user = await prisma.user.findUnique({ where: { user_id: created.user_id } });
-  assert.strictEqual(user.must_change_password, true);
-  assert.ok(user.temporary_password_expires_at.getTime() > Date.now());
-  assert.ok(created.temporary_password);
+  assert.strictEqual(response.status, 400);
+  assert.equal(await prisma.user.findUnique({ where: { email } }), null);
+});
 
-  const login = await fetch(`${BASE}/api/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password: created.temporary_password }),
+test('Principal creation delivers credentials and requires a first-login password change', async () => {
+  const token = await loginAdmin();
+  const seedPrincipal = await prisma.user.findUnique({ where: { email: 'principal@school.edu' } });
+  assert.ok(seedPrincipal, 'the seeded Principal account is required for this integration test');
+  const originalActive = seedPrincipal.is_active;
+  await prisma.user.update({
+    where: { user_id: seedPrincipal.user_id },
+    data: { is_active: false },
   });
-  assert.strictEqual(login.status, 200);
-  assert.strictEqual((await login.json()).mustChangePassword, true);
+  let createdUserId;
+  try {
+    const stamp = Date.now();
+    const email = `principal-created-${stamp}@example.test`;
+    const response = await fetch(`${BASE}/api/admin/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        first_name: 'Temporary',
+        middle_name: 'Principal',
+        last_name: 'Account',
+        email,
+        employee_id: `P-${stamp}`,
+        role: 'PRINCIPAL',
+      }),
+    });
+    assert.strictEqual(response.status, 201);
+    const created = await response.json();
+    createdUserId = created.user_id;
+    assert.equal(created.email_delivery.sent, true);
+    assert.ok(created.temporary_password);
+    assert.ok(created.temporary_password_expires_at);
+    assert.ok(smtpMessages.some((message) => message.includes(email) && message.includes('Temporary password')));
 
-  const roleChange = await fetch(`${BASE}/api/admin/users/${created.user_id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ role: 'ADMIN' }),
-  });
-  assert.strictEqual(roleChange.status, 409);
+    const user = await prisma.user.findUnique({
+      where: { user_id: created.user_id },
+      include: { principal: true },
+    });
+    assert.strictEqual(user.must_change_password, true);
+    assert.ok(user.temporary_password_expires_at.getTime() > Date.now());
+    assert.equal(user.principal.employee_id, `P-${stamp}`);
 
-  await prisma.user.delete({ where: { user_id: created.user_id } });
+    const login = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: created.temporary_password }),
+    });
+    assert.strictEqual(login.status, 200);
+    const loginBody = await login.json();
+    assert.strictEqual(loginBody.mustChangePassword, true);
+
+    const changed = await fetch(`${BASE}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${loginBody.token}` },
+      body: JSON.stringify({
+        currentPassword: created.temporary_password,
+        newPassword: 'PrincipalChanged1!',
+        confirmPassword: 'PrincipalChanged1!',
+      }),
+    });
+    assert.strictEqual(changed.status, 200);
+
+    const nextLogin = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: 'PrincipalChanged1!' }),
+    });
+    assert.strictEqual(nextLogin.status, 200);
+    assert.strictEqual((await nextLogin.json()).mustChangePassword, false);
+
+    const beforeFailedResend = await prisma.user.findUnique({
+      where: { user_id: created.user_id },
+      select: { password_hash: true, must_change_password: true },
+    });
+    smtpRejectNextMessage = true;
+    const failedResend = await fetch(`${BASE}/api/admin/users/${created.user_id}/resend-credentials`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.strictEqual(failedResend.status, 502);
+    const afterFailedResend = await prisma.user.findUnique({
+      where: { user_id: created.user_id },
+      select: { password_hash: true, must_change_password: true },
+    });
+    assert.deepStrictEqual(afterFailedResend, beforeFailedResend);
+
+    const resent = await fetch(`${BASE}/api/admin/users/${created.user_id}/resend-credentials`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.strictEqual(resent.status, 200);
+    const resentBody = await resent.json();
+    assert.equal(resentBody.email_delivery.sent, true);
+    const resentLogin = await fetch(`${BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: resentBody.temporary_password }),
+    });
+    assert.strictEqual(resentLogin.status, 200);
+    assert.strictEqual((await resentLogin.json()).mustChangePassword, true);
+
+    const roleChange = await fetch(`${BASE}/api/admin/users/${created.user_id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ role: 'ADMIN' }),
+    });
+    assert.strictEqual(roleChange.status, 409);
+  } finally {
+    if (createdUserId) {
+      await prisma.principal.deleteMany({ where: { user_id: createdUserId } });
+      await prisma.user.delete({ where: { user_id: createdUserId } });
+    }
+    await prisma.user.update({
+      where: { user_id: seedPrincipal.user_id },
+      data: { is_active: originalActive },
+    });
+  }
 });
 
 test('deactivation revokes persisted sessions and blocks the access token', async () => {
@@ -545,7 +641,7 @@ test('CSV duplicate detection reports both rows and generated passwords meet com
   assert.match(password, /[!@#$%^&*]/);
 });
 
-test('CSV import preview flags formula injection and valid rows receive temporary passwords', async () => {
+test('CSV import preview rejects formula cells and non-Principal roles', async () => {
   const headers = USER_IMPORT_HEADERS;
   const token = await loginAdmin();
   const stamp = Date.now();
@@ -564,43 +660,27 @@ test('CSV import preview flags formula injection and valid rows receive temporar
     middle_name: 'Import',
     last_name: 'Test',
     email: `csv-import-${stamp}@example.test`,
-    role: 'FINANCIAL_OFFICER',
+    role: 'TEACHER',
   };
-  let createdUserId;
-  try {
-    const malicious = await fetch(`${BASE}/api/admin/users/import/preview`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: formFor(makeCsv({ ...validRow, first_name: '=HYPERLINK("https://example.invalid")' })),
-    });
-    assert.strictEqual(malicious.status, 200);
-    assert.strictEqual((await malicious.json()).invalidCount, 1);
+  const malicious = await fetch(`${BASE}/api/admin/users/import/preview`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: formFor(makeCsv({ ...validRow, first_name: '=HYPERLINK("https://example.invalid")' })),
+  });
+  assert.strictEqual(malicious.status, 200);
+  const maliciousBody = await malicious.json();
+  assert.strictEqual(maliciousBody.invalidCount, 1);
+  assert.match(maliciousBody.rows[0].errors.join(' '), /spreadsheet formula/i);
 
-    const preview = await fetch(`${BASE}/api/admin/users/import/preview`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: formFor(makeCsv(validRow)),
-    });
-    assert.strictEqual(preview.status, 200);
-    const previewBody = await preview.json();
-    assert.strictEqual(previewBody.validCount, 1, JSON.stringify(previewBody));
-
-    const importedResponse = await fetch(`${BASE}/api/admin/users/import`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-      body: formFor(makeCsv(validRow)),
-    });
-    assert.strictEqual(importedResponse.status, 201);
-    const result = await importedResponse.json();
-    assert.strictEqual(result.importedCount, 1);
-    assert.ok(result.imported[0].temporary_password);
-    createdUserId = result.imported[0].user_id;
-    const importedUser = await prisma.user.findUnique({ where: { user_id: createdUserId } });
-    assert.strictEqual(importedUser.must_change_password, true);
-    assert.ok(importedUser.temporary_password_expires_at.getTime() > Date.now());
-  } finally {
-    if (createdUserId) await prisma.user.delete({ where: { user_id: createdUserId } });
-  }
+  const preview = await fetch(`${BASE}/api/admin/users/import/preview`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: formFor(makeCsv(validRow)),
+  });
+  assert.strictEqual(preview.status, 200);
+  const previewBody = await preview.json();
+  assert.strictEqual(previewBody.validCount, 0);
+  assert.match(previewBody.rows[0].errors.join(' '), /Invalid role/i);
 });
 
 async function loginAs(email) {
@@ -662,6 +742,23 @@ async function uploadPdf(url, token, field) {
   const response = await fetch(`${BASE}${url}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
   assert.ok(response.ok, `${url}: ${response.status}`);
   return response.json();
+}
+
+async function loginRegistrar() {
+  const registrar = await prisma.user.findUnique({ where: { email: 'registration@school.edu' } });
+  if (registrar) {
+    await prisma.user.update({
+      where: { user_id: registrar.user_id },
+      data: { role: 'REGISTRAR', is_active: true, must_change_password: false },
+    });
+  }
+  const response = await fetch(`${BASE}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'registration@school.edu', password: 'Password123!' }),
+  });
+  assert.strictEqual(response.status, 200);
+  return (await response.json()).token;
 }
 
 async function assertFileAccess(url, expected, tokens) {
@@ -799,7 +896,6 @@ test('parent and vice principal read endpoints do not fail', async () => {
     assert.strictEqual(response.status, 200, url);
   }
 });
-
 test('admin dashboard is admin-only and existing admin user routes remain reachable', async () => {
   const adminToken = await loginAdmin();
   const dashboard = await fetch(`${BASE}/api/admin/dashboard`, {
@@ -826,6 +922,36 @@ test('admin dashboard is admin-only and existing admin user routes remain reacha
     headers: { Authorization: `Bearer ${adminToken}` },
   });
   assert.strictEqual(adminAdmissionAccess.status, 403);
+});
+
+test('Batch 4 pending admission count and Registrar approval separation', async () => {
+  const principalToken = await loginPrincipal();
+  const registrarToken = await loginRegistrar();
+  const adminToken = await loginAdmin();
+
+  const principalCount = await fetch(`${BASE}/api/admissions/applications/pending-count`, {
+    headers: { Authorization: `Bearer ${principalToken}` },
+  });
+  assert.strictEqual(principalCount.status, 200);
+  const countBody = await principalCount.json();
+  assert.ok(Number.isInteger(countBody.pending_count));
+
+  const registrarCount = await fetch(`${BASE}/api/admissions/applications/pending-count`, {
+    headers: { Authorization: `Bearer ${registrarToken}` },
+  });
+  assert.strictEqual(registrarCount.status, 200);
+
+  const adminCount = await fetch(`${BASE}/api/admissions/applications/pending-count`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.strictEqual(adminCount.status, 403);
+
+  const registrarApprove = await fetch(`${BASE}/api/admissions/applications/999999/approve`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${registrarToken}` },
+    body: JSON.stringify({}),
+  });
+  assert.strictEqual(registrarApprove.status, 403);
 });
 
 async function createAdmissionDraft(token, stamp) {
@@ -1159,6 +1285,77 @@ test('approved student can log in', async () => {
     body: JSON.stringify({ email: fixture.email, password: fixture.password }),
   });
   assert.strictEqual(login.status, 200);
+});
+
+test('Batch 3 returning-student routes enforce role separation and remove VP promotion bypass', async (t) => {
+  const migrationPrerequisites = await prisma.$queryRaw`
+    SELECT
+      EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'students' AND column_name = 'emergency_contact_first_name'
+      ) AS split_name_columns_exist,
+      EXISTS (
+        SELECT 1 FROM information_schema.tables
+        WHERE table_name = 'student_promotion_requests'
+      ) AS promotion_table_exists
+  `;
+  const prerequisites = migrationPrerequisites[0] || {};
+  if (!prerequisites.split_name_columns_exist || !prerequisites.promotion_table_exists) {
+    t.skip('Additive Batch 2 emergency-contact columns and Batch 3 student-promotion SQL have not been applied.');
+    return;
+  }
+  const adminToken = await loginAdmin();
+  const registrarToken = await loginRegistrar();
+  const principalToken = await loginPrincipal();
+
+  const directPromotion = await fetch(`${BASE}/api/vp-academic/students/promote`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalToken}` },
+    body: JSON.stringify({ from_grade: 9, to_grade: 10, academic_year: '2026-2027' }),
+  });
+  assert.ok(
+    directPromotion.status === 404 || directPromotion.status === 403,
+    `VP promotion bypass should be removed or denied, received ${directPromotion.status}`,
+  );
+
+  const adminLookup = await fetch(`${BASE}/api/admissions/students/lookup?student_number=STU-NOT-FOUND`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.strictEqual(adminLookup.status, 403);
+
+  const registrarLookup = await fetch(`${BASE}/api/admissions/students/lookup?student_number=STU-NOT-FOUND`, {
+    headers: { Authorization: `Bearer ${registrarToken}` },
+  });
+  const registrarLookupBody = await registrarLookup.text();
+  if (registrarLookup.status !== 404) throw new Error(`Registrar lookup returned ${registrarLookup.status}: ${registrarLookupBody}`);
+
+  const registrarCreatesRequest = await fetch(`${BASE}/api/admissions/returning-requests`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${registrarToken}` },
+    body: JSON.stringify({ student_id: 999999, request_type: 'PROMOTION' }),
+  });
+  assert.strictEqual(registrarCreatesRequest.status, 404);
+
+  const registrarApproval = await fetch(`${BASE}/api/admissions/returning-requests/999999/approve`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${registrarToken}` },
+    body: JSON.stringify({}),
+  });
+  assert.strictEqual(registrarApproval.status, 403);
+
+  const adminRejection = await fetch(`${BASE}/api/admissions/returning-requests/999999/reject`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+    body: JSON.stringify({ reason: 'Not authorized' }),
+  });
+  assert.strictEqual(adminRejection.status, 403);
+
+  const principalRejection = await fetch(`${BASE}/api/admissions/returning-requests/999999/reject`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalToken}` },
+    body: JSON.stringify({ reason: 'Not found' }),
+  });
+  assert.strictEqual(principalRejection.status, 404);
 });
 
 test('pending student login shows waiting message only after correct password', async () => {

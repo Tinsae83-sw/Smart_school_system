@@ -21,6 +21,7 @@ async function getNotifications(req, res) {
           is_read: true,
           sent_at: true,
           metadata: true,
+          link_url: true,
         },
       }),
       prisma.notification.count({
@@ -39,6 +40,7 @@ async function getNotifications(req, res) {
         read: notification.is_read,
         createdAt: notification.sent_at,
         metadata: notification.metadata,
+        linkUrl: notification.link_url,
       })),
     });
   } catch (error) {

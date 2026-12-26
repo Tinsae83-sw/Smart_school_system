@@ -25,19 +25,22 @@ type Props = {
   student: IdCardStudent;
   className?: string | null;
   academicYear?: string | null;
+  roleLabel?: string | null;
+  roleColor?: string | null;
 };
 
 const SCHOOL_NAME = "Yekatit 25/67";
 const SCHOOL_NAME_AM = "የካቲት 25/67";
 
-function buildQrPayload(student: IdCardStudent, className?: string | null, academicYear?: string | null) {
+function buildQrPayload(student: IdCardStudent, className?: string | null, academicYear?: string | null, roleLabel?: string | null) {
   return JSON.stringify({
-    type: "STUDENT_ID",
+    type: roleLabel ? "STAFF_ID" : "STUDENT_ID",
     school: SCHOOL_NAME,
     student_number: student.student_number,
     name: student.name,
     class: className || null,
     academic_year: academicYear || null,
+    role: roleLabel || null,
     gender: student.gender || null,
     grade_level: student.grade_level ?? null,
     age: student.age ?? null,
@@ -218,13 +221,13 @@ function GuillocheBackgroundSvg() {
   );
 }
 
-export function StudentIdCard({ student, className, academicYear }: Props) {
+export function StudentIdCard({ student, className, academicYear, roleLabel, roleColor }: Props) {
   const tr = useRegistrarTranslation();
   const [qrUrl, setQrUrl] = useState<string>("");
 
   useEffect(() => {
     let cancelled = false;
-    QRCode.toDataURL(buildQrPayload(student, className, academicYear), {
+    QRCode.toDataURL(buildQrPayload(student, className, academicYear, roleLabel), {
       width: 240,
       margin: 1,
       color: { dark: "#0f172a", light: "#ffffff" },
@@ -236,13 +239,14 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [student, className, academicYear]);
+  }, [student, className, academicYear, roleLabel]);
 
   const initials = initialsOf(student.name);
   const photoSrc = resolvePhotoUrl(student.photoUrl);
   const contact = [student.phone, student.address].filter(Boolean).join(" • ");
   const emergencyContact = `${student.emergencyContactName || "Name missing"} • ${student.emergencyContactPhone || "Phone missing"}`;
   const classValue =
+    roleLabel ||
     [className, academicYear].filter(Boolean).join(" ") ||
     (student.grade_level != null ? `Grade ${student.grade_level}` : "—");
   const dobOrAge = formatDob(student.dateOfBirth, student.age);
@@ -254,7 +258,8 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
     : 120;
 
   return (
-    <div className="relative w-full overflow-hidden rounded-2xl border border-slate-300/90 bg-[#f6f7f1] text-slate-900 shadow-2xl">
+    <div className="relative w-full overflow-hidden rounded-2xl border border-slate-300/90 bg-[#f6f7f1] text-slate-900 shadow-2xl"
+      style={{ borderTopColor: roleColor || undefined, borderTopWidth: roleColor ? 6 : undefined }}>
       {/* CR80 aspect ratio (85.6 × 54 mm) */}
       <div className="relative aspect-[85.6/54] w-full overflow-hidden select-none">
         <GuillocheBackgroundSvg />
@@ -281,16 +286,22 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
               </div>
               <div className="min-w-0 leading-tight">
                 <p className="truncate text-[8.5px] font-semibold tracking-tight text-slate-700 sm:text-[9.5px]">
-                  {SCHOOL_NAME_AM} የተማሪ ዲጂታል መታወቂያ ካርድ
+                  {SCHOOL_NAME_AM} {roleLabel ? "የሰራተኛ ዲጂታል መታወቂያ ካርድ" : "የተማሪ ዲጂታል መታወቂያ ካርድ"}
                 </p>
                 <p className="truncate text-[10.5px] font-bold tracking-tight text-slate-900 sm:text-[12px]">
-                  {SCHOOL_NAME} Student Digital ID Card
+                  {SCHOOL_NAME} {roleLabel ? "Staff Digital ID Card" : "Student Digital ID Card"}
                 </p>
               </div>
             </div>
 
             {/* Top-right school emblem & seal */}
             <div className="flex shrink-0 items-center gap-1.5">
+              {roleLabel && (
+                <span className="rounded-full px-2 py-1 text-[8px] font-extrabold text-white shadow"
+                  style={{ backgroundColor: roleColor || "#334155" }}>
+                  {roleLabel}
+                </span>
+              )}
               <div className="h-6 w-6 overflow-hidden rounded-full border border-emerald-800/25 bg-white shadow-xs sm:h-7 sm:w-7">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/school-logo.jpg" alt={SCHOOL_NAME} className="h-full w-full object-cover" />
@@ -358,7 +369,7 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
                 <div className="grid grid-cols-2 gap-x-2">
                   <div className="min-w-0">
                     <p className="truncate text-[6.8px] font-semibold leading-none text-[#b45b3e] sm:text-[7.2px]">
-                      ክፍል | Class
+                      {roleLabel ? "ሚና | Role" : "ክፍል | Class"}
                     </p>
                     <p className="mt-0.5 truncate text-[9px] font-bold leading-tight text-slate-900 sm:text-[10px]">
                       {classValue}
@@ -428,8 +439,8 @@ export function StudentIdCard({ student, className, academicYear }: Props) {
   );
 }
 
-export function printIdCard(student: IdCardStudent, className?: string | null, academicYear?: string | null, language: "en" | "am" = "en") {
-  QRCode.toDataURL(buildQrPayload(student, className, academicYear), {
+export function printIdCard(student: IdCardStudent, className?: string | null, academicYear?: string | null, language: "en" | "am" = "en", roleLabel?: string | null) {
+  QRCode.toDataURL(buildQrPayload(student, className, academicYear, roleLabel), {
     width: 400,
     margin: 1,
     color: { dark: "#0f172a", light: "#ffffff" },

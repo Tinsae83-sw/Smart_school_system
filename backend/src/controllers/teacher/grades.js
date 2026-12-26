@@ -1,5 +1,6 @@
-const { prisma, logError, getTeacherId, calculateLetterGrade } = require('./shared');
+const { prisma, logError, getTeacherId, calculateLetterGrade, ASSESSMENT_MAX_SCORES } = require('./shared');
 const { emitNewNotification } = require('../../utils/notificationEvents');
+const { submitSemesterFinalGrades } = require('../../services/subjectFinalGradeService');
 
 
 // ============================================================
@@ -263,9 +264,13 @@ async function bulkEnterGrades(req, res) {
       if (!g.type || !validMarkTypes.includes(String(g.type).toUpperCase())) {
         return res.status(400).json({ error: `Invalid assessment type "${g.type}". Must be one of: ${validMarkTypes.join(', ')}` });
       }
-      const parsedScore = parseFloat(g.score);
-      if (isNaN(parsedScore) || parsedScore < 0 || parsedScore > 100) {
-        return res.status(400).json({ error: `Score for student #${g.student_id} must be a number between 0 and 100` });
+      const type = String(g.type).toUpperCase();
+      const parsedScore = Number(g.score);
+      const maximum = ASSESSMENT_MAX_SCORES[type];
+      if (!Number.isFinite(parsedScore) || parsedScore < 0 || parsedScore > maximum) {
+        return res.status(400).json({
+          error: `Score for student #${g.student_id} must be between 0 and ${maximum} for ${type}.`,
+        });
       }
     }
 
@@ -296,6 +301,34 @@ async function bulkEnterGrades(req, res) {
 
     if (!classSubject) {
       return res.status(403).json({ error: 'Access denied to this class' });
+    }
+
+    const semester = Number(req.body.semester);
+    if (![1, 2].includes(semester)) {
+      return res.status(400).json({ error: 'Semester must be 1 or 2.' });
+    }
+    if (semester === 2 && grades.some((grade) => ['QUIZ', 'TEST', 'ASSIGNMENT', 'MID', 'FINAL'].includes(String(grade.type).toUpperCase()))) {
+      const studentIds = [...new Set(grades.map((grade) => parseInt(grade.student_id)))];
+      const firstSemesterGrades = await prisma.subjectFinalGrade.findMany({
+        where: {
+          student_id: { in: studentIds },
+          class_subject_id: classSubject.class_subject_id,
+          academic_year: classSubject.school_class.academic_year,
+          semester: 1,
+        },
+        orderBy: { version: 'desc' },
+      });
+      const latestByStudent = new Map();
+      for (const grade of firstSemesterGrades) {
+        if (!latestByStudent.has(grade.student_id)) latestByStudent.set(grade.student_id, grade);
+      }
+      const missingApproval = studentIds.filter((studentId) => latestByStudent.get(studentId)?.status !== 'APPROVED');
+      if (missingApproval.length) {
+        return res.status(409).json({
+          error: 'Semester 1 final grades must be approved before Semester 2 marks can overwrite them.',
+          details: { student_ids: missingApproval },
+        });
+      }
     }
 
     const results = await Promise.all(grades.map(g => {
@@ -375,6 +408,26 @@ async function bulkEnterGrades(req, res) {
   } catch (error) {
     logError('Error bulk entering grades:', error);
     res.status(500).json({ error: 'Failed to bulk enter grades' });
+  }
+}
+
+async function submitSubjectFinalGrades(req, res) {
+  try {
+    const teacherId = await getTeacherId(req);
+    const grades = await submitSemesterFinalGrades({
+      req,
+      classSubjectId: req.body.class_subject_id,
+      semester: req.body.semester,
+      teacherId,
+      actorId: req.user.user_id,
+    });
+    return res.status(201).json({ success: true, count: grades.length, data: grades });
+  } catch (error) {
+    logError('Submit subject final grades error:', error);
+    return res.status(error.status || 500).json({
+      error: error.status ? error.message : 'Unable to submit subject final grades.',
+      ...(error.details ? { details: error.details } : {}),
+    });
   }
 }
 
@@ -699,6 +752,7 @@ module.exports = {
   getClassGrades,
   enterExamGrades,
   bulkEnterGrades,
+  submitSubjectFinalGrades,
   getClassConduct,
   gradeConduct,
   addConductComment,

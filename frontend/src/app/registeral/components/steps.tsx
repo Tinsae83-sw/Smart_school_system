@@ -5,7 +5,7 @@ import { Search, UserRound } from "lucide-react";
 import { admissionsApi } from "@/lib/api";
 import { inputClass, labelClass } from "./shared";
 import DocumentUploadCard, { StagedDocument } from "./DocumentUploadCard";
-import { isAtLeastAgeOnDate, registrationDobMax, toTrimmedString, v, validateForm, type ValidationRules } from "@/lib/validation";
+import { isAtLeastAgeOnDate, registrationDobMax, toTrimmedString, v, validateForm, type ValidationRules, type Validator } from "@/lib/validation";
 import { useRegistrarTranslation } from "@/translations/registrar";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 
@@ -15,14 +15,16 @@ export type Guardian = { first_name: string; middle_name: string; last_name: str
 export type FormState = {
   // personal
   first_name: string; middle_name: string; last_name: string;
-  gender: string; date_of_birth: string; place_of_birth: string; nationality: string;
+  gender: string; date_of_birth: string; place_of_birth: string;
   student_phone: string; student_email: string;
   // academic
   current_class_id: string; admission_type: string;
   grade_level: string; stream: string;
   previous_school_name: string; previous_grade: string; previous_academic_year: string; transfer_date: string;
   // contact
-  home_address: string; emergency_contact_name: string; emergency_contact_phone: string;
+  home_address: string;
+  emergency_contact_first_name: string; emergency_contact_middle_name: string;
+  emergency_contact_last_name: string; emergency_contact_phone: string;
   // photo (staged file, uploaded after application creation)
   photo: File | null;
   // guardians
@@ -41,6 +43,49 @@ const STREAMS = ["NATURAL_SCIENCE", "SOCIAL_SCIENCE"];
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 const PHOTO_EXTS = ["jpg", "jpeg", "png", "webp"];
 const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+const emergencyNameSeparator = /[ '\u2019\u2010-\u2015-]/u;
+
+const emergencyContactNameValidator: Validator = (value) => {
+  const normalized = toTrimmedString(value).normalize("NFC").replace(/\s+/gu, " ");
+  if (!normalized) return "Emergency contact name is required.";
+  const characters = Array.from(normalized);
+  if (characters.length < 2 || characters.length > 50) return "Emergency contact name must be 2 to 50 characters.";
+  const parts = normalized.split(emergencyNameSeparator);
+  const valid = parts.every((part) => {
+    if (!part) return false;
+    let hasLetter = false;
+    let previousWasLetter = false;
+    for (const character of part) {
+      if (/\p{L}/u.test(character) &&
+          (/\p{Script=Latin}/u.test(character) || /\p{Script=Ethiopic}/u.test(character))) {
+        hasLetter = true;
+        previousWasLetter = true;
+      } else if (/\p{M}/u.test(character) && previousWasLetter) {
+        continue;
+      } else {
+        return false;
+      }
+    }
+    return hasLetter;
+  });
+  return valid
+    ? null
+    : "Emergency contact name may use only Latin or Ethiopic letters, spaces, apostrophes, or hyphens.";
+};
+
+function comparableName(value: string) {
+  return value.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
+function isForbiddenPreviousSchool(value: string) {
+  const normalized = value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/፳፭/gu, "25")
+    .replace(/፷፯/gu, "67")
+    .replace(/[^\p{L}\p{N}]/gu, "");
+  return normalized === "yekatit2567" || normalized === "የካቲት2567";
+}
 
 export function validatePhotoFile(file: File): string {
   const ext = file.name.split(".").pop()?.toLowerCase() || "";
@@ -88,8 +133,15 @@ export function validateStepFields(step: number, form: FormState): Record<string
       rules.previous_school_name = [v.required("Previous school name")];
     }
     rules.transfer_date = [v.date("Transfer date")];
+    if (form.admission_type === "TRANSFER" && isForbiddenPreviousSchool(form.previous_school_name)) {
+      rules.previous_school_name = [
+        () => "Yekatit 25/67 is not a valid previous school."
+      ];
+    }
   } else if (step === 3) {
-    rules.emergency_contact_name = [v.name("Emergency contact name"), v.noDigits("Emergency contact name")];
+    rules.emergency_contact_first_name = [emergencyContactNameValidator];
+    rules.emergency_contact_middle_name = [emergencyContactNameValidator];
+    rules.emergency_contact_last_name = [emergencyContactNameValidator];
     rules.emergency_contact_phone = [v.phone("Emergency contact phone")];
   }
 
@@ -132,6 +184,13 @@ export function validateStepFields(step: number, form: FormState): Record<string
     if (new Set(guardianEmails).size !== guardianEmails.length) {
       errors.guardian_duplicate_email = "Guardian emails must be unique.";
     }
+    const studentName = comparableName([form.first_name, form.middle_name, form.last_name].join(" "));
+    form.guardians.forEach((guardian, index) => {
+      const guardianName = comparableName([guardian.first_name, guardian.middle_name, guardian.last_name].join(" "));
+      if (studentName && guardianName && studentName === guardianName) {
+        errors[`guardian_${index}_first_name`] = "Student full name must differ from every guardian full name.";
+      }
+    });
   }
 
   return errors;
@@ -223,7 +282,6 @@ export function PersonalStep({ form, set, errors }: { form: FormState; set: (p: 
       </div>
       <div><label className={labelClass}>{tr("Date of birth *")}</label><input type="date" max={registrationDobMax()} className={fieldClass(errors, "date_of_birth")} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} /><FieldError message={errors?.date_of_birth} /></div>
       <div><label className={labelClass}>{tr("Place of birth")}</label><input className={inputClass} value={form.place_of_birth} onChange={e => set({ place_of_birth: e.target.value })} /></div>
-      <div><label className={labelClass}>{tr("Nationality")}</label><input className={inputClass} value={form.nationality} onChange={e => set({ nationality: e.target.value })} /></div>
       <EthiopianPhoneField id="admission-student-phone" label={tr("Student phone")} value={form.student_phone} onChange={(student_phone) => set({ student_phone })} error={Boolean(errors?.student_phone)} />
       <div className="sm:col-span-2"><label className={labelClass}>{tr("Student email *")}</label><input type="email" className={fieldClass(errors, "student_email")} value={form.student_email} onChange={e => set({ student_email: e.target.value })} /><FieldError message={errors?.student_email} /></div>
       <PhotoField form={form} set={set} />
@@ -397,7 +455,9 @@ export function ContactStep({ form, set, errors }: { form: FormState; set: (p: P
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2"><label className={labelClass}>{tr("Home address")}</label><input className={inputClass} value={form.home_address} onChange={e => set({ home_address: e.target.value })} /></div>
-      <div><label className={labelClass}>{tr("Emergency contact name")}</label><input className={fieldClass(errors, "emergency_contact_name")} value={form.emergency_contact_name} onChange={e => set({ emergency_contact_name: e.target.value })} /><FieldError message={errors?.emergency_contact_name} /></div>
+      <div><label className={labelClass}>{tr("Emergency contact first name *")}</label><input className={fieldClass(errors, "emergency_contact_first_name")} value={form.emergency_contact_first_name} onChange={e => set({ emergency_contact_first_name: e.target.value })} /><FieldError message={errors?.emergency_contact_first_name} /></div>
+      <div><label className={labelClass}>{tr("Emergency contact middle name *")}</label><input className={fieldClass(errors, "emergency_contact_middle_name")} value={form.emergency_contact_middle_name} onChange={e => set({ emergency_contact_middle_name: e.target.value })} /><FieldError message={errors?.emergency_contact_middle_name} /></div>
+      <div><label className={labelClass}>{tr("Emergency contact last name *")}</label><input className={fieldClass(errors, "emergency_contact_last_name")} value={form.emergency_contact_last_name} onChange={e => set({ emergency_contact_last_name: e.target.value })} /><FieldError message={errors?.emergency_contact_last_name} /></div>
       <EthiopianPhoneField id="emergency-contact-phone" label={tr("Emergency contact phone")} value={form.emergency_contact_phone} onChange={(emergency_contact_phone) => set({ emergency_contact_phone })} error={Boolean(errors?.emergency_contact_phone)} />
       <div className="sm:col-span-2">
         <p className="text-sm text-slate-500 dark:text-slate-400">

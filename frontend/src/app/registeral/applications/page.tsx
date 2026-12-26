@@ -55,6 +55,9 @@ type ApplicationDetail = {
     date_of_birth?: string;
     home_address?: string;
     emergency_contact_name?: string;
+    emergency_contact_first_name?: string;
+    emergency_contact_middle_name?: string;
+    emergency_contact_last_name?: string;
     emergency_contact_phone?: string;
     student_phone?: string;
     student_email?: string;
@@ -69,6 +72,14 @@ type ApplicationDetail = {
     academic_records: { record_id: number; school_name: string; grade: string; academic_year: string }[];
   };
   documents: DocumentRecord[];
+  timeline?: Array<{
+    log_id: number;
+    action: string;
+    at: string;
+    actor: { full_name: string; role: string } | null;
+    details: Record<string, unknown> | null;
+  }>;
+  existing_number_issued_too_early?: boolean;
 };
 
 const STATUS_STYLES: Record<string, string> = {
@@ -140,6 +151,8 @@ export default function ApplicationsPage() {
   const [idCardOpen, setIdCardOpen] = useState(false);
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [credentialMessage, setCredentialMessage] = useState("");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewName, setPreviewName] = useState("");
 
   useEffect(() => {
     const role = getAuthenticatedRole();
@@ -203,9 +216,23 @@ export default function ApplicationsPage() {
         setError(await readError(res, "Document update failed."));
         return;
       }
+
       if (detail) await refreshDetail(detail.application_id);
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function previewDocument(doc: DocumentRecord) {
+    try {
+      const response = await fetch(admissionsApi.downloadUrl(doc.document_id), { headers: authHeaders() });
+      if (!response.ok) throw new Error(await response.text());
+      const blob = await response.blob();
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPreviewName(doc.file_name);
+      setPreviewUrl(URL.createObjectURL(blob));
+    } catch {
+      setError("Unable to preview document.");
     }
   }
 
@@ -294,7 +321,15 @@ export default function ApplicationsPage() {
       address: d.student.home_address || null,
       validUntil: idValidUntil(),
       photoUrl: d.student.photo_url || null,
-      emergencyContactName: d.student.emergency_contact_name || null,
+      emergencyContactName: d.student.emergency_contact_first_name &&
+        d.student.emergency_contact_middle_name &&
+        d.student.emergency_contact_last_name
+        ? [
+            d.student.emergency_contact_first_name,
+            d.student.emergency_contact_middle_name,
+            d.student.emergency_contact_last_name,
+          ].join(" ")
+        : d.student.emergency_contact_name || null,
       emergencyContactPhone: d.student.emergency_contact_phone || null,
     };
   }
@@ -422,6 +457,39 @@ export default function ApplicationsPage() {
                   </div>
                 )}
 
+                {detail.rejection_reason && (
+                  <section className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200">
+                    <strong>{tr("Principal reason")}:</strong> {detail.rejection_reason}
+                  </section>
+                )}
+
+                {detail.existing_number_issued_too_early && (
+                  <section className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                    This application already has an existing student number although it is not approved and active.
+                  </section>
+                )}
+
+                {detail.timeline && detail.timeline.length > 0 && (
+                  <section className="mb-6">
+                    <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500 mb-2">{tr("Timeline")}</h3>
+                    <div className="space-y-2">
+                      {detail.timeline.map((entry) => (
+                        <div key={entry.log_id} className="rounded-lg border border-slate-200 px-3 py-2 text-xs dark:border-slate-700">
+                          <div className="font-semibold text-slate-700 dark:text-slate-200">
+                            {entry.action.replace(/_/g, " ")}
+                          </div>
+                          <div className="text-slate-500">
+                            {entry.actor?.full_name || tr("System")} · {new Date(entry.at).toLocaleString()}
+                          </div>
+                          {typeof entry.details?.reason === "string" && (
+                            <div className="mt-1 text-slate-700 dark:text-slate-300">{entry.details.reason}</div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
                 <section className="mb-6">
                   <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500 mb-2">{tr("Student")}</h3>
                   <div className="grid gap-1 text-sm sm:grid-cols-2">
@@ -497,6 +565,12 @@ export default function ApplicationsPage() {
                           {doc.verification_comment && <p className="mt-1 text-xs text-slate-500">{doc.verification_comment}</p>}
                           <div className="mt-2 flex flex-wrap items-center gap-2">
                             <button
+                              onClick={() => previewDocument(doc)}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:underline"
+                            >
+                              <Info className="h-3.5 w-3.5" /> Preview
+                            </button>
+                            <button
                               onClick={() => {
                                 fetch(admissionsApi.downloadUrl(doc.document_id), { headers: authHeaders() })
                                   .then(r => r.blob())
@@ -527,7 +601,7 @@ export default function ApplicationsPage() {
                   )}
                 </section>
 
-                {detail.student && (
+                {detail.student && detail.status === "ACTIVE" && detail.student.user.is_active && (
                   <section className="mb-6">
                     <button
                       onClick={() => setIdCardOpen(true)}
@@ -553,6 +627,26 @@ export default function ApplicationsPage() {
                 )}
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {previewUrl && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/60 p-4" onClick={() => {
+          URL.revokeObjectURL(previewUrl);
+          setPreviewUrl(null);
+          setPreviewName("");
+        }}>
+          <div className={`${cardClass} flex h-[85vh] w-full max-w-5xl flex-col p-4`} onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="truncate text-sm font-bold">{previewName}</h2>
+              <button type="button" onClick={() => {
+                URL.revokeObjectURL(previewUrl);
+                setPreviewUrl(null);
+                setPreviewName("");
+              }} className="text-sm text-slate-500">Close</button>
+            </div>
+            <iframe title={previewName} src={previewUrl} className="min-h-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700" />
           </div>
         </div>
       )}
@@ -621,7 +715,7 @@ export default function ApplicationsPage() {
                   icon: XCircle,
                   iconWrap: "bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400",
                   title: "Reject application?",
-                  description: "The student account will remain inactive. A reason is required and will be recorded.",
+                  description: "For NEW or TRANSFER applications, the application-created accounts and personal records will be removed while the audit record remains. RETURNING applications preserve the existing student and parent accounts.",
                   confirmLabel: "Reject application",
                   confirmClass: "bg-rose-600 hover:bg-rose-700",
                 },

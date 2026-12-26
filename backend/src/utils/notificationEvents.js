@@ -1,4 +1,5 @@
 const { logError } = require('./safeLog');
+const { notifyChatMessage } = require('./communicationNotifications');
 
 function emitNewNotification(io, notification) {
   if (!io || !Number.isInteger(notification?.user_id)) return;
@@ -34,22 +35,11 @@ async function createNotificationsForUsers(prisma, io, userIds, notification) {
 }
 
 async function createMessageNotification(prisma, io, { userId, content, messageId }) {
-  try {
-    const notification = await prisma.notification.create({
-      data: {
-        user_id: userId,
-        type: 'MESSAGE',
-        title: 'New message',
-        content: String(content || '').slice(0, 500) || 'You received a new message.',
-        metadata: { message_id: messageId },
-      },
-    });
-    emitNewNotification(io, notification);
-    return notification;
-  } catch (error) {
-    logError('Failed to create message notification:', error);
-    return null;
-  }
+  return notifyChatMessage({
+    recipientId: userId,
+    content,
+    messageId,
+  });
 }
 
 async function notifyFinanceOfficerOfPurchaseDecision(prisma, io, request) {

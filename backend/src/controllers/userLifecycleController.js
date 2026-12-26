@@ -6,17 +6,10 @@ const { generateTemporaryPassword, getTemporaryPasswordExpiry } = require('../ut
 const { MAX_IMPORT_ROWS, parseCsv, csvTemplate } = require('../utils/userCsv');
 const { validatePhone, validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
 const { resetLoginLimiter } = require('../routes/authRoutes');
-const { isEmailConfigured, sendTemporaryPasswordEmail } = require('../config/mailer');
+const { sendCredentialsEmail } = require('../config/mailer');
 
-const REGISTRABLE_ROLES = [
-  'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION', 'DEPARTMENT_HEAD',
-  'TEACHER', 'STUDENT', 'PARENT', 'PTSA_REPRESENTATIVE', 'SIC_MEMBER',
-  'FINANCIAL_OFFICER', 'REGISTRAR', 'NON_ACADEMIC_STAFF',
-];
-const EMPLOYEE_ROLES = [
-  'ADMIN', 'PRINCIPAL', 'VP_ACADEMIC', 'VP_ADMINISTRATION',
-  'DEPARTMENT_HEAD', 'TEACHER', 'NON_ACADEMIC_STAFF',
-];
+const REGISTRABLE_ROLES = ['PRINCIPAL'];
+const EMPLOYEE_ROLES = ['PRINCIPAL'];
 const EMPLOYEE_PROFILE_DELEGATES = [
   'administrator', 'principal', 'vPAcademic', 'vPAdministration',
   'departmentHead', 'teacher', 'nonAcademicStaff', 'securityPersonnel',
@@ -49,9 +42,10 @@ const TEACHER_HISTORY_RELATIONS = [
   'teacher_evaluations', 'department_head_evaluations', 'evaluation_links',
 ];
 
-function httpError(status, message) {
+function httpError(status, message, field = null) {
   const error = new Error(message);
   error.status = status;
+  if (field) error.field = field;
   return error;
 }
 
@@ -302,17 +296,28 @@ async function createRoleProfile(tx, userId, data) {
 }
 
 async function createUserInTransaction(tx, req, data, password) {
+  if (req.user?.role !== 'ADMIN') throw httpError(403, 'Only the system administrator can register a Principal.', 'role');
+  if (data.role !== 'PRINCIPAL') throw httpError(400, 'The system administrator can create Principal accounts only.', 'role');
   const errors = validateAccountInput(data);
-  if (errors.length) throw httpError(400, errors.join(' '));
+  if (errors.length) {
+    const firstError = errors[0];
+    const field = /email/i.test(firstError)
+      ? 'email'
+      : /employee id/i.test(firstError)
+        ? 'employee_id'
+        : /phone/i.test(firstError)
+          ? 'phone_number'
+          : null;
+    throw httpError(400, errors.join(' '), field);
+  }
   const conflict = await findIdentifierConflict(tx, data);
-  if (conflict) throw httpError(409, conflict);
+  if (conflict) throw httpError(409, conflict, conflict === 'Email already registered.' ? 'email' : null);
   if (data.role === 'PRINCIPAL') {
-    if (req.user?.role !== 'ADMIN') throw httpError(403, 'Only an active administrator can register the principal.');
     const activePrincipal = await tx.user.findFirst({
       where: { role: 'PRINCIPAL', is_active: true },
       select: { user_id: true },
     });
-    if (activePrincipal) throw httpError(409, 'An active principal already exists.');
+    if (activePrincipal) throw httpError(409, 'An active Principal already exists.', 'role');
   }
 
   const names = {
@@ -349,8 +354,26 @@ async function createUserInTransaction(tx, req, data, password) {
 }
 
 function sendAccountError(res, error, context) {
-  if (error.status) return res.status(error.status).json({ error: error.message });
-  if (error.code === 'P2002') return res.status(409).json({ error: 'Email or account identifier already exists.' });
+  if (error.status) {
+    return res.status(error.status).json({
+      error: error.message,
+      ...(error.field ? { fieldErrors: { [error.field]: error.message } } : {}),
+    });
+  }
+  if (error.code === 'P2002') {
+    const target = error.meta?.target;
+    const emailConflict = Array.isArray(target)
+      ? target.includes('email')
+      : String(target || '').toLowerCase().includes('email');
+    const message = emailConflict ? 'Email already registered.' : 'Account identifier already exists.';
+    return res.status(409).json({
+      error: message,
+      ...(emailConflict ? { fieldErrors: { email: message } } : {}),
+    });
+  }
+  if (error.code === 'P2034') {
+    return res.status(409).json({ error: 'The account changed during this operation. Please retry.' });
+  }
   logError(context, error);
   return res.status(500).json({ error: 'Unable to complete the account operation.' });
 }
@@ -362,9 +385,19 @@ async function createUser(req, res) {
       (tx) => createUserInTransaction(tx, req, req.body, password),
       { isolationLevel: 'Serializable', timeout: 30000 },
     );
-    if (isEmailConfigured()) {
-      await sendTemporaryPasswordEmail(result.email, password, result.temporaryPasswordExpiresAt)
-        .catch((error) => logError('Temporary password email failed:', error));
+    let emailSent = false;
+    try {
+      await sendCredentialsEmail(
+        result.email,
+        result.full_name,
+        password,
+        'PRINCIPAL',
+        result.profile?.employee_id,
+        result.temporaryPasswordExpiresAt,
+      );
+      emailSent = true;
+    } catch {
+      logError('Principal credentials email failed', new Error('Configured mailer could not deliver Principal credentials.'));
     }
     return res.status(201).json({
       message: `${result.role} account created.`,
@@ -373,22 +406,86 @@ async function createUser(req, res) {
       role: result.role,
       temporary_password: result.temporaryPassword,
       temporary_password_expires_at: result.temporaryPasswordExpiresAt,
+      email_delivery: {
+        sent: emailSent,
+        retry_available: !emailSent,
+        ...(emailSent ? {} : { error: 'Email delivery failed. Use the resend credentials action to try again.' }),
+      },
     });
   } catch (error) {
     return sendAccountError(res, error, 'Create user error:');
   }
 }
 
-async function createFinancialOfficer(req, res) {
-  const input = { ...req.body, role: 'FINANCIAL_OFFICER' };
-  if (typeof input.full_name === 'string' && !input.first_name) {
-    const parts = input.full_name.trim().split(/\s+/);
-    input.first_name = parts.shift();
-    input.last_name = parts.pop() || input.first_name;
-    input.middle_name = parts.join(' ') || input.first_name;
+async function resendCredentials(req, res) {
+  const userId = Number(req.params.id);
+  try {
+    const existing = await prisma.user.findFirst({
+      where: { user_id: userId, role: 'PRINCIPAL', is_active: true },
+      select: {
+        user_id: true,
+        email: true,
+        full_name: true,
+        password_hash: true,
+        principal: { select: { employee_id: true } },
+      },
+    });
+    if (!existing) throw httpError(404, 'Active Principal account not found.');
+
+    const password = generateTemporaryPassword();
+    const passwordHash = await bcrypt.hash(password, 10);
+    const expiresAt = getTemporaryPasswordExpiry();
+    try {
+      await sendCredentialsEmail(existing.email, existing.full_name, password, 'PRINCIPAL', existing.principal?.employee_id, expiresAt);
+    } catch {
+      logError('Principal credentials resend failed', new Error('Configured mailer could not deliver Principal credentials.'));
+      return res.status(502).json({
+        code: 'EMAIL_DELIVERY_FAILED',
+        error: 'Email delivery failed. The Principal password was not changed; try again later.',
+      });
+    }
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const result = await tx.user.updateMany({
+        where: {
+          user_id: existing.user_id,
+          role: 'PRINCIPAL',
+          is_active: true,
+          password_hash: existing.password_hash,
+        },
+        data: {
+          password_hash: passwordHash,
+          must_change_password: true,
+          temporary_password_expires_at: expiresAt,
+          login_failed_attempts: 0,
+          login_blocked_until: null,
+        },
+      });
+      if (result.count !== 1) throw httpError(409, 'Account changed during email delivery. No password change was made.');
+      await tx.userSession.deleteMany({ where: { user_id: existing.user_id } });
+      await writeAuditLog({
+        client: tx,
+        req,
+        action: 'PRINCIPAL_CREDENTIALS_RESENT',
+        targetType: 'USER',
+        targetId: existing.user_id,
+        details: { role: 'PRINCIPAL' },
+      });
+      return true;
+    });
+    if (updated) {
+      resetLoginLimiter(existing.email);
+      req.app.get('io')?.to(`user_${existing.user_id}`).disconnectSockets(true);
+    }
+    return res.json({
+      email: existing.email,
+      temporary_password: password,
+      temporary_password_expires_at: expiresAt,
+      email_delivery: { sent: true, retry_available: false },
+    });
+  } catch (error) {
+    return sendAccountError(res, error, 'Resend Principal credentials error:');
   }
-  req.body = input;
-  return createUser(req, res);
 }
 
 async function updateRoleProfile(tx, userId, role, data) {
@@ -697,51 +794,12 @@ async function toggleUserStatus(req, res) {
     if (!isActive) {
       const io = req.app.get('io');
       if (io) io.to(`user_${userId}`).disconnectSockets(true);
+    } else {
+      resetLoginLimiter(user.email);
     }
     return res.json({ message: `User ${isActive ? 'activated' : 'deactivated'} successfully.`, ...user });
   } catch (error) {
     return sendAccountError(res, error, 'Toggle status error:');
-  }
-}
-
-async function resetPassword(req, res) {
-  const userId = Number(req.params.id);
-  try {
-    const password = generateTemporaryPassword();
-    const expiresAt = getTemporaryPasswordExpiry();
-    const user = await prisma.$transaction(async (tx) => {
-      const existing = await tx.user.findUnique({ where: { user_id: userId }, select: { user_id: true, role: true } });
-      if (!existing) throw httpError(404, 'User not found.');
-      const updated = await tx.user.update({
-        where: { user_id: userId },
-        data: {
-          password_hash: await bcrypt.hash(password, 10),
-          must_change_password: true,
-          temporary_password_expires_at: expiresAt,
-        },
-        select: { user_id: true, email: true, role: true },
-      });
-      await tx.userSession.deleteMany({ where: { user_id: userId } });
-      await writeAuditLog({
-        client: tx,
-        req,
-        action: 'USER_PASSWORD_RESET',
-        targetType: 'USER',
-        targetId: userId,
-        details: { role: updated.role },
-      });
-      return updated;
-    });
-    const io = req.app.get('io');
-    if (io) io.to(`user_${userId}`).disconnectSockets(true);
-    return res.json({
-      message: 'Temporary password generated.',
-      email: user.email,
-      temporary_password: password,
-      temporary_password_expires_at: expiresAt,
-    });
-  } catch (error) {
-    return sendAccountError(res, error, 'Reset password error:');
   }
 }
 
@@ -897,6 +955,13 @@ async function validateImportRows(parsedRows) {
         const conflict = await findIdentifierConflict(prisma, data);
         if (conflict) errors.push(conflict);
       }
+      if (!errors.length && data.role === 'PRINCIPAL') {
+        const activePrincipal = await prisma.user.findFirst({
+          where: { role: 'PRINCIPAL', is_active: true },
+          select: { user_id: true },
+        });
+        if (activePrincipal) errors.push('An active Principal already exists.');
+      }
       results.push({
         rowNumber: row.rowNumber,
         fullName: [data.first_name, data.middle_name, data.last_name].filter(Boolean).join(' '),
@@ -927,6 +992,7 @@ async function readImportFile(req) {
     throw httpError(400, error.message);
   }
   if (rows.length > MAX_IMPORT_ROWS) throw httpError(400, `CSV cannot contain more than ${MAX_IMPORT_ROWS} data rows.`);
+  if (rows.length > 1) throw httpError(400, 'Only one Principal account can be registered at a time. Upload one data row.');
   return rows;
 }
 
@@ -973,7 +1039,23 @@ async function importUsers(req, res) {
           email: result.email,
           temporary_password: result.temporaryPassword,
           temporary_password_expires_at: result.temporaryPasswordExpiresAt,
+          email_delivery: { sent: false, retry_available: true },
         });
+        const created = imported[imported.length - 1];
+        try {
+          await sendCredentialsEmail(
+            result.email,
+            result.full_name,
+            result.temporaryPassword,
+            'PRINCIPAL',
+            result.profile?.employee_id,
+            result.temporaryPasswordExpiresAt,
+          );
+          created.email_delivery = { sent: true, retry_available: false };
+        } catch {
+          logError('Principal import credentials email failed', new Error('Configured mailer could not deliver Principal credentials.'));
+          created.email_delivery.error = 'Email delivery failed. Use the resend credentials action to try again.';
+        }
       } catch (error) {
         errors.push({ rowNumber: row.rowNumber, errors: [error.status ? error.message : 'Account could not be created.'] });
         if (!error.status && error.code !== 'P2002') logError('User import row error:', error);
@@ -993,12 +1075,11 @@ function getImportTemplate(req, res) {
 
 module.exports = {
   createUser,
-  createFinancialOfficer,
+  resendCredentials,
   getUsers,
   getUserById,
   updateUser,
   toggleUserStatus,
-  resetPassword,
   unlockUser,
   deleteUser,
   assertAdminRemains,

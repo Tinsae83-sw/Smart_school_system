@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const { rateLimit } = require('express-rate-limit');
 const router = express.Router();
 const authController = require('../controllers/authController');
@@ -50,6 +51,45 @@ const forgotPasswordLimiter = rateLimit({
   legacyHeaders: false,
   message: { error: 'Too many reset requests. Please try again in 15 minutes.' }
 });
+
+function createForgotPasswordEmailLimiter({
+  limit = 5,
+  windowMs = 15 * 60 * 1000,
+  now = () => Date.now(),
+} = {}) {
+  const attempts = new Map();
+  return (req, res, next) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!email) return next();
+
+    const currentTime = now();
+    for (const [key, entry] of attempts) {
+      if (entry.resetAt <= currentTime) attempts.delete(key);
+    }
+
+    const key = crypto.createHash('sha256').update(email).digest('hex');
+    let entry = attempts.get(key);
+    if (!entry || entry.resetAt <= currentTime) {
+      entry = { count: 0, resetAt: currentTime + windowMs };
+    }
+    if (entry.count >= limit) {
+      const retryAfter = Math.max(1, Math.ceil((entry.resetAt - currentTime) / 1000));
+      res.set('Retry-After', String(retryAfter));
+      return res.status(429).json({
+        error: 'Too many temporary-password requests for this email. Please try again later.',
+        code: 'RECOVERY_EMAIL_RATE_LIMITED',
+        retryAfter,
+      });
+    }
+
+    entry.count += 1;
+    attempts.set(key, entry);
+    if (attempts.size > 10000) attempts.delete(attempts.keys().next().value);
+    return next();
+  };
+}
+
+const forgotPasswordEmailLimiter = createForgotPasswordEmailLimiter();
 
 const resetPasswordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -168,7 +208,7 @@ router.post('/verify-otp', ensureJsonBody, verifyOtpValidation, authController.v
 
 // Forgot password - Email a temporary password
 // POST /api/auth/forgot-password
-router.post('/forgot-password', forgotPasswordLimiter, forgotPasswordValidation, authController.forgotPassword);
+router.post('/forgot-password', forgotPasswordLimiter, forgotPasswordValidation, forgotPasswordEmailLimiter, authController.forgotPassword);
 
 // Reset password - Set a new password and revoke sessions
 // POST /api/auth/reset-password
@@ -195,3 +235,4 @@ router.delete('/profile/photo', authenticate, profileController.deletePhoto);
 
 module.exports = router;
 module.exports.resetLoginLimiter = resetLoginLimiter;
+module.exports.createForgotPasswordEmailLimiter = createForgotPasswordEmailLimiter;

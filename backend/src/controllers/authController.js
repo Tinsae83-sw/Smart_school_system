@@ -3,7 +3,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/prisma');
 const { JWT_SECRET, JWT_EXPIRES_IN } = require('../config/jwt');
-const { isEmailConfigured, sendTemporaryPasswordEmail, sendOtpEmail } = require('../config/mailer');
+const { sendOtpEmail, sendTemporaryPasswordEmail } = require('../config/mailer');
 const { validateEmail } = require('../middleware/validators');
 const {
   createLoginSession,
@@ -12,8 +12,8 @@ const {
 } = require('../utils/authSession');
 const { logError } = require('../utils/safeLog');
 const { setSessionCookie, clearSessionCookie, getRequestTokens } = require('../utils/authCookies');
-const { getTemporaryPasswordExpiry } = require('../utils/temporaryPassword');
 const { getSetting } = require('../utils/systemSettings');
+const { requestTemporaryPassword } = require('../services/passwordRecoveryService');
 
 /**
  * Generate JWT token
@@ -405,10 +405,6 @@ function passwordFingerprint(passwordHash) {
   return crypto.createHash('sha256').update(passwordHash).digest('hex');
 }
 
-function generateTemporaryPassword() {
-  return `Tmp-${crypto.randomBytes(8).toString('hex')}A9!`;
-}
-
 function invalidResetLink() {
   const error = new Error('Invalid or expired reset link. Please request a new one.');
   error.name = 'InvalidResetTokenError';
@@ -425,81 +421,15 @@ async function forgotPassword(req, res) {
     if (!validateEmail(email)) {
       return res.status(400).json({ error: 'Enter a valid email address.' });
     }
-
-    const genericMessage = 'If an active account exists for that email, a temporary password has been sent.';
-    const user = await prisma.user.findUnique({
-      where: { email },
-      select: {
-        user_id: true,
-        email: true,
-        password_hash: true,
-        is_active: true,
-        login_blocked_until: true,
-        must_change_password: true,
-        temporary_password_expires_at: true
-      }
+    const result = await requestTemporaryPassword({
+      email,
+      sendEmail: sendTemporaryPasswordEmail,
     });
-
-    if (
-      !user ||
-      !user.is_active ||
-      (user.login_blocked_until && user.login_blocked_until.getTime() > Date.now())
-    ) {
-      return res.json({ success: true, message: genericMessage });
+    if (result.code === 'TEMPORARY_PASSWORD_SENT') {
+      require('../routes/authRoutes').resetLoginLimiter(email);
     }
-
-    const temporaryPassword = generateTemporaryPassword();
-    const passwordHash = await bcrypt.hash(temporaryPassword, 10);
-    const expiresAt = getTemporaryPasswordExpiry();
-
-    const updated = await prisma.$transaction(async (tx) => {
-      const result = await tx.user.updateMany({
-        where: {
-          user_id: user.user_id,
-          password_hash: user.password_hash
-        },
-        data: {
-          password_hash: passwordHash,
-          must_change_password: true,
-          temporary_password_expires_at: expiresAt
-        }
-      });
-
-      if (result.count !== 1) return false;
-      await tx.userSession.deleteMany({ where: { user_id: user.user_id } });
-      return true;
-    });
-
-    if (!updated) {
-      return res.json({ success: true, message: genericMessage });
-    }
-
-    try {
-      await sendTemporaryPasswordEmail(user.email, temporaryPassword, expiresAt);
-    } catch (mailError) {
-      logError('Temporary password email failed', mailError);
-      if (process.env.NODE_ENV === 'production' && !isEmailConfigured()) {
-        console.error('Configure SMTP_HOST/SMTP_URL and SMTP credentials to enable password reset emails.');
-      }
-
-      try {
-        await prisma.user.updateMany({
-          where: {
-            user_id: user.user_id,
-            password_hash: passwordHash
-          },
-          data: {
-            password_hash: user.password_hash,
-            must_change_password: Boolean(user.must_change_password),
-            temporary_password_expires_at: user.temporary_password_expires_at
-          }
-        });
-      } catch (rollbackError) {
-        logError('Temporary password rollback failed', rollbackError);
-      }
-    }
-
-    res.json({ success: true, message: genericMessage });
+    const { status, ...payload } = result;
+    return res.status(status).json(payload);
   } catch (error) {
     logError('Forgot password error', error);
     res.status(500).json({ error: 'Unable to process the password reset request.' });

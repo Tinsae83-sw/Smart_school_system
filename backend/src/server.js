@@ -226,6 +226,9 @@ app.use('/api/sessions', sessionRoutes);
 const notificationRoutes = require('./routes/notificationRoutes');
 app.use('/api/notifications', notificationRoutes);
 
+const leaveRoutes = require('./routes/leaveRoutes');
+app.use('/api/leave', leaveRoutes);
+
 // User management routes (all /api/admin/users/*)
 app.use('/api/admin/users', userRoutes);
 

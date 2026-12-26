@@ -270,6 +270,19 @@ export default function PrincipalLayout({
               </p>
               <div className="space-y-1">{systemNav.map(renderNavLink)}</div>
               <Link
+                href="/sessions"
+                onClick={() => setSidebarOpen(false)}
+                aria-current={pathname === "/sessions" ? "page" : undefined}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
+                  pathname === "/sessions"
+                    ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
+                    : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 hover:text-slate-900 dark:hover:text-slate-100"
+                }`}
+              >
+                <Icon><path d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.257V17.25m6-12V15a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25A2.25 2.25 0 015.25 3h13.5A2.25 2.25 0 0121 5.25z"/></Icon>
+                <span className="flex-1 truncate">{language === "am" ? "የእኔ ክፍለ-ጊዜያት" : "My sessions"}</span>
+              </Link>
+              <Link
                 href="/change-password"
                 onClick={() => setSidebarOpen(false)}
                 aria-current={pathname === "/change-password" ? "page" : undefined}

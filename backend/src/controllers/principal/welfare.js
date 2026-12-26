@@ -1,4 +1,5 @@
 const { prisma, logError, parsePositiveInt, normalizeTrimmedString, getPrincipalId, recordAuditLog } = require('./shared');
+const { notifyDecision } = require('../../utils/communicationNotifications');
 
 
 // ==================== STAFF WELFARE ====================
@@ -61,19 +62,41 @@ async function approveStaffLeave(req, res) {
     if (!existing) {
       return res.status(404).json({ error: 'Leave request not found' });
     }
+    if (existing.user_id === req.user?.user_id) {
+      return res.status(403).json({ error: 'You cannot approve or reject your own leave request.' });
+    }
     if (existing.status !== 'PENDING') {
       return res.status(400).json({ error: `Leave request is already ${existing.status}.` });
     }
 
+    const principalId = await getPrincipalId(req);
     const leaveRequest = await prisma.staffLeaveRequest.update({
       where: { leave_id: leaveId },
       data: {
         status: approval ? 'APPROVED' : 'REJECTED',
-        approved_by: await getPrincipalId(req),
+        approved_by: principalId,
         approved_at: new Date(),
         rejection_reason: approval ? null : cleanReason
       }
     });
+
+    await notifyDecision({
+      recipientId: existing.user_id,
+      actorId: principalId,
+      event: approval ? 'STAFF_LEAVE_APPROVED' : 'STAFF_LEAVE_REJECTED',
+      title: approval ? 'Leave request approved' : 'Leave request rejected',
+      content: approval
+        ? `Your ${existing.leave_type} leave request (${existing.total_days} day(s)) was approved.`
+        : `Your ${existing.leave_type} leave request was rejected. Reason: ${cleanReason}`,
+      linkPath: '/leave',
+      recordId: leaveId,
+    });
+
+    await recordAuditLog(principalId, approval ? 'APPROVE_STAFF_LEAVE' : 'REJECT_STAFF_LEAVE', {
+      leave_id: leaveId,
+      user_id: existing.user_id,
+      rejection_reason: approval ? null : cleanReason,
+    }, req);
 
     return res.json({
       message: `Leave request ${approval ? 'approved' : 'rejected'} successfully`,

@@ -2,30 +2,28 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { API_BASE, profileApi } from "@/lib/api";
-import { getAuthenticatedRole, getToken, isAuthenticated, updateStoredUser } from "@/lib/auth";
-import PersonNameFields from "@/components/PersonNameFields";
+import { API_BASE, financeApi } from "@/lib/api";
+import { getAuthenticatedRole, getToken, getUser, isAuthenticated, setAuth } from "@/lib/auth";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
 import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type TabType = "account" | "security" | "appearance";
 
 type Profile = {
   user_id: number;
   full_name: string;
-  first_name: string | null;
-  middle_name: string | null;
-  last_name: string | null;
   email: string;
   phone_number?: string | null;
   profile_picture_url?: string | null;
   role: string;
+  preferred_language?: string;
 };
 
 const inputBase =
-  "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100";
+  "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100";
 
 function Field({
   label,
@@ -63,7 +61,7 @@ export default function FinanceSettingsPage() {
   const [activeTab, setActiveTab] = useState<TabType>("account");
   const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
-  const [accountForm, setAccountForm] = useState({ first_name: "", middle_name: "", last_name: "", phone_number: "" });
+  const [accountForm, setAccountForm] = useState({ full_name: "", email: "", phone_number: "" });
   const [accountErrors, setAccountErrors] = useState<Record<string, string>>({});
 
   const [passwordForm, setPasswordForm] = useState({ currentPassword: "", newPassword: "", confirmPassword: "" });
@@ -82,18 +80,17 @@ export default function FinanceSettingsPage() {
 
   async function loadProfile() {
     try {
-      const res = await profileApi.get();
+      const res = await financeApi.get("/profile");
       if (res.ok) {
-        const data: Profile = (await res.json()).data;
+        const data: Profile = await res.json();
         setProfile(data);
         setAccountForm({
-          first_name: data.first_name || "",
-          middle_name: data.middle_name || "",
-          last_name: data.last_name || "",
+          full_name: data.full_name || "",
+          email: data.email || "",
           phone_number: data.phone_number || "",
         });
         setAppearanceForm({
-          language,
+          language: data.preferred_language === "am" ? "am" : "en",
           theme,
         });
       } else {
@@ -114,9 +111,8 @@ export default function FinanceSettingsPage() {
   async function handleSaveAccount(e: FormEvent) {
     e.preventDefault();
     const { isValid, errors } = validateForm(accountForm, {
-      first_name: [v.required("First name"), v.name("First name"), v.maxLength(50, "First name")],
-      middle_name: [v.required("Middle name"), v.name("Middle name"), v.maxLength(50, "Middle name")],
-      last_name: [v.required("Last name"), v.name("Last name"), v.maxLength(50, "Last name")],
+      full_name: [v.required(t.fullName), v.name(t.fullName), v.noDigits(t.fullName)],
+      email: [v.required(t.emailAddress), v.email(t.emailAddress)],
       phone_number: [v.phone(t.phoneNumber)],
     });
     setAccountErrors(errors);
@@ -127,22 +123,24 @@ export default function FinanceSettingsPage() {
 
     setSaving(true);
     try {
-      const res = await profileApi.update({
-        first_name: accountForm.first_name.trim(),
-        middle_name: accountForm.middle_name.trim(),
-        last_name: accountForm.last_name.trim(),
+      const res = await financeApi.put("/profile", {
+        full_name: accountForm.full_name.trim(),
+        email: accountForm.email.trim(),
         phone_number: accountForm.phone_number.trim(),
       });
-      const payload = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showMessage(payload.error || t.updateProfileFailed, "error");
+        showMessage(data.error || t.updateProfileFailed, "error");
         return;
       }
-      const data: Profile = payload.data;
-      setProfile(data);
+      setProfile((prev) => (prev ? { ...prev, ...data } : prev));
       // Keep the locally stored user in sync so the sidebar shows the new name
       const role = getAuthenticatedRole();
-      if (role) updateStoredUser(role, { full_name: data.full_name });
+      const token = role ? getToken(role) : null;
+      const stored = role ? getUser(role) : null;
+      if (role && token) {
+        setAuth(role, token, { ...(stored || {}), full_name: data.full_name, email: data.email });
+      }
       showMessage(t.profileUpdated, "success");
     } catch {
       showMessage(t.networkError, "error");
@@ -233,7 +231,7 @@ export default function FinanceSettingsPage() {
   if (loading) {
     return (
       <div className="flex min-h-64 items-center justify-center">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-orange-200 border-t-orange-600" />
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-teal-200 border-t-teal-600" />
       </div>
     );
   }
@@ -267,7 +265,7 @@ export default function FinanceSettingsPage() {
               onClick={() => setActiveTab(tab.id)}
               className={`shrink-0 rounded-xl px-4 py-2.5 text-left text-sm font-semibold transition ${
                 activeTab === tab.id
-                  ? "bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
+                  ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300"
                   : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-700"
               }`}
             >
@@ -284,28 +282,33 @@ export default function FinanceSettingsPage() {
                 <h2 className="text-xl font-bold text-slate-900 dark:text-white">{t.accountInfo}</h2>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.accountInfoDesc}</p>
               </div>
-              <PersonNameFields
-                value={accountForm}
-                onChange={(patch) => {
-                  setAccountForm({ ...accountForm, ...patch });
-                  setAccountErrors({});
-                }}
-                errors={accountErrors}
-                legacyFullName={profile?.full_name}
-              />
+              <PersonalInfoReadOnlyNotice />
               <div className="grid gap-6 md:grid-cols-2">
-                <Field label={t.emailAddress}>
-                  <input type="email" value={profile?.email || ""} disabled className={`${inputBase} opacity-60`} />
+                <Field label={t.fullName} error={accountErrors.full_name}>
+                  <input
+                    type="text"
+                    value={accountForm.full_name}
+                    disabled
+                    readOnly
+                    className={`${inputBase} opacity-60`}
+                  />
+                </Field>
+                <Field label={t.emailAddress} error={accountErrors.email}>
+                  <input
+                    type="email"
+                    value={accountForm.email}
+                    disabled
+                    readOnly
+                    className={`${inputBase} opacity-60`}
+                  />
                 </Field>
                 <Field label={t.phoneNumber} error={accountErrors.phone_number}>
                   <input
                     type="tel"
                     value={accountForm.phone_number}
-                    onChange={(e) => {
-                      setAccountForm({ ...accountForm, phone_number: e.target.value });
-                      setAccountErrors((p) => ({ ...p, phone_number: "" }));
-                    }}
-                    className={inputBase}
+                    disabled
+                    readOnly
+                    className={`${inputBase} opacity-60`}
                   />
                 </Field>
                 <Field label={t.role}>
@@ -314,10 +317,11 @@ export default function FinanceSettingsPage() {
               </div>
               <button
                 type="submit"
-                disabled={saving}
-                className="rounded-xl bg-orange-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-600"
+                disabled
+                title="Personal information is managed by the system administrator."
+                className="rounded-xl bg-slate-300 px-8 py-3 text-sm font-semibold text-white cursor-not-allowed dark:bg-slate-600"
               >
-                {saving ? t.saving : t.saveChanges}
+                {t.saveChanges}
               </button>
             </form>
           )}
@@ -372,7 +376,7 @@ export default function FinanceSettingsPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-xl bg-orange-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-orange-700 disabled:bg-slate-300 dark:disabled:bg-slate-600"
+                className="rounded-xl bg-teal-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-teal-700 disabled:bg-slate-300 dark:disabled:bg-slate-600"
               >
                 {saving ? t.changing : t.changePassword}
               </button>
@@ -414,7 +418,7 @@ export default function FinanceSettingsPage() {
               <button
                 type="button"
                 onClick={handleSaveAppearance}
-                className="rounded-xl bg-orange-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-orange-700"
+                className="rounded-xl bg-teal-600 px-8 py-3 text-sm font-semibold text-white shadow-none transition hover:bg-teal-700"
               >
                 {t.savePreferences}
               </button>

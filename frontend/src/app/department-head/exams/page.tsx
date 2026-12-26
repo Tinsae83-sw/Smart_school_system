@@ -78,7 +78,7 @@ const getStatusColor = (status: string): string => {
     case 'PENDING_APPROVAL':
       return 'bg-amber-50 text-amber-700';
     case 'COMPLETED':
-      return 'bg-blue-50 text-blue-700';
+      return 'bg-teal-50 text-teal-700';
     case 'DRAFT':
       return 'bg-slate-50 text-slate-600';
     default:
@@ -364,7 +364,7 @@ export default function ExamsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : error ? (
         <div className="rounded-2xl bg-red-50 p-12 text-center shadow-sm border border-red-200">
@@ -378,8 +378,8 @@ export default function ExamsPage() {
         <div className="space-y-8">
           {sortedDepartments.map((department) => (
             <div key={department} className="rounded-2xl bg-white shadow-sm border border-slate-200 overflow-hidden">
-              <div className="bg-orange-50 px-6 py-4 border-b border-orange-100">
-                <h2 className="text-lg font-semibold text-orange-900">{department}</h2>
+              <div className="bg-teal-50 px-6 py-4 border-b border-teal-100">
+                <h2 className="text-lg font-semibold text-teal-900">{department}</h2>
               </div>
               <div className="space-y-6 p-6">
                 {Object.keys(examsByDepartment[department])
@@ -414,7 +414,7 @@ export default function ExamsPage() {
                                 <tr key={exam.exam_id} className="hover:bg-slate-50 transition-colors">
                                   <td className="px-4 py-3 text-sm font-medium text-slate-900">{exam.title}</td>
                                   <td className="px-4 py-3">
-                                    <span className="rounded-full bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-700">
+                                    <span className="rounded-full bg-navy-50 px-2 py-0.5 text-xs font-medium text-navy-700">
                                       {exam.type}
                                     </span>
                                   </td>
@@ -492,7 +492,7 @@ export default function ExamsPage() {
                               }));
                             }
                           }}
-                          className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+                          className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
                         />
                         <span className="text-sm text-slate-700">{teacher.full_name}</span>
                         <span className="text-xs text-slate-400 ml-auto">{teacher.email}</span>
@@ -517,7 +517,7 @@ export default function ExamsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition focus:outline-none focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
+                  className="flex-1 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
                 >
                   Assign
                 </button>
@@ -544,7 +544,7 @@ export default function ExamsPage() {
                 </div>
                 <div className="rounded-xl bg-slate-50 p-4">
                   <p className="text-xs text-slate-500">Average Score</p>
-                  <p className="text-2xl font-bold text-orange-600">76%</p>
+                  <p className="text-2xl font-bold text-teal-600">76%</p>
                 </div>
                 <div className="rounded-xl bg-slate-50 p-4">
                   <p className="text-xs text-slate-500">Highest Score</p>
@@ -579,7 +579,7 @@ export default function ExamsPage() {
                   Close
                 </button>
                 <button
-                  className="flex-1 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  className="flex-1 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   Export Results
                 </button>

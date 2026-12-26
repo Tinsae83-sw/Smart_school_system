@@ -139,7 +139,7 @@ async function getReportsOverview(req, res) {
     });
   } catch (error) {
     logError('Get reports overview error:', error);
-    return res.status(500).json({ error: 'Internal server error', details: error.message });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 

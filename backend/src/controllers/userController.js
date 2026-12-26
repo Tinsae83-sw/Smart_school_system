@@ -596,7 +596,15 @@ async function getUsers(req, res) {
             address: true,
             preferred_language: true
           }
-        }
+        },
+        administrator: { select: { employee_id: true, access_level: true } },
+        principal: { select: { employee_id: true, appointment_date: true } },
+        vp_academic: { select: { employee_id: true, appointment_date: true } },
+        vp_administration: { select: { employee_id: true, appointment_date: true } },
+        department_head: { select: { employee_id: true, department: true, appointment_date: true } },
+        non_academic_staff: { select: { employee_id: true, role: true, department: true, hire_date: true } },
+        ptsa_representative: { select: { position: true } },
+        sic_member: { select: { role: true } }
       },
       orderBy: {
         created_at: 'desc'
@@ -636,7 +644,20 @@ async function getUsers(req, res) {
       // Parent fields
       parent_relationship: user.parent?.relationship,
       address: user.parent?.address,
-      parent_preferred_language: user.parent?.preferred_language
+      parent_preferred_language: user.parent?.preferred_language,
+      // Staff ID numbers across role tables
+      administrator_employee_id: user.administrator?.employee_id,
+      administrator_access_level: user.administrator?.access_level,
+      principal_employee_id: user.principal?.employee_id,
+      vp_academic_employee_id: user.vp_academic?.employee_id,
+      vp_administration_employee_id: user.vp_administration?.employee_id,
+      department_head_employee_id: user.department_head?.employee_id,
+      department_head_department: user.department_head?.department,
+      staff_employee_id: user.non_academic_staff?.employee_id,
+      staff_role: user.non_academic_staff?.role,
+      staff_department: user.non_academic_staff?.department,
+      ptsa_position: user.ptsa_representative?.position,
+      sic_role: user.sic_member?.role
     }));
 
     return res.json(flattenedUsers);
@@ -654,9 +675,10 @@ async function getUsers(req, res) {
 async function getUserById(req, res) {
   try {
     const { id } = req.params;
+    const userId = parseInt(id);
 
     const user = await prisma.user.findUnique({
-      where: { user_id: parseInt(id) },
+      where: { user_id: userId },
       include: {
         teacher: true,
         student: {
@@ -664,7 +686,15 @@ async function getUserById(req, res) {
             current_class: true
           }
         },
-        parent: true
+        parent: true,
+        administrator: true,
+        principal: true,
+        vp_academic: true,
+        vp_administration: true,
+        department_head: true,
+        non_academic_staff: true,
+        ptsa_representative: true,
+        sic_member: true
       }
     });
 
@@ -745,13 +775,34 @@ async function getTeacherAssignedGrades(req, res) {
   }
 }
 
+// Role-specific tables that carry an employee_id (the person's staff ID number).
+// REGISTRAR and FINANCIAL_OFFICER may be stored in non_academic_staff depending
+// on which registration path created them, so they map there too.
+const EMPLOYEE_ID_MODELS = {
+  ADMIN: 'administrator',
+  PRINCIPAL: 'principal',
+  VP_ACADEMIC: 'vPAcademic',
+  VP_ADMINISTRATION: 'vPAdministration',
+  DEPARTMENT_HEAD: 'departmentHead',
+  TEACHER: 'teacher',
+  NON_ACADEMIC_STAFF: 'nonAcademicStaff',
+  REGISTRAR: 'nonAcademicStaff',
+  FINANCIAL_OFFICER: 'nonAcademicStaff'
+};
+
 /**
  * UPDATE USER
  * PUT /api/admin/users/:id
+ *
+ * ADMIN-only route (enforced in userRoutes). This is the ONLY endpoint allowed
+ * to change a person's name, email, phone, date of birth, gender or ID numbers
+ * (employee_id / student_number). Every change to those fields is written to
+ * the audit log with the actor, target and old/new values.
  */
 async function updateUser(req, res) {
   try {
     const { id } = req.params;
+    const userId = parseInt(id);
     const { full_name, first_name, middle_name, last_name, email, phone_number, role, ...roleSpecificData } = req.body;
     if (full_name !== undefined) {
       return res.status(400).json({ error: 'Use first_name, middle_name, and last_name; full_name is read-only.' });
@@ -768,42 +819,93 @@ async function updateUser(req, res) {
 
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
-      where: { user_id: parseInt(id) }
+      where: { user_id: userId }
     });
 
     if (!existingUser) {
       return res.status(404).json({ error: 'User not found' });
     }
+
+    // Snapshot the role record so ID-number / gender / birth-date changes can
+    // be audited with their old values.
+    const employeeModel = EMPLOYEE_ID_MODELS[existingUser.role];
+    const oldRoleRecord = existingUser.role === 'STUDENT'
+      ? await prisma.student.findUnique({
+          where: { user_id: userId },
+          select: { student_number: true, date_of_birth: true, gender: true }
+        })
+      : (employeeModel
+          ? await prisma[employeeModel].findUnique({
+              where: { user_id: userId },
+              select: { employee_id: true, ...(employeeModel === 'teacher' ? { gender: true } : {}) }
+            }).catch(() => null)
+          : null);
+
     const cleanPhone = phone_number !== undefined ? (typeof phone_number === 'string' ? phone_number.trim() || null : phone_number) : existingUser.phone_number;
     if (phone_number !== undefined && cleanPhone !== existingUser.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
       return res.status(400).json({ error: 'Phone must match ^\\+251[79][0-9]{8}$.' });
     }
+    const cleanEmail = email !== undefined ? String(email).trim().toLowerCase() : existingUser.email;
+    if (cleanEmail !== existingUser.email) {
+      const emailTaken = await prisma.user.findFirst({
+        where: { email: cleanEmail, NOT: { user_id: userId } },
+        select: { user_id: true }
+      });
+      if (emailTaken) {
+        return res.status(409).json({ field: 'email', error: 'Email is already registered to another account.' });
+      }
+    }
+
+    // Personal-field change tracker: { field: { old, new } }
+    const personalChanges = {};
+    const trackChange = (field, oldValue, newValue) => {
+      const norm = (v) => (v === undefined ? undefined : (v === null ? null : String(v)));
+      const o = norm(oldValue);
+      const n = norm(newValue);
+      if (n !== undefined && n !== o) {
+        personalChanges[field] = { old: o ?? null, new: n ?? null };
+      }
+    };
+
+    const newFullName = buildFullName(normalizedNames);
 
     // Update base user data
     const updatedUser = await prisma.$transaction(async (tx) => {
       const user = await tx.user.update({
-        where: { user_id: parseInt(id) },
+        where: { user_id: userId },
         data: {
           first_name: normalizedNames.first_name,
           middle_name: normalizedNames.middle_name,
           last_name: normalizedNames.last_name,
-          full_name: buildFullName(normalizedNames),
-          email: email || existingUser.email,
+          full_name: newFullName,
+          email: cleanEmail,
           phone_number: cleanPhone
         }
       });
       if (existingUser.role === 'STUDENT') {
         await tx.student.update({
-          where: { user_id: parseInt(id) },
+          where: { user_id: userId },
           data: normalizedNames
         });
       }
       return user;
     });
 
+    // Track personal-field changes for the audit log.
+    trackChange('first_name', existingUser.first_name, normalizedNames.first_name);
+    trackChange('middle_name', existingUser.middle_name, normalizedNames.middle_name);
+    trackChange('last_name', existingUser.last_name, normalizedNames.last_name);
+    trackChange('full_name', existingUser.full_name, newFullName);
+    trackChange('email', existingUser.email, cleanEmail);
+    trackChange('phone_number', existingUser.phone_number, cleanPhone);
+
     // Update role-specific data if provided
     if (existingUser.role === 'TEACHER') {
       const teacherUpdateData = {};
+      if (roleSpecificData.employee_id !== undefined) {
+        const eid = String(roleSpecificData.employee_id || '').trim();
+        if (eid) teacherUpdateData.employee_id = eid;
+      }
       if (roleSpecificData.department !== undefined) {
         teacherUpdateData.department = roleSpecificData.department;
       }
@@ -813,6 +915,7 @@ async function updateUser(req, res) {
       if (roleSpecificData.gender !== undefined) {
         teacherUpdateData.gender = roleSpecificData.gender.toString().toUpperCase();
       }
+      trackChange('gender', oldRoleRecord?.gender, teacherUpdateData.gender);
       if (roleSpecificData.age !== undefined) {
         const parsedAge = Number(roleSpecificData.age);
         if (!Number.isNaN(parsedAge)) {
@@ -844,6 +947,7 @@ async function updateUser(req, res) {
           data: teacherUpdateData
         });
       }
+      trackChange('employee_id', oldRoleRecord?.employee_id, teacherUpdateData.employee_id);
     }
 
     if (existingUser.role === 'STUDENT') {
@@ -851,11 +955,15 @@ async function updateUser(req, res) {
       if (roleSpecificData.current_class_id) {
         studentUpdateData.current_class_id = parseInt(roleSpecificData.current_class_id);
       }
-      if (roleSpecificData.date_of_birth) {
-        studentUpdateData.date_of_birth = new Date(roleSpecificData.date_of_birth);
+      if (roleSpecificData.student_number !== undefined) {
+        const sn = String(roleSpecificData.student_number || '').trim();
+        if (sn) studentUpdateData.student_number = sn;
       }
-      if (roleSpecificData.gender) {
-        studentUpdateData.gender = roleSpecificData.gender;
+      if (roleSpecificData.date_of_birth !== undefined) {
+        studentUpdateData.date_of_birth = roleSpecificData.date_of_birth ? new Date(roleSpecificData.date_of_birth) : null;
+      }
+      if (roleSpecificData.gender !== undefined) {
+        studentUpdateData.gender = roleSpecificData.gender || null;
       }
 
       if (Object.keys(studentUpdateData).length > 0) {
@@ -864,6 +972,9 @@ async function updateUser(req, res) {
           data: studentUpdateData
         });
       }
+      trackChange('student_number', oldRoleRecord?.student_number, studentUpdateData.student_number);
+      trackChange('date_of_birth', oldRoleRecord?.date_of_birth, studentUpdateData.date_of_birth);
+      trackChange('gender', oldRoleRecord?.gender, studentUpdateData.gender);
     }
 
     if (existingUser.role === 'PARENT') {
@@ -886,6 +997,44 @@ async function updateUser(req, res) {
       }
     }
 
+    // Employee ID (staff ID number) for non-teacher roles. Teacher employee_id
+    // is handled inside the TEACHER block above.
+    if (existingUser.role !== 'TEACHER' && existingUser.role !== 'STUDENT' && employeeModel && roleSpecificData.employee_id !== undefined) {
+      const eid = String(roleSpecificData.employee_id || '').trim();
+      if (eid && eid !== oldRoleRecord?.employee_id) {
+        try {
+          await prisma[employeeModel].update({
+            where: { user_id: userId },
+            data: { employee_id: eid }
+          });
+          trackChange('employee_id', oldRoleRecord?.employee_id, eid);
+        } catch (err) {
+          if (err?.code === 'P2025') {
+            // Role record does not exist for this user; nothing to update.
+          } else {
+            throw err;
+          }
+        }
+      }
+    }
+    // Audit log: actor, target, and old/new values for every personal-field change.
+    try {
+      await prisma.auditLog.create({
+        data: {
+          user_id: req.user?.user_id ?? null,
+          action: 'UPDATE_USER',
+          ip_address: req.ip || null,
+          details: {
+            target_user_id: userId,
+            target_role: existingUser.role,
+            changes: personalChanges
+          }
+        }
+      });
+    } catch (auditError) {
+      logError('Audit log write failed for user update:', auditError);
+    }
+
     return res.json({
       message: 'User updated successfully',
       user_id: updatedUser.user_id
@@ -893,6 +1042,9 @@ async function updateUser(req, res) {
 
   } catch (error) {
     logError('Update user error:', error);
+    if (error?.code === 'P2002') {
+      return res.status(409).json({ error: 'A unique field (email, employee ID, or student number) is already in use.' });
+    }
     return res.status(500).json({ error: 'Internal server error' });
   }
 }
@@ -1079,12 +1231,54 @@ async function registerFinancialOfficer(req, res) {
   }
 }
 
+/**
+ * GET AUDIT HISTORY FOR A USER
+ * GET /api/admin/users/:id/history
+ * Returns audit-log entries that targeted this user (actor, action, old/new values).
+ */
+async function getUserAuditHistory(req, res) {
+  try {
+    const userId = parseInt(req.params.id);
+    if (!userId) {
+      return res.status(400).json({ error: 'Invalid user id.' });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId },
+      select: { user_id: true }
+    });
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const logs = await prisma.auditLog.findMany({
+      where: {
+        OR: [
+          { details: { path: ['target_user_id'], equals: userId } },
+          { details: { path: ['user_id'], equals: userId } }
+        ]
+      },
+      include: {
+        user: { select: { user_id: true, full_name: true, email: true, role: true } }
+      },
+      orderBy: { timestamp: 'desc' },
+      take: 200
+    });
+
+    return res.json(logs);
+  } catch (error) {
+    logError('Get user audit history error:', error);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+}
+
 module.exports = {
   registerUser,
   registerFinancialOfficer,
   linkParentToStudent,
   getUsers,
   getUserById,
+  getUserAuditHistory,
   getStudentGrades,
   getTeacherAssignedGrades,
   updateUser,

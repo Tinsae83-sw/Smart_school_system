@@ -6,6 +6,7 @@ const util = require('util');
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
 const { setMaintenanceMode } = require('./maintenanceMode');
+const { logError } = require('./safeLog');
 
 const execFileAsync = util.promisify(execFile);
 let running = false;
@@ -64,6 +65,22 @@ async function toolPath(name, overrideName) {
   return executable;
 }
 
+/**
+ * Runs pg_dump or pg_restore. The error of a failed command contains its whole
+ * command line, including the database password, so callers only get a plain
+ * message. The details go to the log, which removes credentials.
+ */
+async function runTool(executable, args, options) {
+  try {
+    return await execFileAsync(executable, args, options);
+  } catch (error) {
+    logError('Backup tool failed', error);
+    // No `cause`: it would carry the password along to every caller.
+    // eslint-disable-next-line preserve-caught-error
+    throw new Error(`${path.parse(executable).name} failed. See the server log for details.`);
+  }
+}
+
 async function provisionStatus() {
   try {
     const root = backupRoot();
@@ -94,9 +111,9 @@ async function createBackupInternal(kind = 'manual') {
   const root = status.root;
   const id = `${kind}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`;
   const file = path.join(root, `${id}.dump`);
-  await execFileAsync(status.dump, [`--dbname=${process.env.DATABASE_URL}`, '--format=custom', `--file=${file}`], { timeout: 30 * 60 * 1000 });
+  await runTool(status.dump, [`--dbname=${process.env.DATABASE_URL}`, '--format=custom', `--file=${file}`], { timeout: 30 * 60 * 1000 });
   if (!fs.existsSync(file) || fs.statSync(file).size === 0) throw new Error('Backup archive was not created.');
-  await execFileAsync(status.restore, ['--list', file], { timeout: 10 * 60 * 1000 });
+  await runTool(status.restore, ['--list', file], { timeout: 10 * 60 * 1000 });
   const sha256 = checksum(file);
   const manifest = readManifest(root);
   manifest.unshift({ id, kind, file, sha256, status: 'verified', created_at: new Date().toISOString(), size: fs.statSync(file).size });
@@ -153,10 +170,10 @@ async function restoreBackup({ id, password, confirmation, req, io }) {
   let safety = null;
   try {
     if (checksum(entry.file) !== entry.sha256) throw new Error('Backup checksum verification failed.');
-    await execFileAsync(status.restore, ['--list', entry.file], { timeout: 10 * 60 * 1000 });
+    await runTool(status.restore, ['--list', entry.file], { timeout: 10 * 60 * 1000 });
 
     safety = await createBackupInternal('pre-restore-safety');
-    await execFileAsync(status.restore, ['--clean', '--if-exists', '--no-owner', '--no-privileges', `--dbname=${process.env.DATABASE_URL}`, entry.file], { timeout: 60 * 60 * 1000 });
+    await runTool(status.restore, ['--clean', '--if-exists', '--no-owner', '--no-privileges', `--dbname=${process.env.DATABASE_URL}`, entry.file], { timeout: 60 * 60 * 1000 });
     await prisma.userSession.deleteMany({});
     io?.disconnectSockets(true);
     appendExternalAudit(root, { action: 'RESTORE_SUCCEEDED', actor_id: req.user.user_id, backup_id: id, safety_backup_id: safety.id });
@@ -181,7 +198,7 @@ async function restoreBackup({ id, password, confirmation, req, io }) {
     appendExternalAudit(root, { action: 'RESTORE_FAILED', actor_id: req.user.user_id, backup_id: id, error: error.message });
     if (safety?.file) {
       try {
-        await execFileAsync(status.restore, ['--clean', '--if-exists', '--no-owner', '--no-privileges', `--dbname=${process.env.DATABASE_URL}`, safety.file], { timeout: 60 * 60 * 1000 });
+        await runTool(status.restore, ['--clean', '--if-exists', '--no-owner', '--no-privileges', `--dbname=${process.env.DATABASE_URL}`, safety.file], { timeout: 60 * 60 * 1000 });
         appendExternalAudit(root, { action: 'RESTORE_RECOVERY_SUCCEEDED', safety_backup_id: safety.id });
       } catch (recoveryError) {
         appendExternalAudit(root, { action: 'RESTORE_RECOVERY_FAILED', safety_backup_id: safety.id, error: recoveryError.message });

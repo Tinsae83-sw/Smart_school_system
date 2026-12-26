@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ADMIN_API_BASE } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { useAdminTranslation, type AdminTranslationKey } from "@/translations/admin";
+import { CHART_PALETTE, PortalBarChart, PortalDonutChart } from "@/components/charts/PortalCharts";
 
 type AdminMetrics = {
   student_count: number;
@@ -112,13 +113,40 @@ export default function AdminDashboardPage() {
           {tr("adminEmpty")}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {cards.map(({ label, value }) => (
-            <article key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
-              <h2 className="text-sm font-medium text-slate-600 dark:text-slate-400">{tr(label)}</h2>
-              <p className="mt-3 text-3xl font-bold tabular-nums">{value.toLocaleString()}</p>
-            </article>
-          ))}
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {cards.map(({ label, value }) => (
+              <article key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+                <h2 className="text-sm font-medium text-slate-600 dark:text-slate-400">{tr(label)}</h2>
+                <p className="mt-3 text-3xl font-bold tabular-nums text-slate-900 dark:text-slate-100">{value.toLocaleString()}</p>
+              </article>
+            ))}
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <PortalBarChart
+              title={tr("adminOverview")}
+              subtitle={tr("adminDashboardDescription")}
+              data={[
+                { name: tr("adminStudentAccounts"), count: metrics.student_count },
+                { name: tr("adminTeacherAccounts"), count: metrics.teacher_count },
+                { name: tr("adminParentAccounts"), count: metrics.parent_count },
+                { name: tr("adminAdministratorAccounts"), count: metrics.admin_count },
+              ]}
+              xKey="name"
+              series={[{ key: "count", label: tr("users"), color: CHART_PALETTE.teal }]}
+            />
+            <PortalDonutChart
+              title={tr("adminActiveUsers")}
+              subtitle={tr("adminInactiveAccounts")}
+              data={[
+                { name: tr("adminActiveUsers"), value: metrics.active_users, color: CHART_PALETTE.teal },
+                { name: tr("adminInactiveAccounts"), value: metrics.disabled_count, color: CHART_PALETTE.navy },
+                { name: tr("adminInactiveStudents"), value: metrics.pending_students, color: CHART_PALETTE.gold },
+              ]}
+              centerLabel={tr("users")}
+            />
+          </div>
         </div>
       )}
     </section>

@@ -1,6 +1,5 @@
 const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
-const { validateSplitName, normalizeNamePart, buildFullName, validatePhone } = require('../middleware/validators');
 
 /**
  * Format a TIME column value as "HH:MM".
@@ -1321,31 +1320,15 @@ async function getProfile(req, res) {
  */
 async function updateProfile(req, res) {
   try {
-    const { full_name, first_name, middle_name, last_name, phone_number, profile_picture_url } = req.body;
+    // Personal identity fields (name, email, phone) are managed exclusively by
+    // the System Administrator via /api/admin/users; only the profile picture
+    // is editable here.
+    const { profile_picture_url } = req.body;
     const userId = await getSICMemberId(req);
-    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
-      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
-    }
-    if (phone_number !== undefined && phone_number !== null && typeof phone_number !== 'string') {
-      return res.status(400).json({ error: 'Phone number must be a string.' });
-    }
-    const existing = await prisma.user.findUnique({
-      where: { user_id: userId },
-      select: { phone_number: true }
-    });
-    const cleanPhone = phone_number !== undefined ? (phone_number?.trim() || null) : existing?.phone_number;
-    if (phone_number !== undefined && cleanPhone !== existing?.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
-      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
-    }
 
     const updatedUser = await prisma.user.update({
       where: { user_id: userId },
       data: {
-        full_name: buildFullName({ first_name, middle_name, last_name }),
-        first_name: normalizeNamePart(first_name),
-        middle_name: normalizeNamePart(middle_name),
-        last_name: normalizeNamePart(last_name),
-        phone_number: cleanPhone,
         profile_picture_url
       }
     });

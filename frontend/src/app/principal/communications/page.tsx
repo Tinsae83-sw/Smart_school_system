@@ -432,7 +432,7 @@ export default function CommunicationsPage() {
         <div
           className={`mb-6 rounded-xl px-4 py-3 text-sm ${
             statusMessage.type === "success"
-              ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800"
+              ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800"
               : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
           }`}
         >
@@ -447,7 +447,7 @@ export default function CommunicationsPage() {
             onClick={() => setActiveTab("announcements")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "announcements"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -457,7 +457,7 @@ export default function CommunicationsPage() {
             onClick={() => setActiveTab("alerts")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "alerts"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -467,7 +467,7 @@ export default function CommunicationsPage() {
             onClick={() => setActiveTab("events")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "events"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -477,7 +477,7 @@ export default function CommunicationsPage() {
             onClick={() => setActiveTab("partnerships")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "partnerships"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -487,7 +487,7 @@ export default function CommunicationsPage() {
             onClick={() => setActiveTab("log")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "log"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -541,7 +541,7 @@ export default function CommunicationsPage() {
                     setAnnouncementErrors({});
                     setShowAnnouncementModal(true);
                   }}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   {t.createAnnouncement}
                 </button>
@@ -586,7 +586,7 @@ export default function CommunicationsPage() {
                               <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{new Date(a.created_at).toLocaleDateString()}</td>
                               <td className="px-6 py-4">
                                 <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                                  displayStatus === "PUBLISHED" ? "bg-orange-50 text-orange-700" : "bg-rose-50 text-rose-700"
+                                  displayStatus === "PUBLISHED" ? "bg-teal-50 text-teal-700" : "bg-rose-50 text-rose-700"
                                 }`}>
                                   {displayStatus}
                                 </span>
@@ -667,7 +667,7 @@ export default function CommunicationsPage() {
                     setEventErrors({});
                     setShowEventModal(true);
                   }}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   Create School Event
                 </button>
@@ -693,7 +693,7 @@ export default function CommunicationsPage() {
                           <td className="px-6 py-4 text-sm text-slate-500">{ev.event_type.replaceAll("_", " ")}</td>
                           <td className="px-6 py-4 text-sm text-slate-500">{new Date(ev.event_date).toLocaleDateString()}</td>
                           <td className="px-6 py-4 text-sm text-slate-500">{ev.location || "Campus"}</td>
-                          <td className="px-6 py-4 text-sm text-orange-600 font-medium">{ev.status}</td>
+                          <td className="px-6 py-4 text-sm text-teal-600 font-medium">{ev.status}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -711,7 +711,7 @@ export default function CommunicationsPage() {
                     setPartnershipErrors({});
                     setShowPartnershipModal(true);
                   }}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   Add Partnership
                 </button>
@@ -739,7 +739,7 @@ export default function CommunicationsPage() {
                           <td className="px-6 py-4 text-sm text-slate-500">{p.partnership_type}</td>
                           <td className="px-6 py-4 text-sm text-slate-500">{p.contact_person || p.contact_email || "—"}</td>
                           <td className="px-6 py-4 text-sm text-slate-500">{new Date(p.start_date).toLocaleDateString()}</td>
-                          <td className="px-6 py-4 text-sm text-orange-600 font-medium">{p.status}</td>
+                          <td className="px-6 py-4 text-sm text-teal-600 font-medium">{p.status}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -768,7 +768,7 @@ export default function CommunicationsPage() {
                       <tr key={l.log_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                         <td className="px-6 py-4 text-sm text-slate-500">{l.communication_type}</td>
                         <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{l.title}</td>
-                        <td className="px-6 py-4 text-sm text-orange-600">{l.status}</td>
+                        <td className="px-6 py-4 text-sm text-teal-600">{l.status}</td>
                         <td className="px-6 py-4 text-sm text-slate-500">{new Date(l.sent_at).toLocaleString()}</td>
                       </tr>
                     ))}
@@ -844,7 +844,7 @@ export default function CommunicationsPage() {
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setShowAnnouncementModal(false)} className="rounded-lg border px-4 py-2 text-sm">{t.cancel}</button>
-                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white">{t.publish}</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white">{t.publish}</button>
               </div>
             </form>
           </div>
@@ -1059,7 +1059,7 @@ export default function CommunicationsPage() {
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setShowEventModal(false)} className="rounded-lg border px-4 py-2 text-sm">{t.cancel}</button>
-                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Create Event</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white">Create Event</button>
               </div>
             </form>
           </div>
@@ -1179,7 +1179,7 @@ export default function CommunicationsPage() {
               </div>
               <div className="flex justify-end gap-3 pt-2">
                 <button type="button" onClick={() => setShowPartnershipModal(false)} className="rounded-lg border px-4 py-2 text-sm">{t.cancel}</button>
-                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Save Partnership</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white">Save Partnership</button>
               </div>
             </form>
           </div>

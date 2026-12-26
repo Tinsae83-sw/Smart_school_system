@@ -476,7 +476,7 @@ export default function SurveysPage() {
                         >
                           {statusLabel(survey.status)}
                         </span>
-                        <span className="rounded-full bg-blue-50 dark:bg-blue-900/30 px-2.5 py-0.5 text-xs font-medium text-blue-700 dark:text-blue-300">
+                        <span className="rounded-full bg-teal-50 dark:bg-teal-900/30 px-2.5 py-0.5 text-xs font-medium text-teal-700 dark:text-teal-300">
                           {audienceLabel(survey.target_audience, t)}
                         </span>
                         {survey.academic_year && (

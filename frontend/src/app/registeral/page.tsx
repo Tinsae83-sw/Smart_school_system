@@ -97,7 +97,7 @@ export default function RegisteralDashboard() {
         <div className={`${cardClass} p-6 lg:col-span-2`}>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{tr("Recent Applications")}</h2>
-            <Link href="/registeral/applications" className="text-sm font-semibold text-orange-600 hover:text-orange-700">{tr("View all")}</Link>
+            <Link href="/registeral/applications" className="text-sm font-semibold text-teal-600 hover:text-teal-700">{tr("View all")}</Link>
           </div>
           {recent.length === 0 ? (
             <p className="text-sm text-slate-500">{tr("No applications yet.")}</p>
@@ -126,7 +126,7 @@ export default function RegisteralDashboard() {
           <h2 className="text-lg font-semibold text-slate-900 dark:text-white mb-4">{tr("Quick Actions")}</h2>
           <div className="space-y-3">
             {registrationStatus?.is_open ? (
-              <Link href="/registeral/register" className="flex items-center gap-3 rounded-xl bg-orange-600 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-700">
+              <Link href="/registeral/register" className="flex items-center gap-3 rounded-xl bg-teal-600 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-700">
                 <UserPlus className="h-5 w-5" /> {tr("New Student Registration")}
               </Link>
             ) : (

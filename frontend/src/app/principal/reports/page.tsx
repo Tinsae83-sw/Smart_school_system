@@ -414,13 +414,13 @@ export default function ReportsPage() {
           placeholder={t.search}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400 w-64"
+          className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 w-64"
         />
         {activeTab === "academic" && (
           <select
             value={yearFilter}
             onChange={(e) => setYearFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+            className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
           >
             <option value="">{t.allYears}</option>
             <option value="2024">2024</option>
@@ -432,7 +432,7 @@ export default function ReportsPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+            className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
           >
             <option value="">{t.allStatuses}</option>
             <option value="PENDING">{t.pending}</option>
@@ -446,13 +446,13 @@ export default function ReportsPage() {
               type="date"
               value={dateRange.start}
               onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-              className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
             />
             <input
               type="date"
               value={dateRange.end}
               onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-              className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+              className="rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
             />
           </>
         )}
@@ -480,21 +480,21 @@ export default function ReportsPage() {
                   <button
                     onClick={() => handleGenerateReport("ENROLLMENT")}
                     disabled={isGenerating}
-                    className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-medium text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="rounded-lg bg-teal-600 px-3 py-2 text-sm font-medium text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isGenerating ? t.generating : t.generateEnrollmentReport}
                   </button>
                   <button
                     onClick={() => handleGenerateReport("PERFORMANCE")}
                     disabled={isGenerating}
-                    className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-medium text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="rounded-lg bg-teal-600 px-3 py-2 text-sm font-medium text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isGenerating ? t.generating : t.generatePerformanceReport}
                   </button>
                   <button
                     onClick={() => handleGenerateReport("ATTENDANCE")}
                     disabled={isGenerating}
-                    className="rounded-lg bg-orange-600 px-3 py-2 text-sm font-medium text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="rounded-lg bg-teal-600 px-3 py-2 text-sm font-medium text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isGenerating ? t.generating : t.generateAttendanceReport}
                   </button>
@@ -523,7 +523,7 @@ export default function ReportsPage() {
                         <tr key={report.report_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                           <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{report.title}</td>
                           <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-xs font-medium">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-2 py-0.5 text-xs font-medium">
                               {getReportTypeLabel(report.report_type)}
                             </span>
                           </td>
@@ -533,7 +533,7 @@ export default function ReportsPage() {
                           <td className="px-6 py-4">
                             <button 
                               onClick={() => { setSelectedReport(report); setShowReportModal(true); }}
-                              className="text-sm text-orange-600 hover:text-orange-700 dark:hover:text-orange-400 font-medium"
+                              className="text-sm text-teal-600 hover:text-teal-700 dark:hover:text-teal-400 font-medium"
                             >
                               View
                             </button>
@@ -554,7 +554,7 @@ export default function ReportsPage() {
                 <button
                   onClick={() => handleGenerateReport("COMPLIANCE")}
                   disabled={isGenerating}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isGenerating ? t.generating : t.generateComplianceReport}
                 </button>
@@ -583,7 +583,7 @@ export default function ReportsPage() {
                         <tr key={report.report_id} className="hover:bg-slate-50 dark:hover:bg-slate-700">
                           <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{report.title}</td>
                           <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 px-2 py-0.5 text-xs font-medium">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 px-2 py-0.5 text-xs font-medium">
                               {getReportTypeLabel(report.report_type)}
                             </span>
                           </td>
@@ -591,9 +591,9 @@ export default function ReportsPage() {
                           <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{new Date(report.generated_date).toLocaleDateString()}</td>
                           <td className="px-6 py-4">
                             <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-                              report.status === "SUBMITTED" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300" :
+                              report.status === "SUBMITTED" ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300" :
                               report.status === "PENDING" ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" :
-                              report.status === "APPROVED" ? "bg-sky-50 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300" :
+                              report.status === "APPROVED" ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300" :
                               "bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
                             }`}>
                               {getStatusLabel(report.status)}
@@ -605,7 +605,7 @@ export default function ReportsPage() {
                           <td className="px-6 py-4">
                             <button 
                               onClick={() => { setSelectedReport(report); setShowReportModal(true); }}
-                              className="text-sm text-orange-600 hover:text-orange-700 dark:hover:text-orange-400 font-medium"
+                              className="text-sm text-teal-600 hover:text-teal-700 dark:hover:text-teal-400 font-medium"
                             >
                               {t.view}
                             </button>
@@ -647,7 +647,7 @@ export default function ReportsPage() {
                   <button
                     type="submit"
                     disabled={isGenerating}
-                    className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                    className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
                   >
                     {isGenerating ? t.generating : "Generate Annual Report"}
                   </button>
@@ -679,7 +679,7 @@ export default function ReportsPage() {
                           <td className="px-6 py-4">
                             <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
                               rep.submitted_to_woreda
-                                ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300"
+                                ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300"
                                 : "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"
                             }`}>
                               {rep.submitted_to_woreda ? "Submitted to Woreda" : "Draft"}
@@ -689,7 +689,7 @@ export default function ReportsPage() {
                             {!rep.submitted_to_woreda && (
                               <button
                                 onClick={() => handleSubmitToWoreda(rep.report_id)}
-                                className="text-xs font-medium text-orange-600 hover:text-orange-700"
+                                className="text-xs font-medium text-teal-600 hover:text-teal-700"
                               >
                                 Submit to Woreda
                               </button>
@@ -731,7 +731,7 @@ export default function ReportsPage() {
                         <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">Grade {exam.grade_level}</td>
                         <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{exam.total_candidates}</td>
                         <td className="px-6 py-4 text-sm text-slate-500 dark:text-slate-400">{exam.passed_count}</td>
-                        <td className="px-6 py-4 text-sm font-semibold text-orange-600">{exam.pass_rate}%</td>
+                        <td className="px-6 py-4 text-sm font-semibold text-teal-600">{exam.pass_rate}%</td>
                       </tr>
                     ))}
                   </tbody>
@@ -850,11 +850,11 @@ export default function ReportsPage() {
                       <div className="space-y-4">
                         <div className="grid grid-cols-3 gap-4">
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{selectedReport.data.total_students || 0}</p>
+                            <p className="text-3xl font-bold text-teal-600 dark:text-teal-400">{selectedReport.data.total_students || 0}</p>
                             <p className="text-sm text-slate-500 dark:text-slate-400">{t.totalStudents}</p>
                           </div>
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{Object.keys(selectedReport.data.enrollment_by_grade || {}).length}</p>
+                            <p className="text-3xl font-bold text-teal-600 dark:text-teal-400">{Object.keys(selectedReport.data.enrollment_by_grade || {}).length}</p>
                             <p className="text-sm text-slate-500 dark:text-slate-400">{t.gradeLevels}</p>
                           </div>
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-4 text-center">
@@ -878,17 +878,17 @@ export default function ReportsPage() {
                         <div>
                           <h4 className="font-semibold text-slate-900 dark:text-white mb-2">{t.enrollmentByGender}</h4>
                           <div className="grid grid-cols-3 gap-2">
-                            <div className="bg-blue-50 dark:bg-blue-900/30 rounded-lg p-3 text-center">
-                              <p className="text-xl font-bold text-blue-700 dark:text-blue-300">{selectedReport.data.enrollment_by_gender?.male || 0}</p>
-                              <p className="text-xs text-blue-600 dark:text-blue-400">{t.male}</p>
+                            <div className="bg-teal-50 dark:bg-teal-900/30 rounded-lg p-3 text-center">
+                              <p className="text-xl font-bold text-teal-700 dark:text-teal-300">{selectedReport.data.enrollment_by_gender?.male || 0}</p>
+                              <p className="text-xs text-teal-600 dark:text-teal-400">{t.male}</p>
                             </div>
-                            <div className="bg-pink-50 dark:bg-pink-900/30 rounded-lg p-3 text-center">
-                              <p className="text-xl font-bold text-pink-700 dark:text-pink-300">{selectedReport.data.enrollment_by_gender?.female || 0}</p>
-                              <p className="text-xs text-pink-600 dark:text-pink-400">{t.female}</p>
+                            <div className="bg-rose-50 dark:bg-rose-900/30 rounded-lg p-3 text-center">
+                              <p className="text-xl font-bold text-rose-700 dark:text-rose-300">{selectedReport.data.enrollment_by_gender?.female || 0}</p>
+                              <p className="text-xs text-rose-600 dark:text-rose-400">{t.female}</p>
                             </div>
-                            <div className="bg-purple-50 dark:bg-purple-900/30 rounded-lg p-3 text-center">
-                              <p className="text-xl font-bold text-purple-700 dark:text-purple-300">{selectedReport.data.enrollment_by_gender?.other || 0}</p>
-                              <p className="text-xs text-purple-600 dark:text-purple-400">{t.other}</p>
+                            <div className="bg-navy-50 dark:bg-navy-900/30 rounded-lg p-3 text-center">
+                              <p className="text-xl font-bold text-navy-700 dark:text-navy-300">{selectedReport.data.enrollment_by_gender?.other || 0}</p>
+                              <p className="text-xs text-navy-600 dark:text-navy-400">{t.other}</p>
                             </div>
                           </div>
                         </div>
@@ -899,11 +899,11 @@ export default function ReportsPage() {
                       <div className="space-y-4">
                         <div className="grid grid-cols-3 gap-4">
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{selectedReport.data.total_grades || 0}</p>
+                            <p className="text-3xl font-bold text-teal-600 dark:text-teal-400">{selectedReport.data.total_grades || 0}</p>
                             <p className="text-sm text-slate-500 dark:text-slate-400">{t.totalGrades}</p>
                           </div>
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{Object.keys(selectedReport.data.performance_by_grade || {}).length}</p>
+                            <p className="text-3xl font-bold text-teal-600 dark:text-teal-400">{Object.keys(selectedReport.data.performance_by_grade || {}).length}</p>
                             <p className="text-sm text-slate-500 dark:text-slate-400">{t.gradeLevels}</p>
                           </div>
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-4 text-center">
@@ -945,12 +945,12 @@ export default function ReportsPage() {
                       <div className="space-y-4">
                         <div className="grid grid-cols-4 gap-4">
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{selectedReport.data.total_records || 0}</p>
+                            <p className="text-3xl font-bold text-teal-600 dark:text-teal-400">{selectedReport.data.total_records || 0}</p>
                             <p className="text-sm text-slate-500 dark:text-slate-400">{t.totalRecords}</p>
                           </div>
-                          <div className="bg-orange-50 dark:bg-orange-900/30 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{selectedReport.data.present_count || 0}</p>
-                            <p className="text-sm text-orange-600 dark:text-orange-400">{t.present}</p>
+                          <div className="bg-teal-50 dark:bg-teal-900/30 rounded-lg p-4 text-center">
+                            <p className="text-3xl font-bold text-teal-600 dark:text-teal-400">{selectedReport.data.present_count || 0}</p>
+                            <p className="text-sm text-teal-600 dark:text-teal-400">{t.present}</p>
                           </div>
                           <div className="bg-rose-50 dark:bg-rose-900/30 rounded-lg p-4 text-center">
                             <p className="text-3xl font-bold text-rose-600 dark:text-rose-400">{selectedReport.data.absent_count || 0}</p>
@@ -963,7 +963,7 @@ export default function ReportsPage() {
                         </div>
 
                         <div className="bg-white dark:bg-slate-800 rounded-lg p-6 text-center">
-                          <p className="text-5xl font-bold text-orange-600 dark:text-orange-400">{selectedReport.data.attendance_rate || 0}%</p>
+                          <p className="text-5xl font-bold text-teal-600 dark:text-teal-400">{selectedReport.data.attendance_rate || 0}%</p>
                           <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">{t.overallAttendanceRate}</p>
                         </div>
                       </div>
@@ -973,7 +973,7 @@ export default function ReportsPage() {
                       <div className="space-y-4">
                         <div className="grid grid-cols-2 gap-4">
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-4 text-center">
-                            <p className="text-3xl font-bold text-orange-600 dark:text-orange-400">{getStatusLabel(selectedReport.status)}</p>
+                            <p className="text-3xl font-bold text-teal-600 dark:text-teal-400">{getStatusLabel(selectedReport.status)}</p>
                             <p className="text-sm text-slate-500 dark:text-slate-400">{t.status}</p>
                           </div>
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-4 text-center">
@@ -992,7 +992,7 @@ export default function ReportsPage() {
                         <div>
                           <h4 className="font-semibold text-slate-900 dark:text-white mb-2">{t.actionRequired}</h4>
                           <div className="bg-white dark:bg-slate-800 rounded-lg p-3">
-                            <p className={`font-medium ${selectedReport.action_required ? 'text-rose-600 dark:text-rose-400' : 'text-orange-600 dark:text-orange-400'}`}>
+                            <p className={`font-medium ${selectedReport.action_required ? 'text-rose-600 dark:text-rose-400' : 'text-teal-600 dark:text-teal-400'}`}>
                               {selectedReport.action_required ? t.yes : t.no}
                             </p>
                           </div>

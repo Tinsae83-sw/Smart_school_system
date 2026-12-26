@@ -220,7 +220,7 @@ export default function SettingsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
@@ -237,7 +237,7 @@ export default function SettingsPage() {
                 onClick={() => setActiveTab(tab.id as any)}
                 className={`w-full flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
                   activeTab === tab.id
-                    ? "bg-orange-50 text-orange-700"
+                    ? "bg-teal-50 text-teal-700"
                     : "text-slate-600 hover:bg-slate-50"
                 }`}
               >
@@ -270,7 +270,7 @@ export default function SettingsPage() {
                 <div>
                   <label className="block text-sm font-medium text-slate-700">Department Goals</label>
                   <textarea
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                    className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                     rows={4}
                     placeholder="Enter department goals (one per line)"
                     value={Array.isArray(settings?.goals) ? settings?.goals?.join("\n") || "" : ""}
@@ -312,7 +312,7 @@ export default function SettingsPage() {
                           <div className="mt-1 flex items-center gap-2">
                             <input
                               type="number"
-                              className="w-24 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                              className="w-24 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                               value={minValue ?? item.defaultMin}
                               onChange={(e) => handleGradeChange(item.grade, e.target.value)}
                             />
@@ -337,7 +337,7 @@ export default function SettingsPage() {
                   <div>
                     <label className="block text-sm font-medium text-slate-700">Current Term</label>
                     <select
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                       value={settings?.academic_calendar?.current_term || "semester1"}
                       onChange={(e) => handleTermChange(e.target.value)}
                     >
@@ -370,7 +370,7 @@ export default function SettingsPage() {
                               type="date"
                               value={savedDate}
                               onChange={(e) => handleDeadlineChange(deadline.dateKey, e.target.value)}
-                              className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                              className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                             />
                           </div>
                         );
@@ -407,7 +407,7 @@ export default function SettingsPage() {
                           id={pref.id}
                           checked={isChecked}
                           onChange={(e) => handleNotificationPrefChange(pref.id, e.target.checked)}
-                          className="mt-1 h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+                          className="mt-1 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
                         />
                         <div className="flex-1">
                           <label htmlFor={pref.id} className="block text-sm font-medium text-slate-900 cursor-pointer">
@@ -428,7 +428,7 @@ export default function SettingsPage() {
                         type="checkbox"
                         checked={settings?.notification_preferences?.methods?.email !== false}
                         onChange={(e) => handleNotificationMethodChange("email", e.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-orange-600"
+                        className="h-4 w-4 rounded border-slate-300 text-teal-600"
                       />
                       <span className="text-sm text-slate-700">Email</span>
                     </label>
@@ -437,7 +437,7 @@ export default function SettingsPage() {
                         type="checkbox"
                         checked={settings?.notification_preferences?.methods?.in_app !== false}
                         onChange={(e) => handleNotificationMethodChange("in_app", e.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-orange-600"
+                        className="h-4 w-4 rounded border-slate-300 text-teal-600"
                       />
                       <span className="text-sm text-slate-700">In-App</span>
                     </label>
@@ -446,7 +446,7 @@ export default function SettingsPage() {
                         type="checkbox"
                         checked={Boolean(settings?.notification_preferences?.methods?.sms)}
                         onChange={(e) => handleNotificationMethodChange("sms", e.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-orange-600"
+                        className="h-4 w-4 rounded border-slate-300 text-teal-600"
                       />
                       <span className="text-sm text-slate-700">SMS</span>
                     </label>
@@ -459,7 +459,7 @@ export default function SettingsPage() {
               <button
                 onClick={saveSettings}
                 disabled={saving}
-                className="rounded-xl bg-orange-600 px-6 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50"
+                className="rounded-xl bg-teal-600 px-6 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save Changes"}
               </button>

@@ -203,7 +203,7 @@ export default function SIPManagementPage() {
               </div>
               <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${
                 sip.status === 'APPROVED' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
-                sip.status === 'IN_PROGRESS' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
+                sip.status === 'IN_PROGRESS' ? 'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300' :
                 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300'
               }`}>
                 {(t.common.statusNames as Record<string, string>)[String(sip.status).toUpperCase()] || sip.status}
@@ -314,7 +314,7 @@ export default function SIPManagementPage() {
                         <p className="font-medium text-slate-900 dark:text-white text-sm">{itemDescription}</p>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
                           item.status === 'COMPLETED' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
-                          item.status === 'ON_TRACK' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
+                          item.status === 'ON_TRACK' ? 'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300' :
                           item.status === 'DELAYED' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300' :
                           'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                         }`}>

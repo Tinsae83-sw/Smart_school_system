@@ -136,7 +136,11 @@ export function useTeacherSection(section: string): TeacherSectionContext {
         const chosenClassId = chosenClass?.class_id ?? chosenClass?.school_class?.class_id;
 
         if (section === 'dashboard') {
-          setData(await teacherApi<Row>('/teacher/dashboard', token));
+          const [dashboardData, announcementData] = await Promise.all([
+            teacherApi<Row>('/teacher/dashboard', token),
+            teacherApi<unknown>('/teacher/announcements', token).catch(() => []),
+          ]);
+          setData({ ...dashboardData, announcements: asArray<Row>(announcementData) });
         } else if (section === 'classes') {
           if (chosenClassId) {
             const [roster, timetable] = await Promise.all([

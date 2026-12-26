@@ -2,10 +2,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   Badge,
+  BarChartCard,
   Card,
   EmptyState,
   Icon,
-  ProgressBar,
+  RatioChartCard,
   SectionHeader,
   StatCard,
 } from '@/components/student/ui';
@@ -35,7 +36,11 @@ export function DashboardSection({ ctx }: SectionProps) {
   const quickActions = [
     { id: 'grades', title: d.viewGrades, icon: sectionIcons.grades },
     { id: 'attendance', title: d.attendance, icon: sectionIcons.attendance },
+    { id: 'assignments', title: t.nav?.assignments || 'Assignments', icon: sectionIcons.assignments },
+    { id: 'conduct', title: t.nav?.conduct || 'Conduct', icon: sectionIcons.conduct },
     { id: 'messages', title: d.messageTeacher, icon: sectionIcons.messages },
+    { id: 'conferences', title: 'Conferences', icon: sectionIcons.conferences },
+    { id: 'support', title: 'Support', icon: sectionIcons.support },
   ];
   const data: Row = ctx.data ?? {};
   const summary = (data.summary ?? {}) as Row;
@@ -44,6 +49,10 @@ export function DashboardSection({ ctx }: SectionProps) {
   const announcements = asArray<Row>(data.announcements);
   const notifications = ctx.records;
   const unreadCount = notifications.filter((n) => !n.read && !n.is_read).length;
+
+  const submittedCount = Number(summary.assignments_submitted ?? 0) || 0;
+  const totalAssignments = Number(summary.total_assignments ?? 0) || 0;
+  const remainingAssignments = Math.max(0, totalAssignments - submittedCount);
 
   if (!ctx.selectedChild) {
     return (
@@ -62,24 +71,25 @@ export function DashboardSection({ ctx }: SectionProps) {
         subtitle={d.overviewFor.replace('{name}', childName(ctx.selectedChild)) + (ctx.selectedChild.class_name ? ` · ${ctx.selectedChild.class_name}` : '')}
       />
 
+      {/* Website-matched summary KPI cards */}
       <View style={styles.statsGrid}>
         <StatCard
           label={d.avgGrade}
           value={summary.average_grade ?? '—'}
           icon={commonIcons.chart}
-          tint="success"
+          tint="primary"
         />
         <StatCard
           label={d.attendance}
           value={summary.attendance_rate != null ? `${summary.attendance_rate}%` : '—'}
           icon={commonIcons.calendar}
-          tint="navy"
+          tint="primary"
         />
         <StatCard
           label={d.submitted}
-          value={`${summary.assignments_submitted ?? 0}/${summary.total_assignments ?? 0}`}
+          value={`${submittedCount}/${totalAssignments}`}
           icon={commonIcons.file}
-          tint="warning"
+          tint="primary"
         />
         <StatCard label={d.alerts} value={unreadCount} icon={commonIcons.bell} tint="primary" />
       </View>
@@ -91,10 +101,10 @@ export function DashboardSection({ ctx }: SectionProps) {
             const tone = alertTone(alert.type);
             const palette =
               tone === 'danger'
-                ? { bg: colors.dangerSoft, border: colors.dangerBorder, fg: colors.danger }
+                ? { bg: colors.dangerSoft, border: colors.dangerBorder }
                 : tone === 'warning'
-                  ? { bg: colors.warningSoft, border: colors.warningBorder, fg: colors.warning }
-                  : { bg: colors.infoSoft, border: colors.infoBorder, fg: colors.info };
+                  ? { bg: colors.warningSoft, border: colors.warningBorder }
+                  : { bg: colors.infoSoft, border: colors.infoBorder };
             return (
               <View
                 key={index}
@@ -112,24 +122,26 @@ export function DashboardSection({ ctx }: SectionProps) {
         </Card>
       ) : null}
 
-      <Card style={{ marginBottom: 14 }}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>{d.performanceTrend}</Text>
-        {trend.length === 0 ? (
-          <Text style={{ color: colors.muted, fontSize: 13 }}>{d.noPerformanceData}</Text>
-        ) : (
-          trend.map((point) => (
-            <View key={point.month} style={styles.trendRow}>
-              <Text style={[styles.trendMonth, { color: colors.muted }]}>{point.month ?? '—'}</Text>
-              <View style={{ flex: 1 }}>
-                <ProgressBar value={Number(point.score) || 0} color={colors.success} height={10} />
-              </View>
-              <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', width: 44, textAlign: 'right' }}>
-                {point.score ?? '—'}%
-              </Text>
-            </View>
-          ))
-        )}
-      </Card>
+      {/* Website-matched charts: Performance Trend + Assignment Progress */}
+      <BarChartCard
+        title={d.performanceTrend}
+        subtitle={`${d.avgGrade}: ${summary.average_grade ?? '—'}`}
+        data={trend.map((point) => ({
+          label: String(point.month ?? '—'),
+          value: Number(point.score) || 0,
+        }))}
+        emptyMessage={d.noPerformanceData}
+      />
+
+      <RatioChartCard
+        title={d.submitted}
+        subtitle={`${submittedCount}/${totalAssignments}`}
+        segments={[
+          { label: d.submitted, value: submittedCount },
+          { label: d.deadline, value: remainingAssignments, color: '#F4B942' },
+        ]}
+        emptyMessage={d.noPerformanceData}
+      />
 
       <Card style={{ marginBottom: 14 }}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>{d.recentAnnouncements}</Text>
@@ -156,26 +168,30 @@ export function DashboardSection({ ctx }: SectionProps) {
         )}
       </Card>
 
+      {/* Website-matched Quick Links grid */}
       <Card>
         <Text style={[styles.cardTitle, { color: colors.text }]}>{d.quickActions}</Text>
-        {quickActions.map((action) => (
-          <Pressable
-            key={action.id}
-            accessibilityRole="button"
-            onPress={() => ctx.navigate(action.id)}
-            style={({ pressed }) => [
-              styles.actionRow,
-              { backgroundColor: colors.surfaceAlt, borderColor: colors.border, opacity: pressed ? 0.75 : 1 },
-            ]}>
-            <View style={[styles.actionIconWrap, { backgroundColor: colors.primarySoft }]}>
-              <Icon {...action.icon} size={18} color={colors.primary} />
-            </View>
-            <Text style={{ flex: 1, color: colors.text, fontSize: 13.5, fontWeight: '700' }}>
-              {action.title}
-            </Text>
-            <Icon ios="chevron.right" android="chevron_right" size={16} color={colors.faint} />
-          </Pressable>
-        ))}
+        <View style={styles.quickGrid}>
+          {quickActions.map((action) => (
+            <Pressable
+              key={action.id}
+              accessibilityRole="button"
+              onPress={() => ctx.navigate(action.id)}
+              style={({ pressed }) => [
+                styles.quickTile,
+                {
+                  backgroundColor: colors.primarySoft,
+                  borderColor: colors.primaryBorder,
+                  opacity: pressed ? 0.78 : 1,
+                },
+              ]}>
+              <Icon {...action.icon} size={22} color={colors.primary} />
+              <Text style={{ color: colors.mode === 'dark' ? colors.primary : colors.primaryDeep, fontSize: 12.5, fontWeight: '600', textAlign: 'center' }}>
+                {action.title}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </Card>
     </View>
   );
@@ -190,47 +206,36 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     marginBottom: 12,
     letterSpacing: -0.2,
   },
   alertCard: {
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     padding: 13,
     marginBottom: 8,
-  },
-  trendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 10,
-  },
-  trendMonth: {
-    width: 52,
-    fontSize: 12,
-    fontWeight: '600',
   },
   announcement: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 13,
-    marginBottom: 8,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 13,
-    marginBottom: 8,
-  },
-  actionIconWrap: {
-    width: 40,
-    height: 40,
     borderRadius: 12,
+    borderWidth: 1,
+    padding: 13,
+    marginBottom: 8,
+  },
+  quickGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  quickTile: {
+    flex: 1,
+    minWidth: '30%',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
   },
 });

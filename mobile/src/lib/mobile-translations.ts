@@ -36,7 +36,7 @@ Object.assign(dictionary, { Settings: 'ቅንብሮች', });
 Object.assign(dictionary, { Profile: 'ፕሮፋይል', });
 Object.assign(dictionary, { Exams: 'ፈተናዎች', });
 Object.assign(dictionary, { Evaluations: 'ግምገማዎች', });
-Object.assign(dictionary, { 'Notes & Books': 'ማስታወሻዎች እና መጻህፍት', });
+Object.assign(dictionary, { 'Notes & Books': 'ማስታወሻዎች እና መጻህፍት', 'My ID Card': 'የእኔ መታወቂያ', });
 Object.assign(dictionary, { 'Grades & Transcript': 'ውጤቶች እና ማስረጃ ወረቀት', });
 Object.assign(dictionary, { 'Teacher Panel': 'የአስተማሪ ፓነል', });
 Object.assign(dictionary, { 'Student Portal': 'የተማሪ ፖርታል', });
@@ -867,6 +867,7 @@ Object.assign(dictionary, { 'Are you sure you want to delete this assignment? Al
 Object.assign(dictionary, { 'Delete material': 'ትምህርታዊ እቃውን ሰርዝ', });
 Object.assign(dictionary, { 'Material uploaded successfully across': 'ትምህርታዊ እቃው በተሳካ ሁኔታ ተስቶል በ', });
 Object.assign(dictionary, { 'Material deleted successfully!': 'ትምህርታዊ እቃው በተሳካ ሁኔታ ተሰርዟል!', });
+Object.assign(dictionary, { 'Contact the system administrator to change this information.': 'ይህን መረጃ ለመቀየር የስርዓት አስተዳዳሪን ያነጋግሩ።', });
 const translationKeys = Object.keys(dictionary).sort((a, b) => b.length - a.length);
 
 function escapeRegExp(value: string) {

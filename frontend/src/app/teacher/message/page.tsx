@@ -8,6 +8,7 @@ import { io, Socket } from "socket.io-client";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { teacherTranslations } from "@/translations/teacher";
 import { v, validateField } from "@/lib/validation";
+import { getFileName } from "@/lib/fileName";
 
 interface Contact {
   user_id: number;
@@ -64,7 +65,7 @@ function AttachmentPreview({ url, className }: { url: string; className?: string
   const backendUrl = process.env.NEXT_PUBLIC_SOCKET_URL || API_BASE;
   const fullUrl = url.startsWith("http") ? url : `${backendUrl}${url}`;
   const isImage = /\.(jpg|jpeg|png|gif|webp)$/i.test(url);
-  const filename = url.split("/").pop() || "attachment";
+  const filename = getFileName(url);
 
   if (isImage) {
     return (
@@ -369,7 +370,7 @@ export default function MessagePage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <div className="w-12 h-12 border-4 border-teal-200 dark:border-slate-600 border-t-teal-600 dark:border-t-teal-400 rounded-full animate-spin" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingMessages}</p>
         </div>
       </div>
@@ -413,7 +414,7 @@ export default function MessagePage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t.searchContactsPlaceholder}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700 pl-9 pr-3 py-2 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500"
               />
               <svg className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -458,11 +459,11 @@ export default function MessagePage() {
                     onClick={() => setSelectedContact(contact)}
                     className={`w-full text-left p-4 flex items-start gap-3 transition ${
                       isSelected
-                        ? "bg-orange-50/70 dark:bg-orange-950/30 border-l-4 border-orange-500"
+                        ? "bg-teal-50/70 dark:bg-teal-950/30 border-l-4 border-teal-500"
                         : "hover:bg-slate-100/60 dark:hover:bg-slate-700/50"
                     }`}
                   >
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-none">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-500 to-amber-500 flex items-center justify-center text-white font-bold text-sm shrink-0 shadow-none">
                       {contact.full_name?.charAt(0) || "U"}
                     </div>
 
@@ -472,7 +473,7 @@ export default function MessagePage() {
                           {contact.full_name}
                         </p>
                         {unreadCount > 0 && (
-                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white">
+                          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500 text-white">
                             {unreadCount}
                           </span>
                         )}
@@ -483,8 +484,8 @@ export default function MessagePage() {
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
                               contact.type === "STUDENT"
-                                ? "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
-                                : "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
+                                ? "bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300"
+                                : "bg-navy-100 text-navy-700 dark:bg-navy-900/30 dark:text-navy-300"
                             }`}
                           >
                             {contact.type === "STUDENT" ? t.studentTypeLabel : t.parentTypeLabel}
@@ -495,7 +496,7 @@ export default function MessagePage() {
                             </span>
                           )}
                           {contact.relationship && (
-                            <span className="text-[11px] text-purple-600 dark:text-purple-400 font-medium truncate">
+                            <span className="text-[11px] text-navy-600 dark:text-navy-400 font-medium truncate">
                               {contact.relationship}
                             </span>
                           )}
@@ -503,7 +504,7 @@ export default function MessagePage() {
 
                         {/* Guardian Relationship Indicators */}
                         {contact.type === "PARENT" && contact.guardian_of && (
-                          <div className="flex items-center gap-1 text-[11px] font-medium text-orange-700 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/40 px-2 py-0.5 rounded-md truncate">
+                          <div className="flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2 py-0.5 rounded-md truncate">
                             <span className="font-bold">{t.guardianOfLabel}</span> {contact.guardian_of}
                           </div>
                         )}
@@ -529,7 +530,7 @@ export default function MessagePage() {
               {/* Active Contact Header */}
               <div className="p-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between bg-slate-50/30 dark:bg-slate-800/30">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-bold text-sm shadow-none">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-teal-500 to-amber-500 flex items-center justify-center text-white font-bold text-sm shadow-none">
                     {selectedContact.full_name?.charAt(0) || "U"}
                   </div>
                   <div>
@@ -571,7 +572,7 @@ export default function MessagePage() {
                         <div
                           className={`max-w-md rounded-2xl px-4 py-3 text-sm shadow-none ${
                             isFromMe
-                              ? "bg-orange-600 text-white rounded-br-none"
+                              ? "bg-teal-600 text-white rounded-br-none"
                               : "bg-slate-100 dark:bg-slate-700 text-slate-900 dark:text-white rounded-bl-none"
                           }`}
                         >
@@ -646,7 +647,7 @@ export default function MessagePage() {
                       type="button"
                       title={t.attachFile}
                       onClick={() => fileInputRef.current?.click()}
-                      className="shrink-0 p-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 hover:text-orange-600 dark:hover:text-orange-400 transition"
+                      className="shrink-0 p-2.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600 hover:text-teal-600 dark:hover:text-teal-400 transition"
                     >
                       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
@@ -665,13 +666,13 @@ export default function MessagePage() {
                         }
                       }}
                       placeholder={fmt(t.writeMessageTo, { name: selectedContact.full_name })}
-                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition resize-none"
+                      className="flex-1 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition resize-none"
                     />
 
                     <button
                       type="submit"
                       disabled={sending || uploading || (!inputContent.trim() && !attachmentFile)}
-                      className="rounded-xl bg-orange-600 px-5 py-3 text-white text-xs font-semibold hover:bg-orange-700 transition shadow-none shadow-orange-600/20 disabled:opacity-50 shrink-0"
+                      className="rounded-xl bg-teal-600 px-5 py-3 text-white text-xs font-semibold hover:bg-teal-700 transition shadow-none shadow-teal-600/20 disabled:opacity-50 shrink-0"
                     >
                       {uploading ? t.uploading : sending ? "..." : t.sendLabel}
                     </button>

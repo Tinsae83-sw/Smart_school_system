@@ -42,7 +42,7 @@ export default function ConductPage() {
 
   function getConductColor(grade: string): string {
     if (grade.startsWith("A")) return "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800";
-    if (grade.startsWith("B")) return "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800";
+    if (grade.startsWith("B")) return "bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800";
     if (grade.startsWith("C")) return "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800";
     return "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800";
   }
@@ -61,7 +61,7 @@ export default function ConductPage() {
         <button
           onClick={() => setActiveTab("conduct")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeTab === "conduct" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
+            activeTab === "conduct" ? "bg-teal-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
           {co.conductGrade}
@@ -69,7 +69,7 @@ export default function ConductPage() {
         <button
           onClick={() => setActiveTab("peer")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeTab === "peer" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
+            activeTab === "peer" ? "bg-teal-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
           {co.peerEvaluations}
@@ -126,7 +126,7 @@ export default function ConductPage() {
                         </span>
                       )}
                       <span className={`rounded-lg px-2 py-0.5 text-xs font-bold ${
-                        evaluation.status === "OPEN" ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300" : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                        evaluation.status === "OPEN" ? "bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300" : "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
                       }`}>
                         {evaluation.status === "OPEN" ? c.open : evaluation.status === "CLOSED" ? c.closed : evaluation.status}
                       </span>

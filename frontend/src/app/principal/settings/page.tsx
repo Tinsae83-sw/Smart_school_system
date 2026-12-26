@@ -752,7 +752,7 @@ export default function SchoolSettingsPage() {
 
       {statusMessage && (
         <div className={`mb-6 rounded-xl px-4 py-3 text-sm ${
-          statusMessage.type === "success" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 border border-orange-200 dark:border-orange-800" : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+          statusMessage.type === "success" ? "bg-teal-50 dark:bg-teal-900/30 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800" : "bg-rose-50 dark:bg-rose-900/30 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
         }`}>
           {statusMessage.message}
         </div>
@@ -765,7 +765,7 @@ export default function SchoolSettingsPage() {
             onClick={() => setActiveTab("general")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "general"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -775,7 +775,7 @@ export default function SchoolSettingsPage() {
             onClick={() => setActiveTab("academic")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "academic"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -785,7 +785,7 @@ export default function SchoolSettingsPage() {
             onClick={() => setActiveTab("registration")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "registration"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700"
             }`}
           >
@@ -795,7 +795,7 @@ export default function SchoolSettingsPage() {
             onClick={() => setActiveTab("years")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "years"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -805,7 +805,7 @@ export default function SchoolSettingsPage() {
             onClick={() => setActiveTab("grading")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "grading"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -815,7 +815,7 @@ export default function SchoolSettingsPage() {
             onClick={() => setActiveTab("fees")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "fees"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -825,7 +825,7 @@ export default function SchoolSettingsPage() {
             onClick={() => setActiveTab("policies")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "policies"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -835,7 +835,7 @@ export default function SchoolSettingsPage() {
             onClick={() => setActiveTab("security")}
             className={`pb-3 text-sm font-medium transition whitespace-nowrap ${
               activeTab === "security"
-                ? "border-b-2 border-orange-600 text-orange-600"
+                ? "border-b-2 border-teal-600 text-teal-600"
                 : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
@@ -857,7 +857,7 @@ export default function SchoolSettingsPage() {
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.schoolInformation}</h2>
                   <button
                     onClick={handleEdit}
-                    className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                    className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                   >
                     {t.editSettings}
                   </button>
@@ -1018,7 +1018,7 @@ export default function SchoolSettingsPage() {
                     setRegistrationWindow(data);
                     setStatusMessage({ type: "success", message: "Registration window updated." });
                   }}
-                  className="rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white"
+                  className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white"
                 >
                   Save window
                 </button>
@@ -1048,7 +1048,7 @@ export default function SchoolSettingsPage() {
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">Academic Years</h2>
                 <button
                   onClick={() => { setExtraErrors({}); setShowYearModal(true); }}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
                 >
                   Add Academic Year
                 </button>
@@ -1086,7 +1086,7 @@ export default function SchoolSettingsPage() {
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">Grading Scales</h2>
                 <button
                   onClick={() => { setExtraErrors({}); setShowScaleModal(true); }}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
                 >
                   Add Grading Scale
                 </button>
@@ -1122,7 +1122,7 @@ export default function SchoolSettingsPage() {
                 <h2 className="text-lg font-bold text-slate-900 dark:text-white">School Fees</h2>
                 <button
                   onClick={() => { setExtraErrors({}); setShowFeeModal(true); }}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
                 >
                   Add School Fee
                 </button>
@@ -1163,7 +1163,7 @@ export default function SchoolSettingsPage() {
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white">{t.schoolPolicies}</h2>
                   <button
                     onClick={handleAddPolicy}
-                    className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                    className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                   >
                     {t.addPolicy}
                   </button>
@@ -1179,7 +1179,7 @@ export default function SchoolSettingsPage() {
                           <div className="flex gap-2">
                             <button
                               onClick={() => handleEditPolicy(policy)}
-                              className="text-sm text-orange-600 hover:text-orange-700 dark:hover:text-orange-400"
+                              className="text-sm text-teal-600 hover:text-teal-700 dark:hover:text-teal-400"
                             >
                               {t.edit}
                             </button>
@@ -1271,7 +1271,7 @@ export default function SchoolSettingsPage() {
                     <button
                       type="submit"
                       disabled={passwordSaving}
-                      className="rounded-lg bg-orange-600 px-5 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50"
+                      className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50"
                     >
                       {passwordSaving
                         ? (language === "am" ? "በማስቀመጥ ላይ..." : "Saving...")
@@ -1314,7 +1314,7 @@ export default function SchoolSettingsPage() {
                     value={formData.school_name || ""}
                     onChange={(e) => setFormData({ ...formData, school_name: e.target.value })}
                     onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "school_name")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   />
                 </div>
                 <div>
@@ -1325,7 +1325,7 @@ export default function SchoolSettingsPage() {
                     value={formData.principal_name || ""}
                     onChange={(e) => setFormData({ ...formData, principal_name: e.target.value })}
                     onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "principal_name")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   />
                 </div>
                 <div>
@@ -1336,7 +1336,7 @@ export default function SchoolSettingsPage() {
                     value={formData.address || ""}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "address")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   />
                 </div>
                 <div>
@@ -1351,7 +1351,7 @@ export default function SchoolSettingsPage() {
                     value={formData.email || ""}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "email")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   />
                 </div>
                 <div>
@@ -1361,7 +1361,7 @@ export default function SchoolSettingsPage() {
                     value={formData.school_type || ""}
                     onChange={(e) => setFormData({ ...formData, school_type: e.target.value })}
                     onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "school_type")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   >
                     <option value="Secondary">{t.secondarySchool}</option>
                     <option value="High School">{t.highSchool}</option>
@@ -1376,7 +1376,7 @@ export default function SchoolSettingsPage() {
                     value={formData.grades_offered || ""}
                     onChange={(e) => setFormData({ ...formData, grades_offered: e.target.value })}
                     onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "grades_offered")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   />
                 </div>
                 <div>
@@ -1387,7 +1387,7 @@ export default function SchoolSettingsPage() {
                     value={formData.student_capacity || 0}
                     onChange={(e) => setFormData({ ...formData, student_capacity: parseInt(e.target.value) })}
                     onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "student_capacity")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   />
                 </div>
                 <div>
@@ -1398,7 +1398,7 @@ export default function SchoolSettingsPage() {
                     value={formData.academic_year || ""}
                     onChange={(e) => setFormData({ ...formData, academic_year: e.target.value })}
                     onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "academic_year")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   />
                 </div>
                 <div>
@@ -1408,7 +1408,7 @@ export default function SchoolSettingsPage() {
                     value={formData.current_term || ""}
                     onChange={(e) => setFormData({ ...formData, current_term: e.target.value })}
                     onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "current_term")}
-                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   >
                     <option value="First Semester">{t.firstSemester}</option>
                     <option value="Second Semester">{t.secondSemester}</option>
@@ -1423,7 +1423,7 @@ export default function SchoolSettingsPage() {
                   value={formData.mission_statement || ""}
                   onChange={(e) => setFormData({ ...formData, mission_statement: e.target.value })}
                   onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "mission_statement")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 />
               </div>
 
@@ -1434,7 +1434,7 @@ export default function SchoolSettingsPage() {
                   value={formData.vision_statement || ""}
                   onChange={(e) => setFormData({ ...formData, vision_statement: e.target.value })}
                   onBlur={() => blurField(formData as unknown as Record<string, unknown>, settingsFieldValidators, setSettingsErrors, "vision_statement")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 />
               </div>
 
@@ -1448,7 +1448,7 @@ export default function SchoolSettingsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
                 >
                   {t.saveChanges}
                 </button>
@@ -1589,7 +1589,7 @@ export default function SchoolSettingsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
                 >
                   {t.saveChanges}
                 </button>
@@ -1629,7 +1629,7 @@ export default function SchoolSettingsPage() {
                   value={policyFormData.policy_name || ""}
                   onChange={(e) => setPolicyFormData({ ...policyFormData, policy_name: e.target.value })}
                   onBlur={() => blurField(policyFormData as unknown as Record<string, unknown>, policyFieldValidators, setPolicyErrors, "policy_name")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   placeholder={t.policyNameExample}
                 />
               </div>
@@ -1641,7 +1641,7 @@ export default function SchoolSettingsPage() {
                   value={policyFormData.policy_type || ""}
                   onChange={(e) => setPolicyFormData({ ...policyFormData, policy_type: e.target.value })}
                   onBlur={() => blurField(policyFormData as unknown as Record<string, unknown>, policyFieldValidators, setPolicyErrors, "policy_type")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 >
                   <option value="ATTENDANCE">{t.attendance}</option>
                   <option value="GRADING">{t.grading}</option>
@@ -1661,7 +1661,7 @@ export default function SchoolSettingsPage() {
                   value={policyFormData.content || ""}
                   onChange={(e) => setPolicyFormData({ ...policyFormData, content: e.target.value })}
                   onBlur={() => blurField(policyFormData as unknown as Record<string, unknown>, policyFieldValidators, setPolicyErrors, "content")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   placeholder={t.policyDetailsPlaceholder}
                 />
               </div>
@@ -1674,7 +1674,7 @@ export default function SchoolSettingsPage() {
                   value={policyFormData.effective_date ? policyFormData.effective_date.split('T')[0] : new Date().toISOString().split('T')[0]}
                   onChange={(e) => setPolicyFormData({ ...policyFormData, effective_date: e.target.value })}
                   onBlur={() => blurField(policyFormData as unknown as Record<string, unknown>, policyFieldValidators, setPolicyErrors, "effective_date")}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 dark:focus:ring-orange-400"
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 />
               </div>
 
@@ -1688,7 +1688,7 @@ export default function SchoolSettingsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
                 >
                   {policyFormData.policy_id ? t.updatePolicy : t.createPolicy}
                 </button>
@@ -1733,7 +1733,7 @@ export default function SchoolSettingsPage() {
               </div>
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => setShowYearModal(false)} className="rounded-lg border px-4 py-2 text-sm">{t.cancel}</button>
-                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
               </div>
             </form>
           </div>
@@ -1768,7 +1768,7 @@ export default function SchoolSettingsPage() {
               </div>
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => setShowScaleModal(false)} className="rounded-lg border px-4 py-2 text-sm">{t.cancel}</button>
-                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
               </div>
             </form>
           </div>
@@ -1821,7 +1821,7 @@ export default function SchoolSettingsPage() {
               </div>
               <div className="flex justify-end gap-3">
                 <button type="button" onClick={() => setShowFeeModal(false)} className="rounded-lg border px-4 py-2 text-sm">{t.cancel}</button>
-                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
+                <button type="submit" disabled={isSubmitting} className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white">Save</button>
               </div>
             </form>
           </div>

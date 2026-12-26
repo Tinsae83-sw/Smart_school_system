@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const vpAdminController = require('../controllers/vpAdminController');
+const financeModule = require('../controllers/financeModule');
 const { authenticateVPAdmin } = require('../middleware/vpAdminAuth');
 const { vpAdmin: V } = require('../middleware/requestSchemas');
 const { validate, intParams } = require('../middleware/apiValidation');
@@ -31,11 +32,28 @@ router.delete('/facilities/:id', validate(intParams('id')), vpAdminController.de
 
 // Facility Bookings
 router.get('/facility-bookings', vpAdminController.getFacilityBookings);
+router.post('/facility-bookings', V.facilityBookingCreate, vpAdminController.createFacilityBooking);
+router.put('/facility-bookings/:id', V.facilityBookingUpdate, validate(intParams('id')), vpAdminController.updateFacilityBooking);
 router.post('/facility-bookings/:id/approve', validate(intParams('id')), vpAdminController.approveBooking);
 router.post('/facility-bookings/:id/reject', validate(intParams('id')), vpAdminController.rejectBooking);
 
 // Facility Maintenance
 router.get('/facility-maintenance', vpAdminController.getFacilityMaintenance);
+router.post('/facility-maintenance', V.facilityMaintenanceCreate, vpAdminController.createFacilityMaintenance);
+router.put('/facility-maintenance/:id', V.facilityMaintenanceUpdate, validate(intParams('id')), vpAdminController.updateFacilityMaintenance);
+
+// Asset Assignments
+router.get('/asset-assignments', vpAdminController.getAssetAssignments);
+router.post('/assets/:id/assign', V.assetAssign, validate(intParams('id')), vpAdminController.assignAsset);
+router.post('/assets/:id/return', validate(intParams('id')), vpAdminController.returnAsset);
+
+// Asset Maintenance
+router.get('/asset-maintenance', vpAdminController.getAssetMaintenance);
+router.post('/assets/:id/maintenance', V.assetMaintenanceCreate, validate(intParams('id')), vpAdminController.scheduleAssetMaintenance);
+router.put('/asset-maintenance/:id', V.assetMaintenanceUpdate, validate(intParams('id')), vpAdminController.updateAssetMaintenance);
+
+// Reports (PDF)
+router.get('/reports/:type', vpAdminController.getReport);
 
 // Budget
 router.get('/budgets', vpAdminController.getBudgets);
@@ -48,17 +66,25 @@ router.post('/expenditures', V.expenditureCreate, vpAdminController.createExpend
 router.get('/income', vpAdminController.getIncome);
 router.post('/income', V.incomeCreate, vpAdminController.createIncome);
 
-// Purchase Requests
-router.get('/purchase-requests', vpAdminController.getPurchaseRequests);
-router.post('/purchase-requests', V.purchaseRequestCreate, vpAdminController.createPurchaseRequest);
-router.post('/purchase-requests/:id/approve', validate(intParams('id')), vpAdminController.approvePurchaseRequest);
-router.post('/purchase-requests/:id/reject', validate(intParams('id')), vpAdminController.rejectPurchaseRequest);
+// Purchase Requests (Module J: VP Administration raises requests and views
+// approved budgets; approval is Principal-only per UC-84)
+router.get('/purchase-requests', financeModule.listPurchaseRequests);
+router.post('/purchase-requests', financeModule.createPurchaseRequest);
+
+// Module J finance endpoints
+// GET /api/vp-administration/finance/budget-overview?academic_year=
+router.get('/finance/budget-overview', financeModule.getBudgetOverview);
+// GET /api/vp-administration/finance/my-budget?academic_year=
+router.get('/finance/my-budget', financeModule.getMyDepartmentBudget);
+// GET /api/vp-administration/finance/budget-availability?department_id=&amount=
+router.get('/finance/budget-availability', financeModule.checkBudgetAvailability);
 
 // Non-Academic Staff
 router.get('/non-academic-staff', vpAdminController.getNonAcademicStaff);
 router.post('/non-academic-staff', V.staffCreate, vpAdminController.createNonAcademicStaff);
 router.put('/non-academic-staff/:id', V.staffUpdate, vpAdminController.updateNonAcademicStaff);
 router.post('/non-academic-staff/:id/toggle-status', V.staffStatus, vpAdminController.toggleStaffStatus);
+router.delete('/non-academic-staff/:id', validate(intParams('id')), vpAdminController.deleteNonAcademicStaff);
 
 // Staff Attendance
 router.get('/staff-attendance', vpAdminController.getStaffAttendance);

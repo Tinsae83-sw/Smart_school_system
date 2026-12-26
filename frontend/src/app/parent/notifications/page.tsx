@@ -67,16 +67,16 @@ export default function NotificationsPage() {
         );
       case "ASSIGNMENT":
         return (
-          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <div className="w-10 h-10 rounded-xl bg-teal-50 flex items-center justify-center flex-shrink-0">
+            <svg className="w-5 h-5 text-teal-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
             </svg>
           </div>
         );
       case "MESSAGE":
         return (
-          <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center flex-shrink-0">
-            <svg className="w-5 h-5 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <div className="w-10 h-10 rounded-xl bg-navy-50 flex items-center justify-center flex-shrink-0">
+            <svg className="w-5 h-5 text-navy-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
               <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
           </div>
@@ -117,7 +117,7 @@ export default function NotificationsPage() {
         {unreadCount > 0 && (
           <button
             onClick={handleMarkAllRead}
-            className="rounded-xl bg-orange-50 border border-orange-200 px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-100 transition"
+            className="rounded-xl bg-teal-50 border border-teal-200 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-100 transition"
           >
             {n.markAllRead}
           </button>
@@ -129,7 +129,7 @@ export default function NotificationsPage() {
         <button
           onClick={() => setFilter("all")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            filter === "all" ? "bg-orange-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            filter === "all" ? "bg-teal-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
           {n.all} ({notifications.length})
@@ -137,7 +137,7 @@ export default function NotificationsPage() {
         <button
           onClick={() => setFilter("unread")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            filter === "unread" ? "bg-orange-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+            filter === "unread" ? "bg-teal-600 text-white" : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
           }`}
         >
           {n.unread} ({unreadCount})
@@ -151,7 +151,7 @@ export default function NotificationsPage() {
             <div
               key={notification.id}
               className={`bg-white rounded-2xl border shadow-sm p-4 sm:p-5 transition ${
-                notification.read ? "border-slate-200" : "border-orange-200 bg-orange-50/30"
+                notification.read ? "border-slate-200" : "border-teal-200 bg-teal-50/30"
               }`}
             >
               <div className="flex flex-wrap items-start gap-3 sm:gap-4">
@@ -160,7 +160,7 @@ export default function NotificationsPage() {
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold text-slate-900">{notification.title}</h3>
                     {!notification.read && (
-                      <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />
+                      <span className="w-2 h-2 rounded-full bg-teal-500 flex-shrink-0" />
                     )}
                   </div>
                   <p className="text-sm text-slate-600 mt-1">{notification.body}</p>
@@ -172,7 +172,7 @@ export default function NotificationsPage() {
                 {!notification.read && (
                   <button
                     onClick={() => handleMarkRead(notification.id)}
-                    className="rounded-xl bg-orange-600 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-700 transition flex-shrink-0"
+                    className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition flex-shrink-0"
                   >
                     {n.markRead}
                   </button>

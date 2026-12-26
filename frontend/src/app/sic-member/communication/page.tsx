@@ -305,7 +305,7 @@ export default function CommunicationPage() {
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
                           rec.status === 'APPROVED' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
                           rec.status === 'REJECTED' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300' :
-                          'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                          'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300'
                         }`}>
                           {(t.common.statusNames as Record<string, string>)[String(rec.status).toUpperCase()] || rec.status}
                         </span>

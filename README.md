@@ -57,7 +57,8 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) for detailed deployment instructions to:
    - Connect GitHub repository
    - Use `render.yaml` configuration
    - Set environment variables
-   - Run `npx prisma db push` and `node seed.js` after deployment
+   - Run `npx prisma db push` after deployment
+   - For a demo site only, run `ALLOW_DEMO_SEED=true node seed.js`, then change every demo password
 
 2. **Deploy Frontend to Vercel**
    - Connect GitHub repository

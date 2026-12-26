@@ -139,13 +139,13 @@ export default function AnalyticsPage() {
   function getGradeColor(grade: string) {
     switch (grade) {
       case "A":
-        return "bg-orange-500";
+        return "bg-teal-500";
       case "B":
-        return "bg-sky-500";
+        return "bg-teal-500";
       case "C":
         return "bg-amber-500";
       case "D":
-        return "bg-orange-500";
+        return "bg-teal-500";
       case "F":
         return "bg-rose-500";
       default:
@@ -154,8 +154,8 @@ export default function AnalyticsPage() {
   }
 
   function getPerformanceColor(score: number) {
-    if (score >= 80) return "text-orange-600 dark:text-orange-400";
-    if (score >= 60) return "text-sky-600 dark:text-sky-400";
+    if (score >= 80) return "text-teal-600 dark:text-teal-400";
+    if (score >= 60) return "text-teal-600 dark:text-teal-400";
     if (score >= 40) return "text-amber-600 dark:text-amber-400";
     return "text-rose-600 dark:text-rose-400";
   }
@@ -205,7 +205,7 @@ export default function AnalyticsPage() {
             onClick={() => setActiveTab("subjects")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "subjects"
-                ? "border-b-2 border-orange-600 dark:border-orange-400 text-orange-600 dark:text-orange-400"
+                ? "border-b-2 border-teal-600 dark:border-teal-400 text-teal-600 dark:text-teal-400"
                 : "text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-200"
             }`}
           >
@@ -215,7 +215,7 @@ export default function AnalyticsPage() {
             onClick={() => setActiveTab("teachers")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "teachers"
-                ? "border-b-2 border-orange-600 dark:border-orange-400 text-orange-600 dark:text-orange-400"
+                ? "border-b-2 border-teal-600 dark:border-teal-400 text-teal-600 dark:text-teal-400"
                 : "text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-200"
             }`}
           >
@@ -225,7 +225,7 @@ export default function AnalyticsPage() {
             onClick={() => setActiveTab("classes")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "classes"
-                ? "border-b-2 border-orange-600 dark:border-orange-400 text-orange-600 dark:text-orange-400"
+                ? "border-b-2 border-teal-600 dark:border-teal-400 text-teal-600 dark:text-teal-400"
                 : "text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-200"
             }`}
           >
@@ -235,7 +235,7 @@ export default function AnalyticsPage() {
             onClick={() => setActiveTab("trends")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "trends"
-                ? "border-b-2 border-orange-600 dark:border-orange-400 text-orange-600 dark:text-orange-400"
+                ? "border-b-2 border-teal-600 dark:border-teal-400 text-teal-600 dark:text-teal-400"
                 : "text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-slate-200"
             }`}
           >
@@ -246,7 +246,7 @@ export default function AnalyticsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : (
         <div className="space-y-6">
@@ -446,7 +446,7 @@ export default function AnalyticsPage() {
                         </div>
                         <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-700">
                           <div
-                            className={`h-2 rounded-full ${(cls.average_grade ?? 0) >= 60 ? "bg-orange-500" : "bg-rose-500"}`}
+                            className={`h-2 rounded-full ${(cls.average_grade ?? 0) >= 60 ? "bg-teal-500" : "bg-rose-500"}`}
                             style={{ width: `${cls.average_grade ?? 0}%` }}
                           />
                         </div>
@@ -461,7 +461,7 @@ export default function AnalyticsPage() {
                         </div>
                         <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-700">
                           <div
-                            className={`h-2 rounded-full ${(cls.attendance_rate ?? 0) >= 75 ? "bg-orange-500" : "bg-amber-500"}`}
+                            className={`h-2 rounded-full ${(cls.attendance_rate ?? 0) >= 75 ? "bg-teal-500" : "bg-amber-500"}`}
                             style={{ width: `${cls.attendance_rate ?? 0}%` }}
                           />
                         </div>
@@ -469,7 +469,7 @@ export default function AnalyticsPage() {
 
                       <div className="pt-3 border-t border-slate-100 dark:border-slate-700">
                         <p className="text-xs text-slate-500 dark:text-slate-300 mb-1">{t.topSubject}</p>
-                        <p className="text-sm font-medium text-orange-700 dark:text-orange-300">{cls.top_performing_subject}</p>
+                        <p className="text-sm font-medium text-teal-700 dark:text-teal-300">{cls.top_performing_subject}</p>
                       </div>
 
                       <div>
@@ -516,9 +516,9 @@ export default function AnalyticsPage() {
               <div className="rounded-2xl bg-white dark:bg-slate-800 p-6 shadow-sm border border-slate-200 dark:border-slate-700">
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-4">{t.keyInsights}</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-800 p-4">
-                    <p className="text-xs text-orange-600 dark:text-orange-400 uppercase tracking-wide mb-1">{t.bestPerformingPeriod}</p>
-                    <p className="text-lg font-bold text-orange-900 dark:text-orange-300">
+                  <div className="rounded-xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800 p-4">
+                    <p className="text-xs text-teal-600 dark:text-teal-400 uppercase tracking-wide mb-1">{t.bestPerformingPeriod}</p>
+                    <p className="text-lg font-bold text-teal-900 dark:text-teal-300">
                       {trendData.length > 0
                         ? trendData.reduce((best, current) =>
                             current.average_grade > best.average_grade ? current : best
@@ -526,7 +526,7 @@ export default function AnalyticsPage() {
                         : t.notProvided}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 p-4">
+                  <div className="rounded-xl bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-800 p-4">
                     <p className="text-xs text-amber-600 dark:text-amber-400 uppercase tracking-wide mb-1">{t.needsAttention}</p>
                     <p className="text-lg font-bold text-amber-900 dark:text-amber-300">
                       {trendData.length > 0

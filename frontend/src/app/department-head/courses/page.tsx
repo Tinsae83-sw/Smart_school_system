@@ -47,8 +47,20 @@ type Teacher = {
   department?: string;
 };
 
+type AssignmentRequest = {
+  request_id: number;
+  status: string;
+  academic_year: string;
+  qualification_warning?: string | null;
+  review_reason?: string | null;
+  teacher?: { teacher_id: number; user?: { full_name?: string } };
+  subject?: { subject_id: number; subject_name: string; subject_code?: string };
+  school_class?: { class_id: number; class_name: string; academic_year?: string; grade_level?: number | null };
+};
+
 export default function CoursesPage() {
   const [classSubjects, setClassSubjects] = useState<ClassSubject[]>([]);
+  const [assignmentRequests, setAssignmentRequests] = useState<AssignmentRequest[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
@@ -112,6 +124,14 @@ export default function CoursesPage() {
         const data = await teachersRes.json();
         setTeachers(data.teachers || []);
       }
+
+      const requestsRes = await fetch(`${API_BASE}/course-assignments`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (requestsRes.ok) {
+        const data = await requestsRes.json();
+        setAssignmentRequests(data.requests || []);
+      }
     } catch (error) {
       console.error(error);
     } finally {
@@ -141,14 +161,15 @@ export default function CoursesPage() {
     }
     setFormErrors({});
 
+    let pendingCount = 0;
     try {
       const token = localStorage.getItem("dept_head_token");
-      
-      // Assign course to each selected class
+
+      // Each assignment is submitted as a pending request for VP Academic approval (UC-106)
       for (const classId of formData.selectedClasses) {
         const res = await fetch(`${API_BASE}/teachers/assign`, {
           method: "POST",
-          headers: { 
+          headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`
           },
@@ -159,16 +180,24 @@ export default function CoursesPage() {
             credit_hour: parseInt(formData.credit_hour),
           }),
         });
-        if (!res.ok) throw new Error("Failed to assign course");
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          alert(body.error || "Failed to submit course assignment request.");
+          return;
+        }
+        if (body.status === "PENDING_APPROVAL") pendingCount += 1;
       }
-      
+
       setShowModal(false);
       setFormErrors({});
       setFormData({ selectedClasses: [], subject_id: "", teacher_id: "", credit_hour: "3" });
+      if (pendingCount > 0) {
+        alert(`${pendingCount} assignment request(s) submitted for VP Academic approval.`);
+      }
       fetchData();
     } catch (error) {
       console.error(error);
-      alert("Failed to assign course.");
+      alert("Failed to submit course assignment request.");
     }
   }
 
@@ -194,7 +223,7 @@ export default function CoursesPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Department Courses</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Manage subject assignments in <span className="font-medium text-orange-600">{department || "your department"}</span>
+            Manage subject assignments in <span className="font-medium text-teal-600">{department || "your department"}</span>
           </p>
         </div>
         <button
@@ -203,7 +232,7 @@ export default function CoursesPage() {
             setFormErrors({});
             setShowModal(true);
           }}
-          className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+          className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
         >
           Assign Course
         </button>
@@ -211,7 +240,7 @@ export default function CoursesPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : (
         <div className="rounded-2xl bg-white shadow-sm border border-slate-200 overflow-hidden">
@@ -261,6 +290,51 @@ export default function CoursesPage() {
         </div>
       )}
 
+      {assignmentRequests.length > 0 && (
+        <div className="mt-6 rounded-2xl bg-white shadow-sm border border-slate-200 overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-200">
+            <h2 className="text-lg font-semibold text-slate-900">Assignment Requests</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Pending requests require VP Academic approval before taking effect.</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="min-w-full">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wider text-slate-500">
+                  <th className="px-6 py-3">Teacher</th>
+                  <th className="px-6 py-3">Class</th>
+                  <th className="px-6 py-3">Subject</th>
+                  <th className="px-6 py-3">Year</th>
+                  <th className="px-6 py-3">Status</th>
+                  <th className="px-6 py-3">Note</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {assignmentRequests.map((r) => (
+                  <tr key={r.request_id} className="hover:bg-slate-50">
+                    <td className="px-6 py-3 text-sm font-medium text-slate-900">{r.teacher?.user?.full_name || "—"}</td>
+                    <td className="px-6 py-3 text-sm text-slate-900">{r.school_class?.class_name || "—"}</td>
+                    <td className="px-6 py-3 text-sm text-slate-900">{r.subject?.subject_name || "—"}</td>
+                    <td className="px-6 py-3 text-sm text-slate-500">{r.academic_year}</td>
+                    <td className="px-6 py-3">
+                      <span className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                        r.status === "APPROVED" ? "bg-emerald-50 text-emerald-700" :
+                        r.status === "REJECTED" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"
+                      }`}>
+                        {r.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-3 text-xs text-slate-500 max-w-[220px]">
+                      {r.status === "REJECTED" && r.review_reason ? `Reason: ${r.review_reason}` :
+                       r.qualification_warning ? <span className="text-amber-600">{r.qualification_warning}</span> : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Assign Course Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -296,7 +370,7 @@ export default function CoursesPage() {
                               setFormData({ ...formData, selectedClasses: formData.selectedClasses.filter(id => id !== cls.class_id) });
                             }
                           }}
-                          className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+                          className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
                         />
                         <span className="text-sm text-slate-700">
                           {cls.class_name} ({cls.academic_year})
@@ -314,7 +388,7 @@ export default function CoursesPage() {
                   required
                   value={formData.subject_id}
                   onChange={(e) => setFormData({ ...formData, subject_id: e.target.value })}
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.subject_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.subject_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20"}`}
                 >
                   <option value="">Select Subject</option>
                   {subjects.map((subject) => (
@@ -332,7 +406,7 @@ export default function CoursesPage() {
                   required
                   value={formData.teacher_id}
                   onChange={(e) => setFormData({ ...formData, teacher_id: e.target.value })}
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.teacher_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.teacher_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20"}`}
                 >
                   <option value="">Select Teacher</option>
                   {teachers.map((teacher) => (
@@ -353,7 +427,7 @@ export default function CoursesPage() {
                   max="10"
                   value={formData.credit_hour}
                   onChange={(e) => setFormData({ ...formData, credit_hour: e.target.value })}
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.credit_hour ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
+                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.credit_hour ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20"}`}
                 />
                 {formErrors.credit_hour && <p className="mt-1 text-xs text-red-600">{formErrors.credit_hour}</p>}
               </div>
@@ -368,7 +442,7 @@ export default function CoursesPage() {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                  className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   Assign Course
                 </button>

@@ -5,6 +5,7 @@ import { useParent } from "../ParentContext";
 import { MOCK_ASSIGNMENTS } from "../mockData";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { resolveFileUrl } from "@/lib/api";
+import { getFileName } from "@/lib/fileName";
 import { parentTranslations } from "@/translations/parent";
 
 export default function AssignmentsPage() {
@@ -61,7 +62,7 @@ export default function AssignmentsPage() {
 
   function getStatusStyle(status: string) {
     switch (status) {
-      case "OPEN": return "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800";
+      case "OPEN": return "bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800";
       case "SUBMITTED": return "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800";
       case "GRADED": return "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800";
       case "CLOSED": return "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800";
@@ -107,8 +108,8 @@ export default function AssignmentsPage() {
       {/* Status Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 shadow-sm text-center">
-          <p className="text-xs font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wider">{c.open}</p>
-          <p className="text-2xl sm:text-3xl font-bold text-blue-700 dark:text-blue-300 mt-1">{openCount}</p>
+          <p className="text-xs font-medium text-teal-600 dark:text-teal-400 uppercase tracking-wider">{c.open}</p>
+          <p className="text-2xl sm:text-3xl font-bold text-teal-700 dark:text-teal-300 mt-1">{openCount}</p>
         </div>
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 shadow-sm text-center">
           <p className="text-xs font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider">{c.submitted}</p>
@@ -133,7 +134,7 @@ export default function AssignmentsPage() {
             onClick={() => setFilter(tab.key as any)}
             className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
               filter === tab.key
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
             }`}
           >
@@ -198,8 +199,8 @@ export default function AssignmentsPage() {
                             <svg className="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                               <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
-                            <a href={resolveFileUrl(assignment.submission.file_url) || '#'} className="text-sm text-orange-600 dark:text-orange-400 font-medium hover:underline break-all">
-                              {assignment.submission.file_url?.split('/').pop() || 'View submission'}
+                            <a href={resolveFileUrl(assignment.submission.file_url) || '#'} className="text-sm text-teal-600 dark:text-teal-400 font-medium hover:underline break-all">
+                              {getFileName(assignment.submission.file_url || '', 'View submission')}
                             </a>
                           </div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -229,13 +230,13 @@ export default function AssignmentsPage() {
                         )}
 
                         {assignment.submission.feedback && (
-                          <div className="rounded-xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-800 p-4">
+                          <div className="rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-100 dark:border-teal-800 p-4">
                             <div className="flex items-start gap-2">
-                              <svg className="w-5 h-5 text-blue-500 dark:text-blue-400 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <svg className="w-5 h-5 text-teal-500 dark:text-teal-400 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                                 <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
                               </svg>
                               <div>
-                                <p className="text-xs font-semibold text-blue-700 dark:text-blue-400 uppercase tracking-wider">{a.teacherFeedback}</p>
+                                <p className="text-xs font-semibold text-teal-700 dark:text-teal-400 uppercase tracking-wider">{a.teacherFeedback}</p>
                                 <p className="mt-1 text-sm text-slate-700 dark:text-slate-300">{assignment.submission.feedback}</p>
                               </div>
                             </div>

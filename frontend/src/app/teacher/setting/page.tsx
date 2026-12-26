@@ -9,6 +9,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { v, validateForm, normalizePhone } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type TabType = "account" | "notifications" | "security" | "appearance";
 
@@ -343,12 +344,14 @@ export default function SettingPage() {
                   <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Account Information</h2>
                   <p className="text-slate-500 dark:text-slate-400 mt-1">Update your personal details</p>
                 </div>
+                <PersonalInfoReadOnlyNotice className="mb-6" />
                 <form onSubmit={handleSaveAccount} className="space-y-6">
                   <div className="grid gap-6 md:grid-cols-2">
                     <PersonNameFields
                       value={accountForm}
                       legacyFullName={settings?.full_name}
                       errors={accountErrors}
+                      disabled
                       onChange={(patch) => {
                         setAccountForm((prev) => ({ ...prev, ...patch }));
                         setAccountErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
@@ -360,6 +363,8 @@ export default function SettingPage() {
                       <input
                         type="email"
                         value={accountForm.email}
+                        disabled
+                        readOnly
                         onChange={(e) => {
                           setAccountForm({ ...accountForm, email: e.target.value });
                           setAccountErrors((prev) => ({ ...prev, email: "" }));
@@ -375,8 +380,8 @@ export default function SettingPage() {
                       )}
                     </div>
                     <div>
-                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">Phone Number</label>
-                      <EthiopianPhoneField id="teacher-phone" label="Phone Number" value={accountForm.phone_number} onChange={(phone_number) => { setAccountForm({ ...accountForm, phone_number }); setAccountErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(accountErrors.phone_number)} />
+                      <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{language === "am" ? "ስልክ ቁጥር" : "Phone Number"}</label>
+                      <EthiopianPhoneField id="teacher-phone" label={language === "am" ? "ስልክ ቁጥር" : "Phone Number"} value={accountForm.phone_number} disabled onChange={(phone_number) => { setAccountForm({ ...accountForm, phone_number }); setAccountErrors((prev) => ({ ...prev, phone_number: "" })); }} error={Boolean(accountErrors.phone_number)} />
                       {accountErrors.phone_number && (
                         <p className="mt-1 text-xs font-medium text-red-600 dark:text-red-400">{accountErrors.phone_number}</p>
                       )}
@@ -385,10 +390,11 @@ export default function SettingPage() {
                   <div className="flex gap-4">
                     <button
                       type="submit"
-                      disabled={saving}
-                      className="rounded-xl bg-emerald-600 px-8 py-3 text-white font-semibold hover:bg-emerald-700 transition disabled:bg-slate-300 dark:disabled:bg-slate-600 shadow-lg shadow-emerald-200 dark:shadow-emerald-900/50"
+                      disabled
+                      title="Personal information is managed by the system administrator."
+                      className="rounded-xl bg-slate-300 px-8 py-3 text-white font-semibold cursor-not-allowed dark:bg-slate-600"
                     >
-                      {saving ? "Saving..." : "Save Changes"}
+                      {language === "am" ? "ለውጦችን አስቀምጥ" : "Save Changes"}
                     </button>
                   </div>
                 </form>

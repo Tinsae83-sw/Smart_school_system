@@ -106,7 +106,7 @@ export default function ClassesPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <div className="w-12 h-12 border-4 border-teal-200 dark:border-slate-600 border-t-teal-600 dark:border-t-teal-400 rounded-full animate-spin" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loading}</p>
         </div>
       </div>
@@ -165,11 +165,11 @@ export default function ClassesPage() {
                 return (
                   <div
                     key={cls.class_subject_id || cls.class_id}
-                    className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-none flex flex-col justify-between transition hover:border-orange-500/50 group"
+                    className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-none flex flex-col justify-between transition hover:border-teal-500/50 group"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
+                        <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800">
                           {subjectName}
                         </span>
                         <span className="text-xs text-slate-400 font-medium">
@@ -177,7 +177,7 @@ export default function ClassesPage() {
                         </span>
                       </div>
 
-                      <h2 className="text-2xl font-bold text-slate-900 dark:text-white mt-4 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition">
+                      <h2 className="text-2xl font-bold text-slate-900 dark:text-white mt-4 group-hover:text-teal-600 dark:group-hover:text-teal-400 transition">
                         {className}
                       </h2>
 
@@ -201,7 +201,7 @@ export default function ClassesPage() {
                       <button
                         type="button"
                         onClick={() => handleSelectClass(cls)}
-                        className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-orange-700 transition shadow-none flex items-center justify-center gap-1.5"
+                        className="w-full rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-teal-700 transition shadow-none flex items-center justify-center gap-1.5"
                       >
                         <span>{t.viewClassRoster}</span>
                         <span>→</span>
@@ -220,7 +220,7 @@ export default function ClassesPage() {
             <button
               type="button"
               onClick={() => setSelectedClass(null)}
-              className="inline-flex items-center gap-2 text-sm font-semibold text-orange-600 dark:text-orange-400 hover:underline"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-teal-600 dark:text-teal-400 hover:underline"
             >
               ← {t.backToAllClasses}
             </button>
@@ -229,7 +229,7 @@ export default function ClassesPage() {
           {/* Class Banner Summary */}
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-none flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800">
+              <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 border border-teal-200 dark:border-teal-800">
                 {selectedClass.subject?.subject_name || t.course}
               </span>
               <h2 className="text-2xl font-bold text-slate-900 dark:text-white mt-2">
@@ -249,7 +249,7 @@ export default function ClassesPage() {
               </Link>
               <Link
                 href="/teacher/grade"
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700 transition shadow-none"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition shadow-none"
               >
                 {t.enterMarks}
               </Link>
@@ -261,7 +261,7 @@ export default function ClassesPage() {
             {rosterLoading ? (
               <div className="flex items-center justify-center py-20">
                 <div className="flex flex-col items-center gap-3">
-                  <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin" />
+                  <div className="w-8 h-8 border-3 border-teal-200 border-t-teal-600 rounded-full animate-spin" />
                   <p className="text-sm text-slate-500 dark:text-slate-400">{t.loadingRoster}</p>
                 </div>
               </div>
@@ -293,7 +293,7 @@ export default function ClassesPage() {
                           <td className="px-5 py-4 text-sm text-slate-400 font-medium">{idx + 1}</td>
                           <td className="px-5 py-4">
                             <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-orange-500 to-amber-500 flex items-center justify-center text-white font-bold text-xs shadow-none">
+                              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-teal-500 to-amber-500 flex items-center justify-center text-white font-bold text-xs shadow-none">
                                 {name.charAt(0)}
                               </div>
                               <span className="font-semibold text-sm text-slate-900 dark:text-white">
@@ -338,7 +338,7 @@ export default function ClassesPage() {
                               <Link
                                 href="/teacher/message"
                                 title={t.sendDirectMessage}
-                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-orange-50 text-orange-700 hover:bg-orange-100 transition"
+                                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100 transition"
                               >
                                 {t.chat}
                               </Link>

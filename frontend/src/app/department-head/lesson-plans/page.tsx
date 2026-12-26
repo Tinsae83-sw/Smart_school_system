@@ -87,7 +87,7 @@ export default function LessonPlansPage() {
             onClick={() => setFilter(status)}
             className={`rounded-xl px-4 py-2 text-sm font-medium transition ${
               filter === status
-                ? "bg-orange-600 text-white"
+                ? "bg-teal-600 text-white"
                 : "bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
@@ -98,7 +98,7 @@ export default function LessonPlansPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : lessonPlans.length === 0 ? (
         <div className="rounded-2xl bg-white p-12 text-center shadow-sm border border-slate-200">
@@ -107,7 +107,7 @@ export default function LessonPlansPage() {
       ) : (
         <div className="space-y-4">
           {lessonPlans.map((plan) => (
-            <div key={plan.plan_id} className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200 hover:border-orange-300 transition">
+            <div key={plan.plan_id} className="rounded-2xl bg-white p-6 shadow-sm border border-slate-200 hover:border-teal-300 transition">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-3">
@@ -150,7 +150,7 @@ export default function LessonPlansPage() {
                 <div className="flex flex-col gap-2">
                   <button
                     onClick={() => { setSelectedPlan(plan); setShowReviewModal(true); }}
-                    className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition"
+                    className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                     disabled={plan.status !== "PENDING"}
                   >
                     Review
@@ -210,7 +210,7 @@ export default function LessonPlansPage() {
               <div>
                 <label className="block text-sm font-medium text-slate-700">Review Comments</label>
                 <textarea
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
                   rows={3}
                   placeholder="Enter your feedback..."
                 />

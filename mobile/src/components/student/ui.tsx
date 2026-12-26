@@ -112,7 +112,7 @@ export function Card({
       style={[
         {
           backgroundColor: colors.surface,
-          borderRadius: 20,
+          borderRadius: 16,
           borderWidth: 1,
           borderColor: colors.border,
           padding: padded ? 18 : 0,
@@ -121,7 +121,7 @@ export function Card({
             : {
                 shadowColor: colors.shadow,
                 shadowOpacity: 0.06,
-                shadowRadius: 14,
+                shadowRadius: 16,
                 shadowOffset: { width: 0, height: 6 },
                 elevation: 2,
               }),
@@ -355,12 +355,12 @@ export function StatCard({
   const { colors } = useStudentTheme();
   const t = useMobileT();
   const tints = {
-    primary: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primaryDeep },
-    gold: { bg: colors.goldSoft, fg: colors.mode === 'dark' ? colors.gold : '#B07E10' },
-    navy: { bg: colors.infoSoft, fg: colors.info },
+    primary: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primary },
+    gold: { bg: colors.goldSoft, fg: colors.mode === 'dark' ? colors.gold : '#926F28' },
+    navy: { bg: colors.mode === 'dark' ? 'rgba(83,113,179,0.22)' : '#E8ECF5', fg: colors.mode === 'dark' ? '#A8B6D8' : '#1B2A4A' },
     danger: { bg: colors.dangerSoft, fg: colors.danger },
-    success: { bg: colors.successSoft, fg: colors.success },
-    warning: { bg: colors.warningSoft, fg: colors.warning },
+    success: { bg: colors.primarySoft, fg: colors.mode === 'dark' ? colors.primary : colors.primary },
+    warning: { bg: colors.goldSoft, fg: colors.mode === 'dark' ? colors.gold : '#926F28' },
   }[tint];
   return (
     <View
@@ -368,28 +368,198 @@ export function StatCard({
         flex: 1,
         minWidth: '45%',
         backgroundColor: colors.surface,
-        borderRadius: 18,
+        borderRadius: 16,
         borderWidth: 1,
         borderColor: colors.border,
-        padding: 14,
+        padding: 15,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        ...(colors.mode === 'dark'
+          ? {}
+          : {
+              shadowColor: colors.shadow,
+              shadowOpacity: 0.05,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 1,
+            }),
       }}>
       <View
         style={{
-          width: 38,
-          height: 38,
+          width: 40,
+          height: 40,
           borderRadius: 12,
           backgroundColor: tints.bg,
           alignItems: 'center',
           justifyContent: 'center',
-          marginBottom: 10,
         }}>
-        <Icon {...icon} size={18} color={tints.fg} />
+        <Icon {...icon} size={19} color={tints.fg} />
       </View>
-      <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', letterSpacing: -0.3 }} numberOfLines={1}>
-        {value ?? '—'}
-      </Text>
-      <Text style={{ color: colors.muted, fontSize: 11.5, fontWeight: '600', marginTop: 2 }}>{t(label)}</Text>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text
+          style={{
+            color: colors.muted,
+            fontSize: 10.5,
+            fontWeight: '700',
+            textTransform: 'uppercase',
+            letterSpacing: 0.4,
+          }}
+          numberOfLines={1}>
+          {t(label)}
+        </Text>
+        <Text
+          style={{ color: colors.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.4, marginTop: 2 }}
+          numberOfLines={1}>
+          {value ?? '—'}
+        </Text>
+      </View>
     </View>
+  );
+}
+
+/** Pure React Native vertical bar chart card matching the website's PortalBarChart. */
+export function BarChartCard({
+  title,
+  subtitle,
+  data,
+  emptyMessage = 'No data yet',
+  barColor,
+}: {
+  title: string;
+  subtitle?: string;
+  data: { label: string; value: number }[];
+  emptyMessage?: string;
+  barColor?: string;
+}) {
+  const { colors } = useStudentTheme();
+  const t = useMobileT();
+  const fill = barColor ?? '#0F5257';
+  const maxVal = Math.max(1, ...data.map((d) => d.value));
+
+  return (
+    <Card style={{ marginBottom: 14 }}>
+      <Text style={{ color: colors.text, fontSize: 15.5, fontWeight: '800', letterSpacing: -0.2 }}>
+        {t(title)}
+      </Text>
+      {subtitle ? (
+        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2, marginBottom: 14 }}>{t(subtitle)}</Text>
+      ) : (
+        <View style={{ height: 12 }} />
+      )}
+      {data.length === 0 ? (
+        <Text style={{ color: colors.muted, fontSize: 12.5, paddingVertical: 14 }}>{t(emptyMessage)}</Text>
+      ) : (
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10, height: 132, paddingTop: 18 }}>
+          {data.map((item, idx) => {
+            const pct = Math.max(6, Math.round((Math.max(0, item.value) / maxVal) * 100));
+            return (
+              <View key={`${item.label}-${idx}`} style={{ flex: 1, alignItems: 'center', height: '100%', justifyContent: 'flex-end' }}>
+                <Text style={{ color: colors.text, fontSize: 10.5, fontWeight: '700', marginBottom: 4 }}>
+                  {item.value}
+                </Text>
+                <View
+                  style={{
+                    width: '72%',
+                    maxWidth: 38,
+                    height: `${Math.round(pct * 0.72)}%`,
+                    borderTopLeftRadius: 6,
+                    borderTopRightRadius: 6,
+                    backgroundColor: colors.mode === 'dark' && fill === '#0F5257' ? colors.primary : fill,
+                  }}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={{ color: colors.muted, fontSize: 10, fontWeight: '600', marginTop: 6, textAlign: 'center' }}>
+                  {t(item.label)}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/** Pure React Native segmented ratio card matching the website's PortalDonutChart (teal + gold). */
+export function RatioChartCard({
+  title,
+  subtitle,
+  segments,
+  emptyMessage = 'No data yet',
+}: {
+  title: string;
+  subtitle?: string;
+  segments: { label: string; value: number; color?: string }[];
+  emptyMessage?: string;
+}) {
+  const { colors } = useStudentTheme();
+  const t = useMobileT();
+  const total = segments.reduce((sum, s) => sum + Math.max(0, s.value), 0);
+  const palette = [colors.mode === 'dark' ? colors.primary : '#0F5257', '#F4B942', '#1B2A4A', '#9FC4C6'];
+
+  return (
+    <Card style={{ marginBottom: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: colors.text, fontSize: 15.5, fontWeight: '800', letterSpacing: -0.2 }}>
+            {t(title)}
+          </Text>
+          {subtitle ? (
+            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{t(subtitle)}</Text>
+          ) : null}
+        </View>
+      </View>
+
+      {total <= 0 ? (
+        <Text style={{ color: colors.muted, fontSize: 12.5, paddingVertical: 14 }}>{t(emptyMessage)}</Text>
+      ) : (
+        <View style={{ marginTop: 14 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              height: 16,
+              borderRadius: 999,
+              overflow: 'hidden',
+              backgroundColor: colors.surfaceAlt,
+              gap: 2,
+            }}>
+            {segments.map((seg, idx) => {
+              const val = Math.max(0, seg.value);
+              if (val <= 0) return null;
+              return (
+                <View
+                  key={`${seg.label}-${idx}`}
+                  style={{
+                    flex: val,
+                    height: '100%',
+                    backgroundColor: seg.color ?? palette[idx % palette.length],
+                  }}
+                />
+              );
+            })}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 12 }}>
+            {segments.map((seg, idx) => {
+              const swatch = seg.color ?? palette[idx % palette.length];
+              const pct = total > 0 ? Math.round((Math.max(0, seg.value) / total) * 100) : 0;
+              return (
+                <View key={`${seg.label}-${idx}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: swatch }} />
+                  <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>
+                    {t(seg.label)}:
+                  </Text>
+                  <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>
+                    {seg.value} ({pct}%)
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      )}
+    </Card>
   );
 }
 
@@ -472,6 +642,7 @@ export function Field({
   secureTextEntry = false,
   error,
   maxLength,
+  editable = true,
 }: {
   label: string;
   value: string;
@@ -482,6 +653,7 @@ export function Field({
   secureTextEntry?: boolean;
   error?: string;
   maxLength?: number;
+  editable?: boolean;
 }) {
   const { colors } = useStudentTheme();
   const t = useMobileT();
@@ -496,6 +668,7 @@ export function Field({
         multiline={multiline}
         keyboardType={keyboardType}
         secureTextEntry={secureTextEntry}
+        editable={editable}
         maxLength={maxLength}
         textAlignVertical={multiline ? 'top' : 'center'}
         style={{

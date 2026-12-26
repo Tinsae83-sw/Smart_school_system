@@ -6,6 +6,7 @@ import { API_BASE } from '@/lib/student-api';
 import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import { Avatar, Button, Card, Field, SectionHeader, TText } from '@/components/student/ui';
 import { useStudentTheme } from '@/components/student/theme';
+import { useMobileT } from '@/lib/use-mobile-translate';
 
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
@@ -18,6 +19,7 @@ function resolvePictureUrl(url: string) {
 
 export function ProfileSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
+  const mt = useMobileT();
   const profile = (ctx.data || ctx.profile || {}) as Row;
 
   const [pictureUrl, setPictureUrl] = useState<string | null>(null);
@@ -44,20 +46,6 @@ export function ProfileSection({ ctx }: SectionProps) {
   const studentNumber = String(profile.student_number || '');
   const email = String(profile.email || '');
   const className = String(profile.class || profile.class_name || '');
-
-  const saveProfile = () => {
-    const rules: ValidationRules = {
-      phone: [v.phone('Phone number')],
-    };
-    const { isValid, errors } = validateForm({ phone: formValue('profile_phone') }, rules);
-    setProfileErrors(errors);
-    if (!isValid) return;
-    void ctx.saveAction(async () => {
-      await ctx.request('/student/profile', 'PUT', {
-        phone_number: formValue('profile_phone'),
-      });
-    }, 'Profile updated successfully!');
-  };
 
   const savePicture = () => {
     const rules: ValidationRules = {
@@ -180,6 +168,9 @@ export function ProfileSection({ ctx }: SectionProps) {
           <TText style={{ color: colors.faint, fontSize: 11, marginTop: 4 }}>Email cannot be changed.</TText>
         </View>
 
+        <TText style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginBottom: 14 }}>
+          {mt('Contact the system administrator to change this information.')}
+        </TText>
         <Field
           label="Phone"
           value={formValue('profile_phone')}
@@ -190,8 +181,8 @@ export function ProfileSection({ ctx }: SectionProps) {
           keyboardType="phone-pad"
           placeholder="Phone number"
           error={profileErrors.phone}
+          editable={false}
         />
-        <Button label="Save changes" onPress={saveProfile} disabled={ctx.saving} loading={ctx.saving} />
       </Card>
 
       <SectionHeader title="Profile Picture" />

@@ -77,7 +77,7 @@ export default function StudentIdCardPage() {
       <button
         type="button"
         onClick={() => printIdCard(card.student, card.className, card.academicYear)}
-        className="rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-700"
+        className="rounded-xl bg-teal-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-teal-700"
       >
         Download / Print ID Card
       </button>

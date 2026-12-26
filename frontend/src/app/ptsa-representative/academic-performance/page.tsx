@@ -233,7 +233,7 @@ export default function AcademicPerformancePage() {
                       A: {dist.a_count}
                     </div>
                     <div 
-                      className="bg-blue-500 flex items-center justify-center text-xs font-bold text-white"
+                      className="bg-teal-500 flex items-center justify-center text-xs font-bold text-white"
                       style={{ width: `${(dist.b_count / (dist.a_count + dist.b_count + dist.c_count + dist.d_count + dist.f_count)) * 100}%` }}
                     >
                       B: {dist.b_count}
@@ -245,7 +245,7 @@ export default function AcademicPerformancePage() {
                       C: {dist.c_count}
                     </div>
                     <div 
-                      className="bg-orange-500 flex items-center justify-center text-xs font-bold text-white"
+                      className="bg-teal-500 flex items-center justify-center text-xs font-bold text-white"
                       style={{ width: `${(dist.d_count / (dist.a_count + dist.b_count + dist.c_count + dist.d_count + dist.f_count)) * 100}%` }}
                     >
                       D: {dist.d_count}
@@ -292,7 +292,7 @@ export default function AcademicPerformancePage() {
                     <p className="font-medium text-slate-900">{summary.class_name}</p>
                     <div className="flex gap-4 text-sm">
                       <span className="text-emerald-600 font-medium">{t.excellent}: {summary.excellent_count}</span>
-                      <span className="text-blue-600 font-medium">{t.good}: {summary.good_count}</span>
+                      <span className="text-teal-600 font-medium">{t.good}: {summary.good_count}</span>
                       <span className="text-amber-600 font-medium">{t.needsImprovement}: {summary.needs_improvement_count}</span>
                     </div>
                   </div>
@@ -304,7 +304,7 @@ export default function AcademicPerformancePage() {
                       Excellent
                     </div>
                     <div 
-                      className="bg-blue-500 flex items-center justify-center text-xs font-bold text-white"
+                      className="bg-teal-500 flex items-center justify-center text-xs font-bold text-white"
                       style={{ width: `${(summary.good_count / (summary.excellent_count + summary.good_count + summary.needs_improvement_count)) * 100}%` }}
                     >
                       Good

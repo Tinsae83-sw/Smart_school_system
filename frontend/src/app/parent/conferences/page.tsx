@@ -98,7 +98,7 @@ function statusClass(status?: string) {
     case "CONFIRMED":
       return "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-800";
     case "COMPLETED":
-      return "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800";
+      return "bg-teal-100 text-teal-700 border-teal-200 dark:bg-teal-900/30 dark:text-teal-300 dark:border-teal-800";
     case "CANCELLED":
       return "bg-red-100 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800";
     default:
@@ -282,7 +282,7 @@ export default function ParentConferencesPage() {
     }
   }
 
-  const inputClass = "w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500";
+  const inputClass = "w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500";
   const labelClass = "block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1.5";
 
   return (
@@ -352,7 +352,7 @@ export default function ParentConferencesPage() {
               type="button"
               onClick={bookConference}
               disabled={submitting || !selectedConference?.bookable}
-              className="w-full rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60 transition"
+              className="w-full rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60 transition"
             >
               {submitting ? c.booking : c.book}
             </button>
@@ -387,7 +387,7 @@ export default function ParentConferencesPage() {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusClass(conference.status)}`}>{conference.status}</span>
-                      {bookedForSelectedStudent && <span className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700 dark:bg-orange-900/30 dark:text-orange-300 dark:border-orange-800">{c.booked}</span>}
+                      {bookedForSelectedStudent && <span className="rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-900/30 dark:text-teal-300 dark:border-teal-800">{c.booked}</span>}
                     </div>
                   </div>
                   {conference.my_bookings && conference.my_bookings.length > 0 && (
@@ -456,13 +456,13 @@ export default function ParentConferencesPage() {
                             ))}
                           </select>
                           <div className="flex gap-2">
-                            <button type="button" onClick={confirmReschedule} disabled={submitting} className="flex-1 rounded-xl bg-orange-600 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60">{c.confirm}</button>
+                            <button type="button" onClick={confirmReschedule} disabled={submitting} className="flex-1 rounded-xl bg-teal-600 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60">{c.confirm}</button>
                             <button type="button" onClick={() => setReschedule(null)} className="rounded-xl bg-slate-200 dark:bg-slate-600 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200">{c.close}</button>
                           </div>
                         </div>
                       ) : (
                         <div className="flex flex-wrap gap-2">
-                          <button type="button" onClick={() => openReschedule(booking)} disabled={submitting} className="rounded-xl bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-800 px-4 py-2 text-sm font-semibold text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900/50 disabled:opacity-60">
+                          <button type="button" onClick={() => openReschedule(booking)} disabled={submitting} className="rounded-xl bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-800 px-4 py-2 text-sm font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50 disabled:opacity-60">
                             {c.reschedule}
                           </button>
                           <button type="button" onClick={() => cancelBooking(booking.booking_id)} disabled={submitting} className="rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 px-4 py-2 text-sm font-semibold text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 disabled:opacity-60">

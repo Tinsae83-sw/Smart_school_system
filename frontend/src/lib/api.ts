@@ -123,6 +123,21 @@ export const financeApi = {
 };
 
 /**
+ * Department Head API helper
+ */
+export const departmentHeadApi = {
+  get: (endpoint: string) => apiFetch(`/department-head${endpoint}`, { method: 'GET' }),
+  post: (endpoint: string, data?: unknown) => apiFetch(`/department-head${endpoint}`, {
+    method: 'POST',
+    body: data === undefined ? undefined : JSON.stringify(data),
+  }),
+  put: (endpoint: string, data: unknown) => apiFetch(`/department-head${endpoint}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
+};
+
+/**
  * PTSA Representative API helper - authenticated fetch against /api/ptsa
  */
 export function ptsaFetch(endpoint: string, options: RequestInit = {}): Promise<Response> {
@@ -147,10 +162,15 @@ export const adminApi = {
     method: 'POST',
     body: data === undefined ? undefined : JSON.stringify(data),
   }),
+  put: (endpoint: string, data: unknown) => apiFetch(`/admin${endpoint}`, {
+    method: 'PUT',
+    body: JSON.stringify(data),
+  }),
   patch: (endpoint: string, data: unknown) => apiFetch(`/admin${endpoint}`, {
     method: 'PATCH',
     body: JSON.stringify(data),
   }),
+  delete: (endpoint: string) => apiFetch(`/admin${endpoint}`, { method: 'DELETE' }),
 };
 
 /**

@@ -5,8 +5,9 @@ import { vpAcademicApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
 import { Users, UserRound, Link, Building2 } from "lucide-react";
-import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
+import { v, validateField, type Validator } from "@/lib/validation";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type Student = {
   student_id: number;
@@ -177,15 +178,7 @@ export default function StudentsPage() {
     setIsSubmitting(true);
     try {
       const res = await vpAcademicApi.put(`/students/${editingStudent.student_id}`, {
-        first_name: editForm.first_name.trim(),
-        middle_name: editForm.middle_name.trim(),
-        last_name: editForm.last_name.trim(),
-        email: editForm.email.trim().toLowerCase(),
-        phone_number: editForm.phone_number === (editingStudent.user.phone_number || "")
-          ? editForm.phone_number || null
-          : normalizePhone(editForm.phone_number.trim()) || editForm.phone_number.trim() || null,
         class_id: editForm.class_id ? parseInt(editForm.class_id) : null,
-        gender: editForm.gender,
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -271,7 +264,7 @@ export default function StudentsPage() {
         <div
           className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
             statusMessage.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
+              ? "border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-300"
               : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-300"
           }`}
         >
@@ -288,10 +281,10 @@ export default function StudentsPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.totalStudents}</p>
-              <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{totalStudents}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{totalStudents}</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center">
-              <Users className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+            <div className="h-10 w-10 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
+              <Users className="h-5 w-5 text-teal-600 dark:text-teal-400" />
             </div>
           </div>
         </div>
@@ -299,10 +292,10 @@ export default function StudentsPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.totalParents}</p>
-              <p className="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-1">{totalParents}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{totalParents}</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
-              <UserRound className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+            <div className="h-10 w-10 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
+              <UserRound className="h-5 w-5 text-teal-600 dark:text-teal-400" />
             </div>
           </div>
         </div>
@@ -310,10 +303,10 @@ export default function StudentsPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">{t.linkedStudents}</p>
-              <p className="text-2xl font-bold text-purple-600 dark:text-purple-400 mt-1">{totalLinkedStudents}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{totalLinkedStudents}</p>
             </div>
-            <div className="h-10 w-10 rounded-lg bg-purple-50 dark:bg-purple-900/30 flex items-center justify-center">
-              <Link className="h-5 w-5 text-purple-600 dark:text-purple-400" />
+            <div className="h-10 w-10 rounded-lg bg-teal-50 dark:bg-teal-900/30 flex items-center justify-center">
+              <Link className="h-5 w-5 text-teal-600 dark:text-teal-400" />
             </div>
           </div>
         </div>
@@ -333,7 +326,7 @@ export default function StudentsPage() {
       </div>
 
       {/* Tab Navigation */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/60">
+      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-800">
         <button
           onClick={() => setActiveTab("students")}
           className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
@@ -365,7 +358,7 @@ export default function StudentsPage() {
                 placeholder={t.searchStudents}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3.5 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3.5 py-2 text-sm focus:border-teal-500 focus:outline-none dark:bg-slate-800 dark:text-white"
               />
             </div>
             <select
@@ -383,7 +376,7 @@ export default function StudentsPage() {
 
           {loading ? (
             <div className="flex items-center justify-center py-12">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent" />
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
             </div>
           ) : (
             <div className="space-y-6">
@@ -431,7 +424,7 @@ export default function StudentsPage() {
                                 <span
                                   className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                                     student.user.is_active
-                                      ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                                      ? "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300"
                                       : "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300"
                                   }`}
                                 >
@@ -461,7 +454,7 @@ export default function StudentsPage() {
                                         gender: student.gender === "FEMALE" ? "FEMALE" : "MALE",
                                       });
                                     }}
-                                    className="rounded-lg bg-blue-50 dark:bg-blue-900/30 px-2.5 py-1 text-xs font-medium text-blue-700 dark:text-blue-300 hover:bg-blue-100"
+                                    className="rounded-lg bg-teal-50 dark:bg-teal-900/30 px-2.5 py-1 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-teal-100"
                                   >
                                     Edit
                                   </button>
@@ -488,7 +481,7 @@ export default function StudentsPage() {
         <>
           {loadingParents ? (
             <div className="flex items-center justify-center py-12">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent" />
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
             </div>
           ) : (
             <div className="space-y-6">
@@ -510,7 +503,7 @@ export default function StudentsPage() {
                           {parent.relationship?.toLowerCase() ?? "parent"}
                         </p>
                       </div>
-                      <span className="bg-emerald-50 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-3 py-1 rounded-full text-xs font-semibold">
+                      <span className="bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 px-3 py-1 rounded-full text-xs font-semibold">
                         {parent.students.length} {parent.students.length === 1 ? "Student" : "Students"}
                       </span>
                     </div>
@@ -538,7 +531,7 @@ export default function StudentsPage() {
                                   </td>
                                   <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">{student.student_number}</td>
                                   <td className="py-2.5 px-3">
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300">
                                       {student.grade}
                                     </span>
                                   </td>
@@ -572,11 +565,13 @@ export default function StudentsPage() {
               <button onClick={() => setEditingStudent(null)} className="text-slate-400 hover:text-slate-600">✕</button>
             </div>
             {modalError && <div className="mb-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">{modalError}</div>}
+            <PersonalInfoReadOnlyNotice className="mb-3" />
             <form onSubmit={handleEditStudent} noValidate className="space-y-3">
               <PersonNameFields
                 value={editForm}
                 legacyFullName={editingStudent.user.full_name}
                 errors={editErrors}
+                disabled
                 onChange={(patch) => {
                   setEditForm((prev) => ({ ...prev, ...patch }));
                   setEditErrors((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(patch).map((key) => [key, ""])) }));
@@ -588,9 +583,9 @@ export default function StudentsPage() {
                   type="email"
                   required
                   value={editForm.email}
-                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
-                  onBlur={() => handleEditFieldBlur("email")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  disabled
+                  readOnly
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                 />
                 {editErrors.email && <p className="mt-1 text-xs text-rose-600">{editErrors.email}</p>}
               </div>
@@ -600,7 +595,7 @@ export default function StudentsPage() {
                   value={editForm.class_id}
                   onChange={(e) => setEditForm({ ...editForm, class_id: e.target.value })}
                   onBlur={() => handleEditFieldBlur("class_id")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="">Unassigned</option>
                   {classes.map((cls) => (
@@ -614,9 +609,8 @@ export default function StudentsPage() {
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Gender *</label>
                 <select
                   value={editForm.gender}
-                  onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
-                  onBlur={() => handleEditFieldBlur("gender")}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  disabled
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                 >
                   <option value="MALE">MALE</option>
                   <option value="FEMALE">FEMALE</option>
@@ -633,7 +627,7 @@ export default function StudentsPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
                 >
                   Save Changes
                 </button>
@@ -658,7 +652,7 @@ export default function StudentsPage() {
             </div>
             {loadingHistory ? (
               <div className="flex justify-center py-8">
-                <div className="h-7 w-7 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent" />
+                <div className="h-7 w-7 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
               </div>
             ) : (
               <div className="grid gap-4 sm:grid-cols-3 text-center">
@@ -668,11 +662,11 @@ export default function StudentsPage() {
                 </div>
                 <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                   <p className="text-xs text-slate-500">Attendance Logs</p>
-                  <p className="text-2xl font-bold text-emerald-600">{historyData?.attendance?.length ?? 0}</p>
+                  <p className="text-2xl font-bold text-teal-600">{historyData?.attendance?.length ?? 0}</p>
                 </div>
                 <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                   <p className="text-xs text-slate-500">Saved Transcripts</p>
-                  <p className="text-2xl font-bold text-sky-600">{historyData?.transcripts?.length ?? 0}</p>
+                  <p className="text-2xl font-bold text-teal-600">{historyData?.transcripts?.length ?? 0}</p>
                 </div>
               </div>
             )}

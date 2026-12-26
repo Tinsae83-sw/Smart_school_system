@@ -272,7 +272,7 @@ export default function MeetingsPage() {
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
                         meeting.status === 'COMPLETED' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
                         meeting.status === 'CANCELLED' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300' :
-                        'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                        'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300'
                       }`}>
                         {(t.common.statusNames as Record<string, string>)[String(meeting.status).toUpperCase()] || meeting.status}
                       </span>
@@ -301,7 +301,7 @@ export default function MeetingsPage() {
                   <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${
                     selectedMeeting.status === 'COMPLETED' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
                     selectedMeeting.status === 'CANCELLED' ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300' :
-                    'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300'
+                    'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300'
                   }`}>
                     {(t.common.statusNames as Record<string, string>)[String(selectedMeeting.status).toUpperCase()] || selectedMeeting.status}
                   </span>

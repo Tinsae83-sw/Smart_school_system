@@ -1,5 +1,4 @@
 const { prisma, logError, getParentId } = require('./shared');
-const { validateSplitName, normalizeNamePart, buildFullName, validatePhone } = require('../../middleware/validators');
 
 // ============================================
 // 13. PARENT PROFILE & SETTINGS
@@ -41,44 +40,24 @@ exports.getParentProfile = async (req, res) => {
 
 exports.updateParentProfile = async (req, res) => {
   try {
-    const { full_name, first_name, middle_name, last_name, phone_number, address, preferred_language, relationship } = req.body;
+    // Personal identity fields (name, email, phone) are managed exclusively by
+    // the System Administrator via /api/admin/users; only parent-specific
+    // fields are editable here.
+    const { address, preferred_language, relationship } = req.body;
     const parentId = await getParentId(req);
     const parent = await prisma.parent.findUnique({
-      where: { parent_id: parentId },
-      include: { user: true }
+      where: { parent_id: parentId }
     });
     if (!parent) return res.status(404).json({ error: 'Parent profile not found' });
-    if (phone_number !== undefined && phone_number !== null && typeof phone_number !== 'string') {
-      return res.status(400).json({ error: 'Phone number must be a string.' });
-    }
-    if (full_name !== undefined || !validateSplitName({ first_name, middle_name, last_name })) {
-      return res.status(400).json({ error: 'first_name, middle_name, and last_name are required and must be valid.' });
-    }
-    const cleanPhone = phone_number !== undefined ? (phone_number?.trim() || null) : parent.user.phone_number;
-    if (phone_number !== undefined && cleanPhone !== parent.user.phone_number && cleanPhone && !validatePhone(cleanPhone)) {
-      return res.status(400).json({ error: 'Phone number must match +251[79]XXXXXXXX.' });
-    }
 
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { user_id: parent.user_id },
-        data: {
-          full_name: buildFullName({ first_name, middle_name, last_name }),
-          first_name: normalizeNamePart(first_name),
-          middle_name: normalizeNamePart(middle_name),
-          last_name: normalizeNamePart(last_name),
-          phone_number: cleanPhone
-        }
-      }),
-      prisma.parent.update({
-        where: { parent_id: parentId },
-        data: {
-          address,
-          preferred_language,
-          relationship
-        }
-      })
-    ]);
+    await prisma.parent.update({
+      where: { parent_id: parentId },
+      data: {
+        address,
+        preferred_language,
+        relationship
+      }
+    });
 
     res.json({
       status: 'UPDATED',

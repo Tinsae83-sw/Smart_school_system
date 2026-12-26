@@ -5,6 +5,7 @@ import { Loader2, Lock } from "lucide-react";
 import { profileApi } from "@/lib/api";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 import { toast } from "@/components/Toast";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
 import { Profile, roleLabel, useProfile } from "./ProfileContext";
@@ -29,12 +30,13 @@ const readOnlyClass =
 
 export default function DetailsForm({ profile }: { profile: Profile }) {
   const { setProfile } = useProfile();
+  const isAdmin = profile.role === "ADMIN";
   const saved = formValues(profile);
   const [values, setValues] = useState(saved);
   const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const [saving, setSaving] = useState(false);
 
-  const dirty = (Object.keys(saved) as (keyof Values)[]).some((field) => values[field].trim() !== saved[field]);
+  const dirty = isAdmin && (Object.keys(saved) as (keyof Values)[]).some((field) => values[field].trim() !== saved[field]);
 
   function change(patch: Partial<Values>) {
     setValues((current) => ({ ...current, ...patch }));
@@ -75,7 +77,8 @@ export default function DetailsForm({ profile }: { profile: Profile }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate>
-      <PersonNameFields value={values} onChange={change} errors={errors} legacyFullName={profile.full_name} />
+      {!isAdmin && <PersonalInfoReadOnlyNotice className="mb-5" />}
+      <PersonNameFields value={values} onChange={change} errors={errors} disabled={!isAdmin} legacyFullName={profile.full_name} />
 
       <div className="mt-5 grid gap-3 sm:grid-cols-3">
         <div>
@@ -83,6 +86,7 @@ export default function DetailsForm({ profile }: { profile: Profile }) {
             id="phone_number"
             label="Phone number"
             value={values.phone_number}
+            disabled={!isAdmin}
             onChange={(phone_number) => change({ phone_number })}
             error={Boolean(errors.phone_number)}
           />
@@ -108,6 +112,7 @@ export default function DetailsForm({ profile }: { profile: Profile }) {
         </div>
       </div>
 
+      {isAdmin && (
       <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 pt-5 dark:border-slate-700">
         {dirty && <p className="mr-auto text-sm text-amber-700 dark:text-amber-300">You have unsaved changes.</p>}
         {dirty && (
@@ -132,6 +137,7 @@ export default function DetailsForm({ profile }: { profile: Profile }) {
           {saving ? "Saving..." : "Save changes"}
         </button>
       </div>
+      )}
     </form>
   );
 }

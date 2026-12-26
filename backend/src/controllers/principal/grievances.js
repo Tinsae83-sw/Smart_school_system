@@ -40,7 +40,7 @@ async function getGrievances(req, res) {
     return res.json(mapped);
   } catch (error) {
     logError('Get grievances error:', error);
-    return res.status(500).json({ error: error.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 
@@ -132,7 +132,7 @@ async function getDisciplineRecords(req, res) {
     return res.json(mapped);
   } catch (error) {
     logError('Get discipline records error:', error);
-    return res.status(500).json({ error: error.message || 'Internal server error' });
+    return res.status(500).json({ error: 'Internal server error' });
   }
 }
 

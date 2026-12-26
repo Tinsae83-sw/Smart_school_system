@@ -14,5 +14,7 @@ export const sectionIcons: Record<string, IconName> = {
   messages: { ios: 'message', android: 'chat' },
   notifications: { ios: 'bell', android: 'notifications' },
   notes: { ios: 'note.text', android: 'sticky_note_2' },
+  learning: { ios: 'play.rectangle', android: 'smart_display' },
   profile: { ios: 'person.crop.circle', android: 'person' },
+  'id-card': { ios: 'person.text.rectangle', android: 'badge' },
 };

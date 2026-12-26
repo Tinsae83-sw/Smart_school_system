@@ -7,6 +7,7 @@ import { v, validateForm, type ValidationRules } from '@/lib/validation';
 import type { SectionProps } from '../context';
 import { commonIcons } from '../icons';
 import { useParentT } from '../i18n';
+import { useMobileT } from '@/lib/use-mobile-translate';
 import { childName, displayValue, type ParentChild } from '../shared';
 import { ChoiceChip, ListCard, useStudentTheme } from '../ui';
 
@@ -16,6 +17,7 @@ const RELATIONSHIPS = ['Father', 'Mother', 'Guardian'];
 export function ProfileSection({ ctx }: SectionProps) {
   const { colors } = useStudentTheme();
   const t = useParentT();
+  const mt = useMobileT();
   const p = t.profile;
   const c = t.common;
   const profile = ctx.data || ctx.profile;
@@ -54,8 +56,6 @@ export function ProfileSection({ ctx }: SectionProps) {
     if (!isValid) return;
     void ctx.saveAction(async () => {
       await ctx.request('/parent/profile', 'PUT', {
-        full_name: formValue('profile_name'),
-        phone_number: formValue('profile_phone'),
         preferred_language: formValue('profile_language') || 'English',
         relationship: formValue('profile_relationship') || 'Guardian',
         address: formValue('profile_address'),
@@ -115,6 +115,9 @@ export function ProfileSection({ ctx }: SectionProps) {
           </View>
         </View>
 
+        <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 18, marginBottom: 14 }}>
+          {mt('Contact the system administrator to change this information.')}
+        </Text>
         <Field
           label={p.fullName}
           value={formValue('profile_name')}
@@ -123,6 +126,7 @@ export function ProfileSection({ ctx }: SectionProps) {
             clearError(setProfileErrors, 'name');
           }}
           error={profileErrors.name}
+          editable={false}
         />
         <Field
           label={p.phoneNumber}
@@ -133,6 +137,7 @@ export function ProfileSection({ ctx }: SectionProps) {
           }}
           keyboardType="phone-pad"
           error={profileErrors.phone}
+          editable={false}
         />
         <View style={{ marginBottom: 14 }}>
           <Text style={{ color: colors.text, fontSize: 12.5, fontWeight: '700', marginBottom: 7 }}>

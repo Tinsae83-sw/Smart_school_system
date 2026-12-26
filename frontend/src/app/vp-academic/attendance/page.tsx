@@ -176,7 +176,7 @@ export default function AttendancePage() {
   function getStatusColor(status: string | null) {
     switch (status) {
       case "PRESENT":
-        return "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300";
+        return "bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300";
       case "ABSENT":
         return "bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300";
       case "LATE":
@@ -226,13 +226,13 @@ export default function AttendancePage() {
       </div>
 
       {errorMessage && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-300">
+        <div className="rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-rose-700 dark:border-rose-800 dark:bg-slate-800 dark:text-rose-300">
           {errorMessage}
         </div>
       )}
 
       {/* Navigation Tabs */}
-      <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800/60">
+      <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-800">
         {[
           { id: "students", label: `${t.studentAttendance} & Grades` },
           { id: "classes", label: t.classSummary },
@@ -261,12 +261,12 @@ export default function AttendancePage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search student name, ID, or class..."
-              className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+              className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-white"
             />
             <select
               value={selectedClass}
               onChange={(e) => setSelectedClass(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-white"
             >
               <option value="">{t.allClasses}</option>
               {classes.map((cls) => (
@@ -280,7 +280,7 @@ export default function AttendancePage() {
                 type="checkbox"
                 checked={filterByDate}
                 onChange={(e) => setFilterByDate(e.target.checked)}
-                className="rounded border-slate-300 text-emerald-600"
+                className="rounded border-slate-300 text-teal-600"
               />
               Filter by specific date
             </label>
@@ -291,7 +291,7 @@ export default function AttendancePage() {
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-white"
           />
         )}
       </div>
@@ -304,19 +304,19 @@ export default function AttendancePage() {
             <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{filteredStudents.length}</p>
             <p className="mt-1 text-xs text-slate-400">{totals.records} attendance logs</p>
           </div>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/40 dark:bg-emerald-900/20">
-            <p className="text-xs font-medium uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Overall Attendance</p>
-            <p className="mt-1 text-2xl font-bold text-emerald-900 dark:text-emerald-200">{overallAttRate}%</p>
-            <p className="mt-1 text-xs text-emerald-700/80 dark:text-emerald-400">
+          <div className="rounded-xl border border-teal-200 bg-white p-4 dark:border-teal-900/40 dark:bg-slate-800">
+            <p className="text-xs font-medium uppercase tracking-wider text-teal-700 dark:text-teal-300">Overall Attendance</p>
+            <p className="mt-1 text-2xl font-bold text-teal-900 dark:text-teal-200">{overallAttRate}%</p>
+            <p className="mt-1 text-xs text-teal-700/80 dark:text-teal-400">
               {totals.present} Present · {totals.late} Late · {totals.absent} Absent
             </p>
           </div>
-          <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4 dark:border-sky-900/40 dark:bg-sky-900/20">
-            <p className="text-xs font-medium uppercase tracking-wider text-sky-700 dark:text-sky-300">Average Grade</p>
-            <p className="mt-1 text-2xl font-bold text-sky-900 dark:text-sky-200">{avgSchoolGrade}{avgSchoolGrade !== "N/A" ? "%" : ""}</p>
-            <p className="mt-1 text-xs text-sky-700/80 dark:text-sky-400">{totals.gradedStudents} students with scores</p>
+          <div className="rounded-xl border border-teal-200 bg-white p-4 dark:border-teal-900/40 dark:bg-slate-800">
+            <p className="text-xs font-medium uppercase tracking-wider text-teal-700 dark:text-teal-300">Average Grade</p>
+            <p className="mt-1 text-2xl font-bold text-teal-900 dark:text-teal-200">{avgSchoolGrade}{avgSchoolGrade !== "N/A" ? "%" : ""}</p>
+            <p className="mt-1 text-xs text-teal-700/80 dark:text-teal-400">{totals.gradedStudents} students with scores</p>
           </div>
-          <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 dark:border-rose-900/40 dark:bg-rose-900/20">
+          <div className="rounded-xl border border-rose-200 bg-white p-4 dark:border-rose-900/40 dark:bg-slate-800">
             <p className="text-xs font-medium uppercase tracking-wider text-rose-700 dark:text-rose-300">Low Attendance (&lt;75%)</p>
             <p className="mt-1 text-2xl font-bold text-rose-900 dark:text-rose-200">
               {filteredStudents.filter((s) => s.attendance.total > 0 && s.attendance.attendance_rate < 75).length}
@@ -329,7 +329,7 @@ export default function AttendancePage() {
       {/* Main Content */}
       {loading ? (
         <div className="flex items-center justify-center py-14">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
@@ -427,7 +427,7 @@ export default function AttendancePage() {
                     <tr key={summary.class_name} className="hover:bg-slate-50 dark:hover:bg-slate-700/40">
                       <td className="px-5 py-3.5 text-sm font-semibold text-slate-900 dark:text-white">{summary.class_name}</td>
                       <td className="px-5 py-3.5 text-sm text-slate-600 dark:text-slate-300">{summary.total_students}</td>
-                      <td className="px-5 py-3.5 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                      <td className="px-5 py-3.5 text-sm font-semibold text-teal-700 dark:text-teal-300">
                         {summary.attendance_rate.toFixed(1)}%
                       </td>
                       <td className="px-5 py-3.5 text-sm font-semibold text-slate-900 dark:text-white">
@@ -511,25 +511,25 @@ export default function AttendancePage() {
             </div>
 
             <div className="mb-6 grid gap-3 sm:grid-cols-5">
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-900/40 dark:bg-emerald-900/20">
-                <p className="text-xs text-emerald-700 dark:text-emerald-300">{t.present}</p>
-                <p className="text-xl font-bold text-emerald-900 dark:text-emerald-200">{selectedStudent.attendance.present}</p>
+              <div className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-900/40 dark:bg-slate-800">
+                <p className="text-xs text-teal-700 dark:text-teal-300">{t.present}</p>
+                <p className="text-xl font-bold text-teal-900 dark:text-teal-200">{selectedStudent.attendance.present}</p>
               </div>
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-900/40 dark:bg-rose-900/20">
+              <div className="rounded-xl border border-rose-200 bg-white p-3 dark:border-rose-900/40 dark:bg-slate-800">
                 <p className="text-xs text-rose-700 dark:text-rose-300">{t.absent}</p>
                 <p className="text-xl font-bold text-rose-900 dark:text-rose-200">{selectedStudent.attendance.absent}</p>
               </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-900/20">
+              <div className="rounded-xl border border-amber-200 bg-white p-3 dark:border-amber-900/40 dark:bg-slate-800">
                 <p className="text-xs text-amber-700 dark:text-amber-300">{t.late}</p>
                 <p className="text-xl font-bold text-amber-900 dark:text-amber-200">{selectedStudent.attendance.late}</p>
               </div>
-              <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 dark:border-sky-900/40 dark:bg-sky-900/20">
-                <p className="text-xs text-sky-700 dark:text-sky-300">{t.attendanceRateLabel}</p>
-                <p className="text-xl font-bold text-sky-900 dark:text-sky-200">{selectedStudent.attendance.attendance_rate}%</p>
+              <div className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-900/40 dark:bg-slate-800">
+                <p className="text-xs text-teal-700 dark:text-teal-300">{t.attendanceRateLabel}</p>
+                <p className="text-xl font-bold text-teal-900 dark:text-teal-200">{selectedStudent.attendance.attendance_rate}%</p>
               </div>
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 dark:border-indigo-900/40 dark:bg-indigo-900/20">
-                <p className="text-xs text-indigo-700 dark:text-indigo-300">Avg Grade</p>
-                <p className="text-xl font-bold text-indigo-900 dark:text-indigo-200">
+              <div className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-900/40 dark:bg-slate-800">
+                <p className="text-xs text-teal-700 dark:text-teal-300">Avg Grade</p>
+                <p className="text-xl font-bold text-teal-900 dark:text-teal-200">
                   {selectedStudent.grades.assessments_count > 0
                     ? `${selectedStudent.grades.average_grade}% (${selectedStudent.grades.letter_grade})`
                     : "N/A"}

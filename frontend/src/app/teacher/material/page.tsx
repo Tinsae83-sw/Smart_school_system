@@ -102,13 +102,13 @@ export default function MaterialPage() {
       case "PDF":
         return <FileText className="w-5 h-5 text-red-500" />;
       case "VIDEO":
-        return <Video className="w-5 h-5 text-purple-500" />;
+        return <Video className="w-5 h-5 text-navy-500" />;
       case "IMAGE":
-        return <ImageIcon className="w-5 h-5 text-blue-500" />;
+        return <ImageIcon className="w-5 h-5 text-teal-500" />;
       case "DOCX":
-        return <FileText className="w-5 h-5 text-blue-600" />;
+        return <FileText className="w-5 h-5 text-teal-600" />;
       case "PPTX":
-        return <FileText className="w-5 h-5 text-orange-500" />;
+        return <FileText className="w-5 h-5 text-teal-500" />;
       default:
         return <File className="w-5 h-5 text-gray-500" />;
     }
@@ -293,7 +293,7 @@ export default function MaterialPage() {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-900 dark:to-slate-800">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+          <div className="w-12 h-12 border-4 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
           <p className="text-slate-600 dark:text-slate-300 font-medium">{t.loadingMaterials}</p>
         </div>
       </div>
@@ -306,7 +306,7 @@ export default function MaterialPage() {
         {/* Header */}
         <div className="mb-8">
           <div className="flex items-center gap-3 mb-2">
-            <FolderOpen className="w-8 h-8 text-orange-600" />
+            <FolderOpen className="w-8 h-8 text-teal-600" />
             <h1 className="text-3xl font-bold text-slate-900 dark:text-white">{t.studyMaterials}</h1>
           </div>
           <p className="text-slate-600 dark:text-slate-300 ml-11">{t.materialsSubtitle}</p>
@@ -316,10 +316,10 @@ export default function MaterialPage() {
         <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-none p-6 mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
             <label className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-              <FolderOpen className="w-4 h-4 text-orange-600" />
+              <FolderOpen className="w-4 h-4 text-teal-600" />
               {t.targetClasses}
             </label>
-            <span className="text-xs text-orange-600 dark:text-orange-400 font-medium bg-orange-50 dark:bg-orange-950/40 px-2.5 py-1 rounded-full">
+            <span className="text-xs text-teal-600 dark:text-teal-400 font-medium bg-teal-50 dark:bg-teal-950/40 px-2.5 py-1 rounded-full">
               ⚡ {t.autoSelectNote}
             </span>
           </div>
@@ -336,15 +336,15 @@ export default function MaterialPage() {
                   key={classId}
                   className={`flex items-center gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
                     isSelected
-                      ? "border-orange-500 bg-orange-50 dark:bg-orange-900/30 shadow-none"
-                      : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 hover:border-orange-300 dark:hover:border-orange-500"
+                      ? "border-teal-500 bg-teal-50 dark:bg-teal-900/30 shadow-none"
+                      : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 hover:border-teal-300 dark:hover:border-teal-500"
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={isSelected}
                     onChange={(e) => handleClassSelect(cls, e.target.checked)}
-                    className="w-5 h-5 rounded border-slate-300 dark:border-slate-600 text-orange-600 focus:ring-orange-500"
+                    className="w-5 h-5 rounded border-slate-300 dark:border-slate-600 text-teal-600 focus:ring-teal-500"
                   />
                   <div>
                     <p className="font-semibold text-slate-900 dark:text-white">
@@ -367,7 +367,7 @@ export default function MaterialPage() {
         <div className="mb-6">
           <button
             onClick={() => setShowUploadForm(!showUploadForm)}
-            className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-6 py-3 text-white font-semibold hover:bg-orange-700 transition shadow-lg shadow-orange-600/20 hover:shadow-orange-600/30"
+            className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-6 py-3 text-white font-semibold hover:bg-teal-700 transition shadow-lg shadow-teal-600/20 hover:shadow-teal-600/30"
           >
             {showUploadForm ? (
               <>
@@ -387,7 +387,7 @@ export default function MaterialPage() {
         {showUploadForm && (
           <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-lg p-6 mb-6">
             <h2 className="text-xl font-semibold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
-              <Upload className="w-6 h-6 text-orange-600" />
+              <Upload className="w-6 h-6 text-teal-600" />
               {t.uploadMaterial}
             </h2>
             <form onSubmit={handleUploadMaterial} className="space-y-5">
@@ -398,8 +398,8 @@ export default function MaterialPage() {
                 onDrop={handleDrop}
                 className={`relative border-2 border-dashed rounded-xl p-8 text-center transition-all ${
                   isDragging
-                    ? "border-orange-500 bg-orange-50 dark:bg-orange-900/30"
-                    : "border-slate-300 dark:border-slate-600 hover:border-orange-400 dark:hover:border-orange-500 bg-slate-50 dark:bg-slate-700"
+                    ? "border-teal-500 bg-teal-50 dark:bg-teal-900/30"
+                    : "border-slate-300 dark:border-slate-600 hover:border-teal-400 dark:hover:border-teal-500 bg-slate-50 dark:bg-slate-700"
                 }`}
               >
                 <input
@@ -453,7 +453,7 @@ export default function MaterialPage() {
                     className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent transition ${
                       fieldErrors.title
                         ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                        : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
+                        : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-teal-500"
                     }`}
                   />
                   {fieldErrors.title && (
@@ -465,7 +465,7 @@ export default function MaterialPage() {
                   <select
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition"
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition"
                   >
                     <option value="NOTES">{t.catNotes}</option>
                     <option value="TEXTBOOK">{t.catTextbook}</option>
@@ -489,7 +489,7 @@ export default function MaterialPage() {
                   className={`w-full rounded-xl border px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent transition resize-none ${
                     fieldErrors.description
                       ? "border-red-500 focus:ring-red-500 bg-red-50/30 dark:bg-red-950/20"
-                      : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-orange-500"
+                      : "border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 focus:ring-teal-500"
                   }`}
                 />
                 {fieldErrors.description && (
@@ -508,7 +508,7 @@ export default function MaterialPage() {
                   </div>
                   <div className="w-full bg-slate-200 dark:bg-slate-600 rounded-full h-2">
                     <div
-                      className="bg-orange-600 h-2 rounded-full transition-all duration-300"
+                      className="bg-teal-600 h-2 rounded-full transition-all duration-300"
                       style={{ width: `${uploadProgress}%` }}
                     ></div>
                   </div>
@@ -518,7 +518,7 @@ export default function MaterialPage() {
               <button
                 type="submit"
                 disabled={isUploading}
-                className="w-full rounded-xl bg-orange-600 px-6 py-3 text-white font-semibold hover:bg-orange-700 transition shadow-lg shadow-orange-600/20 hover:shadow-orange-600/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full rounded-xl bg-teal-600 px-6 py-3 text-white font-semibold hover:bg-teal-700 transition shadow-lg shadow-teal-600/20 hover:shadow-teal-600/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {isUploading ? (
                   <>
@@ -537,7 +537,7 @@ export default function MaterialPage() {
         )}
 
         {message.text && (
-          <div className={`mb-4 flex items-center gap-2 rounded-xl px-4 py-3 ${message.type === "success" ? "bg-orange-50 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400" : "bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400"}`}>
+          <div className={`mb-4 flex items-center gap-2 rounded-xl px-4 py-3 ${message.type === "success" ? "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400" : "bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400"}`}>
             {message.type === "success" ? <CheckCircle className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
             <span className="text-sm font-medium">{message.text}</span>
           </div>
@@ -567,7 +567,7 @@ export default function MaterialPage() {
                         <h3 className="text-lg font-semibold text-slate-900 dark:text-white mb-1">{material.title}</h3>
                         <p className="text-slate-600 dark:text-slate-300 text-sm mb-3 line-clamp-2">{material.description || t.noDescription}</p>
                         <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-400 px-3 py-1 font-medium">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-teal-100 dark:bg-teal-900/30 text-teal-700 dark:text-teal-400 px-3 py-1 font-medium">
                             {categoryLabels[material.category] || material.category}
                           </span>
                           <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 px-3 py-1 font-medium">

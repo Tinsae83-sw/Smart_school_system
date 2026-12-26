@@ -330,7 +330,7 @@ export default function ConductPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-orange-200 dark:border-slate-600 border-t-orange-600 dark:border-t-orange-400 rounded-full animate-spin" />
+          <div className="w-12 h-12 border-4 border-teal-200 dark:border-slate-600 border-t-teal-600 dark:border-t-teal-400 rounded-full animate-spin" />
           <p className="text-slate-500 dark:text-slate-400 font-medium">{t.loadingConduct}</p>
         </div>
       </div>
@@ -367,7 +367,7 @@ export default function ConductPage() {
           type="button"
           disabled={bulkSaving || studentsLoading || students.length === 0}
           onClick={handleSaveAll}
-          className="rounded-xl bg-orange-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition shadow-none shadow-orange-600/20 disabled:opacity-50"
+          className="rounded-xl bg-teal-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition shadow-none shadow-teal-600/20 disabled:opacity-50"
         >
           {bulkSaving ? t.savingAll : t.saveAllStudents}
         </button>
@@ -383,7 +383,7 @@ export default function ConductPage() {
             <select
               value={selectedClassId || ""}
               onChange={(e) => setSelectedClassId(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
             >
               {classes.map((cls) => {
                 const cid = cls.class_id || cls.school_class?.class_id || cls.class_subject_id;
@@ -403,7 +403,7 @@ export default function ConductPage() {
             <select
               value={term}
               onChange={(e) => setTerm(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
             >
               <option value="1">{t.term} 1</option>
               <option value="2">{t.term} 2</option>
@@ -419,7 +419,7 @@ export default function ConductPage() {
               type="text"
               value={academicYear}
               onChange={(e) => setAcademicYear(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+              className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-3 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
             />
           </div>
         </div>
@@ -429,7 +429,7 @@ export default function ConductPage() {
       {studentsLoading ? (
         <div className="flex items-center justify-center py-20 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
           <div className="flex flex-col items-center gap-3">
-            <div className="w-8 h-8 border-3 border-orange-200 border-t-orange-600 rounded-full animate-spin" />
+            <div className="w-8 h-8 border-3 border-teal-200 border-t-teal-600 rounded-full animate-spin" />
             <p className="text-sm text-slate-500 dark:text-slate-400">{t.loadingConductRecords}</p>
           </div>
         </div>
@@ -494,13 +494,13 @@ export default function ConductPage() {
                             className={`w-10 h-10 rounded-xl font-bold text-sm transition border ${
                               entry.grade === g
                                 ? g === "A"
-                                  ? "bg-orange-600 border-orange-600 text-white shadow-none shadow-orange-500/20"
+                                  ? "bg-teal-600 border-teal-600 text-white shadow-none shadow-teal-500/20"
                                   : g === "B"
-                                  ? "bg-blue-600 border-blue-600 text-white shadow-none shadow-blue-500/20"
+                                  ? "bg-teal-600 border-teal-600 text-white shadow-none shadow-teal-500/20"
                                   : g === "C"
                                   ? "bg-amber-500 border-amber-500 text-white shadow-none shadow-amber-500/20"
                                   : g === "D"
-                                  ? "bg-orange-500 border-orange-500 text-white shadow-none shadow-orange-500/20"
+                                  ? "bg-teal-500 border-teal-500 text-white shadow-none shadow-teal-500/20"
                                   : "bg-red-600 border-red-600 text-white shadow-none shadow-red-500/20"
                                 : "bg-slate-50 dark:bg-slate-700/50 border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-300 hover:bg-slate-100"
                             }`}
@@ -526,7 +526,7 @@ export default function ConductPage() {
                         value={entry.comments || ""}
                         onChange={(e) => handleFieldChange(st.student_id, "comments", e.target.value)}
                         placeholder={t.behavioralPlaceholder}
-                        className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                        className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
                       />
                     </div>
 
@@ -595,7 +595,7 @@ export default function ConductPage() {
                       value={newCommentText}
                       onChange={(e) => setNewCommentText(e.target.value)}
                       placeholder={t.observationPlaceholder}
-                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500 transition"
+                      className="w-full rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700 px-4 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500 transition"
                     />
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -608,7 +608,7 @@ export default function ConductPage() {
                       <button
                         type="button"
                         onClick={() => handleAddComment(st.student_id, entry.conduct_id!)}
-                        className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-orange-600 text-white hover:bg-orange-700"
+                        className="px-4 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700"
                       >
                         {t.saveObservation}
                       </button>

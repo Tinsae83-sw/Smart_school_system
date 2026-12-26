@@ -14,14 +14,15 @@ export const navigation: StudentSectionInfo[] = [
   { id: 'assignments', title: 'Assignments', icon: '▧' },
   { id: 'grades', title: 'Grades & Transcript', icon: '▥' },
   { id: 'exams', title: 'Exams', icon: '▣' },
+  { id: 'attendance', title: 'Attendance', icon: '✓' },
   { id: 'lesson-plans', title: 'Lesson Plans', icon: '▤' },
   { id: 'evaluations', title: 'Evaluations', icon: '◇' },
-  { id: 'attendance', title: 'Attendance', icon: '✓' },
   { id: 'conduct', title: 'Conduct', icon: '◉' },
   { id: 'messages', title: 'Messages', icon: '✉' },
   { id: 'notifications', title: 'Notifications', icon: '♧' },
   { id: 'notes', title: 'Notes & Books', icon: '▨' },
   { id: 'profile', title: 'Profile', icon: '●' },
+  { id: 'id-card', title: 'My ID Card', icon: '▢' },
 ];
 
 export function asArray<T>(value: unknown): T[] {

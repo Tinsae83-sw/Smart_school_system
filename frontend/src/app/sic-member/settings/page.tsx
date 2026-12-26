@@ -7,6 +7,7 @@ import { sicMemberTranslations } from "@/translations/sic-member";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
 import PersonNameFields from "@/components/PersonNameFields";
+import PersonalInfoReadOnlyNotice from "@/components/PersonalInfoReadOnlyNotice";
 
 type Profile = {
   sic_member_id: number;
@@ -138,7 +139,7 @@ export default function SettingsPage() {
       const res = await sicFetch(`/profile`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editProfile)
+        body: JSON.stringify({ profile_picture_url: editProfile.profile_picture_url })
       });
       if (res.ok) {
         setShowEditForm(false);
@@ -218,17 +219,19 @@ export default function SettingsPage() {
             {showEditForm && (
               <form onSubmit={updateProfile} className="mb-6 rounded-xl bg-rose-50 dark:bg-rose-900/30 p-4">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{st.updateProfile}</h3>
+                <PersonalInfoReadOnlyNotice className="mb-3" />
                 <div className="space-y-3">
                   <PersonNameFields
                     value={editProfile}
                     legacyFullName={profile.user.full_name}
                     errors={profileErrors}
+                    disabled
                     onChange={(patch) => setEditProfile(prev => ({ ...prev, ...patch }))}
                     className="sm:col-span-2"
                   />
                   <div>
                     <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">{st.phoneNumber}</label>
-                      <EthiopianPhoneField id="sic-phone" label={st.phoneNumber} value={editProfile.phone_number} onChange={(phone_number) => setEditProfile(prev => ({ ...prev, phone_number }))} error={Boolean(profileErrors.phone_number)} />
+                      <EthiopianPhoneField id="sic-phone" label={st.phoneNumber} value={editProfile.phone_number} disabled onChange={(phone_number) => setEditProfile(prev => ({ ...prev, phone_number }))} error={Boolean(profileErrors.phone_number)} />
                     {profileErrors.phone_number && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{profileErrors.phone_number}</p>}
                   </div>
                   <div>
@@ -327,7 +330,7 @@ export default function SettingsPage() {
                       </div>
                       <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${
                         assessment.status === 'COMPLETED' ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300' :
-                        assessment.status === 'IN_PROGRESS' ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
+                        assessment.status === 'IN_PROGRESS' ? 'bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300' :
                         'bg-slate-50 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                       }`}>
                         {(t.common.statusNames as Record<string, string>)[String(assessment.status).toUpperCase()] || assessment.status}

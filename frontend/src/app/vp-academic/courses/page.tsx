@@ -440,10 +440,10 @@ export default function CoursesPage() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-slate-500 dark:text-slate-400">{t.totalSubjects}</p>
-              <p className="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">{totalSubjects}</p>
+              <p className="text-2xl font-bold text-teal-600 dark:text-teal-400 mt-1">{totalSubjects}</p>
             </div>
-            <div className="h-12 w-12 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center">
-              <svg className="w-6 h-6 text-orange-600 dark:text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="h-12 w-12 rounded-xl bg-teal-100 dark:bg-teal-900/30 flex items-center justify-center">
+              <svg className="w-6 h-6 text-teal-600 dark:text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
             </div>
@@ -453,9 +453,9 @@ export default function CoursesPage() {
         {/* Dynamic Department Cards */}
         {departments.slice(0, 3).map((dept, index) => {
           const colors = [
-            { light: 'bg-purple-100', dark: 'dark:bg-purple-900/30', text: 'text-purple-600', darkText: 'dark:text-purple-400' },
-            { light: 'bg-blue-100', dark: 'dark:bg-blue-900/30', text: 'text-blue-600', darkText: 'dark:text-blue-400' },
-            { light: 'bg-orange-100', dark: 'dark:bg-orange-900/30', text: 'text-orange-600', darkText: 'dark:text-orange-400' },
+            { light: 'bg-teal-100', dark: 'dark:bg-teal-900/30', text: 'text-teal-600', darkText: 'dark:text-teal-400' },
+            { light: 'bg-teal-100', dark: 'dark:bg-teal-900/30', text: 'text-teal-600', darkText: 'dark:text-teal-400' },
+            { light: 'bg-teal-100', dark: 'dark:bg-teal-900/30', text: 'text-teal-600', darkText: 'dark:text-teal-400' },
           ];
           const color = colors[index % colors.length];
           const count = departmentStats[dept.name] || 0;
@@ -482,7 +482,7 @@ export default function CoursesPage() {
         <div
           className={`mb-6 flex items-center justify-between rounded-xl border px-4 py-3 text-sm ${
             statusMessage.type === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
+              ? "border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-300"
               : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-300"
           }`}
         >
@@ -501,7 +501,7 @@ export default function CoursesPage() {
             setSubjectFormData({ subject_name: "", subject_code: "", credit_hour: "3", department: "", grade_levels: [] });
             setShowSubjectModal(true);
           }}
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 transition"
+          className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
         >
           + {t.registerSubject}
         </button>
@@ -521,7 +521,7 @@ export default function CoursesPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 dark:border-orange-400 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 dark:border-teal-400 border-t-transparent" />
         </div>
       ) : (
         <div className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -532,7 +532,7 @@ export default function CoursesPage() {
               placeholder={t.searchSubjects}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-64 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400 dark:bg-slate-700 dark:text-white"
+              className="w-64 rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400 dark:bg-slate-800 dark:text-white"
             />
           </div>
           <div className="p-6 space-y-6">
@@ -543,8 +543,8 @@ export default function CoursesPage() {
             ) : (
               Object.entries(filteredSubjectsByDepartment).map(([department, deptSubjects]) => (
                 <div key={department} className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
-                  <div className="bg-orange-50 dark:bg-orange-900/30 px-4 py-3 border-b border-orange-100 dark:border-orange-800">
-                    <h3 className="text-sm font-semibold text-orange-900 dark:text-orange-300">{department}</h3>
+                  <div className="bg-teal-50 dark:bg-teal-900/30 px-4 py-3 border-b border-teal-100 dark:border-teal-800">
+                    <h3 className="text-sm font-semibold text-teal-900 dark:text-teal-300">{department}</h3>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="min-w-full">
@@ -570,7 +570,7 @@ export default function CoursesPage() {
                               {subject.grade_levels && subject.grade_levels.length > 0 ? (
                                 <div className="flex flex-wrap gap-1">
                                   {subject.grade_levels.map((grade) => (
-                                    <span key={grade} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300">
+                                    <span key={grade} className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-teal-100 dark:bg-teal-900/30 text-teal-800 dark:text-teal-300">
                                       {t.grade} {grade}
                                     </span>
                                   ))}
@@ -595,7 +595,7 @@ export default function CoursesPage() {
                                       alignment_standards: "",
                                     });
                                   }}
-                                  className="rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-900/30 dark:border-emerald-800 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition"
+                                  className="rounded-lg border border-teal-200 bg-white dark:bg-slate-800 dark:border-teal-800 px-3 py-1.5 text-xs font-medium text-teal-700 dark:text-teal-300 hover:bg-teal-100 transition"
                                 >
                                   Objectives
                                 </button>
@@ -613,7 +613,7 @@ export default function CoursesPage() {
                                     });
                                     setShowEditSubjectModal(true);
                                   }}
-                                  className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
+                                  className="rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-600 transition"
                                 >
                                   {t.edit}
                                 </button>
@@ -655,7 +655,7 @@ export default function CoursesPage() {
 
             <form onSubmit={handleSubjectSubmit} noValidate className="space-y-4">
               {modalError && (
-                <div className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700 border border-rose-200">{modalError}</div>
+                <div className="rounded-lg bg-white px-3 py-2 text-xs text-rose-700 border border-rose-200">{modalError}</div>
               )}
               <div>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.subjectName} *</label>
@@ -666,7 +666,7 @@ export default function CoursesPage() {
                   value={subjectFormData.subject_name}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, subject_name: e.target.value })}
                   onBlur={() => handleSubjectBlur("subject_name")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   placeholder={t.subjectName}
                 />
                 {subjectErrors.subject_name && <p className="mt-1 text-xs text-rose-600">{subjectErrors.subject_name}</p>}
@@ -681,7 +681,7 @@ export default function CoursesPage() {
                   value={subjectFormData.subject_code}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, subject_code: e.target.value.toUpperCase() })}
                   onBlur={() => handleSubjectBlur("subject_code")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   placeholder={t.subjectCode}
                 />
                 {subjectErrors.subject_code && <p className="mt-1 text-xs text-rose-600">{subjectErrors.subject_code}</p>}
@@ -697,7 +697,7 @@ export default function CoursesPage() {
                   value={subjectFormData.credit_hour}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, credit_hour: e.target.value })}
                   onBlur={() => handleSubjectBlur("credit_hour")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 />
                 {subjectErrors.credit_hour && <p className="mt-1 text-xs text-rose-600">{subjectErrors.credit_hour}</p>}
               </div>
@@ -707,7 +707,7 @@ export default function CoursesPage() {
                 <select
                   value={subjectFormData.department}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, department: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 >
                   <option value="">{t.selectDepartment}</option>
                   {departments.map((dept) => (
@@ -739,7 +739,7 @@ export default function CoursesPage() {
                             });
                           }
                         }}
-                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-orange-600 focus:ring-emerald-500"
+                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-teal-600 focus:ring-teal-500"
                       />
                       <span className="text-sm text-slate-700 dark:text-slate-300">{t.grade} {grade}</span>
                     </label>
@@ -758,7 +758,7 @@ export default function CoursesPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? t.registering : t.registerSubject}
                 </button>
@@ -798,7 +798,7 @@ export default function CoursesPage() {
                   value={subjectFormData.subject_name}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, subject_name: e.target.value })}
                   onBlur={() => handleSubjectBlur("subject_name")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   placeholder={t.subjectName}
                 />
                 {subjectErrors.subject_name && <p className="mt-1 text-xs text-rose-600">{subjectErrors.subject_name}</p>}
@@ -813,7 +813,7 @@ export default function CoursesPage() {
                   value={subjectFormData.subject_code}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, subject_code: e.target.value.toUpperCase() })}
                   onBlur={() => handleSubjectBlur("subject_code")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                   placeholder={t.subjectCode}
                 />
                 {subjectErrors.subject_code && <p className="mt-1 text-xs text-rose-600">{subjectErrors.subject_code}</p>}
@@ -829,7 +829,7 @@ export default function CoursesPage() {
                   value={subjectFormData.credit_hour}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, credit_hour: e.target.value })}
                   onBlur={() => handleSubjectBlur("credit_hour")}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 />
                 {subjectErrors.credit_hour && <p className="mt-1 text-xs text-rose-600">{subjectErrors.credit_hour}</p>}
               </div>
@@ -839,7 +839,7 @@ export default function CoursesPage() {
                 <select
                   value={subjectFormData.department}
                   onChange={(e) => setSubjectFormData({ ...subjectFormData, department: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:focus:ring-emerald-400"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-4 py-2.5 text-sm text-slate-900 dark:text-white focus:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:focus:ring-teal-400"
                 >
                   <option value="">{t.selectDepartment}</option>
                   {departments.map((dept) => (
@@ -871,7 +871,7 @@ export default function CoursesPage() {
                             });
                           }
                         }}
-                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-orange-600 focus:ring-emerald-500"
+                        className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-teal-600 focus:ring-teal-500"
                       />
                       <span className="text-sm text-slate-700 dark:text-slate-300">{t.grade} {grade}</span>
                     </label>
@@ -894,7 +894,7 @@ export default function CoursesPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSubmitting ? t.updating : t.updateSubject}
                 </button>
@@ -939,7 +939,7 @@ export default function CoursesPage() {
                   <p className="text-sm text-slate-600 dark:text-slate-400 mb-3">
                     {t.deleteSubjectImpact}
                   </p>
-                  <div className="rounded-lg bg-slate-50 dark:bg-slate-700/50 p-3 border border-slate-200 dark:border-slate-600">
+                  <div className="rounded-lg bg-white dark:bg-slate-800 p-3 border border-slate-200 dark:border-slate-600">
                     <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
                       {selectedSubject.subject_name}
                     </p>
@@ -993,7 +993,7 @@ export default function CoursesPage() {
                   <select
                     value={objectivesForm.grade_level}
                     onChange={(e) => setObjectivesForm({ ...objectivesForm, grade_level: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                   >
                     {[9, 10, 11, 12].map((g) => (
                       <option key={g} value={g}>Grade {g}</option>
@@ -1005,7 +1005,7 @@ export default function CoursesPage() {
                   <select
                     value={objectivesForm.term}
                     onChange={(e) => setObjectivesForm({ ...objectivesForm, term: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                   >
                     <option value="Term 1">Term 1</option>
                     <option value="Term 2">Term 2</option>
@@ -1020,7 +1020,7 @@ export default function CoursesPage() {
                   onChange={(e) => setObjectivesForm({ ...objectivesForm, learning_objectives: e.target.value })}
                   onBlur={() => handleObjectiveBlur("learning_objectives")}
                   placeholder="Describe measurable learning outcomes for this term..."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                 />
                 {objectiveErrors.learning_objectives && <p className="mt-1 text-xs text-rose-600">{objectiveErrors.learning_objectives}</p>}
               </div>
@@ -1031,7 +1031,7 @@ export default function CoursesPage() {
                   value={objectivesForm.topics}
                   onChange={(e) => setObjectivesForm({ ...objectivesForm, topics: e.target.value })}
                   placeholder="Algebra, Trigonometry, Geometry"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div>
@@ -1041,7 +1041,7 @@ export default function CoursesPage() {
                   value={objectivesForm.alignment_standards}
                   onChange={(e) => setObjectivesForm({ ...objectivesForm, alignment_standards: e.target.value })}
                   placeholder="MoE Curriculum Framework v2"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-700 dark:text-white"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
@@ -1055,7 +1055,7 @@ export default function CoursesPage() {
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
                 >
                   Save Objectives
                 </button>
@@ -1078,15 +1078,15 @@ export default function CoursesPage() {
                 <p className="text-xs text-slate-500">Total Subjects</p>
                 <p className="text-xl font-bold text-slate-900 dark:text-white">{complianceModal.total_subjects}</p>
               </div>
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-900/20">
-                <p className="text-xs text-emerald-700 dark:text-emerald-300">Mapped Subjects</p>
-                <p className="text-xl font-bold text-emerald-900 dark:text-emerald-200">{complianceModal.mapped_subjects}</p>
+              <div className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-800 dark:bg-slate-800">
+                <p className="text-xs text-teal-700 dark:text-teal-300">Mapped Subjects</p>
+                <p className="text-xl font-bold text-teal-900 dark:text-teal-200">{complianceModal.mapped_subjects}</p>
               </div>
-              <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 dark:border-sky-800 dark:bg-sky-900/20">
-                <p className="text-xs text-sky-700 dark:text-sky-300">Compliance Rate</p>
-                <p className="text-xl font-bold text-sky-900 dark:text-sky-200">{complianceModal.compliance_rate}%</p>
+              <div className="rounded-xl border border-teal-200 bg-white p-3 dark:border-teal-800 dark:bg-slate-800">
+                <p className="text-xs text-teal-700 dark:text-teal-300">Compliance Rate</p>
+                <p className="text-xl font-bold text-teal-900 dark:text-teal-200">{complianceModal.compliance_rate}%</p>
               </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-900/20">
+              <div className="rounded-xl border border-amber-200 bg-white p-3 dark:border-amber-800 dark:bg-slate-800">
                 <p className="text-xs text-amber-700 dark:text-amber-300">Missing Mappings</p>
                 <p className="text-xl font-bold text-amber-900 dark:text-amber-200">{complianceModal.missing_mappings}</p>
               </div>

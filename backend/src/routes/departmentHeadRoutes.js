@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const departmentHeadController = require('../controllers/departmentHeadController');
+const financeModule = require('../controllers/financeModule');
 const { authenticateDepartmentHead } = require('../middleware/authMiddleware');
 const { deptHead: V } = require('../middleware/requestSchemas');
 const { validate, intParams } = require('../middleware/apiValidation');
@@ -17,6 +18,8 @@ router.get('/activity', departmentHeadController.getActivityFeed);
 router.get('/teachers', departmentHeadController.getDepartmentTeachers);
 router.post('/teachers/ta', V.addTA, departmentHeadController.addTeachingAssistant);
 router.post('/teachers/assign', V.assignCourse, departmentHeadController.assignTeacherToCourse);
+// UC-106: course assignment requests pending VP Academic approval
+router.get('/course-assignments', departmentHeadController.getCourseAssignmentRequests);
 router.get('/teachers/:id/performance', departmentHeadController.getTeacherPerformance);
 
 // ==================== LESSON PLAN MANAGEMENT ====================
@@ -112,5 +115,29 @@ router.post('/curriculum', V.createCurriculumMap, departmentHeadController.creat
 // ==================== AUDIT LOG ====================
 
 router.get('/audit-log', departmentHeadController.getAuditLog);
+
+// ==================== MODULE J: FINANCE, BUDGET & PROCUREMENT ====================
+
+// UC-70: Annual budget proposals
+// GET /api/department-head/finance/budget-proposals
+router.get('/finance/budget-proposals', financeModule.listBudgetProposals);
+// POST /api/department-head/finance/budget-proposals
+router.post('/finance/budget-proposals', financeModule.createBudgetProposal);
+// PUT /api/department-head/finance/budget-proposals/:id
+router.put('/finance/budget-proposals/:id', validate(intParams('id')), financeModule.updateBudgetProposal);
+// POST /api/department-head/finance/budget-proposals/:id/submit
+router.post('/finance/budget-proposals/:id/submit', validate(intParams('id')), financeModule.submitBudgetProposal);
+
+// UC-85/112: Department budget & availability
+// GET /api/department-head/finance/my-budget?academic_year=
+router.get('/finance/my-budget', financeModule.getMyDepartmentBudget);
+// GET /api/department-head/finance/budget-availability?amount=
+router.get('/finance/budget-availability', financeModule.checkBudgetAvailability);
+
+// UC-111: Purchase requests
+// GET /api/department-head/finance/purchase-requests?status=
+router.get('/finance/purchase-requests', financeModule.listPurchaseRequests);
+// POST /api/department-head/finance/purchase-requests
+router.post('/finance/purchase-requests', financeModule.createPurchaseRequest);
 
 module.exports = router;

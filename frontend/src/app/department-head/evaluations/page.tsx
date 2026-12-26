@@ -491,7 +491,7 @@ export default function EvaluationsPage() {
             </button>
             <button
               onClick={() => setShowSendModal(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:from-orange-700 hover:to-orange-600 transition shadow-md"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 to-teal-500 px-5 py-2.5 text-sm font-semibold text-white hover:from-teal-700 hover:to-teal-600 transition shadow-md"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
@@ -504,10 +504,10 @@ export default function EvaluationsPage() {
 
       {/* Statistics Cards */}
       <div className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl bg-gradient-to-br from-orange-500 to-orange-600 p-6 text-white shadow-lg">
+        <div className="rounded-2xl bg-gradient-to-br from-teal-500 to-teal-600 p-6 text-white shadow-lg">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-orange-100 text-sm font-medium">Total Evaluations</p>
+              <p className="text-teal-100 text-sm font-medium">Total Evaluations</p>
               <p className="mt-2 text-3xl font-bold">{evaluations.length}</p>
             </div>
             <div className="rounded-xl bg-white/20 p-3">
@@ -530,10 +530,10 @@ export default function EvaluationsPage() {
             </div>
           </div>
         </div>
-        <div className="rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 p-6 text-white shadow-lg">
+        <div className="rounded-2xl bg-gradient-to-br from-teal-500 to-teal-600 p-6 text-white shadow-lg">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-blue-100 text-sm font-medium">Teachers</p>
+              <p className="text-teal-100 text-sm font-medium">Teachers</p>
               <p className="mt-2 text-3xl font-bold">{teachers.length}</p>
             </div>
             <div className="rounded-xl bg-white/20 p-3">
@@ -543,10 +543,10 @@ export default function EvaluationsPage() {
             </div>
           </div>
         </div>
-        <div className="rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 p-6 text-white shadow-lg">
+        <div className="rounded-2xl bg-gradient-to-br from-navy-500 to-navy-600 p-6 text-white shadow-lg">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-purple-100 text-sm font-medium">Students</p>
+              <p className="text-navy-100 text-sm font-medium">Students</p>
               <p className="mt-2 text-3xl font-bold">{students.length}</p>
             </div>
             <div className="rounded-xl bg-white/20 p-3">
@@ -564,7 +564,7 @@ export default function EvaluationsPage() {
           onClick={() => setActiveTab("evaluations")}
           className={`rounded-lg px-5 py-2.5 text-sm font-medium transition ${
             activeTab === "evaluations"
-              ? "bg-orange-600 text-white shadow-sm"
+              ? "bg-teal-600 text-white shadow-sm"
               : "text-slate-600 hover:bg-slate-50"
           }`}
         >
@@ -579,7 +579,7 @@ export default function EvaluationsPage() {
           onClick={() => setActiveTab("forms")}
           className={`rounded-lg px-5 py-2.5 text-sm font-medium transition ${
             activeTab === "forms"
-              ? "bg-orange-600 text-white shadow-sm"
+              ? "bg-teal-600 text-white shadow-sm"
               : "text-slate-600 hover:bg-slate-50"
           }`}
         >
@@ -594,7 +594,7 @@ export default function EvaluationsPage() {
           onClick={() => setActiveTab("direct")}
           className={`rounded-lg px-5 py-2.5 text-sm font-medium transition ${
             activeTab === "direct"
-              ? "bg-orange-600 text-white shadow-sm"
+              ? "bg-teal-600 text-white shadow-sm"
               : "text-slate-600 hover:bg-slate-50"
           }`}
         >
@@ -609,13 +609,13 @@ export default function EvaluationsPage() {
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-orange-600 border-t-transparent" />
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
         </div>
       ) : activeTab === "evaluations" ? (
         evaluations.length === 0 ? (
           <div className="rounded-2xl bg-white p-16 text-center shadow-sm border border-slate-200">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-orange-50">
-              <svg className="w-8 h-8 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-teal-50">
+              <svg className="w-8 h-8 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
               </svg>
             </div>
@@ -625,12 +625,12 @@ export default function EvaluationsPage() {
         ) : (
           <div className="space-y-4">
             {evaluations.map((evaluation) => (
-              <div key={evaluation.evaluation_id} className="group rounded-2xl bg-white p-6 shadow-sm border border-slate-200 hover:shadow-md hover:border-orange-300 transition-all">
+              <div key={evaluation.evaluation_id} className="group rounded-2xl bg-white p-6 shadow-sm border border-slate-200 hover:shadow-md hover:border-teal-300 transition-all">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1">
                     <div className="flex items-center gap-3">
                       <h3 className="font-semibold text-slate-900">Direct Teacher Evaluation</h3>
-                      <span className="rounded-full bg-purple-50 px-3 py-1 text-xs font-semibold text-purple-700">
+                      <span className="rounded-full bg-navy-50 px-3 py-1 text-xs font-semibold text-navy-700">
                         {new Date(evaluation.evaluation_date).toLocaleDateString()}
                       </span>
                     </div>
@@ -653,7 +653,7 @@ export default function EvaluationsPage() {
                         <span className="text-sm font-medium text-slate-700">Overall Score</span>
                         <span className={`text-lg font-bold ${
                           evaluation.overall_score >= 80 ? 'text-emerald-600' :
-                          evaluation.overall_score >= 60 ? 'text-orange-600' :
+                          evaluation.overall_score >= 60 ? 'text-teal-600' :
                           'text-rose-600'
                         }`}>{evaluation.overall_score}%</span>
                       </div>
@@ -661,7 +661,7 @@ export default function EvaluationsPage() {
                         <div
                           className={`h-full rounded-full transition-all ${
                             evaluation.overall_score >= 80 ? 'bg-emerald-500' :
-                            evaluation.overall_score >= 60 ? 'bg-orange-500' :
+                            evaluation.overall_score >= 60 ? 'bg-teal-500' :
                             'bg-rose-500'
                           }`}
                           style={{ width: `${evaluation.overall_score}%` }}
@@ -687,16 +687,16 @@ export default function EvaluationsPage() {
         )
       ) : activeTab === "direct" ? (
         <form onSubmit={handleDirectEvaluationSubmit} className="rounded-2xl bg-white p-8 shadow-sm border border-slate-200">
-          <h1 className="text-2xl font-bold text-blue-900 mb-6">Teacher Evaluation Form</h1>
+          <h1 className="text-2xl font-bold text-teal-900 mb-6">Teacher Evaluation Form</h1>
 
-          <h2 className="text-xl font-semibold text-blue-900 mb-4">Teacher Information</h2>
+          <h2 className="text-xl font-semibold text-teal-900 mb-4">Teacher Information</h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
             <div>
               <label className="block text-sm font-bold text-slate-700 mb-2">Select Teacher</label>
               <select
                 value={directEvalData.teacher_id}
                 onChange={(e) => handleTeacherSelect(e.target.value)}
-                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${directErrors.teacher_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
+                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${directErrors.teacher_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-teal-500"}`}
                 required
               >
                 <option value="">Select a teacher</option>
@@ -741,20 +741,20 @@ export default function EvaluationsPage() {
                 type="date"
                 value={directEvalData.evaluation_date}
                 onChange={(e) => setDirectEvalData(prev => ({ ...prev, evaluation_date: e.target.value }))}
-                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${directErrors.evaluation_date ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
+                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${directErrors.evaluation_date ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-teal-500"}`}
               />
               {directErrors.evaluation_date && <p className="mt-1 text-xs text-red-600">{directErrors.evaluation_date}</p>}
             </div>
           </div>
 
-          <h2 className="text-xl font-semibold text-blue-900 mb-4">Evaluation Criteria</h2>
+          <h2 className="text-xl font-semibold text-teal-900 mb-4">Evaluation Criteria</h2>
           <div className="overflow-x-auto mb-8">
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className="bg-blue-600 text-white px-4 py-3 text-left text-sm font-semibold border border-slate-300">No</th>
-                  <th className="bg-blue-600 text-white px-4 py-3 text-left text-sm font-semibold border border-slate-300">Criteria</th>
-                  <th className="bg-blue-600 text-white px-4 py-3 text-center text-sm font-semibold border border-slate-300 w-32">Rating (1-5)</th>
+                  <th className="bg-teal-600 text-white px-4 py-3 text-left text-sm font-semibold border border-slate-300">No</th>
+                  <th className="bg-teal-600 text-white px-4 py-3 text-left text-sm font-semibold border border-slate-300">Criteria</th>
+                  <th className="bg-teal-600 text-white px-4 py-3 text-center text-sm font-semibold border border-slate-300 w-32">Rating (1-5)</th>
                 </tr>
               </thead>
               <tbody>
@@ -788,7 +788,7 @@ export default function EvaluationsPage() {
                             [criteria.id]: parseInt(e.target.value)
                           }
                         }))}
-                        className="w-20 rounded border border-slate-300 px-2 py-1 text-sm focus:border-blue-500 focus:outline-none"
+                        className="w-20 rounded border border-slate-300 px-2 py-1 text-sm focus:border-teal-500 focus:outline-none"
                       >
                         <option value={1}>1</option>
                         <option value={2}>2</option>
@@ -809,7 +809,7 @@ export default function EvaluationsPage() {
               <textarea
                 value={directEvalData.strengths}
                 onChange={(e) => setDirectEvalData(prev => ({ ...prev, strengths: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none resize-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none resize-none"
                 rows={4}
               />
             </div>
@@ -818,7 +818,7 @@ export default function EvaluationsPage() {
               <textarea
                 value={directEvalData.areas_for_improvement}
                 onChange={(e) => setDirectEvalData(prev => ({ ...prev, areas_for_improvement: e.target.value }))}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none resize-none"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none resize-none"
                 rows={4}
               />
             </div>
@@ -829,7 +829,7 @@ export default function EvaluationsPage() {
             <textarea
               value={directEvalData.evaluator_comments}
               onChange={(e) => setDirectEvalData(prev => ({ ...prev, evaluator_comments: e.target.value }))}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none resize-none"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none resize-none"
               rows={5}
             />
           </div>
@@ -839,7 +839,7 @@ export default function EvaluationsPage() {
             <select
               value={directEvalData.overall_recommendation}
               onChange={(e) => setDirectEvalData(prev => ({ ...prev, overall_recommendation: e.target.value }))}
-              className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${directErrors.overall_recommendation ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
+              className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${directErrors.overall_recommendation ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-teal-500"}`}
             >
               <option value="Excellent">Excellent</option>
               <option value="Very Good">Very Good</option>
@@ -852,7 +852,7 @@ export default function EvaluationsPage() {
 
           <button
             type="submit"
-            className="bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition"
+            className="bg-teal-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-teal-700 transition"
           >
             Submit Evaluation
           </button>
@@ -860,8 +860,8 @@ export default function EvaluationsPage() {
       ) : activeTab === "forms" ? (
         forms.length === 0 ? (
           <div className="rounded-2xl bg-white p-16 text-center shadow-sm border border-slate-200">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-orange-50">
-              <svg className="w-8 h-8 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-teal-50">
+              <svg className="w-8 h-8 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
               </svg>
             </div>
@@ -869,7 +869,7 @@ export default function EvaluationsPage() {
             <p className="mt-2 text-slate-600 mb-4">Create a form to start collecting evaluations</p>
             <button
               onClick={() => { resetFormBuilder(); setShowFormModal(true); }}
-              className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
+              className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 transition"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -950,7 +950,7 @@ export default function EvaluationsPage() {
                       <div key={sectionIndex} className="rounded-xl bg-slate-50 p-5">
                         <div className="flex items-center justify-between mb-4">
                           <h4 className="font-semibold text-slate-900">{section.name}</h4>
-                          <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-semibold text-orange-700">
+                          <span className="rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-700">
                             {section.weight}%
                           </span>
                         </div>
@@ -973,7 +973,7 @@ export default function EvaluationsPage() {
                         <div className="flex gap-3">
                           {form.criteria.ratingScale.map((rating, index) => (
                             <div key={index} className="flex-1 rounded-lg bg-white p-3 text-center border border-slate-200">
-                              <div className="text-lg font-bold text-orange-600">{rating.value}</div>
+                              <div className="text-lg font-bold text-teal-600">{rating.value}</div>
                               <div className="text-xs text-slate-600">{rating.description}</div>
                             </div>
                           ))}
@@ -988,7 +988,7 @@ export default function EvaluationsPage() {
                           {form.criteria.evaluationSources.map((source, index) => (
                             <div key={index} className="flex items-center justify-between rounded-lg bg-white p-3 border border-slate-200">
                               <span className="text-sm text-slate-700">{source.source}</span>
-                              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
+                              <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-700">
                                 {source.weight}%
                               </span>
                             </div>
@@ -1023,14 +1023,14 @@ export default function EvaluationsPage() {
               </button>
             </div>
             <form onSubmit={handleSendToStudent} className="p-6 space-y-6">
-              <h2 className="text-xl font-semibold text-blue-900 border-b border-slate-200 pb-2">Teacher Information</h2>
+              <h2 className="text-xl font-semibold text-teal-900 border-b border-slate-200 pb-2">Teacher Information</h2>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <label className="block text-sm font-bold text-slate-700 mb-2">Select Teacher</label>
                   <select
                     value={sendData.teacher_id}
                     onChange={(e) => setSendData(prev => ({ ...prev, teacher_id: e.target.value }))}
-                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${sendErrors.teacher_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${sendErrors.teacher_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-teal-500"}`}
                     required
                   >
                     <option value="">Select a teacher</option>
@@ -1069,14 +1069,14 @@ export default function EvaluationsPage() {
                 </div>
               </div>
 
-              <h2 className="text-xl font-semibold text-blue-900 border-b border-slate-200 pb-2">Recipients</h2>
+              <h2 className="text-xl font-semibold text-teal-900 border-b border-slate-200 pb-2">Recipients</h2>
               <div className="grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => setSendData(prev => ({ ...prev, send_to_all: false }))}
                   className={`rounded-xl border-2 p-4 text-left transition ${
                     !sendData.send_to_all
-                      ? "border-orange-500 bg-orange-50"
+                      ? "border-teal-500 bg-teal-50"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
@@ -1088,7 +1088,7 @@ export default function EvaluationsPage() {
                   onClick={() => setSendData(prev => ({ ...prev, send_to_all: true }))}
                   className={`rounded-xl border-2 p-4 text-left transition ${
                     sendData.send_to_all
-                      ? "border-orange-500 bg-orange-50"
+                      ? "border-teal-500 bg-teal-50"
                       : "border-slate-200 bg-white hover:border-slate-300"
                   }`}
                 >
@@ -1104,7 +1104,7 @@ export default function EvaluationsPage() {
                     <select
                       value={sendData.student_id}
                       onChange={(e) => setSendData(prev => ({ ...prev, student_id: e.target.value }))}
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${sendErrors.student_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${sendErrors.student_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-teal-500"}`}
                       required
                     >
                       <option value="">Select a student</option>
@@ -1125,26 +1125,26 @@ export default function EvaluationsPage() {
                   </div>
                 </div>
               ) : (
-                <div className="rounded-xl border border-orange-200 bg-orange-50 p-4">
+                <div className="rounded-xl border border-teal-200 bg-teal-50 p-4">
                   <div className="flex items-center gap-3">
-                    <svg className="w-5 h-5 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <svg className="w-5 h-5 text-teal-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
                     </svg>
-                    <p className="text-sm text-orange-800">
+                    <p className="text-sm text-teal-800">
                       Each of the <strong>{students.length}</strong> students will receive their own one-time evaluation link and a notification.
                     </p>
                   </div>
                 </div>
               )}
 
-              <h2 className="text-xl font-semibold text-blue-900 border-b border-slate-200 pb-2">Evaluation Form</h2>
+              <h2 className="text-xl font-semibold text-teal-900 border-b border-slate-200 pb-2">Evaluation Form</h2>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-sm font-bold text-slate-700 mb-2">Form Type</label>
                   <select
                     value={sendData.form_type}
                     onChange={(e) => setSendData(prev => ({ ...prev, form_type: e.target.value }))}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
                     required
                   >
                     <option value="comprehensive">Comprehensive (58 Criteria)</option>
@@ -1157,7 +1157,7 @@ export default function EvaluationsPage() {
                     <select
                       value={sendData.evaluation_form_id}
                       onChange={(e) => setSendData(prev => ({ ...prev, evaluation_form_id: e.target.value }))}
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${sendErrors.evaluation_form_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-blue-500"}`}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${sendErrors.evaluation_form_id ? "border-red-500 focus:border-red-500" : "border-slate-300 focus:border-teal-500"}`}
                       required
                     >
                       <option value="">Select form</option>
@@ -1175,7 +1175,7 @@ export default function EvaluationsPage() {
                 <textarea
                   value={sendData.message}
                   onChange={(e) => setSendData(prev => ({ ...prev, message: e.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none resize-none"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none resize-none"
                   rows={3}
                   placeholder="Add a custom message for the student..."
                 />
@@ -1190,7 +1190,7 @@ export default function EvaluationsPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700 transition"
+                  className="flex-1 rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
                   Send Evaluation
                 </button>
@@ -1226,7 +1226,7 @@ export default function EvaluationsPage() {
                     type="text"
                     value={formTitle}
                     onChange={(e) => setFormTitle(e.target.value)}
-                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${builderErrors.title ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${builderErrors.title ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20"}`}
                     placeholder="e.g. End of Term Teacher Evaluation"
                     required
                   />
@@ -1238,7 +1238,7 @@ export default function EvaluationsPage() {
                     type="text"
                     value={formDescription}
                     onChange={(e) => setFormDescription(e.target.value)}
-                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${builderErrors.description ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${builderErrors.description ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20"}`}
                     placeholder="Optional description"
                   />
                   {builderErrors.description && <p className="mt-1 text-xs text-red-600">{builderErrors.description}</p>}
@@ -1251,7 +1251,7 @@ export default function EvaluationsPage() {
                   value={sectionsText}
                   onChange={(e) => setSectionsText(e.target.value)}
                   rows={10}
-                  className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 resize-y font-mono ${builderErrors.sections ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-orange-500 focus:ring-orange-500/20"}`}
+                  className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 resize-y font-mono ${builderErrors.sections ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20"}`}
                   placeholder={"# Teaching Effectiveness (60%)\nLesson planning\nClassroom management\nStudent engagement\n\n# Professionalism (40%)\nPunctuality\nCommunication skills\nTeamwork\n\n# General\nParent communication\nSchool activity participation"}
                 />
                 <p className="mt-1.5 text-xs text-slate-400">
@@ -1266,7 +1266,7 @@ export default function EvaluationsPage() {
                     type="checkbox"
                     checked={useDefaultRating}
                     onChange={(e) => setUseDefaultRating(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 text-orange-600 focus:ring-orange-500"
+                    className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
                   />
                   <span className="text-sm font-bold text-slate-700">Use default rating scale (5 – 1)</span>
                 </label>
@@ -1274,7 +1274,7 @@ export default function EvaluationsPage() {
                   <div className="flex gap-2">
                     {DEFAULT_RATING_SCALE.map(r => (
                       <div key={r.value} className="flex-1 rounded-lg bg-slate-50 border border-slate-200 p-2 text-center">
-                        <div className="text-sm font-bold text-orange-600">{r.value}</div>
+                        <div className="text-sm font-bold text-teal-600">{r.value}</div>
                         <div className="text-[11px] text-slate-500 leading-tight">{r.description}</div>
                       </div>
                     ))}
@@ -1286,7 +1286,7 @@ export default function EvaluationsPage() {
                       <button
                         type="button"
                         onClick={() => setRatingScale(prev => [...prev, { value: "", description: "" }])}
-                        className="text-xs font-semibold text-orange-600 hover:text-orange-700"
+                        className="text-xs font-semibold text-teal-600 hover:text-teal-700"
                       >
                         + Add Rating
                       </button>
@@ -1298,7 +1298,7 @@ export default function EvaluationsPage() {
                             type="number"
                             value={rating.value}
                             onChange={(e) => updateRating(index, "value", e.target.value)}
-                            className="w-16 rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-orange-500 focus:outline-none"
+                            className="w-16 rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none"
                             min={1}
                             max={10}
                           />
@@ -1306,7 +1306,7 @@ export default function EvaluationsPage() {
                             type="text"
                             value={rating.description}
                             onChange={(e) => updateRating(index, "description", e.target.value)}
-                            className="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-orange-500 focus:outline-none"
+                            className="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm focus:border-teal-500 focus:outline-none"
                             placeholder="Description"
                           />
                           {ratingScale.length > 1 && (
@@ -1333,7 +1333,7 @@ export default function EvaluationsPage() {
                   <button
                     type="button"
                     onClick={() => setSources(prev => [...prev, { source: "", weight: "" }])}
-                    className="text-xs font-semibold text-orange-600 hover:text-orange-700"
+                    className="text-xs font-semibold text-teal-600 hover:text-teal-700"
                   >
                     + Add Source
                   </button>
@@ -1348,14 +1348,14 @@ export default function EvaluationsPage() {
                           type="text"
                           value={s.source}
                           onChange={(e) => updateSource(index, "source", e.target.value)}
-                          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
+                          className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
                           placeholder="Source name"
                         />
                         <input
                           type="number"
                           value={s.weight}
                           onChange={(e) => updateSource(index, "weight", e.target.value)}
-                          className="w-24 rounded-lg border border-slate-300 px-2 py-2 text-sm focus:border-orange-500 focus:outline-none"
+                          className="w-24 rounded-lg border border-slate-300 px-2 py-2 text-sm focus:border-teal-500 focus:outline-none"
                           placeholder="Weight %"
                           min={0}
                           max={100}
@@ -1381,7 +1381,7 @@ export default function EvaluationsPage() {
                   value={additionalFields}
                   onChange={(e) => setAdditionalFields(e.target.value)}
                   rows={2}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none resize-none"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none resize-none"
                   placeholder={"e.g.\nComments\nRecommendations"}
                 />
               </div>
@@ -1397,7 +1397,7 @@ export default function EvaluationsPage() {
                 <button
                   type="submit"
                   disabled={creatingForm}
-                  className="flex-1 rounded-lg bg-orange-600 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="flex-1 rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-700 transition disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {creatingForm && (
                     <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">

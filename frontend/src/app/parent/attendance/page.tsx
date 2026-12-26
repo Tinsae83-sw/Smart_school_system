@@ -155,7 +155,7 @@ export default function AttendancePage() {
         <button
           onClick={() => setActiveView("daily")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeView === "daily" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
+            activeView === "daily" ? "bg-teal-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
           {a.dailyRecord}
@@ -163,7 +163,7 @@ export default function AttendancePage() {
         <button
           onClick={() => setActiveView("summary")}
           className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-            activeView === "summary" ? "bg-orange-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
+            activeView === "summary" ? "bg-teal-600 text-white" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700"
           }`}
         >
           {a.monthlySummary}

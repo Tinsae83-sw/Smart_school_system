@@ -368,12 +368,12 @@ export default function DisciplinePage() {
   function getStatusColor(status: string) {
     switch (status) {
       case "REPORTED": return "bg-amber-50 text-amber-700";
-      case "UNDER_INVESTIGATION": return "bg-blue-50 text-blue-700";
+      case "UNDER_INVESTIGATION": return "bg-teal-50 text-teal-700";
       case "RESOLVED": return "bg-emerald-50 text-emerald-700";
       case "CLOSED": return "bg-gray-50 text-gray-700";
       case "PENDING": return "bg-amber-50 text-amber-700";
       case "APPROVED": return "bg-emerald-50 text-emerald-700";
-      case "ACTIVE": return "bg-blue-50 text-blue-700";
+      case "ACTIVE": return "bg-teal-50 text-teal-700";
       case "COMPLETED": return "bg-emerald-50 text-emerald-700";
       case "CANCELLED": return "bg-rose-50 text-rose-700";
       default: return "bg-gray-50 text-gray-700";
@@ -382,9 +382,9 @@ export default function DisciplinePage() {
 
   function getPriorityColor(priority: string) {
     switch (priority) {
-      case "LOW": return "bg-blue-50 text-blue-700";
+      case "LOW": return "bg-teal-50 text-teal-700";
       case "MEDIUM": return "bg-amber-50 text-amber-700";
-      case "HIGH": return "bg-orange-50 text-orange-700";
+      case "HIGH": return "bg-teal-50 text-teal-700";
       case "URGENT": return "bg-rose-50 text-rose-700";
       default: return "bg-gray-50 text-gray-700";
     }
@@ -405,7 +405,7 @@ export default function DisciplinePage() {
             onClick={() => setActiveTab("incidents")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "incidents"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -415,7 +415,7 @@ export default function DisciplinePage() {
             onClick={() => setActiveTab("actions")}
             className={`pb-3 text-sm font-medium transition ${
               activeTab === "actions"
-                ? "border-b-2 border-purple-600 text-purple-600"
+                ? "border-b-2 border-navy-600 text-navy-600"
                 : "text-slate-500 hover:text-slate-700"
             }`}
           >
@@ -482,7 +482,7 @@ export default function DisciplinePage() {
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => openModal("incident", incident)}
-                              className="rounded bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700 hover:bg-blue-100 transition"
+                              className="rounded bg-teal-50 px-2 py-1 text-[10px] font-medium text-teal-700 hover:bg-teal-100 transition"
                             >
                               {tr("Edit")}</button>
                             <button
@@ -550,7 +550,7 @@ export default function DisciplinePage() {
                           <div className="flex items-center justify-end gap-1">
                             <button
                               onClick={() => openModal("action", undefined, action)}
-                              className="rounded bg-blue-50 px-2 py-1 text-[10px] font-medium text-blue-700 hover:bg-blue-100 transition"
+                              className="rounded bg-teal-50 px-2 py-1 text-[10px] font-medium text-teal-700 hover:bg-teal-100 transition"
                             >
                               {tr("Edit")}</button>
                             <button

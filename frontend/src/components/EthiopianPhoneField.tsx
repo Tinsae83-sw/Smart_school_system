@@ -10,9 +10,10 @@ interface Props {
   required?: boolean;
   error?: boolean;
   className?: string;
+  disabled?: boolean;
 }
 
-export default function EthiopianPhoneField({ id, label, value, onChange, required = false, error = false, className = "" }: Props) {
+export default function EthiopianPhoneField({ id, label, value, onChange, required = false, error = false, className = "", disabled = false }: Props) {
   const local = value.startsWith("+251") ? value.slice(4) : "";
 
   return (
@@ -32,7 +33,8 @@ export default function EthiopianPhoneField({ id, label, value, onChange, requir
           }}
           pattern="[79][0-9]{8}"
           maxLength={9}
-          required={required}
+          required={required && !disabled}
+          disabled={disabled}
           aria-invalid={error || undefined}
           className={`${inputClass(error)} rounded-l-none ${className}`}
         />

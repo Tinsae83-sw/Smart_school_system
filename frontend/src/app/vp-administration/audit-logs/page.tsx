@@ -100,10 +100,10 @@ export default function AuditLogsPage() {
 
   function getActionColor(action: string) {
     const actionLower = action.toLowerCase();
-    if (actionLower.includes("create") || actionLower.includes("add")) return "bg-orange-50 text-orange-700";
-    if (actionLower.includes("update") || actionLower.includes("edit")) return "bg-blue-50 text-blue-700";
+    if (actionLower.includes("create") || actionLower.includes("add")) return "bg-teal-50 text-teal-700";
+    if (actionLower.includes("update") || actionLower.includes("edit")) return "bg-teal-50 text-teal-700";
     if (actionLower.includes("delete") || actionLower.includes("remove")) return "bg-rose-50 text-rose-700";
-    if (actionLower.includes("approve") || actionLower.includes("accept")) return "bg-orange-50 text-orange-700";
+    if (actionLower.includes("approve") || actionLower.includes("accept")) return "bg-teal-50 text-teal-700";
     if (actionLower.includes("reject") || actionLower.includes("deny")) return "bg-rose-50 text-rose-700";
     return "bg-gray-50 text-gray-700";
   }
@@ -117,7 +117,7 @@ export default function AuditLogsPage() {
         </div>
         <button
           onClick={exportLogs}
-          className="rounded-xl bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 transition"
+          className="rounded-xl bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 transition"
         >
           {t.exportLogs}
         </button>
@@ -133,7 +133,7 @@ export default function AuditLogsPage() {
               value={filters.user}
               onChange={handleFilterChange}
               placeholder={t.filterByUser}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
             />
           </div>
           <div>
@@ -144,7 +144,7 @@ export default function AuditLogsPage() {
               value={filters.action}
               onChange={handleFilterChange}
               placeholder={t.filterByAction}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
             />
           </div>
           <div>
@@ -154,7 +154,7 @@ export default function AuditLogsPage() {
               name="dateFrom"
               value={filters.dateFrom}
               onChange={handleFilterChange}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
             />
           </div>
           <div>
@@ -164,14 +164,14 @@ export default function AuditLogsPage() {
               name="dateTo"
               value={filters.dateTo}
               onChange={handleFilterChange}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-navy-500 focus:outline-none focus:ring-1 focus:ring-navy-500"
             />
           </div>
         </div>
         <div className="mt-4 flex gap-2">
           <button
             onClick={applyFilters}
-            className="rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 transition"
+            className="rounded-lg bg-navy-600 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-700 transition"
           >
             {t.applyFilters}
           </button>

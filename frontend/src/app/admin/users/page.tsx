@@ -64,7 +64,7 @@ type DialogState =
   | { kind: "edit"; user: UserAccount }
   | { kind: "view"; user: UserAccount }
   | { kind: "delete"; user: UserAccount }
-  | { kind: "credentials"; credentials: TemporaryCredential[]; userId?: number; emailSent?: boolean; deliveryError?: string };
+  | { kind: "credentials"; credentials: TemporaryCredential[]; userId?: number; employeeId?: string | null; emailSent?: boolean; deliveryError?: string };
 
 type AccountForm = Record<string, string>;
 
@@ -529,6 +529,7 @@ export default function AdminUsersPage() {
                     setDialog({
                       kind: "credentials",
                       userId: result.user_id,
+                      employeeId: result.employee_id || null,
                       emailSent: result.email_delivery.sent,
                       deliveryError: result.email_delivery.error,
                       credentials: [{
@@ -604,6 +605,12 @@ export default function AdminUsersPage() {
             {dialog.kind === "credentials" && (
               <>
                 <h2 className="text-xl font-bold">{tr("temporaryPassword")}</h2>
+                {dialog.employeeId && (
+                  <div className="mt-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900 dark:border-teal-800 dark:bg-teal-950/30 dark:text-teal-200">
+                    <span className="font-semibold">Principal ID (read-only): </span>
+                    <code className="font-mono font-bold">{dialog.employeeId}</code>
+                  </div>
+                )}
                 <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Copy this temporary password now. It will not be available again.</p>
                 {dialog.emailSent ? (
                   <p role="status" className="mt-2 text-sm text-emerald-700 dark:text-emerald-300">{tr("credentialsSent")}</p>

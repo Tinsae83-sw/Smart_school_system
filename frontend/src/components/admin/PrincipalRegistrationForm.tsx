@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 
 export type PrincipalCreatedPayload = {
   user_id: number;
+  employee_id?: string | null;
   email: string;
   temporary_password: string;
   temporary_password_expires_at: string;
@@ -65,6 +66,38 @@ function addYears(dateStr: string, years: number): string {
   return dt.toISOString().slice(0, 10);
 }
 
+function dobBounds(minAge: number, maxAge: number): { min: string; max: string } {
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  const d = now.getUTCDate();
+  const minDate = new Date(Date.UTC(y - maxAge, m, d));
+  const maxDate = new Date(Date.UTC(y - minAge, m, d));
+  return {
+    min: minDate.toISOString().slice(0, 10),
+    max: maxDate.toISOString().slice(0, 10),
+  };
+}
+
+function calculateAge(dateStr: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const dob = new Date(Date.UTC(year, month - 1, day));
+  if (dob.getUTCFullYear() !== year || dob.getUTCMonth() !== month - 1 || dob.getUTCDate() !== day) {
+    return null;
+  }
+  const now = new Date();
+  let age = now.getUTCFullYear() - year;
+  const monthDiff = now.getUTCMonth() - (month - 1);
+  if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < day)) {
+    age -= 1;
+  }
+  return age;
+}
+
 const INPUT_CLASS =
   "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100";
 
@@ -85,10 +118,8 @@ export default function PrincipalRegistrationForm({
     last_name: "",
     email: "",
     phone_number: "",
-    employee_id: "",
     gender: "",
     date_of_birth: "",
-    age: "",
     experience_years: "",
     appointment_date: "",
     degree_type: "",
@@ -153,6 +184,21 @@ export default function PrincipalRegistrationForm({
     () => (values.appointment_date ? addYears(values.appointment_date, policy.term_years) : ""),
     [policy.term_years, values.appointment_date],
   );
+
+  const dobRange = useMemo(
+    () => dobBounds(policy.min_age, policy.max_age),
+    [policy.max_age, policy.min_age],
+  );
+
+  const calculatedAge = useMemo(
+    () => (values.date_of_birth ? calculateAge(values.date_of_birth) : null),
+    [values.date_of_birth],
+  );
+
+  const dobAgeMessage =
+    calculatedAge !== null && (calculatedAge < policy.min_age || calculatedAge > policy.max_age)
+      ? (isAm ? "ርዕሰ መምህሩ ከ22 እስከ 65 ዓመት ዕድሜ መሆን አለበት" : "Principal must be between 22 and 65 years old")
+      : "";
 
   const setField = (key: keyof typeof values, value: string | boolean) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -247,7 +293,7 @@ export default function PrincipalRegistrationForm({
             {err("last_name")}
           </label>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
             {isAm ? "ኢሜይል *" : "Email *"}
             <input type="email" className={INPUT_CLASS} value={values.email} onChange={(e) => setField("email", e.target.value)} />
@@ -258,32 +304,42 @@ export default function PrincipalRegistrationForm({
             <input className={INPUT_CLASS} placeholder="+251911000000" value={values.phone_number} onChange={(e) => setField("phone_number", e.target.value)} />
             {err("phone_number")}
           </label>
-          <label className="block">
-            {isAm ? "የሰራተኛ መለያ *" : "Employee ID *"}
-            <input className={INPUT_CLASS} placeholder="PRN-2026-01" value={values.employee_id} onChange={(e) => setField("employee_id", e.target.value)} />
-            {err("employee_id")}
-          </label>
         </div>
-        <div className="grid gap-3 sm:grid-cols-4">
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {isAm
+            ? "የርዕሰ መምህር መለያ (PRN-ዓመት-0001) ከምዝገባ በኋላ በስርዓቱ በራስ-ሰር ይፈጠራል።"
+            : "Principal ID (PRN-YYYY-0001) is generated automatically by the server upon registration."}
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
           <label className="block">
             {isAm ? "ጾታ *" : "Gender *"}
-            <select className={INPUT_CLASS} value={values.gender} onChange={(e) => setField("gender", e.target.value)}>
+            <select required className={INPUT_CLASS} value={values.gender} onChange={(e) => setField("gender", e.target.value)}>
               <option value="">{isAm ? "ይምረጡ" : "Select"}</option>
               <option value="MALE">{isAm ? "ወንድ" : "Male"}</option>
               <option value="FEMALE">{isAm ? "ሴት" : "Female"}</option>
-              <option value="OTHER">{isAm ? "ሌላ" : "Other"}</option>
             </select>
             {err("gender")}
           </label>
           <label className="block">
-            {isAm ? "የትውልድ ቀን" : "Date of birth"}
-            <input type="date" className={INPUT_CLASS} value={values.date_of_birth} onChange={(e) => setField("date_of_birth", e.target.value)} />
+            {isAm ? "የትውልድ ቀን *" : "Date of birth *"}
+            <input
+              type="date"
+              required
+              min={dobRange.min}
+              max={dobRange.max}
+              className={INPUT_CLASS}
+              value={values.date_of_birth}
+              onChange={(e) => setField("date_of_birth", e.target.value)}
+            />
+            {calculatedAge !== null && !dobAgeMessage && (
+              <span className="mt-1 block text-xs text-slate-600 dark:text-slate-300">
+                {isAm ? `የተሰላ ዕድሜ: ${calculatedAge} ዓመት` : `Calculated age: ${calculatedAge} years old`}
+              </span>
+            )}
+            {dobAgeMessage && (
+              <span className="mt-1 block text-xs text-rose-600 dark:text-rose-400">{dobAgeMessage}</span>
+            )}
             {err("date_of_birth")}
-          </label>
-          <label className="block">
-            {isAm ? "ዕድሜ (22–65)" : "Age (22–65)"}
-            <input type="number" min={policy.min_age} max={policy.max_age} className={INPUT_CLASS} value={values.age} onChange={(e) => setField("age", e.target.value)} />
-            {err("age")}
           </label>
           <label className="block">
             {isAm ? "የስራ ልምድ (ዓመት) *" : "Experience (years) *"}

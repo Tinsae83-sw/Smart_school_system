@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
-import { MOCK_NOTIFICATIONS } from "../mockData";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
 
@@ -21,9 +20,9 @@ export default function NotificationsPage() {
   async function loadNotifications() {
     try {
       const data = await authFetch("/api/parent/notifications");
-      setNotifications(data);
+      setNotifications(Array.isArray(data) ? data : []);
     } catch {
-      setNotifications(MOCK_NOTIFICATIONS);
+      setNotifications([]);
     }
   }
 

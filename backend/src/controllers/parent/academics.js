@@ -249,14 +249,73 @@ exports.getSubjectPerformance = async (req, res) => {
       }
     });
 
-    const currentGrade = grades.length > 0 
-      ? grades.reduce((sum, g) => sum + parseFloat(g.score), 0) / grades.length 
-      : 0;
+    const currentGrade = grades.length > 0
+      ? grades.reduce((sum, g) => sum + parseFloat(g.score), 0) / grades.length
+      : null;
 
-    // Mock class average and rank
-    const classAverage = currentGrade - 5;
-    const rankInClass = Math.floor(Math.random() * 10) + 1;
-    const totalStudents = 40;
+    // Real class-wide grades for average, rank, and total students
+    const classGrades = await prisma.grade.findMany({
+      where: {
+        submission: {
+          assignment: {
+            class_subject_id: classSubject.class_subject_id
+          }
+        }
+      },
+      include: {
+        submission: {
+          select: { student_id: true }
+        }
+      }
+    });
+
+    const studentScores = new Map();
+    for (const g of classGrades) {
+      const sid = g.submission.student_id;
+      const entry = studentScores.get(sid) || { total: 0, count: 0 };
+      entry.total += parseFloat(g.score);
+      entry.count += 1;
+      studentScores.set(sid, entry);
+    }
+
+    const averages = [...studentScores.entries()].map(([studentId, stats]) => ({
+      studentId,
+      avg: stats.total / stats.count,
+    }));
+    averages.sort((a, b) => b.avg - a.avg);
+
+    const classAverage = averages.length > 0
+      ? Math.round(averages.reduce((sum, item) => sum + item.avg, 0) / averages.length)
+      : null;
+    const rankIndex = averages.findIndex((item) => item.studentId === parseInt(childId));
+    const rankInClass = rankIndex >= 0 ? rankIndex + 1 : null;
+    const totalStudents = averages.length > 0
+      ? averages.length
+      : await prisma.student.count({ where: { current_class_id: studentParent.student.current_class_id } });
+
+    // Real monthly performance history from graded submissions
+    const byMonth = new Map();
+    for (const g of grades) {
+      if (!g.graded_at) continue;
+      const monthKey = new Date(g.graded_at).toLocaleString('en-US', { month: 'short', year: '2-digit' });
+      const entry = byMonth.get(monthKey) || { total: 0, count: 0, sortKey: new Date(g.graded_at).getTime() };
+      entry.total += parseFloat(g.score);
+      entry.count += 1;
+      byMonth.set(monthKey, entry);
+    }
+    const performanceHistory = [...byMonth.entries()]
+      .sort((a, b) => a[1].sortKey - b[1].sortKey)
+      .map(([month, stats]) => ({
+        month,
+        score: Math.round(stats.total / stats.count),
+      }));
+
+    let trend = null;
+    if (performanceHistory.length >= 2) {
+      const prev = performanceHistory[performanceHistory.length - 2].score;
+      const latest = performanceHistory[performanceHistory.length - 1].score;
+      trend = latest > prev ? 'IMPROVING' : latest < prev ? 'DECLINING' : 'STABLE';
+    }
 
     res.json({
       subject: {
@@ -265,17 +324,15 @@ exports.getSubjectPerformance = async (req, res) => {
         subject_code: classSubject.subject.subject_code,
         teacher_name: classSubject.teacher.user.full_name
       },
-      current_grade: Math.round(currentGrade),
-      letter_grade: currentGrade >= 90 ? 'A' : currentGrade >= 80 ? 'B+' : currentGrade >= 70 ? 'B' : 'C',
-      class_average: Math.round(classAverage),
+      current_grade: currentGrade !== null ? Math.round(currentGrade) : null,
+      letter_grade: currentGrade === null
+        ? null
+        : currentGrade >= 90 ? 'A' : currentGrade >= 80 ? 'B+' : currentGrade >= 70 ? 'B' : 'C',
+      class_average: classAverage,
       rank_in_class: rankInClass,
       total_students: totalStudents,
-      trend: 'IMPROVING',
-      performance_history: [
-        { month: 'Aug', score: 72 },
-        { month: 'Sep', score: 78 },
-        { month: 'Oct', score: 85 }
-      ]
+      trend,
+      performance_history: performanceHistory
     });
   } catch (error) {
     logError('Error in getSubjectPerformance:', error);

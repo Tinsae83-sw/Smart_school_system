@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
-import { MOCK_CONDUCT, MOCK_PEER_EVALUATIONS } from "../mockData";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
 
@@ -25,18 +24,18 @@ export default function ConductPage() {
   async function loadConduct() {
     try {
       const data = await authFetch(`/api/parent/children/${selectedChildId}/conduct`);
-      setConduct(data);
+      setConduct(Array.isArray(data) ? data : []);
     } catch {
-      setConduct(MOCK_CONDUCT);
+      setConduct([]);
     }
   }
 
   async function loadPeerEvaluations() {
     try {
       const data = await authFetch(`/api/parent/children/${selectedChildId}/peer-evaluations`);
-      setPeerEvaluations(data);
+      setPeerEvaluations(Array.isArray(data) ? data : []);
     } catch {
-      setPeerEvaluations(MOCK_PEER_EVALUATIONS);
+      setPeerEvaluations([]);
     }
   }
 

@@ -268,6 +268,42 @@ test('ADMIN account creation is restricted to PRINCIPAL only', async () => {
   }
 });
 
+function validPrincipalPayload(overrides = {}) {
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth() + 1;
+  const curIdx = m >= 9 ? y * 2 : m === 1 ? (y - 1) * 2 : y * 2 + 1;
+  const semesters = [curIdx - 3, curIdx - 2, curIdx - 1, curIdx].map((idx) => ({
+    semester: `${Math.floor(idx / 2)}-S${(idx % 2) + 1}`,
+    score: '88',
+  }));
+  const stamp = Date.now();
+  return {
+    first_name: 'Test',
+    middle_name: 'Active',
+    last_name: 'Principal',
+    email: `principal-${stamp}@example.test`,
+    phone_number: `+2519${String(stamp).slice(-8)}`,
+    role: 'PRINCIPAL',
+    employee_id: `PRI-${stamp}`,
+    gender: 'MALE',
+    date_of_birth: '1985-06-15',
+    experience_years: '12',
+    appointment_date: '2026-01-01',
+    degree_type: 'MASTER_SCHOOL_LEADERSHIP',
+    career_rank: 'SENIOR_LEAD_TEACHER',
+    appraisal_semesters: semesters,
+    test_score: '86',
+    improvement_plan_score: '82',
+    interview_score: '88',
+    is_top_ranked_confirmed: true,
+    selection_reference: `SEL-${stamp}`,
+    previous_teaching_grade: 'Grade 12 Senior',
+    previous_benefits: 'Standard allowance',
+    ...overrides,
+  };
+}
+
 test('ADMIN can create the sole active principal with profile and temporary password', async () => {
   const activePrincipals = await prisma.user.findMany({
     where: { role: 'PRINCIPAL', is_active: true },
@@ -285,15 +321,11 @@ test('ADMIN can create the sole active principal with profile and temporary pass
     const response = await fetch(`${BASE}/api/admin/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        first_name: 'Test',
-        middle_name: 'Active',
-        last_name: 'Principal',
+      body: JSON.stringify(validPrincipalPayload({
         email: `principal-${stamp}@example.test`,
-        role: 'PRINCIPAL',
+        phone_number: `+25191${String(stamp).slice(-7)}`,
         employee_id: `PRI-${stamp}`,
-        appointment_date: '2026-01-01',
-      }),
+      })),
     });
     if (response.status !== 201) throw new Error(`Principal creation failed: ${await response.text()}`);
     const created = await response.json();
@@ -313,14 +345,14 @@ test('ADMIN can create the sole active principal with profile and temporary pass
     const duplicate = await fetch(`${BASE}/api/admin/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
+      body: JSON.stringify(validPrincipalPayload({
         first_name: 'Second',
         middle_name: 'Active',
         last_name: 'Principal',
         email: `principal-second-${stamp}@example.test`,
-        role: 'PRINCIPAL',
+        phone_number: `+25192${String(stamp).slice(-7)}`,
         employee_id: `PRI2-${stamp}`,
-      }),
+      })),
     });
     assert.strictEqual(duplicate.status, 409);
   } finally {
@@ -403,14 +435,15 @@ test('Principal creation delivers credentials and requires a first-login passwor
     const response = await fetch(`${BASE}/api/admin/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
+      body: JSON.stringify(validPrincipalPayload({
         first_name: 'Temporary',
         middle_name: 'Principal',
         last_name: 'Account',
         email,
+        phone_number: `+25193${String(stamp).slice(-7)}`,
         employee_id: `P-${stamp}`,
         role: 'PRINCIPAL',
-      }),
+      })),
     });
     assert.strictEqual(response.status, 201);
     const created = await response.json();

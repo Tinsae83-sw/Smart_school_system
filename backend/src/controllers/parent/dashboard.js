@@ -268,13 +268,23 @@ exports.getChildDashboard = async (req, res) => {
       });
     }
 
-    // Performance trend (mock data - would be calculated from historical data)
-    const performanceTrend = [
-      { month: 'Aug', score: 72 },
-      { month: 'Sep', score: 78 },
-      { month: 'Oct', score: 85 },
-      { month: 'Nov', score: 82 }
-    ];
+    // Real performance trend computed from the child's graded submissions by month
+    const trendByMonth = new Map();
+    for (const g of grades) {
+      if (!g.graded_at) continue;
+      const dt = new Date(g.graded_at);
+      const label = dt.toLocaleString('en-US', { month: 'short' });
+      const entry = trendByMonth.get(label) || { total: 0, count: 0, sortKey: dt.getFullYear() * 12 + dt.getMonth() };
+      entry.total += parseFloat(g.score);
+      entry.count += 1;
+      trendByMonth.set(label, entry);
+    }
+    const performanceTrend = [...trendByMonth.entries()]
+      .sort((a, b) => a[1].sortKey - b[1].sortKey)
+      .map(([month, stats]) => ({
+        month,
+        score: Math.round(stats.total / stats.count),
+      }));
 
     // Get announcements (class/role announcements + principal school announcements)
     const [announcements, schoolAnnouncements] = await Promise.all([
@@ -419,10 +429,17 @@ exports.getQuickStats = async (req, res) => {
       }
     });
 
+    // Real latest conduct record for quick stats
+    const latestConduct = await prisma.conductGrade.findFirst({
+      where: { student_id: parseInt(childId) },
+      orderBy: { created_at: 'desc' },
+      select: { grade: true }
+    }).catch(() => null);
+
     res.json({
-      current_gpa: (averageGrade / 25).toFixed(2), // Convert to 4.0 scale
+      current_gpa: averageGrade > 0 ? (averageGrade / 25).toFixed(2) : null,
       attendance_rate: Math.round(attendanceRate),
-      conduct_grade: 'Good',
+      conduct_grade: latestConduct?.grade || null,
       pending_assignments: pendingAssignments,
       upcoming_exams: exams.length
     });
@@ -450,21 +467,45 @@ exports.getActivityFeed = async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    // Get recent activities (mock implementation)
-    const activities = [
-      {
-        type: 'GRADE_POSTED',
-        message: 'New grade posted for Quadratic Equations: 85/100',
-        timestamp: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-      },
-      {
-        type: 'ATTENDANCE_MARKED',
-        message: 'Attendance marked: Present',
-        timestamp: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString()
-      }
-    ];
+    // Real recent activities from grades and attendance records
+    const takeLimit = Math.min(50, Math.max(1, parseInt(limit, 10) || 10));
+    const [recentGrades, recentAttendance] = await Promise.all([
+      prisma.grade.findMany({
+        where: { submission: { student_id: parseInt(childId) } },
+        orderBy: { graded_at: 'desc' },
+        take: takeLimit,
+        include: {
+          submission: {
+            include: {
+              assignment: { select: { title: true, max_score: true } }
+            }
+          }
+        }
+      }),
+      prisma.attendanceRecord.findMany({
+        where: { student_id: parseInt(childId) },
+        orderBy: { date: 'desc' },
+        take: takeLimit,
+      }),
+    ]);
 
-    res.json({ activities: activities.slice(0, parseInt(limit)) });
+    const activities = [
+      ...recentGrades.map((g) => ({
+        type: 'GRADE_POSTED',
+        message: `Grade posted for ${g.submission.assignment.title}: ${g.score}/${g.submission.assignment.max_score}`,
+        timestamp: g.graded_at ? new Date(g.graded_at).toISOString() : null,
+      })),
+      ...recentAttendance.map((a) => ({
+        type: 'ATTENDANCE_MARKED',
+        message: `Attendance marked: ${a.status}`,
+        timestamp: a.date ? new Date(a.date).toISOString() : null,
+      })),
+    ]
+      .filter((item) => item.timestamp)
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, takeLimit);
+
+    res.json({ activities });
   } catch (error) {
     logError('Error in getActivityFeed:', error);
     res.status(500).json({ error: 'Failed to fetch activity feed' });

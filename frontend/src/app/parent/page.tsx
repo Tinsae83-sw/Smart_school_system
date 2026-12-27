@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useParent } from "./ParentContext";
-import { MOCK_DASHBOARD, MOCK_DASHBOARD_2, MOCK_NOTIFICATIONS } from "./mockData";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
 import { CHART_PALETTE, PortalDonutChart, PortalTrendChart } from "@/components/charts/PortalCharts";
@@ -13,7 +12,8 @@ export default function ParentDashboard() {
   const t = parentTranslations[language === "am" ? "am" : "en"];
   const d = t.dashboard;
   const [dashboard, setDashboard] = useState<any>(null);
-  const [notifications, setNotifications] = useState<any[]>(MOCK_NOTIFICATIONS);
+  const [dashboardError, setDashboardError] = useState("");
+  const [notifications, setNotifications] = useState<any[]>([]);
   const [urgentNotices, setUrgentNotices] = useState<any[]>([]);
   const [upcomingEvents, setUpcomingEvents] = useState<any[]>([]);
 
@@ -26,20 +26,22 @@ export default function ParentDashboard() {
   }, [selectedChildId]);
 
   async function loadDashboard() {
+    setDashboardError("");
     try {
       const data = await authFetch(`/api/parent/children/${selectedChildId}/dashboard`);
       setDashboard(data);
     } catch {
-      setDashboard(selectedChildId === 4 ? MOCK_DASHBOARD_2 : MOCK_DASHBOARD);
+      setDashboard(null);
+      setDashboardError(language === "am" ? "የዳሽቦርድ መረጃን መጫን አልተቻለም።" : "Unable to load dashboard data.");
     }
   }
 
   async function loadNotifications() {
     try {
       const data = await authFetch("/api/parent/notifications");
-      setNotifications(data);
+      setNotifications(Array.isArray(data) ? data : []);
     } catch {
-      setNotifications(MOCK_NOTIFICATIONS);
+      setNotifications([]);
     }
   }
 
@@ -90,6 +92,15 @@ export default function ParentDashboard() {
           {d.overviewFor} {selectedChild.full_name} &middot; {selectedChild.class_name}
         </p>
       </div>
+
+      {dashboardError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+          <span>{dashboardError}</span>
+          <button type="button" onClick={() => void loadDashboard()} className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800">
+            {language === "am" ? "እንደገና ሞክር" : "Retry"}
+          </button>
+        </div>
+      )}
 
       {/* FR-P10: Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

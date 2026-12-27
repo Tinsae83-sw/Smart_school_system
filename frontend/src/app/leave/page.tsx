@@ -1,13 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { API_BASE } from "@/lib/api";
-import { AUTH_CONFIGS, getAuthenticatedRole, getToken, UserRole } from "@/lib/auth";
+import { getAuthenticatedRole, getToken, UserRole } from "@/lib/auth";
 import { toast } from "@/components/Toast";
 import { useLanguage } from "@/contexts/LanguageContext";
-import LanguageToggle from "@/components/LanguageToggle";
-import ThemeToggle from "@/components/ThemeToggle";
 
 const ALLOWED_ROLES: UserRole[] = ["VP_ACADEMIC", "VP_ADMINISTRATION", "DEPARTMENT_HEAD", "TEACHER"];
 const LEAVE_TYPES = ["ANNUAL", "SICK", "EMERGENCY", "MATERNITY", "PATERNITY"] as const;
@@ -40,7 +37,6 @@ export default function StaffLeavePage() {
   const [submitting, setSubmitting] = useState(false);
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [confirmCancel, setConfirmCancel] = useState<LeaveRequest | null>(null);
-  const [dashboardHref, setDashboardHref] = useState("/");
   const [allowed, setAllowed] = useState(true);
 
   const [leaveType, setLeaveType] = useState<string>("ANNUAL");
@@ -120,9 +116,6 @@ export default function StaffLeavePage() {
     setLoading(true);
     try {
       const role = getAuthenticatedRole();
-      if (role && AUTH_CONFIGS[role]?.dashboardPath) {
-        setDashboardHref(AUTH_CONFIGS[role].dashboardPath);
-      }
       if (!role || !ALLOWED_ROLES.includes(role)) {
         setAllowed(false);
         return;
@@ -239,24 +232,8 @@ export default function StaffLeavePage() {
   const formatDate = (value: string) => new Date(value).toLocaleDateString(locale, { timeZone: "UTC" });
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 dark:bg-slate-900 dark:text-slate-100 sm:px-6">
+    <>
       <div className="mx-auto max-w-4xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href={dashboardHref}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-            {t.back}
-          </Link>
-          <div className="flex items-center gap-2">
-            <LanguageToggle />
-            <ThemeToggle />
-          </div>
-        </div>
-
         <div>
           <h1 className="text-2xl font-bold">{t.title}</h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.subtitle}</p>
@@ -428,6 +405,6 @@ export default function StaffLeavePage() {
           </div>
         </div>
       )}
-    </main>
+    </>
   );
 }

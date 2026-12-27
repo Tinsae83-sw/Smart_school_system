@@ -222,10 +222,37 @@ model Administrator {
 }
 
 model Principal {
-  principal_id     Int       @id @default(autoincrement()) @map("principal_id")
-  user_id          Int       @unique @map("user_id")
-  employee_id      String    @unique @db.VarChar(20)
-  appointment_date DateTime? @db.Date
+  principal_id                      Int       @id @default(autoincrement()) @map("principal_id")
+  user_id                           Int       @unique @map("user_id")
+  employee_id                       String    @unique @db.VarChar(20)
+  appointment_date                  DateTime? @db.Date
+  gender                            String?   @db.VarChar(20)
+  date_of_birth                     DateTime? @db.Date
+  age                               Int?
+  experience_years                  Int?
+  degree_type                       String?   @db.VarChar(40)
+  leadership_commitment_signed      Boolean?
+  leadership_commitment_target_date DateTime? @db.Date
+  leadership_commitment_doc_path    String?   @db.VarChar(255)
+  career_rank                       String?   @db.VarChar(40)
+  exception_area_type               String?   @db.VarChar(40)
+  exception_justification           String?   @db.Text
+  exception_evidence_doc_path       String?   @db.VarChar(255)
+  appraisal_semesters               Json?
+  appraisal_average                 Decimal?  @db.Decimal(5, 2)
+  test_score                        Decimal?  @db.Decimal(5, 2)
+  improvement_plan_score            Decimal?  @db.Decimal(5, 2)
+  interview_score                   Decimal?  @db.Decimal(5, 2)
+  final_score                       Decimal?  @db.Decimal(5, 2)
+  is_top_ranked_confirmed           Boolean?
+  selection_reference               String?   @db.VarChar(100)
+  selection_evidence_doc_path       String?   @db.VarChar(255)
+  term_end_date                     DateTime? @db.Date
+  previous_teaching_grade           String?   @db.VarChar(50)
+  previous_benefits                 String?   @db.Text
+  eligibility_status                String    @default("NOT_ASSESSED") @db.VarChar(30)
+  eligibility_rules_snapshot        Json?
+  assessed_at                       DateTime?
 
   user User @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
 

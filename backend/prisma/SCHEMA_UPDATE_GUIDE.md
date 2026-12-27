@@ -369,3 +369,10 @@ The database schema now fully supports all registration form fields:
 **Teachers:** ✅ All fields already supported  
 
 The schema is production-ready and optimized with proper indexes! 🚀
+
+---
+
+## Additive SQL Migration Order (Recent Additions)
+
+1. `backend/prisma/principal-eligibility.sql` — Adds Principal eligibility, assessment scores, evidence document paths, term tracking, and `eligibility_status` (default `'NOT_ASSESSED'` for existing principals without deactivating them). **Review before applying to development.**
+

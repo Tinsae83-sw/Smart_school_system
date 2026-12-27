@@ -7,7 +7,6 @@ const net = require('node:net');
 const bcrypt = require('bcrypt');
 const prisma = require('../src/config/prisma');
 const userLifecycleController = require('../src/controllers/userLifecycleController');
-const { parseCsv, USER_IMPORT_HEADERS } = require('../src/utils/userCsv');
 const { generateTemporaryPassword } = require('../src/utils/temporaryPassword');
 
 const PORT = 5199;
@@ -629,83 +628,13 @@ test('ADMIN cannot assign a student number to an inactive student account', asyn
   }
 });
 
-test('CSV parser handles quoted values and rejects spreadsheet formulas', () => {
-  const record = {
-    first_name: 'CSV',
-    middle_name: 'Import',
-    last_name: 'Test',
-    email: 'csv-parser@example.test',
-    role: 'FINANCIAL_OFFICER',
-  };
-  const encode = (value) => `"${String(value).replaceAll('"', '""')}"`;
-  const csv = (row) => [
-    USER_IMPORT_HEADERS.join(','),
-    USER_IMPORT_HEADERS.map((header) => encode(row[header] || '')).join(','),
-  ].join('\r\n');
-
-  const valid = parseCsv(csv({ ...record, first_name: 'CSV, "Import"' }));
-  assert.strictEqual(valid.length, 1);
-  assert.strictEqual(valid[0].values.first_name, 'CSV, "Import"');
-  assert.ok(parseCsv(csv({ ...record, first_name: '=1+1' }))[0].error.includes('formula'));
-});
-
-test('CSV duplicate detection reports both rows and generated passwords meet complexity rules', () => {
-  const rows = [
-    { rowNumber: 2, values: { email: 'same@example.test', phone_number: '+251911111111', employee_id: 'EMP-01', student_number: '' } },
-    { rowNumber: 3, values: { email: 'SAME@example.test', phone_number: '+251911111111', employee_id: 'emp-01', student_number: '' } },
-  ];
-  const duplicates = userLifecycleController.checkDuplicatesInFile(rows);
-  assert.ok(duplicates.has(2));
-  assert.ok(duplicates.has(3));
-
+test('generated temporary passwords meet complexity rules', () => {
   const password = generateTemporaryPassword();
   assert.ok(password.length >= 8);
   assert.match(password, /[A-Z]/);
   assert.match(password, /[a-z]/);
   assert.match(password, /[0-9]/);
   assert.match(password, /[!@#$%^&*]/);
-});
-
-test('CSV import preview rejects formula cells and non-Principal roles', async () => {
-  const headers = USER_IMPORT_HEADERS;
-  const token = await loginAdmin();
-  const stamp = Date.now();
-  const csvEscape = (value) => `"${String(value).replaceAll('"', '""')}"`;
-  const makeCsv = (record) => [
-    headers.join(','),
-    headers.map((header) => csvEscape(record[header] || '')).join(','),
-  ].join('\r\n');
-  const formFor = (text) => {
-    const form = new FormData();
-    form.append('file', new Blob([text], { type: 'text/csv' }), 'users.csv');
-    return form;
-  };
-  const validRow = {
-    first_name: 'CSV',
-    middle_name: 'Import',
-    last_name: 'Test',
-    email: `csv-import-${stamp}@example.test`,
-    role: 'TEACHER',
-  };
-  const malicious = await fetch(`${BASE}/api/admin/users/import/preview`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: formFor(makeCsv({ ...validRow, first_name: '=HYPERLINK("https://example.invalid")' })),
-  });
-  assert.strictEqual(malicious.status, 200);
-  const maliciousBody = await malicious.json();
-  assert.strictEqual(maliciousBody.invalidCount, 1);
-  assert.match(maliciousBody.rows[0].errors.join(' '), /spreadsheet formula/i);
-
-  const preview = await fetch(`${BASE}/api/admin/users/import/preview`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: formFor(makeCsv(validRow)),
-  });
-  assert.strictEqual(preview.status, 200);
-  const previewBody = await preview.json();
-  assert.strictEqual(previewBody.validCount, 0);
-  assert.match(previewBody.rows[0].errors.join(' '), /Invalid role/i);
 });
 
 async function loginAs(email) {

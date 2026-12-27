@@ -1,5 +1,6 @@
 const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
+const { resolveNotificationLink } = require('../utils/notificationLinks');
 
 async function getNotifications(req, res) {
   try {
@@ -40,7 +41,12 @@ async function getNotifications(req, res) {
         read: notification.is_read,
         createdAt: notification.sent_at,
         metadata: notification.metadata,
-        linkUrl: notification.link_url,
+        linkUrl: resolveNotificationLink({
+          type: notification.type,
+          metadata: notification.metadata,
+          role: req.user?.role,
+          existingLinkUrl: notification.link_url,
+        }),
       })),
     });
   } catch (error) {
@@ -95,7 +101,7 @@ async function markAllNotificationsRead(req, res) {
   }
 }
 
-function serializeNotification(notification) {
+function serializeNotification(notification, role) {
   return {
     id: notification.notification_id,
     type: notification.type,
@@ -104,7 +110,12 @@ function serializeNotification(notification) {
     read: notification.is_read,
     createdAt: notification.sent_at,
     metadata: notification.metadata,
-    linkUrl: notification.link_url,
+    linkUrl: resolveNotificationLink({
+      type: notification.type,
+      metadata: notification.metadata,
+      role,
+      existingLinkUrl: notification.link_url,
+    }),
   };
 }
 
@@ -137,7 +148,7 @@ async function getNotificationById(req, res) {
     }
 
     res.set('Cache-Control', 'no-store');
-    res.json(serializeNotification(notification));
+    res.json(serializeNotification(notification, req.user?.role));
   } catch (error) {
     logError('Error fetching user notification:', error);
     res.status(500).json({ error: 'Failed to fetch notification' });

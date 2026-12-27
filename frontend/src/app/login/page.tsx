@@ -79,12 +79,14 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
+    setNotice("");
+    setUnlockAt(null);
+    setCountdown(0);
     const { isValid, errors } = validateForm({ email, password }, LOGIN_RULES);
     setFieldErrors(errors);
     if (!isValid) return;
     setLoading(true);
-    setError("");
-    setNotice("");
 
     try {
       const response = await fetch(`${API_BASE}/auth/login`, {
@@ -95,13 +97,21 @@ export default function LoginPage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        if (data.unlockAt) setUnlockAt(data.unlockAt);
+        if (data.unlockAt) {
+          setUnlockAt(data.unlockAt);
+        } else {
+          setUnlockAt(null);
+          setCountdown(0);
+        }
         const attempts = typeof data.attemptsLeft === "number"
           ? ` ${data.attemptsLeft} attempt${data.attemptsLeft === 1 ? "" : "s"} left.`
           : "";
         setError(`${data.error || "Login failed. Please try again."}${attempts}`);
         return;
       }
+
+      setUnlockAt(null);
+      setCountdown(0);
 
       const mustChangePassword = data.mustChangePassword || data.user?.must_change_password;
       if (mustChangePassword) {
@@ -225,7 +235,12 @@ export default function LoginPage() {
                 type="email"
                 autoComplete="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setUnlockAt(null);
+                  setCountdown(0);
+                  setError("");
+                }}
                 onBlur={() => validateOnBlur("email", email, LOGIN_RULES, { email, password })}
                 className={inputClass(Boolean(fieldErrors.email))}
                 placeholder="your@email.com"
@@ -251,7 +266,16 @@ export default function LoginPage() {
               />
               {fieldErrors.password ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.password}</p> : null}
             </div>
-            {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
+            {error ? (
+              <div role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {error}
+                {unlockAt && countdown > 0 ? (
+                  <span className="block mt-1 font-semibold">
+                    Unlocked in {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
             <button
               type="submit"
               className="w-full rounded-2xl bg-navy-600 px-5 py-3 text-white font-semibold transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-slate-400"

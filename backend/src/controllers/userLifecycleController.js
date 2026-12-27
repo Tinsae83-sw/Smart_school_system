@@ -3,12 +3,17 @@ const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
 const { writeAuditLog } = require('../utils/auditLog');
 const { generateTemporaryPassword, getTemporaryPasswordExpiry } = require('../utils/temporaryPassword');
-const { MAX_IMPORT_ROWS, parseCsv, csvTemplate } = require('../utils/userCsv');
 const { validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
-const { resetLoginLimiter } = require('../routes/authRoutes');
 const { sendCredentialsEmail } = require('../config/mailer');
 const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../utils/accountIdentity');
 const { assertActivePositionAvailable } = require('../services/staffIntegrity');
+const { getSetting } = require('../utils/systemSettings');
+const {
+  evaluatePrincipalEligibility,
+  getTermWarningInfo,
+  savePrincipalDocument,
+  resolvePrincipalDocumentPath,
+} = require('../services/principalEligibility');
 
 const REGISTRABLE_ROLES = ['PRINCIPAL'];
 const EMPLOYEE_ROLES = ['PRINCIPAL'];
@@ -59,20 +64,6 @@ function getAcademicYearString() {
   const now = new Date();
   const year = now.getFullYear();
   return now.getMonth() + 1 >= 8 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
-}
-
-function normalizeCsvRow(row) {
-  const data = Object.fromEntries(
-    Object.entries(row).map(([key, value]) => [key, value === '' ? undefined : value])
-  );
-  data.role = typeof data.role === 'string' ? data.role.trim().toUpperCase() : data.role;
-  if (typeof data.grade_levels === 'string') {
-    data.grade_levels = data.grade_levels.split(';').map((grade) => Number(grade.trim()));
-  }
-  for (const field of ['age', 'experience_years']) {
-    if (typeof data[field] === 'string') data[field] = Number(data[field]);
-  }
-  return data;
 }
 
 function validateAccountInput(data) {
@@ -224,6 +215,43 @@ async function createRoleProfile(tx, userId, data) {
     });
   }
   if (role === 'PRINCIPAL') {
+    const eligibility = data.__principalEligibility;
+    if (eligibility) {
+      return tx.principal.create({
+        data: {
+          user_id: userId,
+          employee_id: data.employee_id.trim(),
+          appointment_date: eligibility.appointment_date,
+          gender: eligibility.gender,
+          date_of_birth: eligibility.date_of_birth,
+          age: eligibility.age,
+          experience_years: eligibility.experience_years,
+          degree_type: eligibility.degree_type,
+          leadership_commitment_signed: eligibility.leadership_commitment_signed,
+          leadership_commitment_target_date: eligibility.leadership_commitment_target_date,
+          leadership_commitment_doc_path: data.__principalDocPaths?.leadership_commitment_document || null,
+          career_rank: eligibility.career_rank,
+          exception_area_type: eligibility.exception_area_type,
+          exception_justification: eligibility.exception_justification,
+          exception_evidence_doc_path: data.__principalDocPaths?.exception_evidence_document || null,
+          appraisal_semesters: eligibility.appraisal_semesters,
+          appraisal_average: eligibility.appraisal_average,
+          test_score: eligibility.test_score,
+          improvement_plan_score: eligibility.improvement_plan_score,
+          interview_score: eligibility.interview_score,
+          final_score: eligibility.final_score,
+          is_top_ranked_confirmed: eligibility.is_top_ranked_confirmed,
+          selection_reference: eligibility.selection_reference,
+          selection_evidence_doc_path: data.__principalDocPaths?.selection_evidence_document || null,
+          term_end_date: eligibility.term_end_date,
+          previous_teaching_grade: eligibility.previous_teaching_grade,
+          previous_benefits: eligibility.previous_benefits,
+          eligibility_status: 'ASSESSED',
+          eligibility_rules_snapshot: eligibility.eligibility_rules_snapshot,
+          assessed_at: eligibility.assessed_at,
+        },
+      });
+    }
     return tx.principal.create({
       data: { user_id: userId, employee_id: data.employee_id.trim(), appointment_date: data.appointment_date ? new Date(data.appointment_date) : null },
     });
@@ -361,9 +389,49 @@ function sendAccountError(res, error, context) {
 
 async function createUser(req, res) {
   try {
+    if (req.user?.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Only the system administrator can register a Principal.', fieldErrors: { role: 'Only the system administrator can register a Principal.' } });
+    }
+    const body = req.body && typeof req.body === 'object' ? { ...req.body } : {};
+    if (body.role !== 'PRINCIPAL') {
+      return res.status(400).json({ error: 'The system administrator can create Principal accounts only.', fieldErrors: { role: 'The system administrator can create Principal accounts only.' } });
+    }
+
+    const files = {
+      leadership_commitment_document: req.files?.leadership_commitment_document?.[0] || null,
+      exception_evidence_document: req.files?.exception_evidence_document?.[0] || null,
+      selection_evidence_document: req.files?.selection_evidence_document?.[0] || null,
+    };
+
+    const policy = await getSetting('principal_eligibility_policy');
+    const evaluation = evaluatePrincipalEligibility(body, files, policy);
+    if (!evaluation.ok) {
+      return res.status(400).json({
+        error: evaluation.failedRules.length
+          ? evaluation.failedRules.join(' ')
+          : 'Please fix the highlighted validation errors before registering the Principal.',
+        fieldErrors: evaluation.fieldErrors,
+        failedRules: evaluation.failedRules,
+        computed: evaluation.computed,
+      });
+    }
+
+    // Store private evidence documents only after all eligibility checks pass.
+    const docPaths = {};
+    for (const docType of ['leadership_commitment_document', 'exception_evidence_document', 'selection_evidence_document']) {
+      if (files[docType]) {
+        docPaths[docType] = await savePrincipalDocument(files[docType], docType, policy.max_document_bytes);
+      }
+    }
+
     const password = generateTemporaryPassword();
+    const enrichedData = {
+      ...body,
+      __principalEligibility: evaluation.data,
+      __principalDocPaths: docPaths,
+    };
     const result = await prisma.$transaction(
-      (tx) => createUserInTransaction(tx, req, req.body, password),
+      (tx) => createUserInTransaction(tx, req, enrichedData, password),
       { isolationLevel: 'Serializable', timeout: 30000 },
     );
     let emailSent = false;
@@ -385,6 +453,8 @@ async function createUser(req, res) {
       user_id: result.user_id,
       email: result.email,
       role: result.role,
+      eligibility_status: 'ASSESSED',
+      computed: evaluation.computed,
       temporary_password: result.temporaryPassword,
       temporary_password_expires_at: result.temporaryPasswordExpiresAt,
       email_delivery: {
@@ -395,6 +465,47 @@ async function createUser(req, res) {
     });
   } catch (error) {
     return sendAccountError(res, error, 'Create user error:');
+  }
+}
+
+async function getPrincipalPolicy(req, res) {
+  try {
+    const policy = await getSetting('principal_eligibility_policy');
+    return res.json(policy);
+  } catch (error) {
+    return sendAccountError(res, error, 'Get principal policy error:');
+  }
+}
+
+async function getPrincipalDocument(req, res) {
+  try {
+    const userId = Number(req.params.id);
+    const { docType } = req.params;
+    const fieldMap = {
+      leadership_commitment_document: 'leadership_commitment_doc_path',
+      exception_evidence_document: 'exception_evidence_doc_path',
+      selection_evidence_document: 'selection_evidence_doc_path',
+    };
+    const column = fieldMap[docType];
+    if (!column) return res.status(400).json({ error: 'Invalid document type.' });
+
+    const principal = await prisma.principal.findUnique({
+      where: { user_id: userId },
+      select: { [column]: true },
+    });
+    if (!principal || !principal[column]) {
+      return res.status(404).json({ error: 'Document not found.' });
+    }
+    const filePath = resolvePrincipalDocumentPath(principal[column]);
+    if (!filePath) return res.status(404).json({ error: 'Document not found.' });
+    return res.sendFile(filePath, (err) => {
+      if (err && !res.headersSent) {
+        return res.status(404).json({ error: 'Document file is unavailable.' });
+      }
+      return undefined;
+    });
+  } catch (error) {
+    return sendAccountError(res, error, 'Get principal document error:');
   }
 }
 
@@ -455,7 +566,6 @@ async function resendCredentials(req, res) {
       return true;
     });
     if (updated) {
-      resetLoginLimiter(existing.email);
       req.app.get('io')?.to(`user_${existing.user_id}`).disconnectSockets(true);
     }
     return res.json({
@@ -587,7 +697,16 @@ async function getUsers(req, res) {
           teacher: { select: { employee_id: true, department: true, degree_level: true, gender: true, age: true, experience_years: true, grade_levels: true, subjects: true, hire_date: true } },
           student: { select: { student_number: true, enrollment_date: true, current_class_id: true, current_class: { select: { class_name: true } }, date_of_birth: true, gender: true } },
           parent: { select: { relationship: true, address: true, preferred_language: true } },
-          principal: { select: { employee_id: true } },
+          principal: {
+            select: {
+              employee_id: true,
+              appointment_date: true,
+              term_end_date: true,
+              eligibility_status: true,
+              final_score: true,
+              appraisal_average: true,
+            },
+          },
           vp_academic: { select: { employee_id: true } },
           vp_administration: { select: { employee_id: true } },
           department_head: { select: { employee_id: true, department: true } },
@@ -597,10 +716,19 @@ async function getUsers(req, res) {
       return { total, users };
     });
 
+    const policy = await getSetting('principal_eligibility_policy').catch(() => ({ term_warning_days: 90 }));
     const items = users.map((user) => {
       const { password_hash: _password_hash, ...safeUser } = user;
+      const principalInfo = user.principal
+        ? {
+            ...user.principal,
+            eligibility_status: user.principal.eligibility_status || 'NOT_ASSESSED',
+            ...getTermWarningInfo(user.principal.term_end_date, policy.term_warning_days || 90),
+          }
+        : null;
       return {
         ...safeUser,
+        principal: principalInfo,
         is_locked: Boolean(user.login_blocked_until && user.login_blocked_until > new Date()),
       };
     });
@@ -634,7 +762,20 @@ async function getUserById(req, res) {
     });
     if (!user) return res.status(404).json({ error: 'User not found.' });
     const { password_hash: _password_hash, login_failed_attempts: _login_failed_attempts, ...safeUser } = user;
-    return res.json(safeUser);
+    const policy = user.principal
+      ? await getSetting('principal_eligibility_policy').catch(() => ({ term_warning_days: 90 }))
+      : null;
+    return res.json({
+      ...safeUser,
+      principal: user.principal
+        ? {
+            ...user.principal,
+            eligibility_status: user.principal.eligibility_status || 'NOT_ASSESSED',
+            ...getTermWarningInfo(user.principal.term_end_date, policy?.term_warning_days || 90),
+          }
+        : null,
+      is_locked: Boolean(user.login_blocked_until && user.login_blocked_until > new Date()),
+    });
   } catch (error) {
     logError('Get user error:', error);
     return res.status(500).json({ error: 'Unable to load the user account.' });
@@ -783,8 +924,6 @@ async function toggleUserStatus(req, res) {
     if (!isActive) {
       const io = req.app.get('io');
       if (io) io.to(`user_${userId}`).disconnectSockets(true);
-    } else {
-      resetLoginLimiter(user.email);
     }
     return res.json({ message: `User ${isActive ? 'activated' : 'deactivated'} successfully.`, ...user });
   } catch (error) {
@@ -812,7 +951,6 @@ async function unlockUser(req, res) {
       });
       return existing;
     });
-    resetLoginLimiter(user.email);
     return res.json({ message: 'User unlocked successfully.', user_id: user.user_id });
   } catch (error) {
     return sendAccountError(res, error, 'Unlock user error:');
@@ -900,170 +1038,10 @@ async function deleteUser(req, res) {
   }
 }
 
-function checkDuplicatesInFile(rows) {
-  const indexes = new Map();
-  for (const row of rows) {
-    if (!row.values) continue;
-    const data = normalizeCsvRow(row.values);
-    const identifiers = [
-      ['email', data.email?.trim().toLowerCase()],
-      ['phone', data.phone_number?.trim()],
-      ['employee_id', normalizeIdentifier(data.employee_id)],
-      ['student_number', normalizeIdentifier(data.student_number)],
-    ];
-    for (const [type, identifier] of identifiers) {
-      if (!identifier) continue;
-      const key = `${type}:${identifier}`;
-      const matched = indexes.get(key) || [];
-      matched.push(row.rowNumber);
-      indexes.set(key, matched);
-    }
-  }
-  const duplicateRows = new Map();
-  for (const [key, rowNumbers] of indexes) {
-    if (rowNumbers.length < 2) continue;
-    for (const rowNumber of rowNumbers) {
-      const errors = duplicateRows.get(rowNumber) || [];
-      errors.push(`Duplicate ${key.split(':')[0]} in the uploaded file.`);
-      duplicateRows.set(rowNumber, errors);
-    }
-  }
-  return duplicateRows;
-}
-
-async function validateImportRows(parsedRows) {
-  const duplicateRows = checkDuplicatesInFile(parsedRows);
-  const results = [];
-  for (const row of parsedRows) {
-    const errors = row.error ? [row.error] : [];
-    if (row.values) {
-      const data = normalizeCsvRow(row.values);
-      errors.push(...validateAccountInput(data));
-      errors.push(...(duplicateRows.get(row.rowNumber) || []));
-      if (!errors.length) {
-        const conflict = await findIdentifierConflict(prisma, data);
-        if (conflict) errors.push(conflict);
-      }
-      if (!errors.length && data.role === 'PRINCIPAL') {
-        const activePrincipal = await prisma.user.findFirst({
-          where: { role: 'PRINCIPAL', is_active: true },
-          select: { user_id: true },
-        });
-        if (activePrincipal) errors.push('An active Principal already exists.');
-      }
-      results.push({
-        rowNumber: row.rowNumber,
-        fullName: [data.first_name, data.middle_name, data.last_name].filter(Boolean).join(' '),
-        email: data.email,
-        role: data.role,
-        valid: errors.length === 0,
-        errors,
-      });
-    } else {
-      results.push({ rowNumber: row.rowNumber, fullName: '', email: '', role: '', valid: false, errors });
-    }
-  }
-  return results;
-}
-
-async function readImportFile(req) {
-  if (!req.file || !req.file.buffer) throw httpError(400, 'Upload a CSV file in the "file" field.');
-  let text;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(req.file.buffer);
-  } catch {
-    throw httpError(400, 'CSV file must use UTF-8 encoding.');
-  }
-  let rows;
-  try {
-    rows = parseCsv(text);
-  } catch (error) {
-    throw httpError(400, error.message);
-  }
-  if (rows.length > MAX_IMPORT_ROWS) throw httpError(400, `CSV cannot contain more than ${MAX_IMPORT_ROWS} data rows.`);
-  if (rows.length > 1) throw httpError(400, 'Only one Principal account can be registered at a time. Upload one data row.');
-  return rows;
-}
-
-function importSummary(results) {
-  return {
-    rowCount: results.length,
-    validCount: results.filter((row) => row.valid).length,
-    invalidCount: results.filter((row) => !row.valid).length,
-    rows: results,
-  };
-}
-
-async function importPreview(req, res) {
-  try {
-    const rows = await readImportFile(req);
-    return res.json(importSummary(await validateImportRows(rows)));
-  } catch (error) {
-    return sendAccountError(res, error, 'User import preview error:');
-  }
-}
-
-async function importUsers(req, res) {
-  try {
-    const parsedRows = await readImportFile(req);
-    const validation = await validateImportRows(parsedRows);
-    const imported = [];
-    const errors = validation.filter((row) => !row.valid).map((row) => ({
-      rowNumber: row.rowNumber,
-      errors: row.errors,
-    }));
-
-    for (const row of parsedRows) {
-      const rowValidation = validation.find((item) => item.rowNumber === row.rowNumber);
-      if (!rowValidation?.valid) continue;
-      try {
-        const password = generateTemporaryPassword();
-        const result = await prisma.$transaction(
-          (tx) => createUserInTransaction(tx, req, normalizeCsvRow(row.values), password),
-          { isolationLevel: 'Serializable', timeout: 30000 },
-        );
-        imported.push({
-          rowNumber: row.rowNumber,
-          user_id: result.user_id,
-          email: result.email,
-          temporary_password: result.temporaryPassword,
-          temporary_password_expires_at: result.temporaryPasswordExpiresAt,
-          email_delivery: { sent: false, retry_available: true },
-        });
-        const created = imported[imported.length - 1];
-        try {
-          await sendCredentialsEmail(
-            result.email,
-            result.full_name,
-            result.temporaryPassword,
-            'PRINCIPAL',
-            result.profile?.employee_id,
-            result.temporaryPasswordExpiresAt,
-          );
-          created.email_delivery = { sent: true, retry_available: false };
-        } catch {
-          logError('Principal import credentials email failed', new Error('Configured mailer could not deliver Principal credentials.'));
-          created.email_delivery.error = 'Email delivery failed. Use the resend credentials action to try again.';
-        }
-      } catch (error) {
-        errors.push({ rowNumber: row.rowNumber, errors: [error.status ? error.message : 'Account could not be created.'] });
-        if (!error.status && error.code !== 'P2002') logError('User import row error:', error);
-      }
-    }
-    return res.status(201).json({ importedCount: imported.length, imported, errors });
-  } catch (error) {
-    return sendAccountError(res, error, 'User import error:');
-  }
-}
-
-function getImportTemplate(req, res) {
-  res.type('text/csv; charset=utf-8');
-  res.set('Content-Disposition', 'attachment; filename="user-import-template.csv"');
-  return res.send(csvTemplate());
-}
-
 module.exports = {
   createUser,
+  getPrincipalPolicy,
+  getPrincipalDocument,
   resendCredentials,
   getUsers,
   getUserById,
@@ -1073,8 +1051,4 @@ module.exports = {
   deleteUser,
   assertAdminRemains,
   validateAccountInput,
-  checkDuplicatesInFile,
-  getImportTemplate,
-  importPreview,
-  importUsers,
 };

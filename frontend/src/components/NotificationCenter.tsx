@@ -136,11 +136,18 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
   }
 
   async function openNotificationDetail(notification: NotificationItem) {
+    setIsOpen(false);
+    if (!notification.read) void markRead(notification.id);
+
+    // Go straight to the exact record when a safe destination link exists — no intermediate popup.
+    if (notification.linkUrl && notification.linkUrl.startsWith("/") && !notification.linkUrl.startsWith("//")) {
+      router.push(notification.linkUrl);
+      return;
+    }
+
     setSelectedNotification(notification);
     setDetailError("");
     setDetailLoading(true);
-    setIsOpen(false);
-    if (!notification.read) void markRead(notification.id);
 
     const role = panelRole || getAuthenticatedRole();
     const token = role ? getToken(role) : null;
@@ -160,6 +167,11 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
         throw new Error(body.error || (language === "am" ? "ማሳወቂያውን መጫን አልተቻለም።" : "Unable to load notification details."));
       }
       const detail = (await response.json()) as NotificationItem;
+      if (detail.linkUrl && detail.linkUrl.startsWith("/") && !detail.linkUrl.startsWith("//")) {
+        setSelectedNotification(null);
+        router.push(detail.linkUrl);
+        return;
+      }
       setSelectedNotification({ ...detail, read: true });
     } catch (loadError) {
       setDetailError(

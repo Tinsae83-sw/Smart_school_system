@@ -405,7 +405,9 @@ async function submitTeacherEvaluation(req, res) {
         title: 'Teacher Evaluation Submitted',
         content: `${evaluationLink.student.user.full_name} has submitted an evaluation for ${evaluationLink.teacher.user.full_name}.`,
         type: 'EVALUATION',
-        is_read: false
+        is_read: false,
+        link_url: '/department-head/evaluations',
+        metadata: { kind: 'EVALUATION', teacher_id: evaluationLink.teacher_id },
       }
     });
     emitNewNotification(req.app.get('io'), notification);
@@ -579,7 +581,9 @@ async function submitFormEvaluation(req, res) {
           title: 'Teacher Evaluation Submitted',
           content: `A student has submitted the "${form.title}" evaluation for ${teacher.user?.full_name || 'a teacher'}.`,
           type: 'EVALUATION',
-          is_read: false
+          is_read: false,
+          link_url: `/department-head/evaluations?highlight=${evaluation.evaluation_id}`,
+          metadata: { kind: 'EVALUATION', evaluation_id: evaluation.evaluation_id },
         }
       }).catch(() => {});
     }

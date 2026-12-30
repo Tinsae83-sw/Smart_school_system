@@ -122,7 +122,8 @@ async function login(req, res) {
         must_change_password: true,
         temporary_password_expires_at: true,
         login_failed_attempts: true,
-        login_blocked_until: true
+        login_blocked_until: true,
+        parent: { select: { parent_id: true } }
       }
     });
 
@@ -242,6 +243,10 @@ async function login(req, res) {
       user.temporary_password_expires_at &&
       user.temporary_password_expires_at.getTime() <= Date.now()
     ) {
+      await prisma.user.update({
+        where: { user_id: user.user_id },
+        data: { temporary_password_encrypted: null }
+      }).catch(() => null);
       return res.status(401).json({
         code: 'TEMPORARY_PASSWORD_EXPIRED',
         error: 'Temporary password expired. Please request a new one.'
@@ -287,7 +292,8 @@ async function login(req, res) {
         full_name: user.full_name,
         role: user.role,
         phone_number: user.phone_number,
-        must_change_password: Boolean(user.must_change_password)
+        must_change_password: Boolean(user.must_change_password),
+        has_parent_profile: Boolean(user.parent)
       },
       mustChangePassword: Boolean(user.must_change_password),
       requiresOtp: false
@@ -346,6 +352,10 @@ async function verifyOtp(req, res) {
       user.temporary_password_expires_at &&
       user.temporary_password_expires_at.getTime() <= Date.now()
     ) {
+      await prisma.user.update({
+        where: { user_id: user.user_id },
+        data: { temporary_password_encrypted: null }
+      }).catch(() => null);
       return res.status(401).json({
         code: 'TEMPORARY_PASSWORD_EXPIRED',
         error: 'Temporary password expired. Please request a new one.'
@@ -374,7 +384,7 @@ async function verifyOtp(req, res) {
       data: { user_id: user.user_id, action: 'LOGIN_SUCCESS', ip_address: req.ip || null, user_agent: req.get('user-agent') || null },
     }).catch(() => null);
     setSessionCookie(res, token);
-    res.json({ token, user: { user_id: user.user_id, email: user.email, full_name: user.full_name, role: user.role, phone_number: user.phone_number, must_change_password: Boolean(user.must_change_password) }, mustChangePassword: Boolean(user.must_change_password), requiresOtp: false });
+    res.json({ token, user: { user_id: user.user_id, email: user.email, full_name: user.full_name, role: user.role, phone_number: user.phone_number, must_change_password: Boolean(user.must_change_password), has_parent_profile: Boolean(user.parent) }, mustChangePassword: Boolean(user.must_change_password), requiresOtp: false });
   } catch (error) {
     logError('OTP verification error', error);
     res.status(500).json({ error: 'Unable to verify OTP.' });
@@ -551,7 +561,8 @@ async function resetPassword(req, res) {
         data: {
           password_hash: passwordHash,
           must_change_password: false,
-          temporary_password_expires_at: null
+          temporary_password_expires_at: null,
+          temporary_password_encrypted: null
         }
       });
 
@@ -638,7 +649,8 @@ async function changePassword(req, res) {
         data: {
           password_hash: passwordHash,
           must_change_password: false,
-          temporary_password_expires_at: null
+          temporary_password_expires_at: null,
+          temporary_password_encrypted: null
         }
       });
       await tx.userSession.deleteMany({

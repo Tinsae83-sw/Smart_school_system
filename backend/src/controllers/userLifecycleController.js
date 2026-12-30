@@ -4,7 +4,15 @@ const { logError } = require('../utils/safeLog');
 const { writeAuditLog } = require('../utils/auditLog');
 const { generateTemporaryPassword, getTemporaryPasswordExpiry } = require('../utils/temporaryPassword');
 const { validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
-const { sendCredentialsEmail } = require('../config/mailer');
+const { isEmailConfigured } = require('../config/mailer');
+const {
+  sendAndRecordCredentials,
+  encryptTemporaryPassword,
+  decryptTemporaryPassword,
+  isTemporaryPasswordExpired,
+  getDeliverySummaryForUser,
+  revealTemporaryPassword,
+} = require('../services/credentialDeliveryService');
 const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../utils/accountIdentity');
 const { domainCanReceiveMail, DOMAIN_REJECT_MESSAGE } = require('../utils/emailDomainCheck');
 const { assertActivePositionAvailable } = require('../services/staffIntegrity');
@@ -344,6 +352,7 @@ async function createUserInTransaction(tx, req, data, password) {
       email: normalizeEmail(data.email),
       phone_number: normalizeEthiopianPhone(data.phone_number),
       password_hash: await bcrypt.hash(password, 10),
+      temporary_password_encrypted: encryptTemporaryPassword(password),
       role: data.role,
       is_active: true,
       must_change_password: true,
@@ -446,20 +455,17 @@ async function createUser(req, res) {
       (tx) => createUserInTransaction(tx, req, enrichedData, password),
       { isolationLevel: 'Serializable', timeout: 30000 },
     );
-    let emailSent = false;
-    try {
-      await sendCredentialsEmail(
-        result.email,
-        result.full_name,
-        password,
-        'PRINCIPAL',
-        result.profile?.employee_id,
-        result.temporaryPasswordExpiresAt,
-      );
-      emailSent = true;
-    } catch {
-      logError('Principal credentials email failed', new Error('Configured mailer could not deliver Principal credentials.'));
-    }
+    const delivery = await sendAndRecordCredentials({
+      userId: result.user_id,
+      role: 'PRINCIPAL',
+      email: result.email,
+      fullName: result.full_name,
+      password,
+      employeeId: result.profile?.employee_id,
+      expiresAt: result.temporaryPasswordExpiresAt,
+      attemptedBy: req.user?.user_id || null,
+    });
+    const emailSent = delivery.status === 'SENT';
     return res.status(201).json({
       message: `${result.role} account created.`,
       user_id: result.user_id,
@@ -473,7 +479,9 @@ async function createUser(req, res) {
       email_delivery: {
         sent: emailSent,
         retry_available: !emailSent,
-        ...(emailSent ? {} : { error: 'Email delivery failed. Use the resend credentials action to try again.' }),
+        delivery_id: delivery.delivery_id || null,
+        status: delivery.status,
+        ...(emailSent ? {} : { error: delivery.reason || 'Email delivery failed. Use the resend credentials action to try again.' }),
       },
     });
   } catch (error) {
@@ -531,61 +539,121 @@ async function resendCredentials(req, res) {
         user_id: true,
         email: true,
         full_name: true,
+        is_active: true,
+        must_change_password: true,
         password_hash: true,
+        temporary_password_expires_at: true,
+        temporary_password_encrypted: true,
         principal: { select: { employee_id: true } },
       },
     });
     if (!existing) throw httpError(404, 'Active Principal account not found.');
 
-    const password = generateTemporaryPassword();
-    const passwordHash = await bcrypt.hash(password, 10);
-    const expiresAt = getTemporaryPasswordExpiry();
-    try {
-      await sendCredentialsEmail(existing.email, existing.full_name, password, 'PRINCIPAL', existing.principal?.employee_id, expiresAt);
-    } catch {
-      logError('Principal credentials resend failed', new Error('Configured mailer could not deliver Principal credentials.'));
-      return res.status(502).json({
-        code: 'EMAIL_DELIVERY_FAILED',
-        error: 'Email delivery failed. The Principal password was not changed; try again later.',
+    if (existing.is_active && !existing.must_change_password) {
+      return res.status(409).json({
+        code: 'PASSWORD_ALREADY_CHANGED',
+        error: 'This account is already active and has changed its password. Temporary credentials cannot be resent.',
       });
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const result = await tx.user.updateMany({
-        where: {
-          user_id: existing.user_id,
-          role: 'PRINCIPAL',
-          is_active: true,
-          password_hash: existing.password_hash,
-        },
-        data: {
-          password_hash: passwordHash,
-          must_change_password: true,
-          temporary_password_expires_at: expiresAt,
-          login_failed_attempts: 0,
-          login_blocked_until: null,
-        },
+    if (!isEmailConfigured()) {
+      return res.status(503).json({
+        code: 'EMAIL_NOT_CONFIGURED',
+        error: 'Email service is not configured. Configure SMTP settings and try again.',
       });
-      if (result.count !== 1) throw httpError(409, 'Account changed during email delivery. No password change was made.');
-      await tx.userSession.deleteMany({ where: { user_id: existing.user_id } });
+    }
+
+    let password = null;
+    let passwordRegenerated = false;
+    let expiresAt = existing.temporary_password_expires_at;
+
+    const expired = isTemporaryPasswordExpired(existing);
+    if (!expired && existing.temporary_password_encrypted) {
+      try {
+        password = decryptTemporaryPassword(existing.temporary_password_encrypted);
+      } catch {
+        password = null;
+      }
+    }
+
+    if (!password) {
+      password = generateTemporaryPassword();
+      expiresAt = getTemporaryPasswordExpiry();
+      passwordRegenerated = true;
+    }
+
+    const delivery = await sendAndRecordCredentials({
+      userId: existing.user_id,
+      role: 'PRINCIPAL',
+      email: existing.email,
+      fullName: existing.full_name,
+      password,
+      employeeId: existing.principal?.employee_id,
+      expiresAt,
+      attemptedBy: req.user?.user_id || null,
+    });
+
+    if (delivery.status !== 'SENT') {
+      return res.status(502).json({
+        code: 'EMAIL_DELIVERY_FAILED',
+        error: delivery.reason || 'Email delivery failed. Try again later or use manual view after failure.',
+        password_regenerated: passwordRegenerated,
+        delivery,
+      });
+    }
+
+    if (passwordRegenerated) {
+      const passwordHash = await bcrypt.hash(password, 10);
+      const updated = await prisma.$transaction(async (tx) => {
+        const result = await tx.user.updateMany({
+          where: {
+            user_id: existing.user_id,
+            role: 'PRINCIPAL',
+            is_active: true,
+            password_hash: existing.password_hash,
+          },
+          data: {
+            password_hash: passwordHash,
+            temporary_password_encrypted: encryptTemporaryPassword(password),
+            must_change_password: true,
+            temporary_password_expires_at: expiresAt,
+            login_failed_attempts: 0,
+            login_blocked_until: null,
+          },
+        });
+        if (result.count !== 1) throw httpError(409, 'Account changed during email delivery. No password change was made.');
+        await tx.userSession.deleteMany({ where: { user_id: existing.user_id } });
+        await writeAuditLog({
+          client: tx,
+          req,
+          action: 'PRINCIPAL_CREDENTIALS_RESENT',
+          targetType: 'USER',
+          targetId: existing.user_id,
+          details: { role: 'PRINCIPAL', password_regenerated: true },
+        });
+        return true;
+      });
+      if (updated) {
+        req.app.get('io')?.to(`user_${existing.user_id}`).disconnectSockets(true);
+      }
+    } else {
       await writeAuditLog({
-        client: tx,
         req,
         action: 'PRINCIPAL_CREDENTIALS_RESENT',
         targetType: 'USER',
         targetId: existing.user_id,
-        details: { role: 'PRINCIPAL' },
+        details: { role: 'PRINCIPAL', password_regenerated: false },
       });
-      return true;
-    });
-    if (updated) {
-      req.app.get('io')?.to(`user_${existing.user_id}`).disconnectSockets(true);
     }
+
     return res.json({
       email: existing.email,
-      temporary_password: password,
+      password_regenerated: passwordRegenerated,
       temporary_password_expires_at: expiresAt,
-      email_delivery: { sent: true, retry_available: false },
+      message: passwordRegenerated
+        ? 'The previous temporary password had expired or was unavailable. A new temporary password was generated and sent to the mail server.'
+        : 'Existing valid temporary credentials were resent to the mail server.',
+      email_delivery: { sent: true, retry_available: false, delivery_id: delivery.delivery_id || null },
     });
   } catch (error) {
     return sendAccountError(res, error, 'Resend Principal credentials error:');
@@ -1057,11 +1125,61 @@ async function deleteUser(req, res) {
   }
 }
 
+async function getUserCredentialDeliveries(req, res) {
+  const userId = Number(req.params.id);
+  try {
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId },
+      select: { user_id: true, email: true, role: true, is_active: true, must_change_password: true },
+    });
+    if (!user) throw httpError(404, 'User not found.');
+    const summary = await getDeliverySummaryForUser(userId);
+    return res.json({
+      user_id: user.user_id,
+      email: user.email,
+      role: user.role,
+      must_change_password: user.must_change_password,
+      ...summary,
+    });
+  } catch (error) {
+    return sendAccountError(res, error, 'Get credential deliveries error:');
+  }
+}
+
+async function viewUserTemporaryPassword(req, res) {
+  const userId = Number(req.params.id);
+  try {
+    if (req.body?.confirmed !== true) {
+      return res.status(400).json({
+        code: 'CONFIRMATION_REQUIRED',
+        error: 'You must confirm the security warning before viewing a temporary password.',
+      });
+    }
+    const result = await revealTemporaryPassword({
+      userId,
+      viewerUserId: req.user?.user_id || null,
+      req,
+      writeAuditLog,
+    });
+    return res.json(result);
+  } catch (error) {
+    if (error.status) {
+      return res.status(error.status).json({
+        code: error.code || 'MANUAL_VIEW_ERROR',
+        error: error.message,
+      });
+    }
+    return sendAccountError(res, error, 'View temporary password error:');
+  }
+}
+
 module.exports = {
   createUser,
   getPrincipalPolicy,
   getPrincipalDocument,
   resendCredentials,
+  getUserCredentialDeliveries,
+  viewUserTemporaryPassword,
   getUsers,
   getUserById,
   updateUser,

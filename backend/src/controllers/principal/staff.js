@@ -179,7 +179,8 @@ async function registerSeniorStaff(req, res) {
       user.full_name,
       plainPassword,
       role,
-      roleRecord.employee_id
+      roleRecord.employee_id,
+      { userId: user.user_id, attemptedBy: req.user?.user_id }
     );
 
     const principalId = await getPrincipalId(req).catch(() => null);
@@ -984,7 +985,8 @@ async function createTeacher(req, res) {
       user.full_name,
       plainPassword,
       'TEACHER',
-      teacher.employee_id
+      teacher.employee_id,
+      { userId: user.user_id, attemptedBy: req.user?.user_id }
     );
 
     const principalId = await getPrincipalId(req).catch(() => null);

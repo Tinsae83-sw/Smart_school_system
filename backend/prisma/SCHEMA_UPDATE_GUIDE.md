@@ -375,4 +375,9 @@ The schema is production-ready and optimized with proper indexes! 🚀
 ## Additive SQL Migration Order (Recent Additions)
 
 1. `backend/prisma/principal-eligibility.sql` — Adds Principal eligibility, assessment scores, evidence document paths, term tracking, and `eligibility_status` (default `'NOT_ASSESSED'` for existing principals without deactivating them). **Review before applying to development.**
+2. `backend/prisma/guardian-exception.sql` — Adds Registrar-only `no_guardian_available` guardian exception columns and Principal explicit approval metadata on `admission_applications`. **Review before applying to development.**
+3. `backend/prisma/credential-delivery.sql` — Creates `credential_deliveries` table for persistent credential delivery history (and manual view auditing) and adds `users.temporary_password_encrypted` (AES-256-GCM encrypted using `CREDENTIAL_ENCRYPTION_KEY` from the environment; cleared on password change, expiry, or rotation). **Review before applying to development.**
+
+### Environment Variable for Encrypted Temporary Passwords
+Set `CREDENTIAL_ENCRYPTION_KEY` (64 hex characters / 32 random bytes, e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) in your environment. Never store it in the database or commit it to git.
 

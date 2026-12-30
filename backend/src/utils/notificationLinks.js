@@ -51,7 +51,7 @@ function resolveNotificationLink({ type, metadata, role, existingLinkUrl } = {})
   const normalizedRole = String(role || '').toUpperCase();
   const base = ROLE_BASE_PATHS[normalizedRole];
   const meta = metadata && typeof metadata === 'object' ? metadata : {};
-  const kind = String(meta.kind || meta.event || meta.entity_type || '').toUpperCase();
+  const kind = String(meta.kind || meta.event || meta.entity_type || meta.type || '').toUpperCase();
   const upperType = String(type || '').toUpperCase();
 
   // Direct metadata URL hint (only if safe relative path)
@@ -155,8 +155,8 @@ function resolveNotificationLink({ type, metadata, role, existingLinkUrl } = {})
     if (normalizedRole === 'PRINCIPAL') return withQuery('/principal', { tab: 'admissions', highlight: appId });
   }
 
-  // Guardianship
-  if (kind.includes('GUARDIANSHIP') || upperType.includes('GUARDIANSHIP')) {
+  // Guardianship / Child association
+  if (kind.includes('GUARDIANSHIP') || kind.includes('CHILD_ASSOCIATION') || upperType.includes('GUARDIANSHIP')) {
     const reqId = getId(meta, 'request_id', 'guardianship_id', 'id');
     if (normalizedRole === 'ADMIN') return withQuery('/admin/guardianship', { highlight: reqId });
     if (normalizedRole === 'VP_ACADEMIC') return withQuery('/vp-academic/parent-student-relationships', { highlight: reqId });
@@ -164,11 +164,20 @@ function resolveNotificationLink({ type, metadata, role, existingLinkUrl } = {})
     if (normalizedRole === 'REGISTRAR') return withQuery('/registeral', { tab: 'guardianship', highlight: reqId });
   }
 
+  // Student transfer / unenrollment
+  if (kind.includes('STUDENT_TRANSFER') || kind.includes('STUDENT_UNENROLLMENT')) {
+    const itemId = getId(meta, 'transfer_id', 'student_id', 'id');
+    if (normalizedRole === 'STUDENT') return withQuery('/student/profile', { highlight: itemId });
+    if (normalizedRole === 'PARENT') return withQuery('/parent/notifications', { highlight: itemId });
+    if (normalizedRole === 'REGISTRAR') return withQuery('/registeral', { tab: 'students', highlight: itemId });
+  }
+
   // PTSA meetings / surveys / feedback
-  if (kind.includes('MEETING') || kind.includes('SURVEY') || kind.includes('FEEDBACK')) {
+  if (kind.includes('MEETING') || kind.includes('SURVEY') || kind.includes('FEEDBACK') || meta.meeting_id) {
     const itemId = getId(meta, 'meeting_id', 'survey_id', 'feedback_id', 'id');
     if (normalizedRole === 'PTSA_REPRESENTATIVE') return withQuery('/ptsa-representative', { highlight: itemId });
     if (normalizedRole === 'PARENT') return withQuery('/parent/conferences', { highlight: itemId });
+    if (normalizedRole === 'PRINCIPAL') return withQuery('/principal/governance', { highlight: itemId });
   }
 
   // Department head / subject assignment

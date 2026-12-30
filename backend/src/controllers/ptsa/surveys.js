@@ -191,7 +191,9 @@ async function sendSurvey(req, res) {
             user_id: p.user_id,
             title: `PTSA Survey: ${survey.survey_name}`.slice(0, 200),
             content: extractSurveyDescription(survey.questions).slice(0, 500),
-            type: 'SYSTEM'
+            type: 'SYSTEM',
+            metadata: { kind: 'PTSA_SURVEY', survey_id: survey.survey_id },
+            link_url: `/parent/conferences?highlight=${survey.survey_id}`,
           }))
         });
         emitNewNotifications(req.app.get('io'), activeParents.map(parent => parent.user_id));

@@ -501,6 +501,7 @@ async function saveAttendance(req, res) {
               content: `Teacher ${teacherRecord?.user?.full_name || 'Teacher'} has submitted attendance marks (${totalPoints} pts) for ${classSubject.school_class?.class_name || 'Class'} - ${classSubject.subject?.subject_name || 'Subject'} on ${attendanceDate.toISOString().split('T')[0]}. Pending your review and approval.`,
               is_sent: true,
               sent_at: new Date(),
+              link_url: `/department-head/grade-approvals?highlight=${classSubject.class_subject_id}`,
               metadata: {
                 type: 'ATTENDANCE_MARKS_APPROVAL',
                 teacher_id: teacherId,
@@ -558,6 +559,7 @@ async function saveAttendance(req, res) {
                 content: `You were marked absent for ${subjectTitle} on ${formattedDate}.`,
                 is_read: false,
                 is_sent: false,
+                link_url: `/student/attendance?date=${formattedDate}`,
                 metadata: {
                   student_id: studentInfo.student_id,
                   class_id: classSubject.class_id,
@@ -580,6 +582,7 @@ async function saveAttendance(req, res) {
                   content: `Attendance Alert: ${studentName} was marked ABSENT for ${subjectTitle} on ${formattedDate}.`,
                   is_sent: true,
                   sent_at: new Date(),
+                  link_url: `/parent/attendance?date=${formattedDate}`,
                   metadata: {
                     student_id: studentInfo.student_id,
                     student_name: studentName,

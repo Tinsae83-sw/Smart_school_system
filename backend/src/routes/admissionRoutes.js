@@ -103,7 +103,7 @@ const createApplicationValidation = validate({
         fields: {
           admission_type: { type: 'string', required: true, values: ADMISSION_TYPE_VALUES, label: 'Admission type' },
           current_class_id: { type: 'integer', min: 1, label: 'Class ID' },
-          grade_level: { type: 'integer', min: 1, max: 20, label: 'Grade level' },
+          grade_level: { type: 'integer', min: 9, max: 12, label: 'Grade level' },
           stream: { type: 'string', values: STREAM_VALUES, maxLength: 30, label: 'Stream' },
           previous_school_name: { type: 'string', maxLength: 200, label: 'Previous school name' },
           previous_grade: { type: 'string', maxLength: 50, label: 'Previous grade' },
@@ -124,7 +124,7 @@ const createApplicationValidation = validate({
         }
       },
       guardians: {
-        type: 'array', required: true, minLength: 1, maxLength: 10,
+        type: 'array', required: false, minLength: 0, maxLength: 10,
         each: {
           type: 'object',
           fields: {
@@ -139,6 +139,10 @@ const createApplicationValidation = validate({
         },
         label: 'Guardians'
       },
+      no_guardian_available: { type: 'boolean', label: 'No guardian available' },
+      guardian_exception_reason: { type: 'string', maxLength: 40, label: 'Guardian exception reason' },
+      guardian_exception_note: { type: 'string', maxLength: 1000, label: 'Guardian exception note' },
+      guardian_exception_staff_contact: { type: 'string', maxLength: 150, label: 'Staff emergency contact' },
       declaration_accepted: { type: 'boolean', required: true, label: 'Declaration accepted' }
     }
     // Not strict: the controller reads explicit nested fields only, but extra
@@ -320,6 +324,8 @@ router.get('/applications/:id', validate(intParam('id', 'Application ID')), admi
 router.get('/by-student/:studentId', validate(intParam('studentId', 'Student ID')), admissionController.getApplicationByStudent);
 router.patch('/applications/:id/submit', validate(intParam('id', 'Application ID')), admissionController.submitApplication);
 router.post('/applications/:id/resend-credentials', ensureJsonBody, validate(intParam('id', 'Application ID')), admissionController.resendApplicationCredentials);
+router.get('/applications/:id/credential-deliveries', validate(intParam('id', 'Application ID')), admissionController.getApplicationCredentialDeliveries);
+router.post('/applications/:id/users/:userId/view-temporary-password', ensureJsonBody, validate(intParam('id', 'Application ID')), admissionController.viewAdmissionTemporaryPassword);
 router.patch('/applications/:id/approve', authorizeRoles('PRINCIPAL'), validate(intParam('id', 'Application ID')), admissionController.approveApplication);
 router.patch('/applications/:id/reject', authorizeRoles('PRINCIPAL'), ensureJsonBody, transitionBodyValidation(true), admissionController.rejectApplication);
 router.patch('/applications/:id/request-information', authorizeRoles('PRINCIPAL'), ensureJsonBody, transitionBodyValidation(true), admissionController.requestApplicationInformation);

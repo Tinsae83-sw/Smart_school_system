@@ -382,6 +382,7 @@ async function bulkEnterGrades(req, res) {
               content: `Teacher ${teacher?.user?.full_name || 'Jane Doe'} has submitted ${typeName} grades (${results.length} students) for ${className} (${subjectName}) for department head approval.`,
               is_read: false,
               is_sent: true,
+              link_url: `/department-head/grade-approvals?highlight=${classSubject.class_subject_id}`,
               metadata: {
                 type: 'GRADE_APPROVAL',
                 class_id: classSubject.class_id,

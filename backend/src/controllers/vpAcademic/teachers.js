@@ -1,8 +1,9 @@
-const { bcrypt, prisma, sendCredentialsEmail, isEmailConfigured, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseNonNegativeInt, normalizeTrimmedString, normalizeNamePart, validateSplitName, buildFullName, validateStaffBase, getVPAcademicId } = require('./shared');
+const { bcrypt, prisma, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseNonNegativeInt, normalizeTrimmedString, normalizeNamePart, validateSplitName, buildFullName, validateStaffBase, getVPAcademicId } = require('./shared');
 const { canStaffEndpointMutate } = require('../../utils/roleProtection');
 const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../../utils/accountIdentity');
 const { domainCanReceiveMail, DOMAIN_REJECT_MESSAGE } = require('../../utils/emailDomainCheck');
 const { requireActiveDepartment } = require('../../services/staffIntegrity');
+const { sendAndRecordCredentials, encryptTemporaryPassword } = require('../../services/credentialDeliveryService');
 
 
 // ==================== TEACHER MANAGEMENT ====================
@@ -108,6 +109,7 @@ async function registerTeacher(req, res) {
           email: cleanEmail,
           phone_number: cleanPhone,
           password_hash,
+          temporary_password_encrypted: encryptTemporaryPassword(plainPassword),
           role: 'TEACHER',
           is_active: true,
           must_change_password: true
@@ -132,17 +134,17 @@ async function registerTeacher(req, res) {
       return { user: createdUser, teacher: createdTeacher };
     }, { isolationLevel: 'Serializable' });
 
-    let emailSent = false;
-    let emailError = null;
-    if (isEmailConfigured()) {
-      try {
-        await sendCredentialsEmail(user.email, user.full_name, plainPassword, 'TEACHER', teacher.employee_id);
-        emailSent = true;
-      } catch (err) {
-        emailError = err.message;
-        logError('Failed to send teacher credentials email', err);
-      }
-    }
+    const delivery = await sendAndRecordCredentials({
+      userId: user.user_id,
+      role: 'TEACHER',
+      email: user.email,
+      fullName: user.full_name,
+      password: plainPassword,
+      employeeId: teacher.employee_id,
+      attemptedBy: req.user?.user_id || null,
+    });
+    const emailSent = delivery.status === 'SENT';
+    const emailError = emailSent ? null : delivery.reason;
 
     return res.status(201).json({
       message: 'Teacher registered successfully',

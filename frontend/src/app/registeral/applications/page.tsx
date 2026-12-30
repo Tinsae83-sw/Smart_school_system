@@ -11,6 +11,92 @@ import { cardClass, inputClass, readError } from "../components/shared";
 import { StudentIdCard, printIdCard, IdCardStudent } from "../components/StudentIdCard";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRegistrarTranslation } from "@/translations/registrar";
+import CredentialDeliveryPanel, { type DeliverySummary } from "@/components/CredentialDeliveryPanel";
+
+type AdmissionDeliveryAccount = DeliverySummary & {
+  user_id: number;
+  full_name: string;
+  email: string;
+  role: string;
+  must_change_password: boolean;
+};
+
+function AdmissionCredentialDeliverySection({ applicationId }: { applicationId: number }) {
+  const tr = useRegistrarTranslation();
+  const [accounts, setAccounts] = useState<AdmissionDeliveryAccount[]>([]);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    admissionsApi
+      .get(`/applications/${applicationId}/credential-deliveries`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = await res.json();
+        if (active) setAccounts(json?.data?.accounts || []);
+      })
+      .catch(() => {
+        if (active) setAccounts([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, applicationId]);
+
+  return (
+    <section className="mb-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className="text-xs font-semibold text-teal-700 hover:underline dark:text-teal-300"
+      >
+        {tr(open ? "Hide credential delivery history" : "Show credential delivery history")}
+      </button>
+      {open && (
+        <div className="mt-3 space-y-3">
+          {accounts.length === 0 ? (
+            <p className="text-xs text-slate-500 dark:text-slate-400">{tr("Loading...")}</p>
+          ) : (
+            accounts.map((acc) => (
+              <CredentialDeliveryPanel
+                key={acc.user_id}
+                title={`${acc.role}: ${acc.full_name} (${acc.email})`}
+                mustChangePassword={acc.must_change_password}
+                loadSummary={async () => {
+                  const res = await admissionsApi.get(`/applications/${applicationId}/credential-deliveries`);
+                  const json = await res.json();
+                  if (!res.ok) throw new Error(json?.error || "Unable to load delivery history.");
+                  const found = (json?.data?.accounts || []).find(
+                    (item: AdmissionDeliveryAccount) => item.user_id === acc.user_id
+                  );
+                  return (found || acc) as DeliverySummary;
+                }}
+                onResend={async () => {
+                  const res = await admissionsApi.post(`/applications/${applicationId}/resend-credentials`, {
+                    recipient: acc.role === "STUDENT" ? "STUDENT" : "PARENT",
+                  });
+                  const json = await res.json();
+                  if (!res.ok) throw new Error(json?.error || "Resend failed.");
+                  return { message: json?.message };
+                }}
+                onViewPassword={async () => {
+                  const res = await admissionsApi.post(
+                    `/applications/${applicationId}/users/${acc.user_id}/view-temporary-password`,
+                    { confirmed: true }
+                  );
+                  const json = await res.json();
+                  if (!res.ok) throw new Error(json?.error || "Unable to view temporary password.");
+                  return json?.data;
+                }}
+              />
+            ))
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
 
 type ApplicationRow = {
   application_id: number;
@@ -47,6 +133,11 @@ type ApplicationDetail = {
   status: string;
   admission_type: string;
   rejection_reason?: string | null;
+  no_guardian_available?: boolean;
+  guardian_exception_reason?: string | null;
+  guardian_exception_note?: string | null;
+  guardian_exception_staff_contact?: string | null;
+  guardian_exception_approved?: boolean | null;
   submitted_at: string;
   student: {
     student_id: number;
@@ -146,6 +237,7 @@ export default function ApplicationsPage() {
   const [pendingAction, setPendingAction] = useState<{
     action: "approve" | "reject" | "request-information";
     reason: string;
+    approveGuardianException?: boolean;
   } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [idCardOpen, setIdCardOpen] = useState(false);
@@ -238,15 +330,19 @@ export default function ApplicationsPage() {
 
   function applicationAction(action: "approve" | "reject" | "request-information") {
     if (!detail) return;
-    setPendingAction({ action, reason: "" });
+    setPendingAction({ action, reason: "", approveGuardianException: false });
   }
 
   async function submitApplicationAction() {
     if (!detail || !pendingAction || actionBusy) return;
-    const { action, reason } = pendingAction;
+    const { action, reason, approveGuardianException } = pendingAction;
     const trimmedReason = reason.trim();
     if (action !== "approve" && !trimmedReason) {
       setError(action === "reject" ? "A rejection reason is required." : "Please describe the information needed.");
+      return;
+    }
+    if (action === "approve" && detail.no_guardian_available && !approveGuardianException) {
+      setError("You must explicitly approve the no-guardian exception before approving this admission.");
       return;
     }
 
@@ -255,6 +351,9 @@ export default function ApplicationsPage() {
     try {
       const res = await admissionsApi.patch(`/applications/${detail.application_id}/${action}`, {
         reason: trimmedReason || undefined,
+        ...(action === "approve" && detail.no_guardian_available
+          ? { approve_guardian_exception: Boolean(approveGuardianException) }
+          : {}),
       });
       if (!res.ok) {
         setError(await readError(res, "Action failed."));
@@ -457,6 +556,10 @@ export default function ApplicationsPage() {
                   </div>
                 )}
 
+                {["INCOMPLETE", "PENDING_APPROVAL"].includes(detail.status) && (
+                  <AdmissionCredentialDeliverySection applicationId={detail.application_id} />
+                )}
+
                 {detail.rejection_reason && (
                   <section className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200">
                     <strong>{tr("Principal reason")}:</strong> {detail.rejection_reason}
@@ -502,18 +605,38 @@ export default function ApplicationsPage() {
                   </div>
                 </section>
 
-                <section className="mb-6">
-                  <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500 mb-2">{tr("Parents / Guardians")}</h3>
-                  <div className="space-y-1 text-sm">
-                    {detail.student.student_parents.map((sp, i) => (
-                      <div key={i} className="flex justify-between rounded-lg bg-slate-50 dark:bg-slate-700/40 px-3 py-2">
-                        <span>{sp.parent.user.full_name} <span className="text-slate-500">({tr(sp.relationship || "")})</span></span>
-                        <span className="text-slate-500">{sp.parent.user.email} {sp.parent.user.phone_number}</span>
-                        {sp.is_primary_contact && <span className="text-xs font-semibold text-teal-600">{tr("Primary")}</span>}
+                {detail.no_guardian_available ? (
+                  <section className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950/30">
+                    <h3 className="text-sm font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300 mb-2">
+                      {tr("No Guardian Exception")}
+                    </h3>
+                    <div className="space-y-1 text-sm text-amber-900 dark:text-amber-100">
+                      <div><span className="font-semibold">{tr("Reason:")}</span> {detail.guardian_exception_reason || "—"}</div>
+                      {detail.guardian_exception_note && (
+                        <div><span className="font-semibold">{tr("Note:")}</span> {detail.guardian_exception_note}</div>
+                      )}
+                      <div><span className="font-semibold">{tr("Named staff emergency contact:")}</span> {detail.guardian_exception_staff_contact || "—"}</div>
+                      <div className="text-xs font-medium">
+                        {detail.guardian_exception_approved
+                          ? tr("Explicitly approved by Principal.")
+                          : tr("Requires explicit Principal approval.")}
                       </div>
-                    ))}
-                  </div>
-                </section>
+                    </div>
+                  </section>
+                ) : (
+                  <section className="mb-6">
+                    <h3 className="text-sm font-bold uppercase tracking-wide text-slate-500 mb-2">{tr("Parents / Guardians")}</h3>
+                    <div className="space-y-1 text-sm">
+                      {detail.student.student_parents.map((sp, i) => (
+                        <div key={i} className="flex justify-between rounded-lg bg-slate-50 dark:bg-slate-700/40 px-3 py-2">
+                          <span>{sp.parent.user.full_name} <span className="text-slate-500">({tr(sp.relationship || "")})</span></span>
+                          <span className="text-slate-500">{sp.parent.user.email} {sp.parent.user.phone_number}</span>
+                          {sp.is_primary_contact && <span className="text-xs font-semibold text-teal-600">{tr("Primary")}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
                 {detail.student.academic_records.length > 0 && (
                   <section className="mb-6">
@@ -751,6 +874,19 @@ export default function ApplicationsPage() {
                   </div>
 
                   <div className="px-6 pb-4">
+                    {pendingAction.action === "approve" && detail.no_guardian_available && (
+                      <label className="mb-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={Boolean(pendingAction.approveGuardianException)}
+                          onChange={(e) => setPendingAction((prev) => prev ? { ...prev, approveGuardianException: e.target.checked } : prev)}
+                        />
+                        <span>
+                          {tr("I explicitly approve the no-guardian exception")} ({detail.guardian_exception_reason || "—"} — {detail.guardian_exception_staff_contact || "—"}).
+                        </span>
+                      </label>
+                    )}
                     {needsReason ? (
                       <div>
                         <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">

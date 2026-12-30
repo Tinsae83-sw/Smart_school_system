@@ -131,6 +131,7 @@ model User {
   is_active                     Boolean   @default(true)
   must_change_password          Boolean   @default(false)
   temporary_password_expires_at DateTime?
+  temporary_password_encrypted  String?   @db.Text
   login_failed_attempts         Int       @default(0)
   login_blocked_until           DateTime?
   created_at                    DateTime  @default(now())
@@ -201,6 +202,9 @@ model User {
   financial_audit_logs           FinancialAuditLog[]       @relation("FinancialAuditUser")
   expenditures_recorded          Expenditure[]             @relation("ExpenditureRecorder")
   income_transactions_recorded   IncomeTransaction[]       @relation("IncomeRecorder")
+  credential_deliveries          CredentialDelivery[]      @relation("CredentialDeliveryUser")
+  credential_deliveries_attempted CredentialDelivery[]     @relation("CredentialDeliveryActor")
+  credential_deliveries_viewed   CredentialDelivery[]      @relation("CredentialDeliveryViewer")
 
   @@index([email])
   @@index([email, role])
@@ -3574,8 +3578,15 @@ model AdmissionApplication {
   previous_grade         String?            @db.VarChar(50)
   previous_academic_year String?            @db.VarChar(20)
   transfer_date          DateTime?          @db.Date
-  declaration_accepted   Boolean            @default(false)
-  submitted_at           DateTime           @default(now())
+  declaration_accepted             Boolean            @default(false)
+  no_guardian_available            Boolean            @default(false)
+  guardian_exception_reason        String?            @db.VarChar(40)
+  guardian_exception_note          String?            @db.Text
+  guardian_exception_staff_contact String?            @db.VarChar(150)
+  guardian_exception_approved      Boolean?
+  guardian_exception_approved_by   Int?
+  guardian_exception_approved_at   DateTime?
+  submitted_at                     DateTime           @default(now())
   reviewed_by            Int?               @map("reviewed_by")
   reviewed_at            DateTime?          @map("reviewed_at")
   rejection_reason       String?            @db.Text
@@ -3810,6 +3821,28 @@ model FinancialReconciliation {
   creator User @relation("ReconciliationCreator", fields: [created_by], references: [user_id], onDelete: Restrict)
 
   @@map("financial_reconciliations")
+}
+
+model CredentialDelivery {
+  delivery_id             Int       @id @default(autoincrement()) @map("delivery_id")
+  user_id                 Int       @map("user_id")
+  role                    String    @db.VarChar(40)
+  email                   String    @db.VarChar(100)
+  channel                 String    @default("EMAIL") @db.VarChar(20)
+  status                  String    @db.VarChar(20)
+  reason                  String?   @db.Text
+  attempted_at            DateTime  @default(now()) @map("attempted_at")
+  attempted_by            Int?      @map("attempted_by")
+  temp_password_viewed_at DateTime? @map("temp_password_viewed_at")
+  temp_password_viewed_by Int?      @map("temp_password_viewed_by")
+
+  user   User  @relation("CredentialDeliveryUser", fields: [user_id], references: [user_id], onDelete: Cascade)
+  actor  User? @relation("CredentialDeliveryActor", fields: [attempted_by], references: [user_id], onDelete: SetNull)
+  viewer User? @relation("CredentialDeliveryViewer", fields: [temp_password_viewed_by], references: [user_id], onDelete: SetNull)
+
+  @@index([user_id, attempted_at(sort: Desc)])
+  @@index([status])
+  @@map("credential_deliveries")
 }
 
 model FinancialAuditLog {

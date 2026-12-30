@@ -176,6 +176,7 @@ async function review(req, res) {
           title: action === 'approve' ? 'Child association approved' : 'Child association rejected',
           content: action === 'approve' ? 'Your child association request was approved.' : `Your child association request was rejected: ${reason}`,
           metadata: { kind: 'CHILD_ASSOCIATION', request_id: requestId },
+          link_url: `/parent/child-association?highlight=${requestId}`,
         },
       });
       emitNewNotification(req.app.get('io'), { user_id: parent.user_id });

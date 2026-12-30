@@ -136,12 +136,16 @@ function isSupportedReturningRequest(sourceGrade, requestType) {
 }
 
 function resolveTargetStream({ requestType, sourceGrade, targetGrade, targetStream, currentStream }) {
-  if (requestType === 'PROMOTION' && targetGrade === 11) {
-    const stream = targetStream ? String(targetStream).toUpperCase() : null;
+  const hasSuppliedStream = targetStream !== undefined && targetStream !== null && String(targetStream).trim() !== '';
+  if (requestType === 'PROMOTION' && Number(sourceGrade) === 10 && Number(targetGrade) === 11) {
+    const stream = hasSuppliedStream ? String(targetStream).trim().toUpperCase() : null;
     if (!['NATURAL_SCIENCE', 'SOCIAL_SCIENCE'].includes(stream)) {
       throw serviceError(400, 'Choose Natural Science or Social Science for grade 11.');
     }
     return stream;
+  }
+  if (hasSuppliedStream) {
+    throw serviceError(400, 'Stream can only be chosen when moving from grade 10 to grade 11.');
   }
   if ((requestType === 'REPEAT' && [11, 12].includes(sourceGrade)) ||
       (requestType === 'PROMOTION' && sourceGrade === 11)) {

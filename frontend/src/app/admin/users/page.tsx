@@ -6,6 +6,7 @@ import { getToken } from "@/lib/auth";
 import { toast } from "@/components/Toast";
 import { useAdminTranslation, type AdminTranslationKey } from "@/translations/admin";
 import PrincipalRegistrationForm, { type PrincipalCreatedPayload } from "@/components/admin/PrincipalRegistrationForm";
+import CredentialDeliveryPanel, { type DeliverySummary } from "@/components/CredentialDeliveryPanel";
 
 type UserRole =
   | "ADMIN" | "PRINCIPAL" | "VP_ACADEMIC" | "VP_ADMINISTRATION" | "DEPARTMENT_HEAD"
@@ -18,6 +19,7 @@ type UserAccount = {
   first_name?: string | null;
   middle_name?: string | null;
   last_name?: string | null;
+  must_change_password?: boolean;
   email: string;
   phone_number?: string | null;
   role: UserRole;
@@ -586,6 +588,26 @@ export default function AdminUsersPage() {
                     ] : []),
                   ].map(([label, value]) => <div key={label}><dt className="text-xs uppercase text-slate-500">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}
                 </dl>
+                <div className="mt-5">
+                  <CredentialDeliveryPanel
+                    mustChangePassword={Boolean(dialog.user.must_change_password)}
+                    loadSummary={async () => {
+                      const data = (await adminFetch(`/${dialog.user.user_id}/credential-deliveries`)) as DeliverySummary;
+                      return data;
+                    }}
+                    onResend={dialog.user.role === "PRINCIPAL" ? async () => {
+                      const res = (await adminFetch(`/${dialog.user.user_id}/resend-credentials`, { method: "POST" })) as { message?: string };
+                      return res;
+                    } : undefined}
+                    onViewPassword={async () => {
+                      const res = (await adminFetch(`/${dialog.user.user_id}/view-temporary-password`, {
+                        method: "POST",
+                        body: JSON.stringify({ confirmed: true }),
+                      })) as { temporary_password: string; temporary_password_expires_at?: string | null; viewed_at?: string };
+                      return res;
+                    }}
+                  />
+                </div>
                 <div className="mt-6 flex justify-end"><button type="button" onClick={() => setDialog(null)} className="rounded-lg bg-teal-700 px-4 py-2 text-white">{tr("close")}</button></div>
               </>
             )}

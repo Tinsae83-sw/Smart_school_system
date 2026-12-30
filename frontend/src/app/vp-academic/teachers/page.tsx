@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { vpAcademicApi } from "@/lib/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import EmailAutocompleteInput from "@/components/EmailAutocompleteInput";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
 import { v, validateField, normalizePhone, type Validator } from "@/lib/validation";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
@@ -676,13 +677,12 @@ export default function TeachersPage() {
 
                 <div>
                   <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t.email} *</label>
-                  <input
-                    type="email"
+                  <EmailAutocompleteInput
                     required
                     value={formData.email}
                     disabled={Boolean(editingTeacher)}
                     readOnly={Boolean(editingTeacher)}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    onChange={(email) => setFormData({ ...formData, email })}
                     onBlur={() => handleFieldBlur("email")}
                     className={`w-full rounded-lg border border-slate-300 dark:border-slate-600 px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-teal-500 dark:bg-slate-800 dark:text-white ${editingTeacher ? "opacity-60" : ""}`}
                   />

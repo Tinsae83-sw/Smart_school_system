@@ -84,7 +84,9 @@ async function submitFeedbackItem(req, res) {
             user_id: r.user_id,
             type: 'SYSTEM',
             title: `PTSA Feedback: ${subject}`.slice(0, 200),
-            content: message.slice(0, 500)
+            content: message.slice(0, 500),
+            metadata: { kind: 'PTSA_FEEDBACK' },
+            link_url: targetRole === 'PRINCIPAL' ? '/principal/governance' : '/ptsa-representative',
           }))
         });
         emitNewNotifications(req.app.get('io'), recipients.map(r => r.user_id));

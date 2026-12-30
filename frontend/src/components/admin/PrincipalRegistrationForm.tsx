@@ -4,6 +4,7 @@ import React, { FormEvent, useEffect, useMemo, useState } from "react";
 import { ADMIN_API_BASE } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { useLanguage } from "@/contexts/LanguageContext";
+import EmailAutocompleteInput from "@/components/EmailAutocompleteInput";
 
 export type PrincipalCreatedPayload = {
   user_id: number;
@@ -296,7 +297,7 @@ export default function PrincipalRegistrationForm({
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
             {isAm ? "ኢሜይል *" : "Email *"}
-            <input type="email" className={INPUT_CLASS} value={values.email} onChange={(e) => setField("email", e.target.value)} />
+            <EmailAutocompleteInput className={INPUT_CLASS} value={values.email} onChange={(email) => setField("email", email)} />
             {err("email")}
           </label>
           <label className="block">

@@ -235,6 +235,8 @@ router.get('/:id/principal-documents/:docType', validate(idParam), userLifecycle
 // POST /api/admin/users
 router.post('/', accountCreationLimiter, maybeParsePrincipalDocs, userLifecycleController.createUser);
 router.post('/:id/resend-credentials', sensitiveActionLimiter, validate(idParam), userLifecycleController.resendCredentials);
+router.get('/:id/credential-deliveries', validate(idParam), userLifecycleController.getUserCredentialDeliveries);
+router.post('/:id/view-temporary-password', sensitiveActionLimiter, validate(idParam), userLifecycleController.viewUserTemporaryPassword);
 
 // Link parent to student
 // POST /api/admin/users/link-parent

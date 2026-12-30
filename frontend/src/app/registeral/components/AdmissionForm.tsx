@@ -71,18 +71,29 @@ export default function AdmissionForm() {
       return next;
     });
   }, []);
+  const validateFieldOnBlur = useCallback((field: string) => {
+    const stepErrors = validateStepFields(step, form);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (stepErrors[field]) next[field] = stepErrors[field];
+      else delete next[field];
+      return next;
+    });
+  }, [form, step]);
+
   const setDocument = useCallback((doc: StagedDocument) => {
     setDocuments(ds => ds.map(d => (d.key === doc.key ? doc : d)));
   }, []);
 
   /** Non-field (banner-level) checks for the current step. */
   function validateStep(): string {
-    if (step === 0 && form.photo) {
+    if (step === 0) {
+      if (!form.photo) return "A student photo (JPG or PNG) is required to submit the application.";
       const photoErr = validatePhotoFile(form.photo);
       if (photoErr) return photoErr;
     }
     if (step === 2) {
-      if (form.guardians.every(g => !g.email && !g.phone_number))
+      if (!form.no_guardian_available && form.guardians.every(g => !g.email && !g.phone_number))
         return "At least one guardian needs an email or phone number so their account can be created.";
     }
     if (step === 4) {
@@ -145,14 +156,22 @@ export default function AdmissionForm() {
           previous_academic_year: form.previous_academic_year || undefined,
           transfer_date: form.transfer_date || undefined,
         },
-        guardians: form.guardians.map(g => ({
-          first_name: g.first_name,
-          middle_name: g.middle_name,
-          last_name: g.last_name,
-          relationship: g.relationship,
-          email: g.email.trim().toLowerCase() || undefined,
-          phone_number: normalizePhone(g.phone_number) || undefined,
-        })),
+        guardians: form.no_guardian_available
+          ? []
+          : form.guardians.map(g => ({
+              first_name: g.first_name,
+              middle_name: g.middle_name,
+              last_name: g.last_name,
+              relationship: g.relationship,
+              email: g.email.trim().toLowerCase() || undefined,
+              phone_number: normalizePhone(g.phone_number) || undefined,
+            })),
+        no_guardian_available: Boolean(form.no_guardian_available),
+        ...(form.no_guardian_available ? {
+          guardian_exception_reason: form.guardian_exception_reason || undefined,
+          guardian_exception_note: form.guardian_exception_note || undefined,
+          guardian_exception_staff_contact: form.guardian_exception_staff_contact || undefined,
+        } : {}),
         declaration_accepted: form.declaration,
       };
 
@@ -334,10 +353,10 @@ export default function AdmissionForm() {
         </div>
 
         <div className={`${cardClass} p-6`}>
-          {step === 0 && <PersonalStep form={form} set={set} errors={fieldErrors} />}
-          {step === 1 && <AcademicStep form={form} set={set} errors={fieldErrors} />}
-          {step === 2 && <GuardianStep form={form} set={set} errors={fieldErrors} />}
-          {step === 3 && <ContactStep form={form} set={set} errors={fieldErrors} />}
+          {step === 0 && <PersonalStep form={form} set={set} errors={fieldErrors} onBlurField={validateFieldOnBlur} />}
+          {step === 1 && <AcademicStep form={form} set={set} errors={fieldErrors} onBlurField={validateFieldOnBlur} />}
+          {step === 2 && <GuardianStep form={form} set={set} errors={fieldErrors} onBlurField={validateFieldOnBlur} />}
+          {step === 3 && <ContactStep form={form} set={set} errors={fieldErrors} onBlurField={validateFieldOnBlur} />}
           {step === 4 && <DocumentsStep documents={documents} setDocument={setDocument} />}
           {step === 5 && <ReviewStep form={form} documents={documents} set={set} />}
 

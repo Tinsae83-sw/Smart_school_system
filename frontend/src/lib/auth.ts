@@ -307,6 +307,39 @@ export function getAuthenticatedRole(): UserRole | null {
 }
 
 /**
+ * Resolve the session to use for the Parent portal (/parent/*).
+ * Supports both primary PARENT users and dual-role staff users who have a
+ * linked Parent profile (`has_parent_profile: true`).
+ */
+export function getParentViewSession(): {
+  role: UserRole;
+  token: string;
+  user: any;
+  isDualRoleStaff: boolean;
+} | null {
+  const parentToken = getToken('PARENT');
+  if (parentToken) {
+    return {
+      role: 'PARENT',
+      token: parentToken,
+      user: getUser('PARENT'),
+      isDualRoleStaff: false,
+    };
+  }
+  const activeRole = getAuthenticatedRole();
+  if (!activeRole || activeRole === 'STUDENT') return null;
+  const user = getUser(activeRole);
+  const token = getToken(activeRole);
+  if (!token || !user?.has_parent_profile) return null;
+  return {
+    role: activeRole,
+    token,
+    user,
+    isDualRoleStaff: true,
+  };
+}
+
+/**
  * Clear authentication data for a specific role
  */
 export function clearAuth(role: UserRole): void {

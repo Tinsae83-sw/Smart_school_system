@@ -6,10 +6,12 @@ const { generateTemporaryPassword, getTemporaryPasswordExpiry } = require('../ut
 const { validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
 const { sendCredentialsEmail } = require('../config/mailer');
 const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../utils/accountIdentity');
+const { domainCanReceiveMail, DOMAIN_REJECT_MESSAGE } = require('../utils/emailDomainCheck');
 const { assertActivePositionAvailable } = require('../services/staffIntegrity');
 const { getSetting } = require('../utils/systemSettings');
 const {
   evaluatePrincipalEligibility,
+  generatePrincipalId,
   getTermWarningInfo,
   savePrincipalDocument,
   resolvePrincipalDocumentPath,
@@ -82,7 +84,7 @@ function validateAccountInput(data) {
     }
   }
   if (!REGISTRABLE_ROLES.includes(data.role)) errors.push('Invalid role.');
-  if (EMPLOYEE_ROLES.includes(data.role) && (!data.employee_id || data.employee_id.trim().length < 3)) {
+  if (data.role !== 'PRINCIPAL' && EMPLOYEE_ROLES.includes(data.role) && (!data.employee_id || data.employee_id.trim().length < 3)) {
     errors.push('Employee ID is required for this role.');
   }
   if (data.role === 'TEACHER') {
@@ -215,16 +217,16 @@ async function createRoleProfile(tx, userId, data) {
     });
   }
   if (role === 'PRINCIPAL') {
+    const generatedId = await generatePrincipalId(tx);
     const eligibility = data.__principalEligibility;
     if (eligibility) {
       return tx.principal.create({
         data: {
           user_id: userId,
-          employee_id: data.employee_id.trim(),
+          employee_id: generatedId,
           appointment_date: eligibility.appointment_date,
           gender: eligibility.gender,
           date_of_birth: eligibility.date_of_birth,
-          age: eligibility.age,
           experience_years: eligibility.experience_years,
           degree_type: eligibility.degree_type,
           leadership_commitment_signed: eligibility.leadership_commitment_signed,
@@ -253,7 +255,7 @@ async function createRoleProfile(tx, userId, data) {
       });
     }
     return tx.principal.create({
-      data: { user_id: userId, employee_id: data.employee_id.trim(), appointment_date: data.appointment_date ? new Date(data.appointment_date) : null },
+      data: { user_id: userId, employee_id: generatedId, appointment_date: data.appointment_date ? new Date(data.appointment_date) : null },
     });
   }
   if (role === 'VP_ACADEMIC') {
@@ -357,7 +359,7 @@ async function createUserInTransaction(tx, req, data, password) {
     action: 'USER_CREATED',
     targetType: 'USER',
     targetId: user.user_id,
-    details: { role: user.role, email: user.email },
+    details: { role: user.role, email: user.email, ...(profile?.employee_id ? { employee_id: profile.employee_id } : {}) },
   });
   return { ...user, profile, temporaryPassword: password, temporaryPasswordExpiresAt: expiresAt };
 }
@@ -396,6 +398,8 @@ async function createUser(req, res) {
     if (body.role !== 'PRINCIPAL') {
       return res.status(400).json({ error: 'The system administrator can create Principal accounts only.', fieldErrors: { role: 'The system administrator can create Principal accounts only.' } });
     }
+    // Always ignore any client-supplied Principal employee_id; it is generated on the server.
+    delete body.employee_id;
 
     const files = {
       leadership_commitment_document: req.files?.leadership_commitment_document?.[0] || null,
@@ -413,6 +417,14 @@ async function createUser(req, res) {
         fieldErrors: evaluation.fieldErrors,
         failedRules: evaluation.failedRules,
         computed: evaluation.computed,
+      });
+    }
+
+    const emailDeliverable = await domainCanReceiveMail(normalizeEmail(body.email));
+    if (!emailDeliverable) {
+      return res.status(400).json({
+        error: `Email: ${DOMAIN_REJECT_MESSAGE}`,
+        fieldErrors: { email: DOMAIN_REJECT_MESSAGE },
       });
     }
 
@@ -451,6 +463,7 @@ async function createUser(req, res) {
     return res.status(201).json({
       message: `${result.role} account created.`,
       user_id: result.user_id,
+      employee_id: result.profile?.employee_id || null,
       email: result.email,
       role: result.role,
       eligibility_status: 'ASSESSED',
@@ -797,6 +810,12 @@ async function updateUser(req, res) {
         throw httpError(400, 'Update first_name, middle_name, and last_name instead of full_name.');
       }
       const email = normalizeEmail(data.email || existing.email);
+      if (data.email !== undefined && data.email.trim() && email !== existing.email) {
+        const emailDeliverable = await domainCanReceiveMail(email);
+        if (!emailDeliverable) {
+          throw httpError(400, `Email: ${DOMAIN_REJECT_MESSAGE}`, 'email');
+        }
+      }
       const phone = data.phone_number === undefined
         ? existing.phone_number
         : (data.phone_number?.trim() ? normalizeEthiopianPhone(data.phone_number) : null);

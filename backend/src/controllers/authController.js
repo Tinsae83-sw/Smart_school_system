@@ -14,6 +14,7 @@ const { logError } = require('../utils/safeLog');
 const { setSessionCookie, clearSessionCookie, getRequestTokens } = require('../utils/authCookies');
 const { getSetting } = require('../utils/systemSettings');
 const { requestTemporaryPassword } = require('../services/passwordRecoveryService');
+const { domainCanReceiveMail } = require('../utils/emailDomainCheck');
 
 /**
  * Generate JWT token
@@ -471,6 +472,14 @@ async function forgotPassword(req, res) {
     const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     if (!validateEmail(email)) {
       return res.status(400).json({ error: 'Enter a valid email address.' });
+    }
+    const canReceive = await domainCanReceiveMail(email);
+    if (!canReceive) {
+      logError('Forgot password skipped for undeliverable domain', new Error('Domain cannot receive mail'));
+      return res.status(404).json({
+        code: 'ACCOUNT_NOT_REGISTERED',
+        error: 'No account is registered with this email address.',
+      });
     }
     const result = await requestTemporaryPassword({
       email,

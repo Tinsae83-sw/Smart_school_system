@@ -1,6 +1,7 @@
 const { bcrypt, prisma, sendCredentialsEmail, isEmailConfigured, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPassword, parsePositiveInt, parseNonNegativeInt, normalizeTrimmedString, normalizeNamePart, validateSplitName, buildFullName, validateStaffBase, getVPAcademicId } = require('./shared');
 const { canStaffEndpointMutate } = require('../../utils/roleProtection');
 const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../../utils/accountIdentity');
+const { domainCanReceiveMail, DOMAIN_REJECT_MESSAGE } = require('../../utils/emailDomainCheck');
 const { requireActiveDepartment } = require('../../services/staffIntegrity');
 
 
@@ -40,6 +41,12 @@ async function registerTeacher(req, res) {
 
     const cleanName = buildFullName({ first_name, middle_name, last_name });
     const cleanEmail = normalizeEmail(email);
+    if (!(await domainCanReceiveMail(cleanEmail))) {
+      return res.status(400).json({
+        error: `Email: ${DOMAIN_REJECT_MESSAGE}`,
+        fieldErrors: { email: DOMAIN_REJECT_MESSAGE },
+      });
+    }
     let cleanDept;
     try {
       cleanDept = (await requireActiveDepartment(prisma, normalizeTrimmedString(department))).name;

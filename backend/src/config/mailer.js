@@ -6,6 +6,21 @@ function isEmailConfigured() {
   return Boolean(process.env.SMTP_HOST || process.env.SMTP_URL);
 }
 
+/**
+ * Ensures the mail server did not reject any recipient address.
+ * Throws an error with code 'EMAIL_REJECTED' when info.rejected is non-empty.
+ */
+function assertMailAccepted(info) {
+  const rejected = Array.isArray(info?.rejected) ? info.rejected : [];
+  if (rejected.length > 0) {
+    const error = new Error(`Mail server rejected recipient address: ${rejected.join(', ')}`);
+    error.code = 'EMAIL_REJECTED';
+    error.rejected = rejected;
+    throw error;
+  }
+  return info;
+}
+
 function getTransporter() {
   if (transporter) return transporter;
 
@@ -41,7 +56,7 @@ async function sendPasswordResetEmail(email, resetUrl) {
     throw new Error('SMTP is not configured');
   }
 
-  return getTransporter().sendMail({
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Reset your Smart School Connect password',
@@ -56,6 +71,7 @@ async function sendPasswordResetEmail(email, resetUrl) {
       </div>
     `
   });
+  return assertMailAccepted(info);
 }
 
 function getFrontendBaseUrl() {
@@ -82,7 +98,7 @@ async function sendTemporaryPasswordEmail(email, temporaryPassword, expiresAt) {
     ? `This temporary password expires on ${expiresAt.toUTCString()}.`
     : 'This temporary password expires soon.';
 
-  return getTransporter().sendMail({
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Your temporary Smart School Connect password',
@@ -100,6 +116,7 @@ async function sendTemporaryPasswordEmail(email, temporaryPassword, expiresAt) {
       </div>
     `
   });
+  return assertMailAccepted(info);
 }
 
 async function sendCredentialsEmail(email, fullName, password, role, employeeId = null, expiresAt = null) {
@@ -121,7 +138,7 @@ async function sendCredentialsEmail(email, fullName, password, role, employeeId 
   const safeEmail = escapeHtml(email);
   const safePassword = escapeHtml(password);
 
-  return getTransporter().sendMail({
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Your Smart School Connect account credentials',
@@ -143,6 +160,7 @@ async function sendCredentialsEmail(email, fullName, password, role, employeeId 
       </div>
     `
   });
+  return assertMailAccepted(info);
 }
 
 async function sendAdmissionApprovedEmail(email, fullName, role) {
@@ -151,7 +169,7 @@ async function sendAdmissionApprovedEmail(email, fullName, role) {
   }
   const loginUrl = new URL('/login', getFrontendBaseUrl()).toString();
   const roleLabel = String(role || '').replace(/_/g, ' ');
-  return getTransporter().sendMail({
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Your Smart School Connect registration is approved',
@@ -166,6 +184,7 @@ async function sendAdmissionApprovedEmail(email, fullName, role) {
       </div>
     `
   });
+  return assertMailAccepted(info);
 }
 
 async function sendAdmissionStatusEmail(email, fullName, status, reason, applicationNumber) {
@@ -181,7 +200,7 @@ async function sendAdmissionStatusEmail(email, fullName, status, reason, applica
     ? `Action required for admission ${applicationNumber}`
     : `Admission ${applicationNumber} update`;
 
-  return getTransporter().sendMail({
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject,
@@ -196,6 +215,7 @@ async function sendAdmissionStatusEmail(email, fullName, status, reason, applica
       </div>
     `,
   });
+  return assertMailAccepted(info);
 }
 
 async function sendMeetingInvitationEmail(email, details) {
@@ -261,6 +281,7 @@ async function sendNotificationEmail({ to, subject, text, html }) {
 
 module.exports = {
   isEmailConfigured,
+  assertMailAccepted,
   sendPasswordResetEmail,
   sendTemporaryPasswordEmail,
   sendOtpEmail,

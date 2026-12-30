@@ -1,6 +1,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { evaluatePrincipalEligibility, calculateTermEndDate, getTermWarningInfo } = require('../src/services/principalEligibility');
+const {
+  evaluatePrincipalEligibility,
+  generatePrincipalId,
+  calculateTermEndDate,
+  getTermWarningInfo,
+} = require('../src/services/principalEligibility');
 
 const PDF_BUFFER = Buffer.from('%PDF-1.4 test document content');
 const PNG_BUFFER = Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00]);
@@ -159,4 +164,124 @@ test('calculates term end date warning before expiry', () => {
   assert.equal(end.toISOString().slice(0, 10), '2027-02-01');
   assert.equal(warning.term_warning, true);
   assert.ok(warning.days_until_term_end > 0 && warning.days_until_term_end <= 90);
+});
+
+test('enforces exact 22nd, 65th, and 66th birthdays, rejects invalid/future dates and client-sent age', () => {
+  // REF_DATE is 2026-12-27
+  // Exact 22nd birthday: 2004-12-27 -> accepted (with valid experience <= 4)
+  const age22 = evaluatePrincipalEligibility(
+    baseInput({ date_of_birth: '2004-12-27', experience_years: '4' }),
+    {},
+    undefined,
+    REF_DATE,
+  );
+  assert.equal(age22.ok, true, JSON.stringify(age22.fieldErrors));
+  assert.equal(age22.computed.age, 22);
+  assert.equal('age' in age22.data, false, 'must stop writing old age column');
+
+  // Day before 22nd birthday: 2004-12-28 -> age 21 -> rejected
+  const age21 = evaluatePrincipalEligibility(
+    baseInput({ date_of_birth: '2004-12-28', experience_years: '3' }),
+    {},
+    undefined,
+    REF_DATE,
+  );
+  assert.equal(age21.ok, false);
+  assert.equal(age21.fieldErrors.date_of_birth, 'Principal must be between 22 and 65 years old');
+
+  // Exact 65th birthday: 1961-12-27 -> accepted
+  const age65 = evaluatePrincipalEligibility(
+    baseInput({ date_of_birth: '1961-12-27', experience_years: '40' }),
+    {},
+    undefined,
+    REF_DATE,
+  );
+  assert.equal(age65.ok, true, JSON.stringify(age65.fieldErrors));
+  assert.equal(age65.computed.age, 65);
+
+  // Exact 66th birthday: 1960-12-27 -> rejected
+  const age66 = evaluatePrincipalEligibility(
+    baseInput({ date_of_birth: '1960-12-27', experience_years: '40' }),
+    {},
+    undefined,
+    REF_DATE,
+  );
+  assert.equal(age66.ok, false);
+  assert.equal(age66.fieldErrors.date_of_birth, 'Principal must be between 22 and 65 years old');
+
+  // Invalid calendar date (30 February)
+  const feb30 = evaluatePrincipalEligibility(
+    baseInput({ date_of_birth: '1990-02-30' }),
+    {},
+    undefined,
+    REF_DATE,
+  );
+  assert.equal(feb30.ok, false);
+  assert.match(feb30.fieldErrors.date_of_birth, /real calendar date/i);
+
+  // Future DOB
+  const futureDob = evaluatePrincipalEligibility(
+    baseInput({ date_of_birth: '2030-01-01' }),
+    {},
+    undefined,
+    REF_DATE,
+  );
+  assert.equal(futureDob.ok, false);
+  assert.match(futureDob.fieldErrors.date_of_birth, /future/i);
+
+  // Client-supplied age is rejected
+  const clientAge = evaluatePrincipalEligibility(
+    baseInput({ age: '40' }),
+    {},
+    undefined,
+    REF_DATE,
+  );
+  assert.equal(clientAge.ok, false);
+  assert.ok(clientAge.fieldErrors.age);
+
+  // Experience exceeding age - 18 is rejected
+  const badExp = evaluatePrincipalEligibility(
+    baseInput({ date_of_birth: '2002-01-01', experience_years: '10' }),
+    {},
+    undefined,
+    REF_DATE,
+  );
+  assert.equal(badExp.ok, false);
+  assert.ok(badExp.fieldErrors.experience_years);
+});
+
+test('accepts only MALE and FEMALE genders and rejects OTHER', () => {
+  const male = evaluatePrincipalEligibility(baseInput({ gender: 'MALE' }), {}, undefined, REF_DATE);
+  assert.equal(male.ok, true);
+
+  const female = evaluatePrincipalEligibility(baseInput({ gender: 'FEMALE' }), {}, undefined, REF_DATE);
+  assert.equal(female.ok, true);
+
+  const other = evaluatePrincipalEligibility(baseInput({ gender: 'OTHER' }), {}, undefined, REF_DATE);
+  assert.equal(other.ok, false);
+  assert.ok(other.fieldErrors.gender);
+});
+
+test('generatePrincipalId produces unique sequential PRN-YYYY-NNNN IDs under concurrency and never reuses deleted IDs', async () => {
+  const principals = new Set();
+  const auditLogs = [{ details: { employee_id: 'PRN-2026-0001' } }]; // Simulates previously deleted Principal
+
+  const makeMockTx = () => ({
+    principal: {
+      findMany: async () => [...principals].map((employee_id) => ({ employee_id })),
+      findUnique: async ({ where }) => (principals.has(where.employee_id) ? { employee_id: where.employee_id } : null),
+    },
+    auditLog: {
+      findMany: async () => auditLogs,
+    },
+  });
+
+  const [id1, id2] = await Promise.all([
+    generatePrincipalId(makeMockTx(), REF_DATE).then((id) => { principals.add(id); return id; }),
+    generatePrincipalId(makeMockTx(), REF_DATE).then((id) => { principals.add(id); return id; }),
+  ]);
+
+  assert.equal(id1, 'PRN-2026-0002');
+  assert.equal(id2, 'PRN-2026-0003');
+  assert.notEqual(id1, id2);
 });

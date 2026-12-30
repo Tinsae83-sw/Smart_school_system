@@ -6,7 +6,7 @@ const { normalizeEmail, normalizeEthiopianPhone } = require('../utils/accountIde
 
 const PRINCIPAL_PRIVATE_DOCS_DIR = path.resolve(__dirname, '../../private-documents/principal-eligibility');
 
-const GENDERS = Object.freeze(['MALE', 'FEMALE', 'OTHER']);
+const GENDERS = Object.freeze(['MALE', 'FEMALE']);
 const PRINCIPAL_DEGREES = Object.freeze([
   'MASTER_SCHOOL_LEADERSHIP',
   'MASTER_TEACHING_FIELD',
@@ -216,19 +216,21 @@ function evaluatePrincipalEligibility(input = {}, files = {}, policy = DEFAULT_P
   if (!phoneRaw) fieldErrors.phone_number = 'Phone number is required.';
   else if (!normalizedPhone) fieldErrors.phone_number = 'Phone number must be a valid Ethiopian number (09..., 07..., or +251...).';
 
-  // 3. Employee ID
-  const employeeId = typeof input.employee_id === 'string' ? input.employee_id.trim() : '';
-  if (!employeeId) fieldErrors.employee_id = 'Employee ID is required.';
-  else if (employeeId.length > 20) fieldErrors.employee_id = 'Employee ID must be 20 characters or fewer.';
+  // 3. Employee ID is server-generated (PRN-<year>-<0001>); ignore any client-supplied value.
 
-  // 4. Gender
+  // 4. Gender (Male or Female only — reject Other)
   const gender = typeof input.gender === 'string' ? input.gender.trim().toUpperCase() : '';
-  if (!GENDERS.includes(gender)) fieldErrors.gender = `Gender is required (${GENDERS.join(', ')}).`;
+  if (!GENDERS.includes(gender)) fieldErrors.gender = 'Gender is required (MALE or FEMALE).';
 
-  // 5. Age / Date of birth (22 to 65) & Experience (0 to 44, consistent with age)
+  // 5. Date of birth required (age calculated on the server; client-supplied age rejected)
   let age = null;
   let dateOfBirth = null;
-  if (input.date_of_birth && String(input.date_of_birth).trim()) {
+  if (input.age !== undefined && input.age !== null && String(input.age).trim() !== '') {
+    fieldErrors.age = 'Age cannot be submitted directly. Provide date of birth instead.';
+  }
+  if (!input.date_of_birth || !String(input.date_of_birth).trim()) {
+    fieldErrors.date_of_birth = 'Date of birth is required.';
+  } else {
     dateOfBirth = parseRealDate(String(input.date_of_birth));
     if (!dateOfBirth) {
       fieldErrors.date_of_birth = 'Date of birth must be a real calendar date (YYYY-MM-DD).';
@@ -237,20 +239,10 @@ function evaluatePrincipalEligibility(input = {}, files = {}, policy = DEFAULT_P
     } else {
       age = calculateAgeFromDob(dateOfBirth, referenceDate);
       if (age < effectivePolicy.min_age || age > effectivePolicy.max_age) {
-        fieldErrors.date_of_birth = `Age must be between ${effectivePolicy.min_age} and ${effectivePolicy.max_age} (calculated age: ${age}).`;
+        fieldErrors.date_of_birth = 'Principal must be between 22 and 65 years old';
+        failedRules.push('Age requirement: Principal must be between 22 and 65 years old.');
       }
     }
-  } else if (input.age !== undefined && input.age !== null && String(input.age).trim() !== '') {
-    const parsedAge = Number(input.age);
-    if (!Number.isInteger(parsedAge)) {
-      fieldErrors.age = 'Age must be a whole number.';
-    } else if (parsedAge < effectivePolicy.min_age || parsedAge > effectivePolicy.max_age) {
-      fieldErrors.age = `Age must be between ${effectivePolicy.min_age} and ${effectivePolicy.max_age}.`;
-    } else {
-      age = parsedAge;
-    }
-  } else {
-    fieldErrors.date_of_birth = 'Date of birth or age is required.';
   }
 
   let experienceYears = null;
@@ -472,7 +464,6 @@ function evaluatePrincipalEligibility(input = {}, files = {}, policy = DEFAULT_P
     data: ok ? {
       gender,
       date_of_birth: dateOfBirth,
-      age,
       experience_years: experienceYears,
       degree_type: degreeType,
       leadership_commitment_signed: degreeType === 'MASTER_TEACHING_FIELD' ? commitmentSigned : false,
@@ -527,6 +518,80 @@ function resolvePrincipalDocumentPath(storedFileName) {
   return fullPath;
 }
 
+// Process-local serialization fallback for unit tests / mock transactions that lack pg_advisory_xact_lock.
+const principalIdMutex = { chain: Promise.resolve() };
+
+async function withPrincipalIdLock(tx, year, fn) {
+  if (typeof tx?.$executeRaw === 'function') {
+    const lockKey = 202600000 + Number(year);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${lockKey})`;
+    return fn();
+  }
+  let release;
+  const next = new Promise((resolve) => { release = resolve; });
+  const prev = principalIdMutex.chain;
+  principalIdMutex.chain = prev.then(() => next);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
+}
+
+/**
+ * Generates the next unique, never-reused Principal ID in the format PRN-<year>-<0001>.
+ * Safe under concurrent requests inside a transaction.
+ */
+async function generatePrincipalId(tx, registrationDate = new Date()) {
+  const year = new Date(registrationDate).getUTCFullYear();
+  const prefix = `PRN-${year}-`;
+
+  return withPrincipalIdLock(tx, year, async () => {
+    let maxSequence = 0;
+
+    const existing = await tx.principal.findMany({
+      where: { employee_id: { startsWith: prefix } },
+      select: { employee_id: true },
+    });
+    for (const row of existing) {
+      const match = new RegExp(`^PRN-${year}-(\\d+)$`).exec(row.employee_id || '');
+      if (match) {
+        const seq = Number.parseInt(match[1], 10);
+        if (Number.isInteger(seq) && seq > maxSequence) maxSequence = seq;
+      }
+    }
+
+    // Also inspect audit logs so IDs from deleted principal records are never reused.
+    if (typeof tx.auditLog?.findMany === 'function') {
+      const logs = await tx.auditLog.findMany({
+        where: { action: { in: ['USER_CREATED', 'USER_DELETED'] } },
+        select: { details: true },
+      }).catch(() => []);
+      for (const entry of logs) {
+        const id = entry?.details?.employee_id;
+        if (typeof id !== 'string') continue;
+        const match = new RegExp(`^PRN-${year}-(\\d+)$`).exec(id);
+        if (match) {
+          const seq = Number.parseInt(match[1], 10);
+          if (Number.isInteger(seq) && seq > maxSequence) maxSequence = seq;
+        }
+      }
+    }
+
+    let candidateSeq = maxSequence + 1;
+    while (true) {
+      const candidate = `${prefix}${String(candidateSeq).padStart(4, '0')}`;
+      const taken = await tx.principal.findUnique({
+        where: { employee_id: candidate },
+        select: { employee_id: true },
+      });
+      if (!taken) return candidate;
+      candidateSeq += 1;
+    }
+  });
+}
+
 module.exports = {
   PRINCIPAL_PRIVATE_DOCS_DIR,
   GENDERS,
@@ -536,6 +601,7 @@ module.exports = {
   DEFAULT_POLICY,
   NAME_PATTERN,
   evaluatePrincipalEligibility,
+  generatePrincipalId,
   calculateTermEndDate,
   getTermWarningInfo,
   validateEvidenceFile,

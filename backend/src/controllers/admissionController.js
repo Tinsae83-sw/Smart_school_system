@@ -12,6 +12,7 @@ const { generateOfficialTranscript, revokeTranscript, verifyTranscriptBySerial }
 const { validateSplitName, normalizeNamePart, buildFullName, validatePhone, validateEmail } = require('../middleware/validators');
 const { assignStudentToClass, enrollApprovedStudent, unassignStudent } = require('../services/studentEnrollmentService');
 const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../utils/accountIdentity');
+const { domainCanReceiveMail, DOMAIN_REJECT_MESSAGE } = require('../utils/emailDomainCheck');
 const {
   lookupReturningStudent,
   reviewPromotionRequest,
@@ -330,6 +331,20 @@ exports.createApplication = async (req, res) => {
     }
     if (guardianEmails.some(email => !validateEmail(email))) {
       return res.status(400).json({ error: 'Each guardian email must be valid.' });
+    }
+    if (!(await domainCanReceiveMail(studentEmail))) {
+      return res.status(400).json({
+        error: `Student email: ${DOMAIN_REJECT_MESSAGE}`,
+        fieldErrors: { student_email: DOMAIN_REJECT_MESSAGE },
+      });
+    }
+    for (let i = 0; i < guardianEmails.length; i++) {
+      if (!(await domainCanReceiveMail(guardianEmails[i]))) {
+        return res.status(400).json({
+          error: `Guardian email (${guardianEmails[i]}): ${DOMAIN_REJECT_MESSAGE}`,
+          fieldErrors: { [`guardian_${i}_email`]: DOMAIN_REJECT_MESSAGE },
+        });
+      }
     }
     for (const [label, rawPhone] of [['Student phone', student.student_phone], ['Emergency contact phone', student.emergency_contact_phone]]) {
       if (rawPhone && !validatePhone(String(rawPhone).trim())) {

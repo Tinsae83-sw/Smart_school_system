@@ -65,6 +65,7 @@ type DialogState =
   | { kind: "create" }
   | { kind: "edit"; user: UserAccount }
   | { kind: "view"; user: UserAccount }
+  | { kind: "delivery"; user: UserAccount }
   | { kind: "delete"; user: UserAccount }
   | { kind: "credentials"; credentials: TemporaryCredential[]; userId?: number; employeeId?: string | null; emailSent?: boolean; deliveryError?: string };
 
@@ -494,6 +495,11 @@ export default function AdminUsersPage() {
                   <td className="p-3">
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => void openView(user)} className="text-teal-700 underline dark:text-teal-300">{tr("viewAccount")}</button>
+                      {user.role !== "STUDENT" && user.role !== "PARENT" && (
+                        <button type="button" onClick={() => setDialog({ kind: "delivery", user })} className="text-teal-700 underline dark:text-teal-300">
+                          Delivery history
+                        </button>
+                      )}
                       <button type="button" onClick={() => openEdit(user)} className="text-teal-700 underline dark:text-teal-300">{tr("editAccount")}</button>
                       {user.role === "PRINCIPAL" && user.is_active && <button type="button" onClick={() => void resendCredentials(user.user_id, user.email)} className="text-teal-700 underline dark:text-teal-300">{tr("resendCredentials")}</button>}
                       {user.is_locked && <button type="button" onClick={() => void unlockAccount(user)} className="text-amber-700 underline dark:text-amber-300">{tr("unlock")}</button>}
@@ -609,6 +615,41 @@ export default function AdminUsersPage() {
                   />
                 </div>
                 <div className="mt-6 flex justify-end"><button type="button" onClick={() => setDialog(null)} className="rounded-lg bg-teal-700 px-4 py-2 text-white">{tr("close")}</button></div>
+              </>
+            )}
+            {dialog.kind === "delivery" && (
+              <>
+                <h2 className="text-xl font-bold">
+                  Credential delivery history · {dialog.user.full_name}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  {dialog.user.role} · {dialog.user.email}
+                </p>
+                <div className="mt-4">
+                  <CredentialDeliveryPanel
+                    mustChangePassword={Boolean(dialog.user.must_change_password)}
+                    loadSummary={async () => {
+                      const data = (await adminFetch(`/${dialog.user.user_id}/credential-deliveries`)) as DeliverySummary;
+                      return data;
+                    }}
+                    onResend={dialog.user.role === "PRINCIPAL" ? async () => {
+                      const res = (await adminFetch(`/${dialog.user.user_id}/resend-credentials`, { method: "POST" })) as { message?: string };
+                      return res;
+                    } : undefined}
+                    onViewPassword={async () => {
+                      const res = (await adminFetch(`/${dialog.user.user_id}/view-temporary-password`, {
+                        method: "POST",
+                        body: JSON.stringify({ confirmed: true }),
+                      })) as { temporary_password: string; temporary_password_expires_at?: string | null; viewed_at?: string };
+                      return res;
+                    }}
+                  />
+                </div>
+                <div className="mt-6 flex justify-end">
+                  <button type="button" onClick={() => setDialog(null)} className="rounded-lg bg-teal-700 px-4 py-2 text-white">
+                    {tr("close")}
+                  </button>
+                </div>
               </>
             )}
             {dialog.kind === "delete" && (

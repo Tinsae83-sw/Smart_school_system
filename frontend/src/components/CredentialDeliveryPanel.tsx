@@ -244,7 +244,7 @@ export default function CredentialDeliveryPanel({
                   </td>
                   <td className="whitespace-nowrap py-2 text-slate-600 dark:text-slate-300">
                     {row.temp_password_viewed_at
-                      ? new Date(row.temp_password_viewed_at).toLocaleString(isAm ? "am-ET" : "en-US")
+                      ? `${new Date(row.temp_password_viewed_at).toLocaleString(isAm ? "am-ET" : "en-US")}${row.temp_password_viewed_by ? ` (#${row.temp_password_viewed_by})` : ""}`
                       : "—"}
                   </td>
                 </tr>

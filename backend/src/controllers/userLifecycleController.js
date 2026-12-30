@@ -799,7 +799,11 @@ async function getUsers(req, res) {
 
     const policy = await getSetting('principal_eligibility_policy').catch(() => ({ term_warning_days: 90 }));
     const items = users.map((user) => {
-      const { password_hash: _password_hash, ...safeUser } = user;
+      const {
+        password_hash: _password_hash,
+        temporary_password_encrypted: _temporary_password_encrypted,
+        ...safeUser
+      } = user;
       const principalInfo = user.principal
         ? {
             ...user.principal,
@@ -842,7 +846,12 @@ async function getUserById(req, res) {
       },
     });
     if (!user) return res.status(404).json({ error: 'User not found.' });
-    const { password_hash: _password_hash, login_failed_attempts: _login_failed_attempts, ...safeUser } = user;
+    const {
+      password_hash: _password_hash,
+      temporary_password_encrypted: _temporary_password_encrypted,
+      login_failed_attempts: _login_failed_attempts,
+      ...safeUser
+    } = user;
     const policy = user.principal
       ? await getSetting('principal_eligibility_policy').catch(() => ({ term_warning_days: 90 }))
       : null;

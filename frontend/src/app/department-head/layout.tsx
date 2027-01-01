@@ -8,6 +8,7 @@ import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import NotificationCenter from "@/components/NotificationCenter";
+import ParentViewSidebarLink from "@/components/ParentViewSidebarLink";
 import { useLanguage } from "@/contexts/LanguageContext";
 
 type NavItem = {
@@ -197,6 +198,7 @@ export default function DepartmentHeadLayout({ children }: { children: React.Rea
             </button>
           </div>
 
+          <ParentViewSidebarLink onClick={() => setSidebarOpen(false)} />
           <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
             {navigation.map((item) => {
               const isActive = pathname === item.href || (item.href !== "/department-head" && pathname.startsWith(item.href));

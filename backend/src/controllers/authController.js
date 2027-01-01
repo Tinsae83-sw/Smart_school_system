@@ -293,7 +293,8 @@ async function login(req, res) {
         role: user.role,
         phone_number: user.phone_number,
         must_change_password: Boolean(user.must_change_password),
-        has_parent_profile: Boolean(user.parent)
+        has_parent_profile: Boolean(user.parent),
+        is_dual_role_parent: user.role !== 'PARENT' && Boolean(user.parent)
       },
       mustChangePassword: Boolean(user.must_change_password),
       requiresOtp: false
@@ -329,7 +330,8 @@ async function verifyOtp(req, res) {
         must_change_password: true,
         temporary_password_expires_at: true,
         login_failed_attempts: true,
-        login_blocked_until: true
+        login_blocked_until: true,
+        parent: { select: { parent_id: true } }
       },
     });
     if (!user) {
@@ -384,7 +386,7 @@ async function verifyOtp(req, res) {
       data: { user_id: user.user_id, action: 'LOGIN_SUCCESS', ip_address: req.ip || null, user_agent: req.get('user-agent') || null },
     }).catch(() => null);
     setSessionCookie(res, token);
-    res.json({ token, user: { user_id: user.user_id, email: user.email, full_name: user.full_name, role: user.role, phone_number: user.phone_number, must_change_password: Boolean(user.must_change_password), has_parent_profile: Boolean(user.parent) }, mustChangePassword: Boolean(user.must_change_password), requiresOtp: false });
+    res.json({ token, user: { user_id: user.user_id, email: user.email, full_name: user.full_name, role: user.role, phone_number: user.phone_number, must_change_password: Boolean(user.must_change_password), has_parent_profile: Boolean(user.parent), is_dual_role_parent: user.role !== 'PARENT' && Boolean(user.parent) }, mustChangePassword: Boolean(user.must_change_password), requiresOtp: false });
   } catch (error) {
     logError('OTP verification error', error);
     res.status(500).json({ error: 'Unable to verify OTP.' });

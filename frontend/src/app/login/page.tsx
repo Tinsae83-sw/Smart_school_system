@@ -8,6 +8,7 @@ import { AUTH_CONFIGS, setAuth, setPasswordChangeSession } from "@/lib/auth";
 import { API_BASE } from "@/lib/api";
 import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
 import ThemeToggle from "@/components/ThemeToggle";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const LOGIN_RULES: ValidationRules = {
   email: [v.required("Email"), v.email()],
@@ -27,6 +28,7 @@ function inputClass(invalid: boolean) {
 
 export default function LoginPage() {
   const router = useRouter();
+  const { language } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
@@ -284,6 +286,13 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
+        )}
+        {!requiresOtp && (
+          <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-300">
+            <Link href="/report-missing-credentials" className="font-medium text-teal-700 hover:underline dark:text-teal-300">
+              {language === "am" ? "የመግቢያ መረጃዬን አላገኘሁም" : "I didn't receive my login details"}
+            </Link>
+          </p>
         )}
       </div>
     </main>

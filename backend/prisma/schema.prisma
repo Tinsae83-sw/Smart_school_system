@@ -205,6 +205,7 @@ model User {
   credential_deliveries          CredentialDelivery[]      @relation("CredentialDeliveryUser")
   credential_deliveries_attempted CredentialDelivery[]     @relation("CredentialDeliveryActor")
   credential_deliveries_viewed   CredentialDelivery[]      @relation("CredentialDeliveryViewer")
+  credential_delivery_reports    CredentialDeliveryReport[] @relation("CredentialDeliveryReportUser")
 
   @@index([email])
   @@index([email, role])
@@ -3596,6 +3597,7 @@ model AdmissionApplication {
   student          Student                 @relation(fields: [student_id], references: [student_id], onDelete: Cascade)
   documents        StudentDocument[]
   academic_records StudentAcademicRecord[]
+  credential_delivery_reports CredentialDeliveryReport[]
 
   @@index([status])
   @@index([admission_type])
@@ -3843,6 +3845,22 @@ model CredentialDelivery {
   @@index([user_id, attempted_at(sort: Desc)])
   @@index([status])
   @@map("credential_deliveries")
+}
+
+model CredentialDeliveryReport {
+  report_id       Int      @id @default(autoincrement()) @map("report_id")
+  application_id  Int      @map("application_id")
+  user_id         Int      @map("user_id")
+  recipient_role  String   @db.VarChar(20)
+  expected_email  String   @db.VarChar(150)
+  reported_at     DateTime @default(now()) @map("reported_at")
+
+  application AdmissionApplication @relation(fields: [application_id], references: [application_id], onDelete: Cascade)
+  user        User                @relation("CredentialDeliveryReportUser", fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@index([application_id, reported_at(sort: Desc)])
+  @@index([user_id, reported_at(sort: Desc)])
+  @@map("credential_delivery_reports")
 }
 
 model FinancialAuditLog {

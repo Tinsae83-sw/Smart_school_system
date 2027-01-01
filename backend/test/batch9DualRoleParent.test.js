@@ -117,4 +117,40 @@ describe('Batch 9: dual staff/parent access via parentAuth', () => {
       restore();
     }
   });
+
+  it('rejects a linked staff member requesting a child outside their active Parent links', async () => {
+    const origFindUnique = prisma.parent.findUnique;
+    const { parentAuth, restore } = loadParentAuthWithMockedSession(async () => ({
+      user: { user_id: 99, full_name: 'Parent Teacher', email: 'parentteacher@school.edu.et', role: 'TEACHER', must_change_password: false },
+      session: { session_id: 3 },
+    }));
+    prisma.parent.findUnique = async () => ({
+      parent_id: 902,
+      student_parents: [
+        { student_id: 10, student: { user_id: 201, admission_application: { status: 'ACTIVE' } } },
+      ],
+    });
+
+    try {
+      const token = jwt.sign({ userId: 99, role: 'TEACHER' }, JWT_SECRET);
+      const req = { headers: { authorization: `Bearer ${token}` }, params: { childId: '11' } };
+      const res = mockRes();
+      let nextCalled = false;
+
+      await new Promise((resolve) => {
+        parentAuth(req, res, () => {
+          nextCalled = true;
+          resolve();
+        });
+        setTimeout(resolve, 100);
+      });
+
+      assert.equal(nextCalled, false);
+      assert.equal(res.statusCode, 403);
+      assert.deepEqual(req.user.approved_student_ids, [10]);
+    } finally {
+      prisma.parent.findUnique = origFindUnique;
+      restore();
+    }
+  });
 });

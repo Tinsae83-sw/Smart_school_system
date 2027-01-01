@@ -8,6 +8,7 @@ import { logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import NotificationCenter from "@/components/NotificationCenter";
+import ParentViewSidebarLink from "@/components/ParentViewSidebarLink";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAdministrationTranslations } from "@/translations/vp-administration";
 
@@ -217,6 +218,7 @@ export default function VPAdministrationLayout({ children }: { children: React.R
             </button>
           </div>
 
+          <ParentViewSidebarLink onClick={() => setSidebarOpen(false)} />
           <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
             {navigation.filter((item) => !isFinanceOfficer || item.href === "/vp-administration/finance").map((item) => {
               const isActive = pathname === item.href || (item.href !== "/vp-administration" && pathname.startsWith(item.href));

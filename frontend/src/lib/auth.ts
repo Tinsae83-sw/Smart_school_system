@@ -306,6 +306,30 @@ export function getAuthenticatedRole(): UserRole | null {
   return null;
 }
 
+export function isDualRoleParentUser(
+  role: UserRole | null,
+  user: { is_dual_role_parent?: boolean; has_parent_profile?: boolean } | null
+): boolean {
+  if (!role || role === 'PARENT' || role === 'STUDENT') return false;
+  if (typeof user?.is_dual_role_parent === 'boolean') return user.is_dual_role_parent;
+  return user?.has_parent_profile === true;
+}
+
+export function shouldShowParentViewLink(
+  role: UserRole | null,
+  user: { is_dual_role_parent?: boolean; has_parent_profile?: boolean } | null
+): boolean {
+  const staffRoles: UserRole[] = [
+    'TEACHER',
+    'REGISTRAR',
+    'DEPARTMENT_HEAD',
+    'VP_ACADEMIC',
+    'VP_ADMINISTRATION',
+    'FINANCIAL_OFFICER',
+  ];
+  return role !== null && staffRoles.includes(role) && isDualRoleParentUser(role, user);
+}
+
 /**
  * Resolve the session to use for the Parent portal (/parent/*).
  * Supports both primary PARENT users and dual-role staff users who have a

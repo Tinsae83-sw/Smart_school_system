@@ -660,6 +660,164 @@ async function resendCredentials(req, res) {
   }
 }
 
+async function resendActiveStudentCredentials(req, res) {
+  const applicationId = Number(req.params.id);
+  const userId = Number(req.params.userId);
+  try {
+    if (!['ADMIN', 'REGISTRAR'].includes(req.user?.role)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+
+    const application = await prisma.admissionApplication.findUnique({
+      where: { application_id: applicationId },
+      select: {
+        application_id: true,
+        status: true,
+        no_guardian_available: true,
+        student: { select: { user_id: true } },
+      },
+    });
+    if (!application) return res.status(404).json({ error: 'Application not found.' });
+    if (application.status !== 'ACTIVE' || application.student?.user_id !== userId) {
+      return res.status(404).json({ error: 'Active student account not found for this application.' });
+    }
+
+    const confirmedNoOtherDelivery = req.body?.confirmed_no_other_delivery === true;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (!application.no_guardian_available && (!confirmedNoOtherDelivery || reason.length < 10)) {
+      return res.status(400).json({
+        code: 'RECOVERY_CONFIRMATION_REQUIRED',
+        error: 'Confirm that the student has no other way to receive credentials and provide a reason.',
+      });
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { user_id: userId },
+      select: {
+        user_id: true,
+        role: true,
+        email: true,
+        full_name: true,
+        is_active: true,
+        must_change_password: true,
+        password_hash: true,
+        temporary_password_expires_at: true,
+        temporary_password_encrypted: true,
+      },
+    });
+    if (!existing || existing.role !== 'STUDENT' || !existing.is_active) {
+      return res.status(404).json({ error: 'Active student account not found.' });
+    }
+    if (!existing.must_change_password) {
+      return res.status(409).json({
+        code: 'PASSWORD_ALREADY_CHANGED',
+        error: 'The student has already changed the temporary password. Use the Forgot Password flow instead.',
+      });
+    }
+
+    let password = null;
+    let passwordRegenerated = false;
+    let expiresAt = existing.temporary_password_expires_at;
+    if (!isTemporaryPasswordExpired(existing) && existing.temporary_password_encrypted) {
+      try {
+        password = decryptTemporaryPassword(existing.temporary_password_encrypted);
+      } catch {
+        password = null;
+      }
+    }
+
+    const auditDetails = {
+      application_id: applicationId,
+      role: 'STUDENT',
+      no_guardian_available: application.no_guardian_available,
+      confirmed_no_other_delivery: confirmedNoOtherDelivery,
+      reason: application.no_guardian_available ? 'No guardian is available.' : reason,
+    };
+
+    if (!password) {
+      password = generateTemporaryPassword();
+      expiresAt = getTemporaryPasswordExpiry();
+      const passwordHash = await bcrypt.hash(password, 10);
+      const encryptedPassword = encryptTemporaryPassword(password, { required: true });
+      await prisma.$transaction(async (tx) => {
+        const updated = await tx.user.updateMany({
+          where: {
+            user_id: userId,
+            role: 'STUDENT',
+            is_active: true,
+            must_change_password: true,
+            password_hash: existing.password_hash,
+          },
+          data: {
+            password_hash: passwordHash,
+            temporary_password_encrypted: encryptedPassword,
+            must_change_password: true,
+            temporary_password_expires_at: expiresAt,
+            login_failed_attempts: 0,
+            login_blocked_until: null,
+          },
+        });
+        if (updated.count !== 1) {
+          throw httpError(409, 'Student account changed during credential recovery. Retry the action.');
+        }
+        await tx.userSession.deleteMany({ where: { user_id: userId } });
+        await writeAuditLog({
+          client: tx,
+          req,
+          action: 'ACTIVE_STUDENT_CREDENTIAL_RECOVERY_REQUESTED',
+          targetType: 'USER',
+          targetId: userId,
+          details: { ...auditDetails, password_regenerated: true },
+        });
+      });
+      passwordRegenerated = true;
+      const io = req.app?.get?.('io');
+      if (io) io.to(`user_${userId}`).disconnectSockets(true);
+    } else {
+      await writeAuditLog({
+        req,
+        action: 'ACTIVE_STUDENT_CREDENTIAL_RECOVERY_REQUESTED',
+        targetType: 'USER',
+        targetId: userId,
+        details: { ...auditDetails, password_regenerated: false },
+      });
+    }
+
+    const delivery = await sendAndRecordCredentials({
+      userId,
+      role: 'STUDENT',
+      email: existing.email,
+      fullName: existing.full_name,
+      password,
+      expiresAt,
+      attemptedBy: req.user.user_id,
+    });
+
+    if (delivery.status !== 'SENT') {
+      return res.status(502).json({
+        code: 'EMAIL_DELIVERY_FAILED',
+        error: delivery.reason || 'Credential email delivery failed.',
+        password_regenerated: passwordRegenerated,
+        manual_view_available: true,
+        delivery,
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: 'Student credentials sent to the mail server.',
+      data: {
+        user_id: userId,
+        password_regenerated: passwordRegenerated,
+        temporary_password_expires_at: expiresAt,
+        delivery,
+      },
+    });
+  } catch (error) {
+    return sendAccountError(res, error, 'Resend active student credentials error:');
+  }
+}
+
 async function updateRoleProfile(tx, userId, role, data) {
   const profileConfigurations = {
     ADMIN: ['administrator', { employee_id: 'employee_id', access_level: 'access_level' }],
@@ -1187,6 +1345,7 @@ module.exports = {
   getPrincipalPolicy,
   getPrincipalDocument,
   resendCredentials,
+  resendActiveStudentCredentials,
   getUserCredentialDeliveries,
   viewUserTemporaryPassword,
   getUsers,

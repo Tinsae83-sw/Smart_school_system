@@ -39,7 +39,8 @@ async function createLoginSession(user, token, req) {
         last_login: new Date(),
         login_failed_attempts: 0,
         login_blocked_until: null
-      }
+      },
+      select: { user_id: true }
     });
 
     return tx.userSession.create({

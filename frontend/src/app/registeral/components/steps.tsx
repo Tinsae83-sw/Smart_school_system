@@ -33,7 +33,6 @@ export type FormState = {
   no_guardian_available?: boolean;
   guardian_exception_reason?: string;
   guardian_exception_note?: string;
-  guardian_exception_staff_contact?: string;
   declaration: boolean;
 };
 
@@ -132,6 +131,9 @@ export function validateStepFields(step: number, form: FormState): Record<string
     rules.student_email = [v.required("Student email"), v.email("Student email")];
   } else if (step === 1) {
     rules.grade_level = [v.required("Grade level"), v.number({ label: "Grade level", min: 9, max: 12, integer: true })];
+    if (form.admission_type === "TRANSFER" && Number(form.grade_level) === 9) {
+      rules.grade_level.push(() => "Grade 9 is only available for New Admission. Please choose New Admission instead of Transfer.");
+    }
     if (form.admission_type === "NEW_ADMISSION" && form.grade_level && Number(form.grade_level) !== 9) {
       rules.grade_level.push(() => "New Admission is only available for Grade 9. Use Transfer for a new student joining a higher grade, or Returning-student registration for an existing student moving up.");
     }
@@ -176,9 +178,6 @@ export function validateStepFields(step: number, form: FormState): Record<string
       }
       if (form.guardian_exception_reason === "OTHER" && String(form.guardian_exception_note || "").trim().length < 5) {
         errors.guardian_exception_note = "Provide a note (at least 5 characters) explaining the exception.";
-      }
-      if (String(form.guardian_exception_staff_contact || "").trim().length < 3) {
-        errors.guardian_exception_staff_contact = "A named staff emergency contact is required.";
       }
       return errors;
     }
@@ -297,7 +296,7 @@ function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState
       <label className={labelClass}>{tr("Student photo *")}</label>
       {cameraActive ? (
         <div className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
-          <video ref={videoRef} autoPlay playsInline muted className="max-h-64 w-full rounded-xl bg-black object-cover" />
+          <video ref={videoRef} autoPlay playsInline muted className="mx-auto block h-auto w-auto max-h-64 max-w-full rounded-xl bg-black object-contain" />
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={capturePhoto} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">
               {tr("Capture")}
@@ -388,7 +387,7 @@ export function PersonalStep({ form, set, errors, onBlurField }: { form: FormSta
 export function AcademicStep({ form, set, errors, onBlurField }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string>; onBlurField?: (field: string) => void }) {
   const tr = useRegistrarTranslation();
   const isNewAdmission = form.admission_type === "NEW_ADMISSION";
-  const gradeOptions = isNewAdmission ? [9] : [9, 10, 11, 12];
+  const gradeOptions = isNewAdmission ? [9] : [10, 11, 12];
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div>
@@ -398,11 +397,15 @@ export function AcademicStep({ form, set, errors, onBlurField }: { form: FormSta
           value={form.admission_type}
           onChange={e => {
             const nextType = e.target.value;
+            const selectedGrade = Number(form.grade_level);
+            const gradeChange = nextType === "NEW_ADMISSION" && selectedGrade !== 9
+              ? { grade_level: "9", stream: "" }
+              : nextType === "TRANSFER" && selectedGrade === 9
+                ? { grade_level: "", stream: "" }
+                : {};
             set({
               admission_type: nextType,
-              ...(nextType === "NEW_ADMISSION" && Number(form.grade_level) !== 9
-                ? { grade_level: "9", stream: "" }
-                : {}),
+              ...gradeChange,
             });
           }}
           onBlur={() => onBlurField?.("admission_type")}
@@ -434,6 +437,11 @@ export function AcademicStep({ form, set, errors, onBlurField }: { form: FormSta
             {tr("Only Grade 9 is available for New Admission.")}
           </p>
         )}
+        {!isNewAdmission && (
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {tr("Transfer students may enter Grades 10–12 only. For Grade 9, use New Admission.")}
+          </p>
+        )}
       </div>
       {Number(form.grade_level) === 11 && !isNewAdmission && (
         <div>
@@ -444,7 +452,7 @@ export function AcademicStep({ form, set, errors, onBlurField }: { form: FormSta
             <option value="SOCIAL_SCIENCE">{tr("Social Science")}</option>
           </select>
           <FieldError message={errors?.stream} />
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("Stream selection applies only when moving from Grade 10 to Grade 11 (max 40 per class).")}</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("For Grade 11, stream selection is required, including for direct Transfers (max 40 per class).")}</p>
         </div>
       )}
       {form.admission_type !== "NEW_ADMISSION" && (
@@ -551,7 +559,6 @@ export function GuardianStep({ form, set, errors, onBlurField }: { form: FormSta
             ...(e.target.checked ? {} : {
               guardian_exception_reason: "",
               guardian_exception_note: "",
-              guardian_exception_staff_contact: "",
             }),
           })}
         />
@@ -573,16 +580,6 @@ export function GuardianStep({ form, set, errors, onBlurField }: { form: FormSta
               <option value="OTHER">{tr("Other")}</option>
             </select>
             <FieldError message={errors?.guardian_exception_reason} />
-          </div>
-          <div>
-            <label className={labelClass}>{tr("Named staff emergency contact *")}</label>
-            <input
-              className={fieldClass(errors, "guardian_exception_staff_contact")}
-              placeholder={tr("e.g. Homeroom teacher or Registrar")}
-              value={form.guardian_exception_staff_contact || ""}
-              onChange={e => set({ guardian_exception_staff_contact: e.target.value })}
-            />
-            <FieldError message={errors?.guardian_exception_staff_contact} />
           </div>
           {form.guardian_exception_reason === "OTHER" && (
             <div className="sm:col-span-2">
@@ -676,22 +673,6 @@ export function DocumentsStep({
       {documents.map(doc => (
         <div key={doc.key}>
           <DocumentUploadCard doc={doc} onChange={setDocument} />
-          {(doc.documentType === "TRANSFER_CERTIFICATE" || doc.documentType === "PREVIOUS_CERTIFICATE") && doc.file && (
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <input
-                placeholder={tr("Previous school name")}
-                className={inputClass}
-                value={doc.meta?.previous_school_name || ""}
-                onChange={e => setDocument({ ...doc, meta: { ...doc.meta, previous_school_name: e.target.value } })}
-              />
-              <input
-                placeholder={tr("Academic year (e.g. 2024-2025)")}
-                className={inputClass}
-                value={doc.meta?.academic_year || ""}
-                onChange={e => setDocument({ ...doc, meta: { ...doc.meta, academic_year: e.target.value } })}
-              />
-            </div>
-          )}
         </div>
       ))}
     </div>

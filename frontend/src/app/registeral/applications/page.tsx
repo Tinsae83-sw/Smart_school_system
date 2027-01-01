@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2, Download, FileText, IdCard, Info, Plus, Search, ShieldCheck, Upload, X, XCircle,
@@ -21,28 +21,65 @@ type AdmissionDeliveryAccount = DeliverySummary & {
   must_change_password: boolean;
 };
 
-function AdmissionCredentialDeliverySection({ applicationId }: { applicationId: number }) {
+type MissingCredentialsReport = {
+  report_id: number;
+  recipient_role: string;
+  expected_email: string;
+  reported_at: string;
+};
+
+function AdmissionCredentialDeliverySection({
+  applicationId,
+  status,
+  noGuardianAvailable,
+  focusReportId,
+}: {
+  applicationId: number;
+  status: string;
+  noGuardianAvailable: boolean;
+  focusReportId: number | null;
+}) {
   const tr = useRegistrarTranslation();
+  const { language } = useLanguage();
   const [accounts, setAccounts] = useState<AdmissionDeliveryAccount[]>([]);
-  const [open, setOpen] = useState(false);
+  const [reports, setReports] = useState<MissingCredentialsReport[]>([]);
+  const [open, setOpen] = useState(noGuardianAvailable || status === "ACTIVE" || focusReportId !== null);
+  const [accountsLoading, setAccountsLoading] = useState(false);
+  const [accountsError, setAccountsError] = useState("");
 
   useEffect(() => {
     if (!open) return;
     let active = true;
+    setAccountsLoading(true);
+    setAccountsError("");
     admissionsApi
       .get(`/applications/${applicationId}/credential-deliveries`)
       .then(async (res) => {
-        if (!res.ok) return;
         const json = await res.json();
-        if (active) setAccounts(json?.data?.accounts || []);
+        if (!res.ok) throw new Error(json?.error || "Unable to load delivery history.");
+        if (active) {
+          setAccounts(json?.data?.accounts || []);
+          setReports(json?.data?.reports || []);
+        }
       })
-      .catch(() => {
-        if (active) setAccounts([]);
+      .catch((err) => {
+        if (active) setAccountsError(err instanceof Error ? err.message : "Unable to load delivery history.");
+      })
+      .finally(() => {
+        if (active) setAccountsLoading(false);
       });
     return () => {
       active = false;
     };
   }, [open, applicationId]);
+
+  useEffect(() => {
+    if (!open || !focusReportId || accountsLoading) return;
+    document.getElementById(`missing-credentials-report-${focusReportId}`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  }, [open, focusReportId, reports, accountsLoading]);
 
   return (
     <section className="mb-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
@@ -55,14 +92,32 @@ function AdmissionCredentialDeliverySection({ applicationId }: { applicationId: 
       </button>
       {open && (
         <div className="mt-3 space-y-3">
+          {accountsError && <p role="alert" className="text-xs text-rose-700 dark:text-rose-300">{accountsError}</p>}
+          {reports.map((report) => (
+            <div
+              id={`missing-credentials-report-${report.report_id}`}
+              key={report.report_id}
+              className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+            >
+              <strong>{language === "am" ? "ራሱ ሪፖርት አድርጓል፦ አልደረሰም" : "Self-reported: not received"}</strong>
+              <span className="ml-2">{tr(report.recipient_role)} · {report.expected_email} · </span>
+              <time dateTime={report.reported_at}>
+                {new Date(report.reported_at).toLocaleString(language === "am" ? "am-ET" : "en-US")}
+              </time>
+            </div>
+          ))}
           {accounts.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">{tr("Loading...")}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {accountsLoading ? tr("Loading...") : accountsError ? "" : tr("No linked accounts found.")}
+            </p>
           ) : (
             accounts.map((acc) => (
               <CredentialDeliveryPanel
                 key={acc.user_id}
                 title={`${acc.role}: ${acc.full_name} (${acc.email})`}
                 mustChangePassword={acc.must_change_password}
+                isStudentAccount={acc.role === "STUDENT"}
+                noGuardianAvailable={noGuardianAvailable && acc.role === "STUDENT"}
                 loadSummary={async () => {
                   const res = await admissionsApi.get(`/applications/${applicationId}/credential-deliveries`);
                   const json = await res.json();
@@ -72,14 +127,33 @@ function AdmissionCredentialDeliverySection({ applicationId }: { applicationId: 
                   );
                   return (found || acc) as DeliverySummary;
                 }}
-                onResend={async () => {
-                  const res = await admissionsApi.post(`/applications/${applicationId}/resend-credentials`, {
-                    recipient: acc.role === "STUDENT" ? "STUDENT" : "PARENT",
-                  });
+                onResend={["INCOMPLETE", "PENDING_APPROVAL"].includes(status) ? async () => {
+                    const res = await admissionsApi.post(`/applications/${applicationId}/resend-credentials`, {
+                      recipient: acc.role === "STUDENT" ? "STUDENT" : "PARENT",
+                    });
+                    const json = await res.json();
+                    if (!res.ok) throw new Error(json?.error || "Resend failed.");
+                    return { message: json?.message };
+                  } : undefined}
+                onActiveStudentRecovery={status === "ACTIVE" && acc.role === "STUDENT" && acc.must_change_password ? async (confirmation) => {
+                  const res = await admissionsApi.post(
+                    `/applications/${applicationId}/users/${acc.user_id}/resend-credentials`,
+                    confirmation
+                  );
                   const json = await res.json();
-                  if (!res.ok) throw new Error(json?.error || "Resend failed.");
+                  if (!res.ok) throw new Error(json?.error || "Credential recovery failed.");
+                  return { message: json?.message || json?.data?.message };
+                } : undefined}
+                recoveryRequiresConfirmation={!noGuardianAvailable}
+                onResendApproval={status === "ACTIVE" ? async () => {
+                  const res = await admissionsApi.post(
+                    `/applications/${applicationId}/users/${acc.user_id}/resend-approval-email`,
+                    {}
+                  );
+                  const json = await res.json();
+                  if (!res.ok) throw new Error(json?.error || "Approval email resend failed.");
                   return { message: json?.message };
-                }}
+                } : undefined}
                 onViewPassword={async () => {
                   const res = await admissionsApi.post(
                     `/applications/${applicationId}/users/${acc.user_id}/view-temporary-password`,
@@ -136,7 +210,6 @@ type ApplicationDetail = {
   no_guardian_available?: boolean;
   guardian_exception_reason?: string | null;
   guardian_exception_note?: string | null;
-  guardian_exception_staff_contact?: string | null;
   guardian_exception_approved?: boolean | null;
   submitted_at: string;
   student: {
@@ -234,6 +307,7 @@ export default function ApplicationsPage() {
   const [docComment, setDocComment] = useState<Record<number, string>>({});
   const [uploading, setUploading] = useState(false);
   const [canApprove, setCanApprove] = useState(false);
+  const [canVerifyDocuments, setCanVerifyDocuments] = useState(false);
   const [pendingAction, setPendingAction] = useState<{
     action: "approve" | "reject" | "request-information";
     reason: string;
@@ -243,12 +317,15 @@ export default function ApplicationsPage() {
   const [idCardOpen, setIdCardOpen] = useState(false);
   const [credentialBusy, setCredentialBusy] = useState(false);
   const [credentialMessage, setCredentialMessage] = useState("");
+  const [focusReportId, setFocusReportId] = useState<number | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState("");
+  const openedQueryApplication = useRef<string | null>(null);
 
   useEffect(() => {
     const role = getAuthenticatedRole();
     setCanApprove(role === "PRINCIPAL");
+    setCanVerifyDocuments(role === "PRINCIPAL");
   }, []);
 
   const authHeaders = useCallback((): Record<string, string> => {
@@ -281,7 +358,7 @@ export default function ApplicationsPage() {
 
   useEffect(() => { loadApplications(); }, [loadApplications]);
 
-  async function openDetail(id: number) {
+  const openDetail = useCallback(async (id: number) => {
     setDetailLoading(true);
     setDetail(null);
     try {
@@ -291,7 +368,19 @@ export default function ApplicationsPage() {
     } finally {
       setDetailLoading(false);
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const applicationId = params.get("application");
+    const reportId = Number(params.get("report"));
+    setFocusReportId(Number.isSafeInteger(reportId) && reportId > 0 ? reportId : null);
+    if (!applicationId || openedQueryApplication.current === applicationId) return;
+    const parsedApplicationId = Number(applicationId);
+    if (!Number.isSafeInteger(parsedApplicationId) || parsedApplicationId <= 0) return;
+    openedQueryApplication.current = applicationId;
+    void openDetail(parsedApplicationId);
+  }, [openDetail]);
 
   async function refreshDetail(id: number) {
     const res = await admissionsApi.get(`/applications/${id}`);
@@ -438,7 +527,11 @@ export default function ApplicationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{tr("Admission Applications")}</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">{tr("Review registrations, verify documents, and approve admissions.")}</p>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {tr(canVerifyDocuments
+              ? "Review registrations, verify documents, and approve admissions."
+              : "Review registrations and manage applications.")}
+          </p>
         </div>
         <Link
           href="/registeral/register"
@@ -556,9 +649,12 @@ export default function ApplicationsPage() {
                   </div>
                 )}
 
-                {["INCOMPLETE", "PENDING_APPROVAL"].includes(detail.status) && (
-                  <AdmissionCredentialDeliverySection applicationId={detail.application_id} />
-                )}
+                <AdmissionCredentialDeliverySection
+                  applicationId={detail.application_id}
+                  status={detail.status}
+                  noGuardianAvailable={Boolean(detail.no_guardian_available)}
+                  focusReportId={focusReportId}
+                />
 
                 {detail.rejection_reason && (
                   <section className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/30 dark:text-rose-200">
@@ -615,7 +711,6 @@ export default function ApplicationsPage() {
                       {detail.guardian_exception_note && (
                         <div><span className="font-semibold">{tr("Note:")}</span> {detail.guardian_exception_note}</div>
                       )}
-                      <div><span className="font-semibold">{tr("Named staff emergency contact:")}</span> {detail.guardian_exception_staff_contact || "—"}</div>
                       <div className="text-xs font-medium">
                         {detail.guardian_exception_approved
                           ? tr("Explicitly approved by Principal.")
@@ -714,7 +809,9 @@ export default function ApplicationsPage() {
                               onChange={e => setDocComment(c => ({ ...c, [doc.document_id]: e.target.value }))}
                               className="flex-1 min-w-[140px] rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-700 px-2 py-1 text-xs"
                             />
-                            <button disabled={busyId === doc.document_id} onClick={() => docAction(doc.document_id, "verify")} className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">{tr("Verify")}</button>
+                            {canVerifyDocuments && (
+                              <button disabled={busyId === doc.document_id} onClick={() => docAction(doc.document_id, "verify")} className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">{tr("Verify")}</button>
+                            )}
                             <button disabled={busyId === doc.document_id} onClick={() => docAction(doc.document_id, "reject")} className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">{tr("Reject")}</button>
                             <button disabled={busyId === doc.document_id} onClick={() => docAction(doc.document_id, "request-correction")} className="rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-semibold text-white disabled:opacity-50">{tr("Correction")}</button>
                           </div>
@@ -883,7 +980,7 @@ export default function ApplicationsPage() {
                           onChange={(e) => setPendingAction((prev) => prev ? { ...prev, approveGuardianException: e.target.checked } : prev)}
                         />
                         <span>
-                          {tr("I explicitly approve the no-guardian exception")} ({detail.guardian_exception_reason || "—"} — {detail.guardian_exception_staff_contact || "—"}).
+                          {tr("I explicitly approve the no-guardian exception")} ({detail.guardian_exception_reason || "—"}).
                         </span>
                       </label>
                     )}

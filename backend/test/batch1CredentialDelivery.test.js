@@ -4,10 +4,13 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const prisma = require('../src/config/prisma');
+const mailer = require('../src/config/mailer');
 const {
   encryptTemporaryPassword,
   decryptTemporaryPassword,
   sendAndRecordCredentials,
+  sendAndRecordAdmissionApprovalEmail,
+  getDeliverySummaryForUser,
   clearTemporaryPasswordIfExpired,
 } = require('../src/services/credentialDeliveryService');
 
@@ -77,6 +80,84 @@ describe('Batch 1: credentialDeliveryService & encryption', () => {
       prisma.credentialDelivery = origModel;
       if (prevHost !== undefined) process.env.SMTP_HOST = prevHost;
       if (prevUrl !== undefined) process.env.SMTP_URL = prevUrl;
+    }
+  });
+
+  it('records SENT and FAILED admission approval email attempts with the approval channel', async () => {
+    const origModel = prisma.credentialDelivery;
+    const origSend = mailer.sendAdmissionApprovedEmail;
+    const captured = [];
+    prisma.credentialDelivery = {
+      create: async ({ data }) => {
+        captured.push(data);
+        return { delivery_id: captured.length, ...data, attempted_at: new Date('2026-12-31T00:00:00Z') };
+      },
+    };
+
+    try {
+      mailer.sendAdmissionApprovedEmail = async () => ({ accepted: ['student@school.edu.et'] });
+      const sent = await sendAndRecordAdmissionApprovalEmail({
+        userId: 20,
+        role: 'STUDENT',
+        email: 'student@school.edu.et',
+        fullName: 'Test Student',
+        attemptedBy: 3,
+      });
+
+      mailer.sendAdmissionApprovedEmail = async () => {
+        throw new Error('SMTP is not configured');
+      };
+      const failed = await sendAndRecordAdmissionApprovalEmail({
+        userId: 21,
+        role: 'PARENT',
+        email: 'parent@school.edu.et',
+        fullName: 'Test Parent',
+        attemptedBy: 3,
+      });
+
+      assert.equal(sent.status, 'SENT');
+      assert.equal(sent.channel, 'APPROVAL');
+      assert.equal(captured[0].channel, 'APPROVAL');
+      assert.equal(captured[0].reason, null);
+      assert.equal(failed.status, 'FAILED');
+      assert.equal(failed.reason, 'Email service is not configured.');
+      assert.equal(captured[1].status, 'FAILED');
+      assert.equal(captured[1].reason, 'Email service is not configured.');
+      assert.equal(captured[1].attempted_by, 3);
+    } finally {
+      prisma.credentialDelivery = origModel;
+      mailer.sendAdmissionApprovedEmail = origSend;
+    }
+  });
+
+  it('does not treat failed approval email as a failed credential delivery', async () => {
+    const prevHost = process.env.SMTP_HOST;
+    const prevUrl = process.env.SMTP_URL;
+    process.env.SMTP_HOST = 'smtp.example.test';
+    delete process.env.SMTP_URL;
+    const origModel = prisma.credentialDelivery;
+    prisma.credentialDelivery = {
+      findMany: async () => [{
+        delivery_id: 1,
+        user_id: 20,
+        role: 'STUDENT',
+        email: 'student@school.edu.et',
+        channel: 'APPROVAL',
+        status: 'FAILED',
+        reason: 'SMTP is not configured',
+        attempted_at: new Date(),
+      }],
+    };
+    try {
+      const summary = await getDeliverySummaryForUser(20);
+      assert.equal(summary.has_failed_attempt, false);
+      assert.equal(summary.can_view_temporary_password, false);
+    } finally {
+      prisma.credentialDelivery = origModel;
+      if (prevHost === undefined) delete process.env.SMTP_HOST;
+      else process.env.SMTP_HOST = prevHost;
+      if (prevUrl === undefined) delete process.env.SMTP_URL;
+      else process.env.SMTP_URL = prevUrl;
     }
   });
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { admissionsApi } from "@/lib/api";
 import { normalizePhone } from "@/lib/validation";
 import { cardClass } from "./shared";
@@ -170,7 +171,6 @@ export default function AdmissionForm() {
         ...(form.no_guardian_available ? {
           guardian_exception_reason: form.guardian_exception_reason || undefined,
           guardian_exception_note: form.guardian_exception_note || undefined,
-          guardian_exception_staff_contact: form.guardian_exception_staff_contact || undefined,
         } : {}),
         declaration_accepted: form.declaration,
       };
@@ -324,6 +324,14 @@ export default function AdmissionForm() {
               {tr(resendingCredentials ? "Resending..." : "Resend credentials")}
             </button>
           )}
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+            {tr("A SENT email status means the mail server accepted the message; it does not confirm inbox delivery. If login details do not arrive, report it below.")}
+          </p>
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+            <Link href="/report-missing-credentials" className="font-medium text-teal-700 hover:underline dark:text-teal-300">
+              Didn&apos;t receive your login details? / የመግቢያ መረጃዎን አላገኙም?
+            </Link>
+          </p>
           {error && <div role="alert" className="mt-3 text-sm text-rose-600 dark:text-rose-400">{tr(error)}</div>}
           <div className="mt-6 flex flex-col gap-3">
             <button

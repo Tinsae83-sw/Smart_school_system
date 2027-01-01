@@ -1,10 +1,23 @@
 const crypto = require('crypto');
 const prisma = require('../config/prisma');
-const { sendCredentialsEmail, isEmailConfigured } = require('../config/mailer');
+const mailer = require('../config/mailer');
+const { sendCredentialsEmail, isEmailConfigured } = mailer;
 const { logError } = require('../utils/safeLog');
 
 const ENCRYPTION_ALGO = 'aes-256-gcm';
 const IV_BYTES = 12;
+const SMTP_TIMEOUT_CODES = new Set(['ETIMEDOUT', 'ESOCKETTIMEDOUT']);
+const SMTP_CONNECTION_CODES = new Set([
+  'ECONNECTION',
+  'ESOCKET',
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'EPIPE',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+]);
 
 function getEncryptionKey() {
   const raw = process.env.CREDENTIAL_ENCRYPTION_KEY;
@@ -73,10 +86,29 @@ function safeDeliveryReason(err) {
   if (!err) return 'Credential email could not be delivered.';
   if (err.code === 'EMAIL_REJECTED') return err.message || 'Mail server rejected recipient address.';
   if (err.code === 'EMAIL_NOT_CONFIGURED') return 'Email service is not configured.';
-  if (typeof err.message === 'string' && err.message.trim()) {
-    return err.message.trim().slice(0, 500);
+  const message = typeof err.message === 'string' ? err.message.trim() : '';
+  if (/SMTP is not configured/i.test(message)) return 'Email service is not configured.';
+
+  const code = typeof err.code === 'string'
+    ? err.code.replace(/[^A-Z0-9_-]/gi, '').toUpperCase().slice(0, 40)
+    : '';
+  const detail = [code, message.replace(/[.!?]+$/, '')].filter(Boolean).join(': ');
+  const diagnostic = detail ? ` (${detail})` : '';
+  if (SMTP_TIMEOUT_CODES.has(code) || /\b(?:timeout|timed out)\b/i.test(message)) {
+    return `Mail server connection timed out${diagnostic}. Check SMTP availability and retry.`.slice(0, 500);
   }
-  return 'Credential email could not be delivered.';
+  if (SMTP_CONNECTION_CODES.has(code) || (err.command === 'CONN' && /connect|socket|network/i.test(message))) {
+    return `Could not connect to the mail server${diagnostic}. Check the SMTP host and port, then retry.`.slice(0, 500);
+  }
+  if (code === 'EAUTH') {
+    return `SMTP authentication failed${diagnostic}. Check the configured SMTP credentials, then retry.`.slice(0, 500);
+  }
+  return message ? message.slice(0, 500) : 'Credential email could not be delivered.';
+}
+
+function safeApprovalDeliveryReason(err) {
+  if (!err || (!err.message && !err.code)) return 'Admission approval email could not be delivered.';
+  return safeDeliveryReason(err);
 }
 
 async function recordCredentialDelivery({
@@ -219,6 +251,44 @@ async function sendAndRecordCredentials({
   }
 }
 
+async function sendAndRecordAdmissionApprovalEmail({
+  userId,
+  role,
+  email,
+  fullName,
+  assignedClass = null,
+  attemptedBy = null,
+}) {
+  let status = 'SENT';
+  let reason = null;
+  try {
+    await mailer.sendAdmissionApprovedEmail(email, fullName, role, assignedClass);
+  } catch (err) {
+    status = 'FAILED';
+    reason = safeApprovalDeliveryReason(err);
+    logError(`${role} admission approval email failed`, err);
+  }
+
+  const record = await recordCredentialDelivery({
+    userId,
+    role,
+    email,
+    channel: 'APPROVAL',
+    status,
+    reason,
+    attemptedBy,
+  });
+  return {
+    role,
+    email,
+    channel: 'APPROVAL',
+    status,
+    reason,
+    delivery_id: record?.delivery_id || null,
+    attempted_at: record?.attempted_at || new Date(),
+  };
+}
+
 async function clearTemporaryPasswordIfExpired(userId) {
   if (!userId || !prisma.user?.updateMany) return;
   try {
@@ -238,12 +308,13 @@ async function clearTemporaryPasswordIfExpired(userId) {
 async function getDeliverySummaryForUser(userId) {
   const history = await getCredentialDeliveryHistory(userId);
   const emailConfigured = isEmailConfigured();
-  const hasFailedAttempt = history.some((row) => row.status === 'FAILED');
+  const credentialHistory = history.filter((row) => ['EMAIL', 'MANUAL'].includes(row.channel || 'EMAIL'));
+  const hasFailedAttempt = credentialHistory.some((row) => row.status === 'FAILED');
   return {
     email_configured: emailConfigured,
     has_failed_attempt: hasFailedAttempt,
     can_view_temporary_password: !emailConfigured || hasFailedAttempt,
-    latest_status: history[0]?.status || null,
+    latest_status: credentialHistory[0]?.status || null,
     history,
   };
 }
@@ -283,7 +354,8 @@ async function revealTemporaryPassword({ userId, viewerUserId, req, writeAuditLo
 
   const emailConfigured = isEmailConfigured();
   const history = await getCredentialDeliveryHistory(user.user_id);
-  const hasFailedAttempt = history.some((row) => row.status === 'FAILED');
+  const credentialHistory = history.filter((row) => ['EMAIL', 'MANUAL'].includes(row.channel || 'EMAIL'));
+  const hasFailedAttempt = credentialHistory.some((row) => row.status === 'FAILED');
   if (emailConfigured && !hasFailedAttempt) {
     const err = new Error('Manual password view is only available after a failed resend attempt or when email is not configured.');
     err.status = 403;
@@ -309,9 +381,9 @@ async function revealTemporaryPassword({ userId, viewerUserId, req, writeAuditLo
   const temporaryPassword = decryptTemporaryPassword(user.temporary_password_encrypted);
   const viewedAt = new Date();
 
-  if (history[0]?.delivery_id && prisma.credentialDelivery?.update) {
+  if (credentialHistory[0]?.delivery_id && prisma.credentialDelivery?.update) {
     await prisma.credentialDelivery.update({
-      where: { delivery_id: history[0].delivery_id },
+      where: { delivery_id: credentialHistory[0].delivery_id },
       data: {
         temp_password_viewed_at: viewedAt,
         temp_password_viewed_by: viewerUserId ? Number(viewerUserId) : null,
@@ -362,5 +434,6 @@ module.exports = {
   getDeliverySummaryForUser,
   revealTemporaryPassword,
   sendAndRecordCredentials,
+  sendAndRecordAdmissionApprovalEmail,
   clearTemporaryPasswordIfExpired,
 };

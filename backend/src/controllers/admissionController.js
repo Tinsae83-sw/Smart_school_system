@@ -3,7 +3,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const prisma = require('../config/prisma');
-const { sendCredentialsEmail, sendAdmissionApprovedEmail, sendClassAssignedEmail, sendAdmissionStatusEmail, isEmailConfigured } = require('../config/mailer');
+const { sendClassAssignedEmail, sendAdmissionStatusEmail, isEmailConfigured } = require('../config/mailer');
 const { logError } = require('../utils/safeLog');
 const { emitNewNotifications } = require('../utils/notificationEvents');
 const { writeAuditLog } = require('../utils/auditLog');
@@ -21,6 +21,7 @@ const {
   isTemporaryPasswordExpired,
   getDeliverySummaryForUser,
   revealTemporaryPassword,
+  sendAndRecordAdmissionApprovalEmail,
 } = require('../services/credentialDeliveryService');
 
 const MIN_PHOTO_DIM = 150;
@@ -74,6 +75,7 @@ const ADMISSION_ROLES = ['PRINCIPAL', 'REGISTRAR'];
 const APPROVER_ROLES = ['PRINCIPAL'];
 const DOCUMENT_ROLES = ['PRINCIPAL', 'VP_ADMINISTRATION', 'REGISTRAR'];
 const ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER'];
+const TRANSFER_GRADE_9_MESSAGE = 'Grade 9 is only available for New Admission. Please choose New Admission instead of Transfer.';
 const STORED_ADMISSION_TYPES = ['NEW_ADMISSION', 'TRANSFER', 'RETURNING'];
 const DOCUMENT_TYPES = [
   'BIRTH_CERTIFICATE',
@@ -136,6 +138,10 @@ function isAdmissionAdmin(req) {
 }
 
 function canVerifyDocuments(req) {
+  return req.user?.role === 'PRINCIPAL';
+}
+
+function canManageDocumentReview(req) {
   return DOCUMENT_ROLES.includes(req.user?.role);
 }
 
@@ -359,7 +365,6 @@ exports.createApplication = async (req, res) => {
       no_guardian_available: rawNoGuardian,
       guardian_exception_reason: rawExceptionReason,
       guardian_exception_note: rawExceptionNote,
-      guardian_exception_staff_contact: rawStaffContact,
     } = req.body || {};
 
     const noGuardianAvailable = rawNoGuardian === true || rawNoGuardian === 'true';
@@ -367,7 +372,6 @@ exports.createApplication = async (req, res) => {
     const GUARDIAN_EXCEPTION_REASONS = ['ORPHAN', 'UNACCOMPANIED_MINOR', 'OTHER'];
     let exceptionReason = null;
     let exceptionNote = null;
-    let exceptionStaffContact = null;
 
     if (noGuardianAvailable) {
       if (req.user?.role !== 'REGISTRAR') {
@@ -375,15 +379,11 @@ exports.createApplication = async (req, res) => {
       }
       exceptionReason = typeof rawExceptionReason === 'string' ? rawExceptionReason.trim().toUpperCase() : '';
       exceptionNote = typeof rawExceptionNote === 'string' ? rawExceptionNote.trim() : '';
-      exceptionStaffContact = typeof rawStaffContact === 'string' ? rawStaffContact.trim() : '';
       if (!GUARDIAN_EXCEPTION_REASONS.includes(exceptionReason)) {
         return res.status(400).json({ error: 'Select a guardian exception reason (ORPHAN, UNACCOMPANIED_MINOR, or OTHER).' });
       }
       if (exceptionReason === 'OTHER' && exceptionNote.length < 5) {
         return res.status(400).json({ error: 'A note (at least 5 characters) is required when the reason is OTHER.' });
-      }
-      if (exceptionStaffContact.length < 3) {
-        return res.status(400).json({ error: 'A named staff emergency contact (e.g. homeroom teacher or Registrar) is required.' });
       }
     } else if (!student || !academic || guardians.length === 0) {
       return res.status(400).json({ error: 'student, academic, and at least one guardian are required.' });
@@ -414,7 +414,7 @@ exports.createApplication = async (req, res) => {
     }
     const studentEmail = String(student.student_email).trim().toLowerCase();
     if (!validateEmail(studentEmail)) {
-      return res.status(400).json({ error: 'A valid student email is required.' });
+      return res.status(400).json({ error: 'Student email must be a valid email address.' });
     }
     const guardianEmails = (guardians || []).map(g =>
       g.email ? String(g.email).trim().toLowerCase() : ''
@@ -429,7 +429,7 @@ exports.createApplication = async (req, res) => {
       return res.status(400).json({ error: 'Guardian emails must be unique.' });
     }
     if (guardianEmails.some(email => !validateEmail(email))) {
-      return res.status(400).json({ error: 'Each guardian email must be valid.' });
+      return res.status(400).json({ error: 'Each guardian email must be a valid email address.' });
     }
     if (!(await domainCanReceiveMail(studentEmail))) {
       return res.status(400).json({
@@ -472,6 +472,7 @@ exports.createApplication = async (req, res) => {
     // The approved application is enrolled later through the shared enrollment
     // service. Draft creation intentionally does not reserve class capacity.
     let schoolClass = null;
+    let targetGradeLevel;
     if (academic.current_class_id) {
       schoolClass = await prisma.schoolClass.findUnique({
         where: { class_id: Number(academic.current_class_id) }
@@ -479,32 +480,42 @@ exports.createApplication = async (req, res) => {
       if (!schoolClass) {
         return res.status(400).json({ error: 'The selected class does not exist.' });
       }
-      if (academic.admission_type === 'NEW_ADMISSION' && schoolClass.grade_level !== 9) {
+      targetGradeLevel = Number(schoolClass.grade_level);
+      if (academic.admission_type === 'NEW_ADMISSION' && targetGradeLevel !== 9) {
         return res.status(400).json({
           error: 'New Admission is only available for Grade 9. Use Transfer for a new student joining a higher grade, or Returning-student registration for an existing student moving up.'
         });
+      }
+      if (academic.admission_type === 'TRANSFER' && targetGradeLevel === 9) {
+        return res.status(400).json({ error: TRANSFER_GRADE_9_MESSAGE });
+      }
+      if (academic.admission_type === 'TRANSFER' && ![10, 11, 12].includes(targetGradeLevel)) {
+        return res.status(400).json({ error: 'Transfer applications are only available for Grades 10, 11, and 12.' });
       }
       schoolClass = null;
     } else if (academic.grade_level) {
-      const gradeLevel = parseInt(academic.grade_level, 10);
-      if (![9, 10, 11, 12].includes(gradeLevel)) {
+      targetGradeLevel = parseInt(academic.grade_level, 10);
+      if (![9, 10, 11, 12].includes(targetGradeLevel)) {
         return res.status(400).json({ error: 'grade_level must be 9, 10, 11, or 12.' });
       }
-      if (academic.admission_type === 'NEW_ADMISSION' && gradeLevel !== 9) {
+      if (academic.admission_type === 'TRANSFER' && targetGradeLevel === 9) {
+        return res.status(400).json({ error: TRANSFER_GRADE_9_MESSAGE });
+      }
+      if (academic.admission_type === 'NEW_ADMISSION' && targetGradeLevel !== 9) {
         return res.status(400).json({
           error: 'New Admission is only available for Grade 9. Use Transfer for a new student joining a higher grade, or Returning-student registration for an existing student moving up.'
         });
       }
-      const hasStream = academic.stream !== undefined && academic.stream !== null && String(academic.stream).trim() !== '';
-      if (gradeLevel === 11) {
-        if (!hasStream || !['NATURAL_SCIENCE', 'SOCIAL_SCIENCE'].includes(String(academic.stream).trim().toUpperCase())) {
-          return res.status(400).json({ error: 'stream must be NATURAL_SCIENCE or SOCIAL_SCIENCE for grade 11.' });
-        }
-      } else if (hasStream) {
-        return res.status(400).json({ error: 'Stream can only be chosen when entering grade 11.' });
-      }
     } else {
       return res.status(400).json({ error: 'Provide either current_class_id or grade_level.' });
+    }
+    const hasStream = academic.stream !== undefined && academic.stream !== null && String(academic.stream).trim() !== '';
+    if (targetGradeLevel === 11) {
+      if (!hasStream || !['NATURAL_SCIENCE', 'SOCIAL_SCIENCE'].includes(String(academic.stream).trim().toUpperCase())) {
+        return res.status(400).json({ error: 'stream must be NATURAL_SCIENCE or SOCIAL_SCIENCE for grade 11.' });
+      }
+    } else if (hasStream) {
+      return res.status(400).json({ error: 'Stream can only be chosen when entering grade 11.' });
     }
     if (declaration_accepted !== true) {
       return res.status(400).json({ error: 'The declaration must be accepted.' });
@@ -665,7 +676,6 @@ exports.createApplication = async (req, res) => {
           no_guardian_available: noGuardianAvailable,
           guardian_exception_reason: exceptionReason,
           guardian_exception_note: exceptionNote,
-          guardian_exception_staff_contact: exceptionStaffContact,
         }
       });
 
@@ -680,7 +690,6 @@ exports.createApplication = async (req, res) => {
             student_id: studentRecord.student_id,
             reason: exceptionReason,
             note: exceptionNote,
-            staff_contact: exceptionStaffContact,
           },
         });
       }
@@ -905,7 +914,7 @@ exports.getApplication = async (req, res) => {
 
 /**
  * POST /api/admissions/applications/:id/documents
- * Multipart upload: file + document_type (+ optional academic_year, previous_school_name)
+ * Multipart upload: file + document_type (+ academic_year for transcripts)
  */
 exports.uploadDocument = async (req, res) => {
   try {
@@ -1146,7 +1155,10 @@ exports.downloadDocument = async (req, res) => {
 
 async function setDocumentVerification(req, res, status) {
   try {
-    if (!canVerifyDocuments(req)) {
+    const authorized = status === 'VERIFIED'
+      ? canVerifyDocuments(req)
+      : canManageDocumentReview(req);
+    if (!authorized) {
       return res.status(403).json({ error: 'Forbidden.' });
     }
 
@@ -1497,6 +1509,171 @@ exports.resendApplicationCredentials = async (req, res) => {
 };
 
 /**
+ * POST /api/admissions/applications/:id/users/:userId/resend-approval-email
+ * Retries a previously failed admission approval notice for one recipient.
+ */
+exports.resendAdmissionApprovalEmail = async (req, res) => {
+  try {
+    if (!isAdmissionAdmin(req)) return res.status(403).json({ error: 'Forbidden.' });
+    const applicationId = parseInt(req.params.id, 10);
+    const userId = parseInt(req.params.userId, 10);
+    const application = await prisma.admissionApplication.findUnique({
+      where: { application_id: applicationId },
+      include: {
+        student: {
+          include: {
+            user: true,
+            current_class: true,
+            student_parents: { include: { parent: { include: { user: true } } } },
+          },
+        },
+      },
+    });
+    if (!application) return res.status(404).json({ error: 'Application not found.' });
+    if (application.status !== 'ACTIVE') {
+      return res.status(409).json({ error: 'Approval emails can only be resent after the application is approved.' });
+    }
+
+    const recipients = [
+      { user: application.student.user, role: 'STUDENT' },
+      ...(application.student.student_parents || []).map((relation) => ({
+        user: relation.parent?.user,
+        role: 'PARENT',
+      })),
+    ];
+    const target = recipients.find((recipient) => recipient.user?.user_id === userId);
+    if (!target) return res.status(404).json({ error: 'Recipient is not linked to this application.' });
+    if (!target.user.email) return res.status(409).json({ error: 'Recipient has no email address.' });
+
+    const latestApprovalAttempt = await prisma.credentialDelivery.findFirst({
+      where: {
+        user_id: userId,
+        channel: 'APPROVAL',
+      },
+      orderBy: { attempted_at: 'desc' },
+      select: { delivery_id: true, status: true },
+    });
+    if (!latestApprovalAttempt || latestApprovalAttempt.status !== 'FAILED') {
+      return res.status(409).json({ error: 'There is no failed approval email to resend.' });
+    }
+
+    const delivery = await sendAndRecordAdmissionApprovalEmail({
+      userId,
+      role: target.role,
+      email: target.user.email,
+      fullName: target.user.full_name,
+      assignedClass: application.student.current_class,
+      attemptedBy: req.user?.user_id || null,
+    });
+    if (delivery.status === 'FAILED') {
+      return res.status(502).json({
+        error: delivery.reason || 'Admission approval email retry failed.',
+        data: { application_id: applicationId, delivery },
+      });
+    }
+    return res.json({
+      success: true,
+      message: 'Admission approval email resent.',
+      data: { application_id: applicationId, delivery },
+    });
+  } catch (error) {
+    logError('Resend admission approval email error:', error);
+    return res.status(500).json({ error: 'Unable to resend the admission approval email.' });
+  }
+};
+
+/**
+ * POST /api/admissions/credential-delivery-reports
+ * Public, neutral response for reports of missing login-detail emails.
+ */
+exports.reportMissingCredentials = async (req, res) => {
+  const neutralResponse = {
+    success: true,
+    message: 'If this matches our records, the Registrar has been notified.',
+  };
+
+  try {
+    const reference = String(req.body?.reference || '').trim();
+    const expectedEmail = String(req.body?.email || '').trim().toLowerCase();
+    const referenceCandidates = [
+      { application_number: { equals: reference, mode: 'insensitive' } },
+      { student: { student_number: { equals: reference, mode: 'insensitive' } } },
+    ];
+    const numericReference = Number(reference);
+    if (Number.isSafeInteger(numericReference) && numericReference > 0) {
+      referenceCandidates.push({ application_id: numericReference });
+    }
+
+    const applications = await prisma.admissionApplication.findMany({
+      where: { OR: referenceCandidates },
+      select: {
+        application_id: true,
+        application_number: true,
+        student: {
+          select: {
+            student_number: true,
+            user: { select: { user_id: true, email: true, role: true } },
+            student_parents: {
+              select: {
+                parent: { select: { user: { select: { user_id: true, email: true, role: true } } } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const matches = applications
+      .flatMap((application) => [
+        { application, user: application.student.user, role: 'STUDENT' },
+        ...(application.student.student_parents || []).map((relation) => ({
+          application,
+          user: relation.parent?.user,
+          role: 'PARENT',
+        })),
+      ])
+      .filter((candidate) => candidate.user?.email?.trim().toLowerCase() === expectedEmail);
+
+    if (new Set(matches.map(({ application }) => application.application_id)).size !== 1) {
+      return res.status(202).json(neutralResponse);
+    }
+    const match = matches[0];
+
+    const report = await prisma.credentialDeliveryReport.create({
+      data: {
+        application_id: match.application.application_id,
+        user_id: match.user.user_id,
+        recipient_role: match.role,
+        expected_email: expectedEmail,
+      },
+      select: { report_id: true, reported_at: true },
+    });
+
+    try {
+      const registrars = await prisma.user.findMany({
+        where: { role: 'REGISTRAR', is_active: true },
+        select: { user_id: true },
+      });
+      await Promise.all(registrars.map(({ user_id }) => notifyDecision({
+        recipientId: user_id,
+        event: 'LOGIN_DETAILS_NOT_RECEIVED',
+        title: 'Login details reported as not received',
+        content: `A person reported not receiving login details for application ${match.application.application_number}.`,
+        linkPath: `/registeral/applications?application=${match.application.application_id}&report=${report.report_id}`,
+        recordId: report.report_id,
+      })));
+    } catch (error) {
+      logError('Missing credentials report notification failed:', error);
+    }
+
+    return res.status(202).json(neutralResponse);
+  } catch (error) {
+    logError('Missing credentials report failed:', error);
+    return res.status(503).json({ error: 'Unable to submit the report right now. Please try again later.' });
+  }
+};
+
+/**
  * GET /api/admissions/applications/:id/credential-deliveries
  */
 exports.getApplicationCredentialDeliveries = async (req, res) => {
@@ -1542,12 +1719,24 @@ exports.getApplicationCredentialDeliveries = async (req, res) => {
       });
     }
 
+    const reports = await prisma.credentialDeliveryReport.findMany({
+      where: { application_id: applicationId },
+      orderBy: { reported_at: 'desc' },
+      select: {
+        report_id: true,
+        recipient_role: true,
+        expected_email: true,
+        reported_at: true,
+      },
+    });
+
     return res.json({
       success: true,
       data: {
         application_id: applicationId,
         email_configured: isEmailConfigured(),
         accounts,
+        reports,
       }
     });
   } catch (error) {
@@ -1650,7 +1839,7 @@ async function transitionApplication(req, res, action) {
         student: {
           select: {
             user_id: true,
-            user: { select: { email: true, full_name: true } },
+            user: { select: { user_id: true, email: true, full_name: true } },
             student_parents: { include: { parent: { include: { user: true } } } }
           }
         }
@@ -1734,33 +1923,28 @@ async function transitionApplication(req, res, action) {
             ...(application.no_guardian_available ? {
               guardian_exception_approved: true,
               guardian_exception_reason: application.guardian_exception_reason,
-              guardian_exception_staff_contact: application.guardian_exception_staff_contact,
             } : {}),
           },
         });
       }, { timeout: 15000 });
 
-      if (isEmailConfigured()) {
-        if (application.student.user?.email) {
-          sendAdmissionApprovedEmail(
-            application.student.user.email,
-            application.student.user.full_name,
-            'STUDENT',
-            enrollmentResult?.assignedClass || null
-          ).catch(err => logError('Student approval email failed', err));
-        }
-        for (const relation of application.student.student_parents || []) {
-          const parentUser = relation.parent?.user;
-          if (parentUser?.email) {
-            sendAdmissionApprovedEmail(
-              parentUser.email,
-              parentUser.full_name,
-              'PARENT',
-              enrollmentResult?.assignedClass || null
-            ).catch(err => logError('Parent approval email failed', err));
-          }
-        }
-      }
+      const approvalEmailRecipients = [
+        { user: application.student.user, role: 'STUDENT' },
+        ...(application.student.student_parents || []).map((relation) => ({
+          user: relation.parent?.user,
+          role: 'PARENT',
+        })),
+      ].filter((recipient) => recipient.user?.email);
+      const approvalEmailDeliveries = await Promise.all(approvalEmailRecipients.map(({ user, role }) =>
+        sendAndRecordAdmissionApprovalEmail({
+          userId: user.user_id,
+          role,
+          email: user.email,
+          fullName: user.full_name,
+          assignedClass: enrollmentResult?.assignedClass || null,
+          attemptedBy: reviewerId,
+        })
+      ));
 
       await notifyAdmissionRoles(
         req,
@@ -1769,7 +1953,11 @@ async function transitionApplication(req, res, action) {
         `${application.student.user.full_name}'s application was approved.`,
         applicationId
       );
-      return res.json({ success: true, message: 'Application approved and student account activated.' });
+      return res.json({
+        success: true,
+        message: 'Application approved and student account activated.',
+        data: { approvalEmailDeliveries },
+      });
     }
 
     if (action === 'reject') {

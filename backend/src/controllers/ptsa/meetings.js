@@ -330,7 +330,8 @@ async function sendMeetingInvitations(req, res) {
               meeting_id: meeting.meeting_id,
               meeting_type: meeting.meeting_type,
               meeting_link: meetingLink
-            }
+            },
+            link_url: `/parent/conferences?highlight=${meeting.meeting_id}`,
           }
         });
         emitNewNotification(req.app.get('io'), notification);

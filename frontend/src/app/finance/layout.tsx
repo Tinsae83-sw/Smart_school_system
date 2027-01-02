@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BadgeDollarSign, ClipboardList, FileText, KeyRound, LogOut, PieChart, Receipt, RefreshCcw, Settings, Wallet } from "lucide-react";
 import LanguageToggle from "@/components/LanguageToggle";
 import NotificationCenter from "@/components/NotificationCenter";
+import ParentViewSidebarLink from "@/components/ParentViewSidebarLink";
 import ThemeToggle from "@/components/ThemeToggle";
 import { getUser, isAuthenticated } from "@/lib/auth";
 import { logout as endSession } from "@/lib/session";
@@ -96,6 +97,7 @@ export default function FinanceLayout({ children }: { children: React.ReactNode 
             </button>
           </div>
 
+          <ParentViewSidebarLink onClick={() => setSidebarOpen(false)} />
           <nav aria-label={t.workspace} className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
             {navItems.map(({ section, label, icon: Icon, href }) => {
               const isActive = activeSection === section;

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
-import { MOCK_ATTENDANCE, MOCK_ATTENDANCE_SUMMARY } from "../mockData";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
 
@@ -37,7 +36,7 @@ export default function AttendancePage() {
       const attendanceArray = Array.isArray(data) ? data : [];
       setAttendance(attendanceArray);
     } catch {
-      setAttendance(MOCK_ATTENDANCE);
+      setAttendance([]);
     }
   }
 
@@ -47,7 +46,7 @@ export default function AttendancePage() {
       const summaryArray = Array.isArray(data) ? data : [];
       setSummary(summaryArray);
     } catch {
-      setSummary(MOCK_ATTENDANCE_SUMMARY);
+      setSummary([]);
     }
   }
 

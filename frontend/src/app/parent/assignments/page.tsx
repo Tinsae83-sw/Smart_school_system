@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
-import { MOCK_ASSIGNMENTS } from "../mockData";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { resolveFileUrl } from "@/lib/api";
 import { getFileName } from "@/lib/fileName";
@@ -36,9 +35,9 @@ export default function AssignmentsPage() {
   async function loadAssignments() {
     try {
       const data = await authFetch(`/api/parent/children/${selectedChildId}/assignments`);
-      setAssignments(data);
+      setAssignments(Array.isArray(data) ? data : []);
     } catch {
-      setAssignments(MOCK_ASSIGNMENTS);
+      setAssignments([]);
     }
   }
 

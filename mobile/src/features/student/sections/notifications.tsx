@@ -54,6 +54,15 @@ export function NotificationsSection({ ctx }: SectionProps) {
   const notifications = asArray<Row>(ctx.records);
 
   const openDetail = (notification: Row) => {
+    if (!notification.read && (notification.id || notification.notification_id)) {
+      void markAsRead(notification.id || notification.notification_id);
+    }
+    const directUrl = String(notification.linkUrl || notification.link_url || '').trim();
+    if (directUrl.startsWith('/') && !directUrl.startsWith('//')) {
+      openEvaluation(directUrl);
+      return;
+    }
+
     setSelected(notification);
     setDetailLoading(true);
     const id = Number(notification.id || notification.notification_id);
@@ -62,16 +71,20 @@ export function NotificationsSection({ ctx }: SectionProps) {
         .request(`/notifications/${id}`, 'GET')
         .then((detail) => {
           if (detail && typeof detail === 'object') {
-            setSelected({ ...notification, ...(detail as Row) });
+            const detailRow = detail as Row;
+            const resolvedUrl = String(detailRow.linkUrl || detailRow.link_url || '').trim();
+            if (resolvedUrl.startsWith('/') && !resolvedUrl.startsWith('//')) {
+              setSelected(null);
+              openEvaluation(resolvedUrl);
+              return;
+            }
+            setSelected({ ...notification, ...detailRow });
           }
         })
-        .catch(() => undefined)
+        .catch(() => ctx.notify('This record is unavailable or you do not have permission to view it.', 'error'))
         .finally(() => setDetailLoading(false));
     } else {
       setDetailLoading(false);
-    }
-    if (!notification.read && (notification.id || notification.notification_id)) {
-      void markAsRead(notification.id || notification.notification_id);
     }
   };
 

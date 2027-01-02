@@ -80,20 +80,28 @@ async function recordAuditLog(userId, action, details, req = null) {
 }
 
 
+const { sendAndRecordCredentials } = require('../../services/credentialDeliveryService');
+
 /**
- * Send staff login credentials via email when SMTP is configured and report status cleanly.
+ * Send staff login credentials via email when SMTP is configured, persist a
+ * CredentialDelivery record, and report status cleanly.
  */
-async function deliverCredentialsEmail(email, fullName, password, role, employeeId) {
-  if (!isEmailConfigured()) {
-    return { email_sent: false, email_error: 'SMTP is not configured on the server.' };
-  }
-  try {
-    await sendCredentialsEmail(email, fullName, password, role, employeeId);
-    return { email_sent: true, email_error: null };
-  } catch (err) {
-    logError('Failed to send credentials email', err);
-    return { email_sent: false, email_error: err.message || 'Failed to send credentials email.' };
-  }
+async function deliverCredentialsEmail(email, fullName, password, role, employeeId, options = {}) {
+  const result = await sendAndRecordCredentials({
+    userId: options.userId || null,
+    role,
+    email,
+    fullName,
+    password,
+    employeeId,
+    expiresAt: options.expiresAt,
+    attemptedBy: options.attemptedBy || null,
+  });
+  return {
+    email_sent: result.status === 'SENT',
+    email_error: result.status === 'SENT' ? null : (result.reason || 'Failed to send credentials email.'),
+    delivery: result,
+  };
 }
 
 

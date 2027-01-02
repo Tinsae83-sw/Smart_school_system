@@ -157,6 +157,10 @@ const am: Record<string, string> = {
   "View existing applications": "ያሉትን ማመልከቻዎች ይመልከቱ",
   "Admission Applications": "የቅበላ ማመልከቻዎች",
   "Review registrations, verify documents, and approve admissions.": "ምዝገባዎችን ይገምግሙ፣ ሰነዶችን ያረጋግጡ እና ቅበላዎችን ያጽድቁ።",
+  "Review registrations and manage applications.": "ምዝገባዎችን እና ማመልከቻዎችን ያስተዳድሩ።",
+  "Transfer students may enter Grades 10–12 only. For Grade 9, use New Admission.": "የዝውውር ተማሪዎች 10ኛ–12ኛ ክፍል ብቻ መግባት ይችላሉ። ለ9ኛ ክፍል አዲስ ቅበላን ይጠቀሙ።",
+  "Grade 9 is only available for New Admission. Please choose New Admission instead of Transfer.": "9ኛ ክፍል ለአዲስ ቅበላ ብቻ ነው። ከዝውውር ይልቅ አዲስ ቅበላን ይምረጡ።",
+  "For Grade 11, stream selection is required, including for direct Transfers (max 40 per class).": "ለ11ኛ ክፍል የስትሪም ምርጫ አስፈላጊ ነው፤ ቀጥታ ዝውውርንም ይመለከታል (በክፍል ከፍተኛው 40 ተማሪዎች)።",
   "New Application": "አዲስ ማመልከቻ",
   "Search name, application #, email...": "በስም፣ በማመልከቻ ቁጥር ወይም በኢሜይል ይፈልጉ...",
   "All statuses": "ሁሉም ሁኔታዎች",
@@ -229,6 +233,15 @@ const am: Record<string, string> = {
   "Some credential emails failed:": "አንዳንድ የመግቢያ ኢሜይሎች አልተሳኩም፦",
   "email unavailable": "ኢሜይል የለም",
   "Delivery failed": "መላክ አልተሳካም",
+  "Email service is not configured.": "የኢሜይል አገልግሎቱ አልተዋቀረም።",
+  "SMTP is not configured": "SMTP አልተዋቀረም።",
+  "This email's domain cannot receive mail. Please check the address.": "የዚህ ኢሜይል ዶሜይን ኢሜይል መቀበል አይችልም። አድራሻውን ያረጋግጡ።",
+  "Credential email could not be delivered.": "የመግቢያ ኢሜይሉን ማድረስ አልተቻለም።",
+  "Admission approval email could not be delivered.": "የቅበላ ማጽደቂያ ኢሜይሉን ማድረስ አልተቻለም።",
+  "Mail server rejected recipient address.": "የኢሜይል ሰርቨሩ የተቀባዩን አድራሻ አልተቀበለም።",
+  "Student email must be a valid email address.": "የተማሪ ኢሜይል ትክክለኛ የኢሜይል አድራሻ መሆን አለበት።",
+  "Each guardian email must be a valid email address.": "የእያንዳንዱ አሳዳጊ ኢሜይል ትክክለኛ የኢሜይል አድራሻ መሆን አለበት።",
+  "A SENT email status means the mail server accepted the message; it does not confirm inbox delivery. If login details do not arrive, report it below.": "የኢሜይል ሁኔታው SENT ማለት የመልእክቱን መቀበል የኢሜይል ሰርቨሩ አረጋግጧል ማለት ነው፤ ወደ ገቢ መልእክቶች መድረሱን ግን አያረጋግጥም። የመግቢያ መረጃው ካልደረሰ ከታች ሪፖርት ያድርጉ።",
   "Application submitted": "ማመልከቻው ተልኳል",
   "is pending review.": "ግምገማ በመጠባበቅ ላይ ነው።",
   "document(s) uploaded": "ሰነድ(ዶች) ተጭነዋል",
@@ -315,7 +328,6 @@ const am: Record<string, string> = {
   "Emergency contact phone": "የአደጋ ጊዜ ተጠሪ ስልክ",
   "A temporary password will be generated and emailed to the student and guardian accounts.": "ጊዜያዊ የይለፍ ቃል ተፈጥሮ ለተማሪውና ለአሳዳጊዎቹ በኢሜይል ይላካል።",
   "Documents are uploaded after the application is created. The birth certificate is required; transfer students also need a transfer certificate and previous academic certificate.": "ማመልከቻው ከተፈጠረ በኋላ ሰነዶች ይጫናሉ። የልደት ሰርተፍኬት ያስፈልጋል፤ የዝውውር ተማሪዎች የዝውውር ሰርተፍኬትና የቀድሞ የትምህርት ሰርተፍኬትም ያስፈልጋቸዋል።",
-  "Academic year (e.g. 2024-2025)": "የትምህርት ዓመት (ምሳሌ፦ 2024-2025)",
   "No contact info": "የመገናኛ መረጃ የለም",
   "Photo:": "ፎቶ፦",
   "Guardians": "አሳዳጊዎች",
@@ -458,6 +470,29 @@ function translateValidation(message: string): string | undefined {
 
 export function translateRegistrarText(message: string, language: "en" | "am"): string {
   if (language === "en") return message;
+  const recipientRejected = message.match(/^Mail server rejected recipient address: (.+)$/);
+  if (recipientRejected) return `የኢሜይል ሰርቨሩ የተቀባዩን አድራሻ አልተቀበለም፦ ${recipientRejected[1]}`;
+  const domainRejected = message.match(/^(Student email|Guardian email)(?: \(([^)]+)\))?: This email's domain cannot receive mail\. Please check the address\.$/);
+  if (domainRejected) {
+    const label = domainRejected[1] === "Student email" ? "የተማሪ ኢሜይል" : "የአሳዳጊ ኢሜይል";
+    const address = domainRejected[2] ? ` (${domainRejected[2]})` : "";
+    return `${label}${address}፦ ${am["This email's domain cannot receive mail. Please check the address."]}`;
+  }
+  const timeoutError = message.match(/^Mail server connection timed out(?: \((.+)\))?\. Check SMTP availability and retry\.$/);
+  if (timeoutError) {
+    const detail = timeoutError[1] ? ` (${timeoutError[1]})` : "";
+    return `የኢሜይል ሰርቨር ግንኙነት ጊዜ አልፎበታል። የSMTP አገልግሎቱን ያረጋግጡ እና እንደገና ይሞክሩ${detail}።`;
+  }
+  const connectionError = message.match(/^Could not connect to the mail server(?: \((.+)\))?\. Check the SMTP host and port, then retry\.$/);
+  if (connectionError) {
+    const detail = connectionError[1] ? ` (${connectionError[1]})` : "";
+    return `ከኢሜይል ሰርቨሩ ጋር መገናኘት አልተቻለም። የSMTP አስተናጋጅና ፖርትን ያረጋግጡ እና እንደገና ይሞክሩ${detail}።`;
+  }
+  const authError = message.match(/^SMTP authentication failed(?: \((.+)\))?\. Check the configured SMTP credentials, then retry\.$/);
+  if (authError) {
+    const detail = authError[1] ? ` (${authError[1]})` : "";
+    return `የSMTP ማረጋገጫ አልተሳካም። የተዋቀሩትን የSMTP መረጃዎች ያረጋግጡ እና እንደገና ይሞክሩ${detail}።`;
+  }
   const fileTypeError = message.match(/^(.+): only PDF, JPG, JPEG, PNG allowed\.$/);
   if (fileTypeError) return `${am[fileTypeError[1]] || fileTypeError[1]}፦ PDF፣ JPG፣ JPEG ወይም PNG ብቻ ይፈቀዳሉ።`;
   const fileSizeError = message.match(/^(.+): file must be smaller than 15 MB\.$/);

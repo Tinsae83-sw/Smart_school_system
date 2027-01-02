@@ -1,9 +1,29 @@
 const express = require('express');
 const router = express.Router();
 const admissionController = require('../controllers/admissionController');
+const userLifecycleController = require('../controllers/userLifecycleController');
 const { authenticate, authorizeRoles, requirePermission, rejectIdentityFieldChanges } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
 const { isValidEmergencyContactNamePart, isAtLeastAgeOnDate } = require('../utils/registrationRules');
+const rateLimit = require('express-rate-limit');
+
+const missingCredentialsReportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many reports. Please try again later.' },
+});
+
+const missingCredentialsReportValidation = validate({
+  body: {
+    fields: {
+      reference: { type: 'string', required: true, minLength: 1, maxLength: 30, normalize: 'trim', label: 'Application ID or student number' },
+      email: { type: 'email', required: true, maxLength: 150, normalize: 'lower', label: 'Expected email' },
+    },
+    strict: true,
+  },
+});
 
 // Enum values mirrored from admissionController.js (kept in sync manually —
 // the controller remains the authority and re-checks them).
@@ -103,7 +123,7 @@ const createApplicationValidation = validate({
         fields: {
           admission_type: { type: 'string', required: true, values: ADMISSION_TYPE_VALUES, label: 'Admission type' },
           current_class_id: { type: 'integer', min: 1, label: 'Class ID' },
-          grade_level: { type: 'integer', min: 1, max: 20, label: 'Grade level' },
+          grade_level: { type: 'integer', min: 9, max: 12, label: 'Grade level' },
           stream: { type: 'string', values: STREAM_VALUES, maxLength: 30, label: 'Stream' },
           previous_school_name: { type: 'string', maxLength: 200, label: 'Previous school name' },
           previous_grade: { type: 'string', maxLength: 50, label: 'Previous grade' },
@@ -124,7 +144,7 @@ const createApplicationValidation = validate({
         }
       },
       guardians: {
-        type: 'array', required: true, minLength: 1, maxLength: 10,
+        type: 'array', required: false, minLength: 0, maxLength: 10,
         each: {
           type: 'object',
           fields: {
@@ -139,6 +159,9 @@ const createApplicationValidation = validate({
         },
         label: 'Guardians'
       },
+      no_guardian_available: { type: 'boolean', label: 'No guardian available' },
+      guardian_exception_reason: { type: 'string', maxLength: 40, label: 'Guardian exception reason' },
+      guardian_exception_note: { type: 'string', maxLength: 1000, label: 'Guardian exception note' },
       declaration_accepted: { type: 'boolean', required: true, label: 'Declaration accepted' }
     }
     // Not strict: the controller reads explicit nested fields only, but extra
@@ -304,6 +327,29 @@ const returningDecisionValidation = (required) => validate({
   },
 });
 
+const activeStudentCredentialRecoveryValidation = validate({
+  params: {
+    fields: {
+      id: { type: 'integer', required: true, min: 1, label: 'Application ID' },
+      userId: { type: 'integer', required: true, min: 1, label: 'User ID' },
+    },
+  },
+  body: {
+    fields: {
+      confirmed_no_other_delivery: { type: 'boolean', label: 'No other credential delivery method' },
+      reason: { type: 'string', maxLength: 1000, label: 'Recovery reason' },
+    },
+    strict: true,
+  },
+});
+
+router.post(
+  '/credential-delivery-reports',
+  missingCredentialsReportLimiter,
+  missingCredentialsReportValidation,
+  admissionController.reportMissingCredentials
+);
+
 router.use(authenticate);
 
 // Applications
@@ -320,6 +366,23 @@ router.get('/applications/:id', validate(intParam('id', 'Application ID')), admi
 router.get('/by-student/:studentId', validate(intParam('studentId', 'Student ID')), admissionController.getApplicationByStudent);
 router.patch('/applications/:id/submit', validate(intParam('id', 'Application ID')), admissionController.submitApplication);
 router.post('/applications/:id/resend-credentials', ensureJsonBody, validate(intParam('id', 'Application ID')), admissionController.resendApplicationCredentials);
+router.get('/applications/:id/credential-deliveries', validate(intParam('id', 'Application ID')), admissionController.getApplicationCredentialDeliveries);
+router.post(
+  '/applications/:id/users/:userId/resend-credentials',
+  ensureJsonBody,
+  authorizeRoles('ADMIN', 'REGISTRAR'),
+  activeStudentCredentialRecoveryValidation,
+  userLifecycleController.resendActiveStudentCredentials
+);
+router.post('/applications/:id/users/:userId/resend-approval-email', validate({
+  params: {
+    fields: {
+      id: { type: 'integer', required: true, min: 1, label: 'Application ID' },
+      userId: { type: 'integer', required: true, min: 1, label: 'User ID' },
+    },
+  },
+}), admissionController.resendAdmissionApprovalEmail);
+router.post('/applications/:id/users/:userId/view-temporary-password', ensureJsonBody, validate(intParam('id', 'Application ID')), admissionController.viewAdmissionTemporaryPassword);
 router.patch('/applications/:id/approve', authorizeRoles('PRINCIPAL'), validate(intParam('id', 'Application ID')), admissionController.approveApplication);
 router.patch('/applications/:id/reject', authorizeRoles('PRINCIPAL'), ensureJsonBody, transitionBodyValidation(true), admissionController.rejectApplication);
 router.patch('/applications/:id/request-information', authorizeRoles('PRINCIPAL'), ensureJsonBody, transitionBodyValidation(true), admissionController.requestApplicationInformation);

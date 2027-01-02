@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { CheckCircle2, ChevronLeft, ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { admissionsApi } from "@/lib/api";
 import { normalizePhone } from "@/lib/validation";
 import { cardClass } from "./shared";
@@ -71,18 +72,29 @@ export default function AdmissionForm() {
       return next;
     });
   }, []);
+  const validateFieldOnBlur = useCallback((field: string) => {
+    const stepErrors = validateStepFields(step, form);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (stepErrors[field]) next[field] = stepErrors[field];
+      else delete next[field];
+      return next;
+    });
+  }, [form, step]);
+
   const setDocument = useCallback((doc: StagedDocument) => {
     setDocuments(ds => ds.map(d => (d.key === doc.key ? doc : d)));
   }, []);
 
   /** Non-field (banner-level) checks for the current step. */
   function validateStep(): string {
-    if (step === 0 && form.photo) {
+    if (step === 0) {
+      if (!form.photo) return "A student photo (JPG or PNG) is required to submit the application.";
       const photoErr = validatePhotoFile(form.photo);
       if (photoErr) return photoErr;
     }
     if (step === 2) {
-      if (form.guardians.every(g => !g.email && !g.phone_number))
+      if (!form.no_guardian_available && form.guardians.every(g => !g.email && !g.phone_number))
         return "At least one guardian needs an email or phone number so their account can be created.";
     }
     if (step === 4) {
@@ -145,14 +157,21 @@ export default function AdmissionForm() {
           previous_academic_year: form.previous_academic_year || undefined,
           transfer_date: form.transfer_date || undefined,
         },
-        guardians: form.guardians.map(g => ({
-          first_name: g.first_name,
-          middle_name: g.middle_name,
-          last_name: g.last_name,
-          relationship: g.relationship,
-          email: g.email.trim().toLowerCase() || undefined,
-          phone_number: normalizePhone(g.phone_number) || undefined,
-        })),
+        guardians: form.no_guardian_available
+          ? []
+          : form.guardians.map(g => ({
+              first_name: g.first_name,
+              middle_name: g.middle_name,
+              last_name: g.last_name,
+              relationship: g.relationship,
+              email: g.email.trim().toLowerCase() || undefined,
+              phone_number: normalizePhone(g.phone_number) || undefined,
+            })),
+        no_guardian_available: Boolean(form.no_guardian_available),
+        ...(form.no_guardian_available ? {
+          guardian_exception_reason: form.guardian_exception_reason || undefined,
+          guardian_exception_note: form.guardian_exception_note || undefined,
+        } : {}),
         declaration_accepted: form.declaration,
       };
 
@@ -305,6 +324,14 @@ export default function AdmissionForm() {
               {tr(resendingCredentials ? "Resending..." : "Resend credentials")}
             </button>
           )}
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+            {tr("A SENT email status means the mail server accepted the message; it does not confirm inbox delivery. If login details do not arrive, report it below.")}
+          </p>
+          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
+            <Link href="/report-missing-credentials" className="font-medium text-teal-700 hover:underline dark:text-teal-300">
+              Didn&apos;t receive your login details? / የመግቢያ መረጃዎን አላገኙም?
+            </Link>
+          </p>
           {error && <div role="alert" className="mt-3 text-sm text-rose-600 dark:text-rose-400">{tr(error)}</div>}
           <div className="mt-6 flex flex-col gap-3">
             <button
@@ -334,10 +361,10 @@ export default function AdmissionForm() {
         </div>
 
         <div className={`${cardClass} p-6`}>
-          {step === 0 && <PersonalStep form={form} set={set} errors={fieldErrors} />}
-          {step === 1 && <AcademicStep form={form} set={set} errors={fieldErrors} />}
-          {step === 2 && <GuardianStep form={form} set={set} errors={fieldErrors} />}
-          {step === 3 && <ContactStep form={form} set={set} errors={fieldErrors} />}
+          {step === 0 && <PersonalStep form={form} set={set} errors={fieldErrors} onBlurField={validateFieldOnBlur} />}
+          {step === 1 && <AcademicStep form={form} set={set} errors={fieldErrors} onBlurField={validateFieldOnBlur} />}
+          {step === 2 && <GuardianStep form={form} set={set} errors={fieldErrors} onBlurField={validateFieldOnBlur} />}
+          {step === 3 && <ContactStep form={form} set={set} errors={fieldErrors} onBlurField={validateFieldOnBlur} />}
           {step === 4 && <DocumentsStep documents={documents} setDocument={setDocument} />}
           {step === 5 && <ReviewStep form={form} documents={documents} set={set} />}
 

@@ -34,6 +34,7 @@ function inputClass(invalid: boolean) {
 export default function ChangePasswordPage() {
   const router = useRouter();
   const [session, setSession] = useState<PasswordChangeSession | null>(null);
+  const [isForcedFlow, setIsForcedFlow] = useState(false);
   const [ready, setReady] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -56,6 +57,7 @@ export default function ChangePasswordPage() {
     const pendingSession = getPasswordChangeSession();
     if (pendingSession) {
       setSession(pendingSession);
+      setIsForcedFlow(true);
       setReady(true);
       return;
     }
@@ -65,7 +67,9 @@ export default function ChangePasswordPage() {
     const user = role ? getUser(role) : null;
     if (role && token && user) {
       setSession({ role, token, user });
+      setIsForcedFlow(false);
     } else {
+      setIsForcedFlow(true);
       setError("Your password change session is missing or expired. Please sign in again.");
     }
     setReady(true);
@@ -119,10 +123,8 @@ export default function ChangePasswordPage() {
     }
   }
 
-  return (
-    <main className="relative min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-6 py-12">
-      <div className="absolute right-6 top-6"><ThemeToggle /></div>
-      <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xl p-8">
+  const content = (
+    <div className="max-w-md w-full bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-xl p-8">
         <div className="text-center mb-8">
           <div className="w-16 h-16 bg-gradient-to-br from-navy-500 to-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg overflow-hidden">
             <Image src="/school-logo.jpg" alt="School Logo" width={64} height={64} className="w-full h-full object-cover" priority />
@@ -205,10 +207,22 @@ export default function ChangePasswordPage() {
             >
               {loading ? "Saving..." : "Change password"}
             </button>
-            <Link href="/login" className="block text-center text-sm font-medium text-teal-700 hover:underline dark:text-teal-300">Back to sign in</Link>
+            {isForcedFlow ? (
+              <Link href="/login" className="block text-center text-sm font-medium text-teal-700 hover:underline dark:text-teal-300">Back to sign in</Link>
+            ) : null}
           </form>
         )}
-      </div>
+    </div>
+  );
+
+  if (!isForcedFlow && session) {
+    return <div className="flex justify-center py-6">{content}</div>;
+  }
+
+  return (
+    <main className="relative min-h-screen bg-slate-100 dark:bg-slate-900 flex items-center justify-center px-6 py-12">
+      <div className="absolute right-6 top-6"><ThemeToggle /></div>
+      {content}
     </main>
   );
 }

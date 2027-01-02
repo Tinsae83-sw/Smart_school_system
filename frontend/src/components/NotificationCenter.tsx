@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { API_BASE, API_ORIGIN } from "@/lib/api";
-import { getAuthenticatedRole, getToken, UserRole } from "@/lib/auth";
+import { getAuthenticatedRole, getToken, getUser, updateStoredUser, UserRole } from "@/lib/auth";
+import Link from "next/link";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRouter } from "next/navigation";
 
@@ -32,7 +33,43 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState("");
   const [error, setError] = useState("");
+  const [showParentViewLink, setShowParentViewLink] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const role = panelRole || getAuthenticatedRole();
+    if (!role || role === "PARENT" || role === "STUDENT") {
+      setShowParentViewLink(false);
+      return;
+    }
+    const localUser = getUser(role);
+    if (localUser?.has_parent_profile === true) {
+      setShowParentViewLink(true);
+      return;
+    }
+    if (localUser?.has_parent_profile === false) {
+      setShowParentViewLink(false);
+      return;
+    }
+    const token = getToken(role);
+    if (!token) return;
+    let active = true;
+    fetch(`${API_BASE}/auth/profile`, {
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        if (!active || !payload?.data) return;
+        const hasParent = Boolean(payload.data.has_parent_profile);
+        updateStoredUser(role, { has_parent_profile: hasParent });
+        setShowParentViewLink(hasParent);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [panelRole]);
 
   const loadNotifications = useCallback(async () => {
     const role = panelRole || getAuthenticatedRole();
@@ -136,11 +173,18 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
   }
 
   async function openNotificationDetail(notification: NotificationItem) {
+    setIsOpen(false);
+    if (!notification.read) void markRead(notification.id);
+
+    // Go straight to the exact record when a safe destination link exists — no intermediate popup.
+    if (notification.linkUrl && notification.linkUrl.startsWith("/") && !notification.linkUrl.startsWith("//")) {
+      router.push(notification.linkUrl);
+      return;
+    }
+
     setSelectedNotification(notification);
     setDetailError("");
     setDetailLoading(true);
-    setIsOpen(false);
-    if (!notification.read) void markRead(notification.id);
 
     const role = panelRole || getAuthenticatedRole();
     const token = role ? getToken(role) : null;
@@ -160,6 +204,11 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
         throw new Error(body.error || (language === "am" ? "ማሳወቂያውን መጫን አልተቻለም።" : "Unable to load notification details."));
       }
       const detail = (await response.json()) as NotificationItem;
+      if (detail.linkUrl && detail.linkUrl.startsWith("/") && !detail.linkUrl.startsWith("//")) {
+        setSelectedNotification(null);
+        router.push(detail.linkUrl);
+        return;
+      }
       setSelectedNotification({ ...detail, read: true });
     } catch (loadError) {
       setDetailError(
@@ -203,7 +252,15 @@ export default function NotificationCenter({ role: panelRole }: { role?: UserRol
       };
 
   return (
-    <div className="relative" ref={rootRef}>
+    <div className="relative flex items-center gap-2" ref={rootRef}>
+      {showParentViewLink && (
+        <Link
+          href="/parent"
+          className="inline-flex h-9 items-center rounded-lg border border-teal-200 bg-teal-50 px-2.5 text-xs font-semibold text-teal-800 transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-200 dark:hover:bg-teal-900/50"
+        >
+          {language === "am" ? "የወላጅ እይታ" : "Parent view"}
+        </Link>
+      )}
       <button
         type="button"
         aria-label={`${text.open}${unreadCount ? `, ${unreadCount} ${text.unread}` : ""}`}

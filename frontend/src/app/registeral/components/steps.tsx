@@ -8,6 +8,7 @@ import DocumentUploadCard, { StagedDocument } from "./DocumentUploadCard";
 import { isAtLeastAgeOnDate, registrationDobMax, toTrimmedString, v, validateForm, type ValidationRules, type Validator } from "@/lib/validation";
 import { useRegistrarTranslation } from "@/translations/registrar";
 import EthiopianPhoneField from "@/components/EthiopianPhoneField";
+import EmailAutocompleteInput from "@/components/EmailAutocompleteInput";
 
 export type SchoolClass = { class_id: number; class_name: string; academic_year: string };
 export type Guardian = { first_name: string; middle_name: string; last_name: string; legacy_full_name?: string; relationship: string; email: string; phone_number: string };
@@ -29,6 +30,9 @@ export type FormState = {
   photo: File | null;
   // guardians
   guardians: Guardian[];
+  no_guardian_available?: boolean;
+  guardian_exception_reason?: string;
+  guardian_exception_note?: string;
   declaration: boolean;
 };
 
@@ -127,7 +131,15 @@ export function validateStepFields(step: number, form: FormState): Record<string
     rules.student_email = [v.required("Student email"), v.email("Student email")];
   } else if (step === 1) {
     rules.grade_level = [v.required("Grade level"), v.number({ label: "Grade level", min: 9, max: 12, integer: true })];
-    rules.stream = [v.required("Stream"), v.enum(STREAMS, "Stream")];
+    if (form.admission_type === "TRANSFER" && Number(form.grade_level) === 9) {
+      rules.grade_level.push(() => "Grade 9 is only available for New Admission. Please choose New Admission instead of Transfer.");
+    }
+    if (form.admission_type === "NEW_ADMISSION" && form.grade_level && Number(form.grade_level) !== 9) {
+      rules.grade_level.push(() => "New Admission is only available for Grade 9. Use Transfer for a new student joining a higher grade, or Returning-student registration for an existing student moving up.");
+    }
+    if (Number(form.grade_level) === 11) {
+      rules.stream = [v.required("Stream"), v.enum(STREAMS, "Stream")];
+    }
     rules.admission_type = [v.enum(ADMISSION_TYPES.map(t => t.value), "Admission type")];
     if (form.admission_type === "TRANSFER") {
       rules.previous_school_name = [v.required("Previous school name")];
@@ -160,6 +172,15 @@ export function validateStepFields(step: number, form: FormState): Record<string
   }
 
   if (step === 2) {
+    if (form.no_guardian_available) {
+      if (!form.guardian_exception_reason) {
+        errors.guardian_exception_reason = "Select an exception reason.";
+      }
+      if (form.guardian_exception_reason === "OTHER" && String(form.guardian_exception_note || "").trim().length < 5) {
+        errors.guardian_exception_note = "Provide a note (at least 5 characters) explaining the exception.";
+      }
+      return errors;
+    }
     form.guardians.forEach((g, i) => {
       const guardianRules: ValidationRules = {
         first_name: [v.required("Guardian first name"), v.name("Guardian first name"), v.noDigits("Guardian first name")],
@@ -199,8 +220,11 @@ export function validateStepFields(step: number, form: FormState): Record<string
 function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState>) => void }) {
   const tr = useRegistrarTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [preview, setPreview] = useState<string>("");
   const [error, setError] = useState("");
+  const [cameraActive, setCameraActive] = useState(false);
 
   useEffect(() => {
     if (!form.photo) { setPreview(""); return; }
@@ -209,118 +233,231 @@ function PhotoField({ form, set }: { form: FormState; set: (p: Partial<FormState
     return () => URL.revokeObjectURL(url);
   }, [form.photo]);
 
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  };
+
+  useEffect(() => () => stopCamera(), []);
+
   function pick(file: File | null) {
     setError("");
     if (!file) return;
+    const ext = file.name.split(".").pop()?.toLowerCase() || "";
+    if (!["jpg", "jpeg", "png"].includes(ext) || !["image/jpeg", "image/png"].includes(file.type)) {
+      setError("Only JPG or PNG images are allowed.");
+      return;
+    }
     const err = validatePhotoFile(file);
     if (err) { setError(err); return; }
     set({ photo: file });
   }
 
+  async function startCamera() {
+    setError("");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Camera is not available on this device. Please upload a JPG or PNG file.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      streamRef.current = stream;
+      setCameraActive(true);
+      window.setTimeout(() => {
+        if (videoRef.current) videoRef.current.srcObject = stream;
+      }, 0);
+    } catch {
+      setError("Could not access the camera. Allow permission or upload a JPG/PNG file.");
+    }
+  }
+
+  function capturePhoto() {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], `student-photo-${Date.now()}.jpg`, { type: "image/jpeg" });
+      stopCamera();
+      pick(file);
+    }, "image/jpeg", 0.92);
+  }
+
   return (
     <div className="sm:col-span-2">
-      <label className={labelClass}>{tr("Student photo")}</label>
-      <div className="flex items-center gap-4">
-        <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-700/40">
-          {preview ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt={tr("Student photo preview")} className="h-full w-full object-cover" />
-          ) : (
-            <UserRound className="h-8 w-8 text-slate-400" />
-          )}
-        </div>
-        <div className="min-w-0">
-          <input
-            ref={inputRef}
-            type="file"
-            accept={PHOTO_ACCEPT}
-            className="hidden"
-            onChange={e => { pick(e.target.files?.[0] || null); e.target.value = ""; }}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
-            >
-              {tr(form.photo ? "Change photo" : "Choose photo")}
+      <label className={labelClass}>{tr("Student photo *")}</label>
+      {cameraActive ? (
+        <div className="space-y-2 rounded-2xl border border-slate-200 p-3 dark:border-slate-700">
+          <video ref={videoRef} autoPlay playsInline muted className="mx-auto block h-auto w-auto max-h-64 max-w-full rounded-xl bg-black object-contain" />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={capturePhoto} className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700">
+              {tr("Capture")}
             </button>
-            {form.photo && (
-              <button
-                type="button"
-                onClick={() => { set({ photo: null }); setError(""); }}
-                className="text-sm font-semibold text-rose-500 hover:text-rose-700"
-              >
-                {tr("Remove")}
-              </button>
+            <button type="button" onClick={stopCamera} className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 dark:border-slate-600 dark:text-slate-200">
+              {tr("Cancel")}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex items-center gap-4">
+          <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-700/40">
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={preview} alt={tr("Student photo preview")} className="h-full w-full object-cover" />
+            ) : (
+              <UserRound className="h-8 w-8 text-slate-400" />
             )}
           </div>
-          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-            {form.photo ? form.photo.name : tr("JPG, PNG or WEBP — smaller than 5 MB. Passport-style photo recommended.")}
-          </p>
-          {error && <p className="mt-1 text-xs text-rose-600">{tr(error)}</p>}
+          <div className="min-w-0">
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/jpeg,image/png"
+              className="hidden"
+              onChange={e => { pick(e.target.files?.[0] || null); e.target.value = ""; }}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                className="rounded-xl border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+              >
+                {tr(form.photo ? "Change photo" : "Choose photo")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void startCamera()}
+                className="rounded-xl border border-teal-600 px-4 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 dark:border-teal-500 dark:text-teal-300 dark:hover:bg-teal-950/30"
+              >
+                {tr(form.photo ? "Retake photo" : "Take photo")}
+              </button>
+              {form.photo && (
+                <button
+                  type="button"
+                  onClick={() => { set({ photo: null }); setError(""); }}
+                  className="text-sm font-semibold text-rose-500 hover:text-rose-700"
+                >
+                  {tr("Remove")}
+                </button>
+              )}
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+              {form.photo ? form.photo.name : tr("Required. JPG or PNG — smaller than 5 MB, 150×150 to 6000×6000 px. Permanently locked after approval.")}
+            </p>
+            {error && <p className="mt-1 text-xs text-rose-600">{tr(error)}</p>}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
-export function PersonalStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
+export function PersonalStep({ form, set, errors, onBlurField }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string>; onBlurField?: (field: string) => void }) {
   const tr = useRegistrarTranslation();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <div><label className={labelClass}>{tr("First name *")}</label><input className={fieldClass(errors, "first_name")} value={form.first_name} onChange={e => set({ first_name: e.target.value })} /><FieldError message={errors?.first_name} /></div>
-      <div><label className={labelClass}>{tr("Middle name")}</label><input className={fieldClass(errors, "middle_name")} value={form.middle_name} onChange={e => set({ middle_name: e.target.value })} /><FieldError message={errors?.middle_name} /></div>
-      <div><label className={labelClass}>{tr("Last name *")}</label><input className={fieldClass(errors, "last_name")} value={form.last_name} onChange={e => set({ last_name: e.target.value })} /><FieldError message={errors?.last_name} /></div>
+      <div><label className={labelClass}>{tr("First name *")}</label><input className={fieldClass(errors, "first_name")} value={form.first_name} onChange={e => set({ first_name: e.target.value })} onBlur={() => onBlurField?.("first_name")} /><FieldError message={errors?.first_name} /></div>
+      <div><label className={labelClass}>{tr("Middle name")}</label><input className={fieldClass(errors, "middle_name")} value={form.middle_name} onChange={e => set({ middle_name: e.target.value })} onBlur={() => onBlurField?.("middle_name")} /><FieldError message={errors?.middle_name} /></div>
+      <div><label className={labelClass}>{tr("Last name *")}</label><input className={fieldClass(errors, "last_name")} value={form.last_name} onChange={e => set({ last_name: e.target.value })} onBlur={() => onBlurField?.("last_name")} /><FieldError message={errors?.last_name} /></div>
       <div>
         <label className={labelClass}>{tr("Gender *")}</label>
-        <select className={fieldClass(errors, "gender")} value={form.gender} onChange={e => set({ gender: e.target.value })}>
+        <select className={fieldClass(errors, "gender")} value={form.gender} onChange={e => set({ gender: e.target.value })} onBlur={() => onBlurField?.("gender")}>
           <option value="">{tr("Select")}</option>
           {GENDERS.map(g => <option key={g} value={g}>{tr(g === "MALE" ? "Male" : "Female")}</option>)}
         </select>
         <FieldError message={errors?.gender} />
       </div>
-      <div><label className={labelClass}>{tr("Date of birth *")}</label><input type="date" max={registrationDobMax()} className={fieldClass(errors, "date_of_birth")} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} /><FieldError message={errors?.date_of_birth} /></div>
+      <div><label className={labelClass}>{tr("Date of birth *")}</label><input type="date" max={registrationDobMax()} className={fieldClass(errors, "date_of_birth")} value={form.date_of_birth} onChange={e => set({ date_of_birth: e.target.value })} onBlur={() => onBlurField?.("date_of_birth")} /><FieldError message={errors?.date_of_birth} /></div>
       <div><label className={labelClass}>{tr("Place of birth")}</label><input className={inputClass} value={form.place_of_birth} onChange={e => set({ place_of_birth: e.target.value })} /></div>
       <EthiopianPhoneField id="admission-student-phone" label={tr("Student phone")} value={form.student_phone} onChange={(student_phone) => set({ student_phone })} error={Boolean(errors?.student_phone)} />
-      <div className="sm:col-span-2"><label className={labelClass}>{tr("Student email *")}</label><input type="email" className={fieldClass(errors, "student_email")} value={form.student_email} onChange={e => set({ student_email: e.target.value })} /><FieldError message={errors?.student_email} /></div>
+      <div className="sm:col-span-2"><label className={labelClass}>{tr("Student email *")}</label><EmailAutocompleteInput className={fieldClass(errors, "student_email")} value={form.student_email} onChange={student_email => set({ student_email })} onBlur={() => onBlurField?.("student_email")} /><FieldError message={errors?.student_email} /></div>
       <PhotoField form={form} set={set} />
     </div>
   );
 }
 
-export function AcademicStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
+export function AcademicStep({ form, set, errors, onBlurField }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string>; onBlurField?: (field: string) => void }) {
   const tr = useRegistrarTranslation();
+  const isNewAdmission = form.admission_type === "NEW_ADMISSION";
+  const gradeOptions = isNewAdmission ? [9] : [10, 11, 12];
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div>
-        <label className={labelClass}>{tr("Grade level *")}</label>
-        <select className={fieldClass(errors, "grade_level")} value={form.grade_level} onChange={e => set({ grade_level: e.target.value })}>
-          <option value="">{tr("Select grade")}</option>
-          {[9, 10, 11, 12].map(g => <option key={g} value={g}>{tr("Grade")} {g}</option>)}
-        </select>
-        <FieldError message={errors?.grade_level} />
-      </div>
-      <div>
-        <label className={labelClass}>{tr("Stream *")}</label>
-        <select className={fieldClass(errors, "stream")} value={form.stream} onChange={e => set({ stream: e.target.value })}>
-          <option value="">{tr("Select stream")}</option>
-          <option value="NATURAL_SCIENCE">{tr("Natural Science")}</option>
-          <option value="SOCIAL_SCIENCE">{tr("Social Science")}</option>
-        </select>
-        <FieldError message={errors?.stream} />
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("Students are placed in separate Natural / Social Science classes (max 40 per class).")}</p>
-      </div>
-      <div>
         <label className={labelClass}>{tr("Admission type *")}</label>
-        <select className={fieldClass(errors, "admission_type")} value={form.admission_type} onChange={e => set({ admission_type: e.target.value })}>
+        <select
+          className={fieldClass(errors, "admission_type")}
+          value={form.admission_type}
+          onChange={e => {
+            const nextType = e.target.value;
+            const selectedGrade = Number(form.grade_level);
+            const gradeChange = nextType === "NEW_ADMISSION" && selectedGrade !== 9
+              ? { grade_level: "9", stream: "" }
+              : nextType === "TRANSFER" && selectedGrade === 9
+                ? { grade_level: "", stream: "" }
+                : {};
+            set({
+              admission_type: nextType,
+              ...gradeChange,
+            });
+          }}
+          onBlur={() => onBlurField?.("admission_type")}
+        >
           {ADMISSION_TYPES.map(t => <option key={t.value} value={t.value}>{tr(t.label)}</option>)}
         </select>
         <FieldError message={errors?.admission_type} />
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          {tr("New Admission is for Grade 9 only. Use Transfer for a new student joining Grades 10–12, or Returning-student registration for an existing student moving up.")}
+        </p>
       </div>
+      <div>
+        <label className={labelClass}>{tr("Grade level *")}</label>
+        <select
+          className={fieldClass(errors, "grade_level")}
+          value={form.grade_level}
+          onChange={e => {
+            const nextGrade = e.target.value;
+            set({ grade_level: nextGrade, ...(Number(nextGrade) === 11 ? {} : { stream: "" }) });
+          }}
+          onBlur={() => onBlurField?.("grade_level")}
+        >
+          <option value="">{tr("Select grade")}</option>
+          {gradeOptions.map(g => <option key={g} value={g}>{tr("Grade")} {g}</option>)}
+        </select>
+        <FieldError message={errors?.grade_level} />
+        {isNewAdmission && (
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {tr("Only Grade 9 is available for New Admission.")}
+          </p>
+        )}
+        {!isNewAdmission && (
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {tr("Transfer students may enter Grades 10–12 only. For Grade 9, use New Admission.")}
+          </p>
+        )}
+      </div>
+      {Number(form.grade_level) === 11 && !isNewAdmission && (
+        <div>
+          <label className={labelClass}>{tr("Stream *")}</label>
+          <select className={fieldClass(errors, "stream")} value={form.stream} onChange={e => set({ stream: e.target.value })} onBlur={() => onBlurField?.("stream")}>
+            <option value="">{tr("Select stream")}</option>
+            <option value="NATURAL_SCIENCE">{tr("Natural Science")}</option>
+            <option value="SOCIAL_SCIENCE">{tr("Social Science")}</option>
+          </select>
+          <FieldError message={errors?.stream} />
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{tr("For Grade 11, stream selection is required, including for direct Transfers (max 40 per class).")}</p>
+        </div>
+      )}
       {form.admission_type !== "NEW_ADMISSION" && (
         <>
-          <div><label className={labelClass}>{tr("Previous school name")}{form.admission_type === "TRANSFER" ? " *" : ""}</label><input className={fieldClass(errors, "previous_school_name")} value={form.previous_school_name} onChange={e => set({ previous_school_name: e.target.value })} /><FieldError message={errors?.previous_school_name} /></div>
+          <div><label className={labelClass}>{tr("Previous school name")}{form.admission_type === "TRANSFER" ? " *" : ""}</label><input className={fieldClass(errors, "previous_school_name")} value={form.previous_school_name} onChange={e => set({ previous_school_name: e.target.value })} onBlur={() => onBlurField?.("previous_school_name")} /><FieldError message={errors?.previous_school_name} /></div>
           <div><label className={labelClass}>{tr("Previous grade")}</label><input className={inputClass} value={form.previous_grade} onChange={e => set({ previous_grade: e.target.value })} /></div>
           <div><label className={labelClass}>{tr("Previous academic year")}</label><input className={inputClass} value={form.previous_academic_year} onChange={e => set({ previous_academic_year: e.target.value })} placeholder="2024-2025" /></div>
           {form.admission_type === "TRANSFER" && (
@@ -334,7 +471,7 @@ export function AcademicStep({ form, set, errors }: { form: FormState; set: (p: 
 
 type ParentMatch = { user_id: number; parent_id?: number; full_name: string; first_name?: string | null; middle_name?: string | null; last_name?: string | null; email: string; phone_number?: string; children_count: number };
 
-export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
+export function GuardianStep({ form, set, errors, onBlurField }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string>; onBlurField?: (field: string) => void }) {
   const tr = useRegistrarTranslation();
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<ParentMatch[]>([]);
@@ -412,52 +549,104 @@ export function GuardianStep({ form, set, errors }: { form: FormState; set: (p: 
         )}
       </div>
 
-      {form.guardians.map((g, i) => (
-        <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 grid gap-3 sm:grid-cols-2">
-          <div className="sm:col-span-2 flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{tr("Guardian")} {i + 1}{i === 0 ? ` ${tr("(primary)")}` : ""}</span>
-            {form.guardians.length > 1 && (
-              <button type="button" onClick={() => set({ guardians: form.guardians.filter((_, idx) => idx !== i) })} className="text-rose-500 text-sm">{tr("Remove")}</button>
-            )}
+      <label className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={Boolean(form.no_guardian_available)}
+          onChange={e => set({
+            no_guardian_available: e.target.checked,
+            ...(e.target.checked ? {} : {
+              guardian_exception_reason: "",
+              guardian_exception_note: "",
+            }),
+          })}
+        />
+        <span>{tr("No guardian available (Registrar exception)")}</span>
+      </label>
+
+      {form.no_guardian_available ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50/50 p-4 grid gap-3 sm:grid-cols-2 dark:border-amber-800 dark:bg-amber-950/20">
+          <div>
+            <label className={labelClass}>{tr("Exception reason *")}</label>
+            <select
+              className={fieldClass(errors, "guardian_exception_reason")}
+              value={form.guardian_exception_reason || ""}
+              onChange={e => set({ guardian_exception_reason: e.target.value })}
+            >
+              <option value="">{tr("Select reason")}</option>
+              <option value="ORPHAN">{tr("Orphan")}</option>
+              <option value="UNACCOMPANIED_MINOR">{tr("Unaccompanied minor")}</option>
+              <option value="OTHER">{tr("Other")}</option>
+            </select>
+            <FieldError message={errors?.guardian_exception_reason} />
           </div>
-          {g.legacy_full_name && (
-            <div className="sm:col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-              {tr("Existing name reference:")} {g.legacy_full_name}. {tr("Fill all three name fields below.")}
+          {form.guardian_exception_reason === "OTHER" && (
+            <div className="sm:col-span-2">
+              <label className={labelClass}>{tr("Reason note *")}</label>
+              <textarea
+                rows={2}
+                className={fieldClass(errors, "guardian_exception_note")}
+                value={form.guardian_exception_note || ""}
+                onChange={e => set({ guardian_exception_note: e.target.value })}
+              />
+              <FieldError message={errors?.guardian_exception_note} />
             </div>
           )}
-          <div><label className={labelClass}>{tr("First name *")}</label><input className={fieldClass(errors, `guardian_${i}_first_name`)} value={g.first_name} onChange={e => setGuardian(i, { first_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_first_name`]} /></div>
-          <div><label className={labelClass}>{tr("Middle name *")}</label><input className={fieldClass(errors, `guardian_${i}_middle_name`)} value={g.middle_name} onChange={e => setGuardian(i, { middle_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_middle_name`]} /></div>
-          <div><label className={labelClass}>{tr("Last name *")}</label><input className={fieldClass(errors, `guardian_${i}_last_name`)} value={g.last_name} onChange={e => setGuardian(i, { last_name: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_last_name`]} /></div>
-          <div>
-            <label className={labelClass}>{tr("Relationship *")}</label>
-            <select className={fieldClass(errors, `guardian_${i}_relationship`)} value={g.relationship} onChange={e => setGuardian(i, { relationship: e.target.value })}>
-              {RELATIONSHIPS.map(r => <option key={r} value={r}>{tr(r)}</option>)}
-            </select>
-            <FieldError message={errors?.[`guardian_${i}_relationship`]} />
-          </div>
-          <div><label className={labelClass}>{tr("Email *")}</label><input type="email" className={fieldClass(errors, `guardian_${i}_email`)} value={g.email} onChange={e => setGuardian(i, { email: e.target.value })} /><FieldError message={errors?.[`guardian_${i}_email`]} /></div>
-          <EthiopianPhoneField id={`guardian-${i}-phone`} label={tr("Phone")} value={g.phone_number} onChange={(phone_number) => setGuardian(i, { phone_number })} error={Boolean(errors?.[`guardian_${i}_phone_number`])} />
+          <p className="sm:col-span-2 text-xs text-amber-800 dark:text-amber-200">
+            {tr("The Principal must explicitly approve this exception during admission review.")}
+          </p>
         </div>
-      ))}
-      <button
-        type="button"
-        onClick={() => set({ guardians: [...form.guardians, { first_name: "", middle_name: "", last_name: "", relationship: "Guardian", email: "", phone_number: "" }] })}
-        className="text-sm font-semibold text-teal-600 hover:text-teal-700"
-      >
-        {tr("+ Add another guardian")}
-      </button>
+      ) : (
+        <>
+          {form.guardians.map((g, i) => (
+            <div key={i} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 grid gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2 flex items-center justify-between">
+                <span className="text-sm font-semibold text-slate-700 dark:text-slate-300">{tr("Guardian")} {i + 1}{i === 0 ? ` ${tr("(primary)")}` : ""}</span>
+                {form.guardians.length > 1 && (
+                  <button type="button" onClick={() => set({ guardians: form.guardians.filter((_, idx) => idx !== i) })} className="text-rose-500 text-sm">{tr("Remove")}</button>
+                )}
+              </div>
+              {g.legacy_full_name && (
+                <div className="sm:col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                  {tr("Existing name reference:")} {g.legacy_full_name}. {tr("Fill all three name fields below.")}
+                </div>
+              )}
+              <div><label className={labelClass}>{tr("First name *")}</label><input className={fieldClass(errors, `guardian_${i}_first_name`)} value={g.first_name} onChange={e => setGuardian(i, { first_name: e.target.value })} onBlur={() => onBlurField?.(`guardian_${i}_first_name`)} /><FieldError message={errors?.[`guardian_${i}_first_name`]} /></div>
+              <div><label className={labelClass}>{tr("Middle name *")}</label><input className={fieldClass(errors, `guardian_${i}_middle_name`)} value={g.middle_name} onChange={e => setGuardian(i, { middle_name: e.target.value })} onBlur={() => onBlurField?.(`guardian_${i}_middle_name`)} /><FieldError message={errors?.[`guardian_${i}_middle_name`]} /></div>
+              <div><label className={labelClass}>{tr("Last name *")}</label><input className={fieldClass(errors, `guardian_${i}_last_name`)} value={g.last_name} onChange={e => setGuardian(i, { last_name: e.target.value })} onBlur={() => onBlurField?.(`guardian_${i}_last_name`)} /><FieldError message={errors?.[`guardian_${i}_last_name`]} /></div>
+              <div>
+                <label className={labelClass}>{tr("Relationship *")}</label>
+                <select className={fieldClass(errors, `guardian_${i}_relationship`)} value={g.relationship} onChange={e => setGuardian(i, { relationship: e.target.value })} onBlur={() => onBlurField?.(`guardian_${i}_relationship`)}>
+                  {RELATIONSHIPS.map(r => <option key={r} value={r}>{tr(r)}</option>)}
+                </select>
+                <FieldError message={errors?.[`guardian_${i}_relationship`]} />
+              </div>
+              <div><label className={labelClass}>{tr("Email *")}</label><EmailAutocompleteInput className={fieldClass(errors, `guardian_${i}_email`)} value={g.email} onChange={email => setGuardian(i, { email })} onBlur={() => onBlurField?.(`guardian_${i}_email`)} /><FieldError message={errors?.[`guardian_${i}_email`]} /></div>
+              <EthiopianPhoneField id={`guardian-${i}-phone`} label={tr("Phone")} value={g.phone_number} onChange={(phone_number) => setGuardian(i, { phone_number })} error={Boolean(errors?.[`guardian_${i}_phone_number`])} />
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => set({ guardians: [...form.guardians, { first_name: "", middle_name: "", last_name: "", relationship: "Guardian", email: "", phone_number: "" }] })}
+            className="text-sm font-semibold text-teal-600 hover:text-teal-700"
+          >
+            {tr("+ Add another guardian")}
+          </button>
+        </>
+      )}
     </div>
   );
 }
 
-export function ContactStep({ form, set, errors }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string> }) {
+export function ContactStep({ form, set, errors, onBlurField }: { form: FormState; set: (p: Partial<FormState>) => void; errors?: Record<string, string>; onBlurField?: (field: string) => void }) {
   const tr = useRegistrarTranslation();
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <div className="sm:col-span-2"><label className={labelClass}>{tr("Home address")}</label><input className={inputClass} value={form.home_address} onChange={e => set({ home_address: e.target.value })} /></div>
-      <div><label className={labelClass}>{tr("Emergency contact first name *")}</label><input className={fieldClass(errors, "emergency_contact_first_name")} value={form.emergency_contact_first_name} onChange={e => set({ emergency_contact_first_name: e.target.value })} /><FieldError message={errors?.emergency_contact_first_name} /></div>
-      <div><label className={labelClass}>{tr("Emergency contact middle name *")}</label><input className={fieldClass(errors, "emergency_contact_middle_name")} value={form.emergency_contact_middle_name} onChange={e => set({ emergency_contact_middle_name: e.target.value })} /><FieldError message={errors?.emergency_contact_middle_name} /></div>
-      <div><label className={labelClass}>{tr("Emergency contact last name *")}</label><input className={fieldClass(errors, "emergency_contact_last_name")} value={form.emergency_contact_last_name} onChange={e => set({ emergency_contact_last_name: e.target.value })} /><FieldError message={errors?.emergency_contact_last_name} /></div>
+      <div><label className={labelClass}>{tr("Emergency contact first name *")}</label><input className={fieldClass(errors, "emergency_contact_first_name")} value={form.emergency_contact_first_name} onChange={e => set({ emergency_contact_first_name: e.target.value })} onBlur={() => onBlurField?.("emergency_contact_first_name")} /><FieldError message={errors?.emergency_contact_first_name} /></div>
+      <div><label className={labelClass}>{tr("Emergency contact middle name *")}</label><input className={fieldClass(errors, "emergency_contact_middle_name")} value={form.emergency_contact_middle_name} onChange={e => set({ emergency_contact_middle_name: e.target.value })} onBlur={() => onBlurField?.("emergency_contact_middle_name")} /><FieldError message={errors?.emergency_contact_middle_name} /></div>
+      <div><label className={labelClass}>{tr("Emergency contact last name *")}</label><input className={fieldClass(errors, "emergency_contact_last_name")} value={form.emergency_contact_last_name} onChange={e => set({ emergency_contact_last_name: e.target.value })} onBlur={() => onBlurField?.("emergency_contact_last_name")} /><FieldError message={errors?.emergency_contact_last_name} /></div>
       <EthiopianPhoneField id="emergency-contact-phone" label={tr("Emergency contact phone")} value={form.emergency_contact_phone} onChange={(emergency_contact_phone) => set({ emergency_contact_phone })} error={Boolean(errors?.emergency_contact_phone)} />
       <div className="sm:col-span-2">
         <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -484,22 +673,6 @@ export function DocumentsStep({
       {documents.map(doc => (
         <div key={doc.key}>
           <DocumentUploadCard doc={doc} onChange={setDocument} />
-          {(doc.documentType === "TRANSFER_CERTIFICATE" || doc.documentType === "PREVIOUS_CERTIFICATE") && doc.file && (
-            <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <input
-                placeholder={tr("Previous school name")}
-                className={inputClass}
-                value={doc.meta?.previous_school_name || ""}
-                onChange={e => setDocument({ ...doc, meta: { ...doc.meta, previous_school_name: e.target.value } })}
-              />
-              <input
-                placeholder={tr("Academic year (e.g. 2024-2025)")}
-                className={inputClass}
-                value={doc.meta?.academic_year || ""}
-                onChange={e => setDocument({ ...doc, meta: { ...doc.meta, academic_year: e.target.value } })}
-              />
-            </div>
-          )}
         </div>
       ))}
     </div>

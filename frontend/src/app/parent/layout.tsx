@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ParentContext, authHeaders, resolveBackendUrl } from "./ParentContext";
-import { isAuthenticated, getUser, getToken } from "@/lib/auth";
+import { AUTH_CONFIGS, getParentViewSession, getUser, type UserRole } from "@/lib/auth";
 import { expireSession, logout as endSession } from "@/lib/session";
 import ThemeToggle from "@/components/ThemeToggle";
 import NotificationCenter from "@/components/NotificationCenter";
@@ -32,6 +32,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
   const { language } = useLanguage();
   const t = parentTranslations[language === "am" ? "am" : "en"];
   const [token, setToken] = useState("");
+  const [staffRole, setStaffRole] = useState<UserRole | null>(null);
   const [profile, setProfile] = useState<any>(null);
   const [linkedChildren, setLinkedChildren] = useState<any[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
@@ -43,22 +44,23 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
     return <>{children}</>;
   }
 
-  // Load token from storage
+  // Load token from storage (supports primary PARENT and dual-role staff)
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const savedToken = getToken('PARENT');
-    if (savedToken) {
-      setToken(savedToken);
+    const session = getParentViewSession();
+    if (session) {
+      setToken(session.token);
+      setStaffRole(session.isDualRoleStaff ? session.role : null);
     }
     setLoading(false);
   }, []);
 
-  // Redirect to login only when there is truly no saved parent auth
+  // Redirect to login only when there is truly no saved parent/dual-role auth
   useEffect(() => {
     if (!loading) {
-      const persistedToken = getToken('PARENT');
-      if (!persistedToken) {
+      const session = getParentViewSession();
+      if (!session) {
         router.replace('/login');
       }
     }
@@ -124,7 +126,7 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
           relationship: data.relationship || 'Guardian',
           address: data.address || '',
         };
-        if (typeof window !== 'undefined') {
+        if (typeof window !== 'undefined' && !staffRole) {
           window.localStorage.setItem('parent_name', JSON.stringify(userPayload));
         }
       }
@@ -208,9 +210,13 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-600 text-white overflow-hidden">
                 <img src="/school-logo.jpg" alt="School Logo" className="w-full h-full object-cover" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="text-sm font-bold text-slate-900 dark:text-slate-100">{t.layout.schoolName}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">{t.profile.parent}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {staffRole
+                    ? (language === "am" ? "የወላጅ እይታ" : "Parent view")
+                    : t.profile.parent}
+                </p>
               </div>
               <button className="ml-auto lg:hidden" onClick={() => setSidebarOpen(false)}>
                 <svg className="w-5 h-5 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -218,6 +224,22 @@ export default function ParentLayout({ children }: { children: React.ReactNode }
                 </svg>
               </button>
             </div>
+
+            {staffRole && (
+              <div className="px-4 pt-3">
+                <Link
+                  href={AUTH_CONFIGS[staffRole].dashboardPath}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800 transition hover:bg-teal-100 dark:border-teal-800 dark:bg-teal-900/30 dark:text-teal-200 dark:hover:bg-teal-900/50"
+                >
+                  <span aria-hidden="true">←</span>
+                  <span>
+                    {language === "am"
+                      ? `ወደ ${staffRole.replace(/_/g, " ")} ተመለስ`
+                      : `Back to ${staffRole.replace(/_/g, " ").toLowerCase()}`}
+                  </span>
+                </Link>
+              </div>
+            )}
 
             {token && selectedChild && (
               <div className="px-4 pt-4 pb-2 border-b border-slate-200 dark:border-slate-700">

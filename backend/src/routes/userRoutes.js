@@ -7,30 +7,26 @@ const { validate } = require('../middleware/schemaValidator');
 const multer = require('multer');
 const { rateLimit } = require('express-rate-limit');
 
-const csvUpload = multer({
+const principalDocsUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 1024 * 1024 },
-  fileFilter: (req, file, callback) => {
-    if (!/\.csv$/i.test(file.originalname || '')) {
-      return callback(new Error('Upload a .csv file.'));
+  limits: { fileSize: 10 * 1024 * 1024, files: 3 },
+}).fields([
+  { name: 'leadership_commitment_document', maxCount: 1 },
+  { name: 'exception_evidence_document', maxCount: 1 },
+  { name: 'selection_evidence_document', maxCount: 1 },
+]);
+
+const maybeParsePrincipalDocs = (req, res, next) => {
+  if (!req.is('multipart/form-data')) return next();
+  principalDocsUpload(req, res, (error) => {
+    if (error) {
+      const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+      return res.status(status).json({ error: error.message || 'Invalid evidence document upload.' });
     }
-    return callback(null, true);
-  },
-});
-const csvUploadWithErrors = (req, res, next) => csvUpload.single('file')(req, res, async (error) => {
-  if (error) {
-    const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
-    return res.status(status).json({ error: error.message || 'Invalid CSV upload.' });
-  }
-  try {
-    const { getSetting } = require('../utils/systemSettings');
-    const limit = (await getSetting('upload_limit_bytes')).bytes;
-    if (req.file && req.file.size > limit) return res.status(413).json({ error: 'CSV upload exceeds the configured limit.' });
     return next();
-  } catch {
-    return res.status(500).json({ error: 'Unable to verify upload limit.' });
-  }
-});
+  });
+};
+
 const sensitiveActionLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,
@@ -44,13 +40,6 @@ const accountCreationLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many account creation requests. Try again later.' },
-});
-const importLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 5,
-  standardHeaders: 'draft-7',
-  legacyHeaders: false,
-  message: { error: 'Too many import attempts. Try again later.' },
 });
 
 /**
@@ -238,14 +227,16 @@ const unlockUserValidation = validate({ params: idParam.params });
 
 router.use(authenticate, authorizeRoles('ADMIN'), requirePermission('users.manage'));
 
-// Register the one system Principal.
-// POST /api/admin/users
-router.post('/', accountCreationLimiter, registerUserValidation, userLifecycleController.createUser);
-router.post('/:id/resend-credentials', sensitiveActionLimiter, validate(idParam), userLifecycleController.resendCredentials);
+// Principal eligibility policy & private evidence documents
+router.get('/principal-policy', userLifecycleController.getPrincipalPolicy);
+router.get('/:id/principal-documents/:docType', validate(idParam), userLifecycleController.getPrincipalDocument);
 
-router.get('/import/template', userLifecycleController.getImportTemplate);
-router.post('/import/preview', importLimiter, csvUploadWithErrors, userLifecycleController.importPreview);
-router.post('/import', importLimiter, csvUploadWithErrors, userLifecycleController.importUsers);
+// Register the one system Principal (supports multipart/form-data for evidence files).
+// POST /api/admin/users
+router.post('/', accountCreationLimiter, maybeParsePrincipalDocs, userLifecycleController.createUser);
+router.post('/:id/resend-credentials', sensitiveActionLimiter, validate(idParam), userLifecycleController.resendCredentials);
+router.get('/:id/credential-deliveries', validate(idParam), userLifecycleController.getUserCredentialDeliveries);
+router.post('/:id/view-temporary-password', sensitiveActionLimiter, validate(idParam), userLifecycleController.viewUserTemporaryPassword);
 
 // Link parent to student
 // POST /api/admin/users/link-parent

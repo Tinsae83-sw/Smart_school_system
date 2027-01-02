@@ -1,3 +1,7 @@
+if (!process.env.CREDENTIAL_ENCRYPTION_KEY) {
+  process.env.CREDENTIAL_ENCRYPTION_KEY = 'backend-integration-test-encryption-key';
+}
+
 const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const { spawn } = require('node:child_process');
@@ -7,7 +11,6 @@ const net = require('node:net');
 const bcrypt = require('bcrypt');
 const prisma = require('../src/config/prisma');
 const userLifecycleController = require('../src/controllers/userLifecycleController');
-const { parseCsv, USER_IMPORT_HEADERS } = require('../src/utils/userCsv');
 const { generateTemporaryPassword } = require('../src/utils/temporaryPassword');
 
 const PORT = 5199;
@@ -15,7 +18,6 @@ const BASE = `http://127.0.0.1:${PORT}`;
 let server;
 let smtpServer;
 const smtpMessages = [];
-let smtpRejectNextMessage = false;
 
 before(async () => {
   smtpServer = net.createServer((socket) => {
@@ -31,13 +33,8 @@ before(async () => {
         buffer = buffer.slice(end + 2);
         if (dataMode) {
           if (line === '.') {
-            if (smtpRejectNextMessage) {
-              smtpRejectNextMessage = false;
-              socket.write('550 Mock SMTP delivery failure\r\n');
-            } else {
-              smtpMessages.push(message);
-              socket.write('250 Message accepted\r\n');
-            }
+            smtpMessages.push(message);
+            socket.write('250 Message accepted\r\n');
             message = '';
             dataMode = false;
           } else {
@@ -269,6 +266,42 @@ test('ADMIN account creation is restricted to PRINCIPAL only', async () => {
   }
 });
 
+function validPrincipalPayload(overrides = {}) {
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth() + 1;
+  const curIdx = m >= 9 ? y * 2 : m === 1 ? (y - 1) * 2 : y * 2 + 1;
+  const semesters = [curIdx - 3, curIdx - 2, curIdx - 1, curIdx].map((idx) => ({
+    semester: `${Math.floor(idx / 2)}-S${(idx % 2) + 1}`,
+    score: '88',
+  }));
+  const stamp = Date.now();
+  return {
+    first_name: 'Test',
+    middle_name: 'Active',
+    last_name: 'Principal',
+    email: `principal-${stamp}@example.test`,
+    phone_number: `+2519${String(stamp).slice(-8)}`,
+    role: 'PRINCIPAL',
+    employee_id: `PRI-${stamp}`,
+    gender: 'MALE',
+    date_of_birth: '1985-06-15',
+    experience_years: '12',
+    appointment_date: '2026-01-01',
+    degree_type: 'MASTER_SCHOOL_LEADERSHIP',
+    career_rank: 'SENIOR_LEAD_TEACHER',
+    appraisal_semesters: semesters,
+    test_score: '86',
+    improvement_plan_score: '82',
+    interview_score: '88',
+    is_top_ranked_confirmed: true,
+    selection_reference: `SEL-${stamp}`,
+    previous_teaching_grade: 'Grade 12 Senior',
+    previous_benefits: 'Standard allowance',
+    ...overrides,
+  };
+}
+
 test('ADMIN can create the sole active principal with profile and temporary password', async () => {
   const activePrincipals = await prisma.user.findMany({
     where: { role: 'PRINCIPAL', is_active: true },
@@ -286,15 +319,11 @@ test('ADMIN can create the sole active principal with profile and temporary pass
     const response = await fetch(`${BASE}/api/admin/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
-        first_name: 'Test',
-        middle_name: 'Active',
-        last_name: 'Principal',
-        email: `principal-${stamp}@example.test`,
-        role: 'PRINCIPAL',
+      body: JSON.stringify(validPrincipalPayload({
+        email: `principal-${stamp}@gmail.com`,
+        phone_number: `+25191${String(stamp).slice(-7)}`,
         employee_id: `PRI-${stamp}`,
-        appointment_date: '2026-01-01',
-      }),
+      })),
     });
     if (response.status !== 201) throw new Error(`Principal creation failed: ${await response.text()}`);
     const created = await response.json();
@@ -306,7 +335,7 @@ test('ADMIN can create the sole active principal with profile and temporary pass
     const login = await fetch(`${BASE}/api/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: `principal-${stamp}@example.test`, password: created.temporary_password }),
+      body: JSON.stringify({ email: `principal-${stamp}@gmail.com`, password: created.temporary_password }),
     });
     assert.strictEqual(login.status, 200);
     assert.strictEqual((await login.json()).mustChangePassword, true);
@@ -314,14 +343,14 @@ test('ADMIN can create the sole active principal with profile and temporary pass
     const duplicate = await fetch(`${BASE}/api/admin/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
+      body: JSON.stringify(validPrincipalPayload({
         first_name: 'Second',
         middle_name: 'Active',
         last_name: 'Principal',
-        email: `principal-second-${stamp}@example.test`,
-        role: 'PRINCIPAL',
+        email: `principal-second-${stamp}@gmail.com`,
+        phone_number: `+25192${String(stamp).slice(-7)}`,
         employee_id: `PRI2-${stamp}`,
-      }),
+      })),
     });
     assert.strictEqual(duplicate.status, 409);
   } finally {
@@ -400,18 +429,19 @@ test('Principal creation delivers credentials and requires a first-login passwor
   let createdUserId;
   try {
     const stamp = Date.now();
-    const email = `principal-created-${stamp}@example.test`;
+    const email = `principal-created-${stamp}@gmail.com`;
     const response = await fetch(`${BASE}/api/admin/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({
+      body: JSON.stringify(validPrincipalPayload({
         first_name: 'Temporary',
         middle_name: 'Principal',
         last_name: 'Account',
         email,
+        phone_number: `+25193${String(stamp).slice(-7)}`,
         employee_id: `P-${stamp}`,
         role: 'PRINCIPAL',
-      }),
+      })),
     });
     assert.strictEqual(response.status, 201);
     const created = await response.json();
@@ -427,7 +457,8 @@ test('Principal creation delivers credentials and requires a first-login passwor
     });
     assert.strictEqual(user.must_change_password, true);
     assert.ok(user.temporary_password_expires_at.getTime() > Date.now());
-    assert.equal(user.principal.employee_id, `P-${stamp}`);
+    assert.match(user.principal.employee_id, /^PRN-\d{4}-\d{4,}$/);
+    assert.notEqual(user.principal.employee_id, `P-${stamp}`);
 
     const login = await fetch(`${BASE}/api/auth/login`, {
       method: 'POST',
@@ -457,36 +488,21 @@ test('Principal creation delivers credentials and requires a first-login passwor
     assert.strictEqual(nextLogin.status, 200);
     assert.strictEqual((await nextLogin.json()).mustChangePassword, false);
 
-    const beforeFailedResend = await prisma.user.findUnique({
+    const beforeResend = await prisma.user.findUnique({
       where: { user_id: created.user_id },
       select: { password_hash: true, must_change_password: true },
     });
-    smtpRejectNextMessage = true;
-    const failedResend = await fetch(`${BASE}/api/admin/users/${created.user_id}/resend-credentials`, {
+    const resendAfterPasswordChange = await fetch(`${BASE}/api/admin/users/${created.user_id}/resend-credentials`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     });
-    assert.strictEqual(failedResend.status, 502);
-    const afterFailedResend = await prisma.user.findUnique({
+    assert.strictEqual(resendAfterPasswordChange.status, 409);
+    assert.strictEqual((await resendAfterPasswordChange.json()).code, 'PASSWORD_ALREADY_CHANGED');
+    const afterResend = await prisma.user.findUnique({
       where: { user_id: created.user_id },
       select: { password_hash: true, must_change_password: true },
     });
-    assert.deepStrictEqual(afterFailedResend, beforeFailedResend);
-
-    const resent = await fetch(`${BASE}/api/admin/users/${created.user_id}/resend-credentials`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    assert.strictEqual(resent.status, 200);
-    const resentBody = await resent.json();
-    assert.equal(resentBody.email_delivery.sent, true);
-    const resentLogin = await fetch(`${BASE}/api/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password: resentBody.temporary_password }),
-    });
-    assert.strictEqual(resentLogin.status, 200);
-    assert.strictEqual((await resentLogin.json()).mustChangePassword, true);
+    assert.deepStrictEqual(afterResend, beforeResend);
 
     const roleChange = await fetch(`${BASE}/api/admin/users/${created.user_id}`, {
       method: 'PUT',
@@ -629,83 +645,13 @@ test('ADMIN cannot assign a student number to an inactive student account', asyn
   }
 });
 
-test('CSV parser handles quoted values and rejects spreadsheet formulas', () => {
-  const record = {
-    first_name: 'CSV',
-    middle_name: 'Import',
-    last_name: 'Test',
-    email: 'csv-parser@example.test',
-    role: 'FINANCIAL_OFFICER',
-  };
-  const encode = (value) => `"${String(value).replaceAll('"', '""')}"`;
-  const csv = (row) => [
-    USER_IMPORT_HEADERS.join(','),
-    USER_IMPORT_HEADERS.map((header) => encode(row[header] || '')).join(','),
-  ].join('\r\n');
-
-  const valid = parseCsv(csv({ ...record, first_name: 'CSV, "Import"' }));
-  assert.strictEqual(valid.length, 1);
-  assert.strictEqual(valid[0].values.first_name, 'CSV, "Import"');
-  assert.ok(parseCsv(csv({ ...record, first_name: '=1+1' }))[0].error.includes('formula'));
-});
-
-test('CSV duplicate detection reports both rows and generated passwords meet complexity rules', () => {
-  const rows = [
-    { rowNumber: 2, values: { email: 'same@example.test', phone_number: '+251911111111', employee_id: 'EMP-01', student_number: '' } },
-    { rowNumber: 3, values: { email: 'SAME@example.test', phone_number: '+251911111111', employee_id: 'emp-01', student_number: '' } },
-  ];
-  const duplicates = userLifecycleController.checkDuplicatesInFile(rows);
-  assert.ok(duplicates.has(2));
-  assert.ok(duplicates.has(3));
-
+test('generated temporary passwords meet complexity rules', () => {
   const password = generateTemporaryPassword();
   assert.ok(password.length >= 8);
   assert.match(password, /[A-Z]/);
   assert.match(password, /[a-z]/);
   assert.match(password, /[0-9]/);
   assert.match(password, /[!@#$%^&*]/);
-});
-
-test('CSV import preview rejects formula cells and non-Principal roles', async () => {
-  const headers = USER_IMPORT_HEADERS;
-  const token = await loginAdmin();
-  const stamp = Date.now();
-  const csvEscape = (value) => `"${String(value).replaceAll('"', '""')}"`;
-  const makeCsv = (record) => [
-    headers.join(','),
-    headers.map((header) => csvEscape(record[header] || '')).join(','),
-  ].join('\r\n');
-  const formFor = (text) => {
-    const form = new FormData();
-    form.append('file', new Blob([text], { type: 'text/csv' }), 'users.csv');
-    return form;
-  };
-  const validRow = {
-    first_name: 'CSV',
-    middle_name: 'Import',
-    last_name: 'Test',
-    email: `csv-import-${stamp}@example.test`,
-    role: 'TEACHER',
-  };
-  const malicious = await fetch(`${BASE}/api/admin/users/import/preview`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: formFor(makeCsv({ ...validRow, first_name: '=HYPERLINK("https://example.invalid")' })),
-  });
-  assert.strictEqual(malicious.status, 200);
-  const maliciousBody = await malicious.json();
-  assert.strictEqual(maliciousBody.invalidCount, 1);
-  assert.match(maliciousBody.rows[0].errors.join(' '), /spreadsheet formula/i);
-
-  const preview = await fetch(`${BASE}/api/admin/users/import/preview`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: formFor(makeCsv(validRow)),
-  });
-  assert.strictEqual(preview.status, 200);
-  const previewBody = await preview.json();
-  assert.strictEqual(previewBody.validCount, 0);
-  assert.match(previewBody.rows[0].errors.join(' '), /Invalid role/i);
 });
 
 async function loginAs(email) {
@@ -863,16 +809,42 @@ test('assignment files open only for the students, parents and teacher they belo
     where: { teacher_id: { not: subject.teacher_id } },
     include: { user: true },
   });
-  const tokens = {
-    student: await loginAs('john.student@school.edu'),
-    parent: await loginAs('mary.parent@school.edu'),
-    teacher: await loginAs(subject.teacher.user.email),
-    classmate: await loginAs('kenenisa.bekele@school.edu'),
-    otherClass: await loginAs('abebe.bikila@school.edu'),
-    otherParent: await loginAs('bikila.demisse@school.edu'),
-    otherTeacher: await loginAs(otherTeacher.user.email),
-    principal: await loginPrincipal(),
-  };
+  const fixtureEmails = [
+    'john.student@school.edu',
+    'mary.parent@school.edu',
+    subject.teacher.user.email,
+    'kenenisa.bekele@school.edu',
+    'abebe.bikila@school.edu',
+    'bikila.demisse@school.edu',
+    otherTeacher.user.email,
+    'principal@school.edu',
+  ];
+  const fixtureLoginStates = await prisma.user.findMany({
+    where: { email: { in: fixtureEmails } },
+    select: {
+      user_id: true,
+      password_hash: true,
+      is_active: true,
+      must_change_password: true,
+      temporary_password_expires_at: true,
+      temporary_password_encrypted: true,
+      login_failed_attempts: true,
+      login_blocked_until: true,
+    },
+  });
+  const fixturePasswordHash = await bcrypt.hash('Password123!', 10);
+  await prisma.user.updateMany({
+    where: { user_id: { in: fixtureLoginStates.map((user) => user.user_id) } },
+    data: {
+      password_hash: fixturePasswordHash,
+      is_active: true,
+      must_change_password: false,
+      temporary_password_expires_at: null,
+      temporary_password_encrypted: null,
+      login_failed_attempts: 0,
+      login_blocked_until: null,
+    },
+  });
   const createAssignment = (attachments, studentId = null) => prisma.assignment.create({
     data: {
       class_subject_id: subject.class_subject_id,
@@ -887,6 +859,16 @@ test('assignment files open only for the students, parents and teacher they belo
   const files = [];
   const assignments = [];
   try {
+    const tokens = {
+      student: await loginAs('john.student@school.edu'),
+      parent: await loginAs('mary.parent@school.edu'),
+      teacher: await loginAs(subject.teacher.user.email),
+      classmate: await loginAs('kenenisa.bekele@school.edu'),
+      otherClass: await loginAs('abebe.bikila@school.edu'),
+      otherParent: await loginAs('bikila.demisse@school.edu'),
+      otherTeacher: await loginAs(otherTeacher.user.email),
+      principal: await loginPrincipal(),
+    };
     const { url } = await uploadPdf('/api/teacher/assignments/upload-attachment', tokens.teacher, 'file');
     files.push(url);
     await assertFileAccess(url, { teacher: 200, student: 403 }, tokens);
@@ -906,6 +888,18 @@ test('assignment files open only for the students, parents and teacher they belo
   } finally {
     await prisma.assignment.deleteMany({ where: { assignment_id: { in: assignments.map((a) => a.assignment_id) } } });
     for (const file of files) fs.rmSync(path.join(UPLOADS_DIR, 'assignments', path.basename(file)), { force: true });
+    await Promise.all(fixtureLoginStates.map((user) => prisma.user.update({
+      where: { user_id: user.user_id },
+      data: {
+        password_hash: user.password_hash,
+        is_active: user.is_active,
+        must_change_password: user.must_change_password,
+        temporary_password_expires_at: user.temporary_password_expires_at,
+        temporary_password_encrypted: user.temporary_password_encrypted,
+        login_failed_attempts: user.login_failed_attempts,
+        login_blocked_until: user.login_blocked_until,
+      },
+    })));
   }
 });
 
@@ -1022,14 +1016,13 @@ async function createAdmissionDraft(token, stamp) {
         gender: 'MALE',
         date_of_birth: '2010-01-01',
         grade_level: 9,
-        student_email: `student-${stamp}@example.test`,
+        student_email: `student-${stamp}@gmail.com`,
         emergency_contact_first_name: 'Draft',
         emergency_contact_middle_name: 'Emergency',
         emergency_contact_last_name: 'Contact',
       },
       academic: {
         grade_level: 9,
-        stream: 'NATURAL_SCIENCE',
         admission_type: 'NEW_ADMISSION',
       },
       guardians: [{
@@ -1037,7 +1030,7 @@ async function createAdmissionDraft(token, stamp) {
         middle_name: 'Parent',
         last_name: 'Guardian',
         relationship: 'Father',
-        email: `guardian-${stamp}@example.test`,
+        email: `guardian-${stamp}@gmail.com`,
         phone_number: '+251912345678',
       }],
       declaration_accepted: true,
@@ -1129,6 +1122,14 @@ test('a file of exactly 15 MB is rejected and retry cannot duplicate the draft',
 test('duplicate submit is rejected', async () => {
   const token = await loginPrincipal();
   const draft = await createAdmissionDraft(token, `duplicate-${Date.now()}`);
+  const application = await prisma.admissionApplication.findUnique({
+    where: { application_id: draft.application_id },
+    select: { student_id: true },
+  });
+  await prisma.student.update({
+    where: { student_id: application.student_id },
+    data: { photo_url: `/uploads/photos/integration-${draft.application_id}.jpg` },
+  });
 
   for (const type of ['BIRTH_CERTIFICATE', 'TRANSCRIPT']) {
     const form = new FormData();
@@ -1148,7 +1149,7 @@ test('duplicate submit is rejected', async () => {
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({}),
   });
-  assert.strictEqual(first.status, 200);
+  assert.strictEqual(first.status, 200, await first.text());
 
   const duplicate = await fetch(`${BASE}/api/admissions/applications/${draft.application_id}/submit`, {
     method: 'PATCH',

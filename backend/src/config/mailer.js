@@ -6,6 +6,21 @@ function isEmailConfigured() {
   return Boolean(process.env.SMTP_HOST || process.env.SMTP_URL);
 }
 
+/**
+ * Ensures the mail server did not reject any recipient address.
+ * Throws an error with code 'EMAIL_REJECTED' when info.rejected is non-empty.
+ */
+function assertMailAccepted(info) {
+  const rejected = Array.isArray(info?.rejected) ? info.rejected : [];
+  if (rejected.length > 0) {
+    const error = new Error(`Mail server rejected recipient address: ${rejected.join(', ')}`);
+    error.code = 'EMAIL_REJECTED';
+    error.rejected = rejected;
+    throw error;
+  }
+  return info;
+}
+
 function getTransporter() {
   if (transporter) return transporter;
 
@@ -41,7 +56,7 @@ async function sendPasswordResetEmail(email, resetUrl) {
     throw new Error('SMTP is not configured');
   }
 
-  return getTransporter().sendMail({
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Reset your Smart School Connect password',
@@ -56,6 +71,7 @@ async function sendPasswordResetEmail(email, resetUrl) {
       </div>
     `
   });
+  return assertMailAccepted(info);
 }
 
 function getFrontendBaseUrl() {
@@ -82,7 +98,7 @@ async function sendTemporaryPasswordEmail(email, temporaryPassword, expiresAt) {
     ? `This temporary password expires on ${expiresAt.toUTCString()}.`
     : 'This temporary password expires soon.';
 
-  return getTransporter().sendMail({
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Your temporary Smart School Connect password',
@@ -100,6 +116,7 @@ async function sendTemporaryPasswordEmail(email, temporaryPassword, expiresAt) {
       </div>
     `
   });
+  return assertMailAccepted(info);
 }
 
 async function sendCredentialsEmail(email, fullName, password, role, employeeId = null, expiresAt = null) {
@@ -121,7 +138,7 @@ async function sendCredentialsEmail(email, fullName, password, role, employeeId 
   const safeEmail = escapeHtml(email);
   const safePassword = escapeHtml(password);
 
-  return getTransporter().sendMail({
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Your Smart School Connect account credentials',
@@ -143,29 +160,74 @@ async function sendCredentialsEmail(email, fullName, password, role, employeeId 
       </div>
     `
   });
+  return assertMailAccepted(info);
 }
 
-async function sendAdmissionApprovedEmail(email, fullName, role) {
+function formatAssignedClassText(assignedClass) {
+  if (!assignedClass || !assignedClass.class_name) return null;
+  const parts = [assignedClass.class_name];
+  if (assignedClass.grade_level) parts.push(`Grade ${assignedClass.grade_level}`);
+  if (assignedClass.stream) parts.push(assignedClass.stream);
+  return parts.join(' — ');
+}
+
+async function sendAdmissionApprovedEmail(email, fullName, role, assignedClass = null) {
   if (!isEmailConfigured()) {
     throw new Error('SMTP is not configured');
   }
   const loginUrl = new URL('/login', getFrontendBaseUrl()).toString();
   const roleLabel = String(role || '').replace(/_/g, ' ');
-  return getTransporter().sendMail({
+  const safeName = escapeHtml(fullName);
+  const safeRole = escapeHtml(roleLabel);
+  const classSummary = formatAssignedClassText(assignedClass);
+  const classText = classSummary
+    ? `Assigned class: ${classSummary}.`
+    : 'No class has been assigned yet. The Registrar will assign a class soon and send a follow-up email.';
+  const classHtml = classSummary
+    ? `<p><strong>Assigned class:</strong> ${escapeHtml(classSummary)}</p>`
+    : '<p><strong>Class assignment:</strong> Not assigned yet. The Registrar will assign a class soon and notify you by email.</p>';
+
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject: 'Your Smart School Connect registration is approved',
-    text: `Hello ${fullName},\n\nYour ${roleLabel} registration has been approved. You can now log in at ${loginUrl}.\n\nIf you have forgotten or not received your temporary password, use Forgot password or contact the registrar.`,
+    text: `Hello ${fullName},\n\nYour ${roleLabel} registration has been approved.\n${classText}\n\nYou can now log in at ${loginUrl}.\n\nIf you have forgotten or not received your temporary password, use Forgot password or contact the registrar.`,
     html: `
       <div style="font-family:Arial,sans-serif;color:#16233E;line-height:1.6">
         <h2>Registration approved</h2>
-        <p>Hello ${fullName},</p>
-        <p>Your <strong>${roleLabel}</strong> registration has been approved.</p>
+        <p>Hello ${safeName},</p>
+        <p>Your <strong>${safeRole}</strong> registration has been approved.</p>
+        ${classHtml}
         <p>You can now log in to Smart School Connect.</p>
         <p><a href="${loginUrl}" style="display:inline-block;background:#F4B942;color:#16233E;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Log in</a></p>
       </div>
     `
   });
+  return assertMailAccepted(info);
+}
+
+async function sendClassAssignedEmail(email, fullName, role, assignedClass) {
+  if (!isEmailConfigured()) {
+    throw new Error('SMTP is not configured');
+  }
+  const loginUrl = new URL('/login', getFrontendBaseUrl()).toString();
+  const safeName = escapeHtml(fullName);
+  const classSummary = formatAssignedClassText(assignedClass) || 'Updated class';
+  const info = await getTransporter().sendMail({
+    from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
+    to: email,
+    subject: `Class assignment update: ${classSummary}`,
+    text: `Hello ${fullName},\n\nA class has been assigned (${role}): ${classSummary}.\n\nSign in at ${loginUrl} to view your schedule.`,
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#16233E;line-height:1.6">
+        <h2>Class assigned</h2>
+        <p>Hello ${safeName},</p>
+        <p><strong>Assigned class:</strong> ${escapeHtml(classSummary)}</p>
+        <p><a href="${loginUrl}" style="display:inline-block;background:#F4B942;color:#16233E;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Sign in</a></p>
+      </div>
+    `
+  });
+  return assertMailAccepted(info);
 }
 
 async function sendAdmissionStatusEmail(email, fullName, status, reason, applicationNumber) {
@@ -181,7 +243,7 @@ async function sendAdmissionStatusEmail(email, fullName, status, reason, applica
     ? `Action required for admission ${applicationNumber}`
     : `Admission ${applicationNumber} update`;
 
-  return getTransporter().sendMail({
+  const info = await getTransporter().sendMail({
     from: process.env.MAIL_FROM || process.env.SMTP_USER || 'no-reply@smartschool.local',
     to: email,
     subject,
@@ -196,6 +258,7 @@ async function sendAdmissionStatusEmail(email, fullName, status, reason, applica
       </div>
     `,
   });
+  return assertMailAccepted(info);
 }
 
 async function sendMeetingInvitationEmail(email, details) {
@@ -261,11 +324,13 @@ async function sendNotificationEmail({ to, subject, text, html }) {
 
 module.exports = {
   isEmailConfigured,
+  assertMailAccepted,
   sendPasswordResetEmail,
   sendTemporaryPasswordEmail,
   sendOtpEmail,
   sendCredentialsEmail,
   sendAdmissionApprovedEmail,
+  sendClassAssignedEmail,
   sendAdmissionStatusEmail,
   sendMeetingInvitationEmail,
   sendNotificationEmail,

@@ -100,7 +100,8 @@ async function sendParentAlert(req, res) {
             content: cleanMessage.slice(0, 500),
             is_read: false,
             is_sent: false,
-            metadata: { kind: 'ALERT', alert_type: alert_type || 'ACADEMIC', student_ids: targetStudentIds }
+            metadata: { kind: 'ALERT', alert_type: alert_type || 'ACADEMIC', student_ids: targetStudentIds },
+            link_url: '/parent/notifications',
           }))
         });
         emitNewNotifications(req.app.get('io'), parentUserIds);

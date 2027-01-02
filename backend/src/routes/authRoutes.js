@@ -6,43 +6,35 @@ const authController = require('../controllers/authController');
 const profileController = require('../controllers/profileController');
 const { authenticate, requireAdminForIdentityUpdate } = require('../middleware/authMiddleware');
 const { validate } = require('../middleware/schemaValidator');
-const { getSetting } = require('../utils/systemSettings');
 
-const loginAttempts = new Map();
+function parsePositiveInt(value, fallback) {
+  const parsed = Number.parseInt(String(value ?? ''), 10);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
 
-async function loginLimiter(req, res, next) {
-  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  const key = email ? `email:${email}` : `ip:${req.ip || 'unknown'}`;
-  const threshold = (await getSetting('lockout_threshold')).attempts;
-  const durationMinutes = (await getSetting('lockout_duration_minutes')).minutes;
-  const now = Date.now();
-  const active = loginAttempts.get(key);
-  if (active && active.resetAt <= now) loginAttempts.delete(key);
-  const entry = loginAttempts.get(key);
-  if (entry && entry.count >= threshold) {
-    const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
-    res.set('Retry-After', String(retryAfter));
-    return res.status(429).json({
-      error: 'Too many failed login attempts. Your account is temporarily locked.',
-      code: 'LOGIN_RATE_LIMITED',
-      retryAfter,
-      unlockAt: new Date(entry.resetAt).toISOString()
-    });
-  }
-  const nextEntry = entry || { count: 0, resetAt: now + durationMinutes * 60 * 1000 };
-  nextEntry.count += 1;
-  loginAttempts.set(key, nextEntry);
-  res.on('finish', () => {
-    if (res.statusCode < 400) loginAttempts.delete(key);
+// IP-only flood protection. Counts only failed requests so a school sharing
+// one public IP can sign in concurrently. Account lockouts live exclusively in
+// the database (login_failed_attempts / login_blocked_until) so admin unlocks
+// take effect immediately across every worker and never disagree with the UI.
+function createLoginIpLimiter({
+  limit = parsePositiveInt(process.env.LOGIN_IP_RATE_LIMIT_MAX, 60),
+  windowMinutes = parsePositiveInt(process.env.LOGIN_IP_RATE_LIMIT_WINDOW_MINUTES, 15),
+  windowMs = windowMinutes * 60 * 1000,
+} = {}) {
+  return rateLimit({
+    windowMs,
+    limit,
+    skipSuccessfulRequests: true,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: {
+      error: `Too many failed login attempts from this network. Please try again in ${windowMinutes} minute${windowMinutes === 1 ? '' : 's'}.`,
+      code: 'LOGIN_IP_RATE_LIMITED'
+    }
   });
-  next();
 }
 
-function resetLoginLimiter(email) {
-  const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-  if (!normalizedEmail) return;
-  loginAttempts.delete(`email:${normalizedEmail}`);
-}
+const loginIpLimiter = createLoginIpLimiter();
 
 const forgotPasswordLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -200,7 +192,7 @@ const uploadProfilePhoto = (req, res, next) => {
 
 // Login - Authenticate user and return JWT token
 // POST /api/auth/login
-router.post('/login', loginLimiter, loginValidation, authController.login);
+router.post('/login', loginIpLimiter, loginValidation, authController.login);
 
 // Verify OTP - Verify OTP code for two-factor authentication
 // POST /api/auth/verify-otp
@@ -234,5 +226,5 @@ router.post('/profile/photo', authenticate, uploadProfilePhoto, profileControlle
 router.delete('/profile/photo', authenticate, profileController.deletePhoto);
 
 module.exports = router;
-module.exports.resetLoginLimiter = resetLoginLimiter;
+module.exports.createLoginIpLimiter = createLoginIpLimiter;
 module.exports.createForgotPasswordEmailLimiter = createForgotPasswordEmailLimiter;

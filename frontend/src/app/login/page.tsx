@@ -8,6 +8,7 @@ import { AUTH_CONFIGS, setAuth, setPasswordChangeSession } from "@/lib/auth";
 import { API_BASE } from "@/lib/api";
 import { v, validateField, validateForm, type ValidationRules } from "@/lib/validation";
 import ThemeToggle from "@/components/ThemeToggle";
+import { useLanguage } from "@/contexts/LanguageContext";
 
 const LOGIN_RULES: ValidationRules = {
   email: [v.required("Email"), v.email()],
@@ -27,6 +28,7 @@ function inputClass(invalid: boolean) {
 
 export default function LoginPage() {
   const router = useRouter();
+  const { language } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [otp, setOtp] = useState("");
@@ -79,12 +81,14 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setError("");
+    setNotice("");
+    setUnlockAt(null);
+    setCountdown(0);
     const { isValid, errors } = validateForm({ email, password }, LOGIN_RULES);
     setFieldErrors(errors);
     if (!isValid) return;
     setLoading(true);
-    setError("");
-    setNotice("");
 
     try {
       const response = await fetch(`${API_BASE}/auth/login`, {
@@ -95,13 +99,21 @@ export default function LoginPage() {
       const data = await response.json().catch(() => ({}));
 
       if (!response.ok) {
-        if (data.unlockAt) setUnlockAt(data.unlockAt);
+        if (data.unlockAt) {
+          setUnlockAt(data.unlockAt);
+        } else {
+          setUnlockAt(null);
+          setCountdown(0);
+        }
         const attempts = typeof data.attemptsLeft === "number"
           ? ` ${data.attemptsLeft} attempt${data.attemptsLeft === 1 ? "" : "s"} left.`
           : "";
         setError(`${data.error || "Login failed. Please try again."}${attempts}`);
         return;
       }
+
+      setUnlockAt(null);
+      setCountdown(0);
 
       const mustChangePassword = data.mustChangePassword || data.user?.must_change_password;
       if (mustChangePassword) {
@@ -225,7 +237,12 @@ export default function LoginPage() {
                 type="email"
                 autoComplete="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setUnlockAt(null);
+                  setCountdown(0);
+                  setError("");
+                }}
                 onBlur={() => validateOnBlur("email", email, LOGIN_RULES, { email, password })}
                 className={inputClass(Boolean(fieldErrors.email))}
                 placeholder="your@email.com"
@@ -251,7 +268,16 @@ export default function LoginPage() {
               />
               {fieldErrors.password ? <p className="mt-2 text-sm text-red-600 dark:text-red-400">{fieldErrors.password}</p> : null}
             </div>
-            {error ? <div role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</div> : null}
+            {error ? (
+              <div role="alert" className="text-sm text-red-600 dark:text-red-400">
+                {error}
+                {unlockAt && countdown > 0 ? (
+                  <span className="block mt-1 font-semibold">
+                    Unlocked in {Math.floor(countdown / 60)}:{String(countdown % 60).padStart(2, "0")}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
             <button
               type="submit"
               className="w-full rounded-2xl bg-navy-600 px-5 py-3 text-white font-semibold transition hover:bg-navy-700 disabled:cursor-not-allowed disabled:bg-slate-400"
@@ -260,6 +286,13 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign in"}
             </button>
           </form>
+        )}
+        {!requiresOtp && (
+          <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-300">
+            <Link href="/report-missing-credentials" className="font-medium text-teal-700 hover:underline dark:text-teal-300">
+              {language === "am" ? "የመግቢያ መረጃዬን አላገኘሁም" : "I didn't receive my login details"}
+            </Link>
+          </p>
         )}
       </div>
     </main>

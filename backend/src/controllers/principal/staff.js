@@ -2,6 +2,7 @@ const { prisma, generateEmployeeId, logError, ALLOWED_GENDERS, generateStrongPas
 const { containsUnicodeNumber } = require('../../utils/registrationRules');
 const { canStaffEndpointMutate } = require('../../utils/roleProtection');
 const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../../utils/accountIdentity');
+const { domainCanReceiveMail, DOMAIN_REJECT_MESSAGE } = require('../../utils/emailDomainCheck');
 const {
   assertActivePositionAvailable,
   requireActiveDepartment,
@@ -61,6 +62,12 @@ async function registerSeniorStaff(req, res) {
 
     const cleanName = buildFullName({ first_name, middle_name, last_name });
     const cleanEmail = normalizeEmail(email);
+    if (!(await domainCanReceiveMail(cleanEmail))) {
+      return res.status(400).json({
+        error: `Email: ${DOMAIN_REJECT_MESSAGE}`,
+        fieldErrors: { email: DOMAIN_REJECT_MESSAGE },
+      });
+    }
     let cleanDept = normalizeTrimmedString(department);
 
     let parsedAppointmentDate = null;
@@ -172,7 +179,8 @@ async function registerSeniorStaff(req, res) {
       user.full_name,
       plainPassword,
       role,
-      roleRecord.employee_id
+      roleRecord.employee_id,
+      { userId: user.user_id, attemptedBy: req.user?.user_id }
     );
 
     const principalId = await getPrincipalId(req).catch(() => null);
@@ -871,6 +879,12 @@ async function createTeacher(req, res) {
 
     const cleanName = buildFullName({ first_name, middle_name, last_name });
     const cleanEmail = normalizeEmail(email);
+    if (!(await domainCanReceiveMail(cleanEmail))) {
+      return res.status(400).json({
+        error: `Email: ${DOMAIN_REJECT_MESSAGE}`,
+        fieldErrors: { email: DOMAIN_REJECT_MESSAGE },
+      });
+    }
     let cleanDept;
     try {
       cleanDept = (await requireActiveDepartment(prisma, normalizeTrimmedString(department))).name;
@@ -971,7 +985,8 @@ async function createTeacher(req, res) {
       user.full_name,
       plainPassword,
       'TEACHER',
-      teacher.employee_id
+      teacher.employee_id,
+      { userId: user.user_id, attemptedBy: req.user?.user_id }
     );
 
     const principalId = await getPrincipalId(req).catch(() => null);

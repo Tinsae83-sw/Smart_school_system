@@ -28,6 +28,23 @@ const DEFAULTS = Object.freeze({
     REGISTRAR: { minimum_degree: 'DIPLOMA', minimum_experience_years: 1, computer_competence_required: true },
     FINANCIAL_OFFICER: { minimum_degree: 'DIPLOMA', minimum_experience_years: 2, field_of_study_required: ['accounting', 'finance'] },
   }),
+  principal_eligibility_policy: Object.freeze({
+    minimum_appraisal_average: 85,
+    minimum_test_score: 80,
+    minimum_final_score: 70,
+    weights: Object.freeze({
+      test: 0.60,
+      improvement_plan: 0.20,
+      presentation_interview: 0.20,
+    }),
+    required_semesters: 4,
+    term_years: 5,
+    term_warning_days: 90,
+    min_age: 22,
+    max_age: 65,
+    max_experience_years: 44,
+    max_document_bytes: 5 * 1024 * 1024,
+  }),
 });
 
 const ALLOWED_KEYS = Object.freeze(Object.keys(DEFAULTS));
@@ -98,6 +115,40 @@ function validateSetting(key, value) {
         if (!Number.isInteger(value[role].minimum_experience_years) || value[role].minimum_experience_years < 0) {
           throw new TypeError(`staff_qualification_policy.${role}.minimum_experience_years must be non-negative.`);
         }
+      }
+      break;
+    }
+    case 'principal_eligibility_policy': {
+      for (const field of ['minimum_appraisal_average', 'minimum_test_score', 'minimum_final_score']) {
+        if (typeof value[field] !== 'number' || !Number.isFinite(value[field]) || value[field] < 0 || value[field] > 100) {
+          throw new TypeError(`principal_eligibility_policy.${field} must be a number from 0 to 100.`);
+        }
+      }
+      if (!value.weights || typeof value.weights !== 'object') {
+        throw new TypeError('principal_eligibility_policy.weights is required.');
+      }
+      const w = value.weights;
+      const sum = Number(w.test) + Number(w.improvement_plan) + Number(w.presentation_interview);
+      if (Math.abs(sum - 1) > 0.001) {
+        throw new TypeError('principal_eligibility_policy.weights must sum to 1.0.');
+      }
+      if (!Number.isInteger(value.term_years) || value.term_years < 1 || value.term_years > 20) {
+        throw new TypeError('principal_eligibility_policy.term_years must be 1-20.');
+      }
+      if (!Number.isInteger(value.term_warning_days) || value.term_warning_days < 1 || value.term_warning_days > 365) {
+        throw new TypeError('principal_eligibility_policy.term_warning_days must be 1-365.');
+      }
+      if (!Number.isInteger(value.required_semesters) || value.required_semesters < 1 || value.required_semesters > 10) {
+        throw new TypeError('principal_eligibility_policy.required_semesters must be 1-10.');
+      }
+      if (!Number.isInteger(value.min_age) || !Number.isInteger(value.max_age) || value.min_age < 18 || value.max_age > 80 || value.min_age >= value.max_age) {
+        throw new TypeError('principal_eligibility_policy age bounds are invalid.');
+      }
+      if (!Number.isInteger(value.max_experience_years) || value.max_experience_years < 0 || value.max_experience_years > 60) {
+        throw new TypeError('principal_eligibility_policy.max_experience_years is invalid.');
+      }
+      if (!Number.isInteger(value.max_document_bytes) || value.max_document_bytes < 1024 || value.max_document_bytes > 20 * 1024 * 1024) {
+        throw new TypeError('principal_eligibility_policy.max_document_bytes must be 1 KB-20 MB.');
       }
       break;
     }

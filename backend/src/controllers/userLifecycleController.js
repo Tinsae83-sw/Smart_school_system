@@ -3,12 +3,27 @@ const prisma = require('../config/prisma');
 const { logError } = require('../utils/safeLog');
 const { writeAuditLog } = require('../utils/auditLog');
 const { generateTemporaryPassword, getTemporaryPasswordExpiry } = require('../utils/temporaryPassword');
-const { MAX_IMPORT_ROWS, parseCsv, csvTemplate } = require('../utils/userCsv');
 const { validateSplitName, normalizeNamePart, buildFullName } = require('../middleware/validators');
-const { resetLoginLimiter } = require('../routes/authRoutes');
-const { sendCredentialsEmail } = require('../config/mailer');
+const { isEmailConfigured } = require('../config/mailer');
+const {
+  sendAndRecordCredentials,
+  encryptTemporaryPassword,
+  decryptTemporaryPassword,
+  isTemporaryPasswordExpired,
+  getDeliverySummaryForUser,
+  revealTemporaryPassword,
+} = require('../services/credentialDeliveryService');
 const { findAccountIdentityConflict, normalizeEmail, normalizeEthiopianPhone } = require('../utils/accountIdentity');
+const { domainCanReceiveMail, DOMAIN_REJECT_MESSAGE } = require('../utils/emailDomainCheck');
 const { assertActivePositionAvailable } = require('../services/staffIntegrity');
+const { getSetting } = require('../utils/systemSettings');
+const {
+  evaluatePrincipalEligibility,
+  generatePrincipalId,
+  getTermWarningInfo,
+  savePrincipalDocument,
+  resolvePrincipalDocumentPath,
+} = require('../services/principalEligibility');
 
 const REGISTRABLE_ROLES = ['PRINCIPAL'];
 const EMPLOYEE_ROLES = ['PRINCIPAL'];
@@ -61,20 +76,6 @@ function getAcademicYearString() {
   return now.getMonth() + 1 >= 8 ? `${year}/${year + 1}` : `${year - 1}/${year}`;
 }
 
-function normalizeCsvRow(row) {
-  const data = Object.fromEntries(
-    Object.entries(row).map(([key, value]) => [key, value === '' ? undefined : value])
-  );
-  data.role = typeof data.role === 'string' ? data.role.trim().toUpperCase() : data.role;
-  if (typeof data.grade_levels === 'string') {
-    data.grade_levels = data.grade_levels.split(';').map((grade) => Number(grade.trim()));
-  }
-  for (const field of ['age', 'experience_years']) {
-    if (typeof data[field] === 'string') data[field] = Number(data[field]);
-  }
-  return data;
-}
-
 function validateAccountInput(data) {
   const errors = [];
   if (!validateSplitName(data)) {
@@ -91,7 +92,7 @@ function validateAccountInput(data) {
     }
   }
   if (!REGISTRABLE_ROLES.includes(data.role)) errors.push('Invalid role.');
-  if (EMPLOYEE_ROLES.includes(data.role) && (!data.employee_id || data.employee_id.trim().length < 3)) {
+  if (data.role !== 'PRINCIPAL' && EMPLOYEE_ROLES.includes(data.role) && (!data.employee_id || data.employee_id.trim().length < 3)) {
     errors.push('Employee ID is required for this role.');
   }
   if (data.role === 'TEACHER') {
@@ -224,8 +225,45 @@ async function createRoleProfile(tx, userId, data) {
     });
   }
   if (role === 'PRINCIPAL') {
+    const generatedId = await generatePrincipalId(tx);
+    const eligibility = data.__principalEligibility;
+    if (eligibility) {
+      return tx.principal.create({
+        data: {
+          user_id: userId,
+          employee_id: generatedId,
+          appointment_date: eligibility.appointment_date,
+          gender: eligibility.gender,
+          date_of_birth: eligibility.date_of_birth,
+          experience_years: eligibility.experience_years,
+          degree_type: eligibility.degree_type,
+          leadership_commitment_signed: eligibility.leadership_commitment_signed,
+          leadership_commitment_target_date: eligibility.leadership_commitment_target_date,
+          leadership_commitment_doc_path: data.__principalDocPaths?.leadership_commitment_document || null,
+          career_rank: eligibility.career_rank,
+          exception_area_type: eligibility.exception_area_type,
+          exception_justification: eligibility.exception_justification,
+          exception_evidence_doc_path: data.__principalDocPaths?.exception_evidence_document || null,
+          appraisal_semesters: eligibility.appraisal_semesters,
+          appraisal_average: eligibility.appraisal_average,
+          test_score: eligibility.test_score,
+          improvement_plan_score: eligibility.improvement_plan_score,
+          interview_score: eligibility.interview_score,
+          final_score: eligibility.final_score,
+          is_top_ranked_confirmed: eligibility.is_top_ranked_confirmed,
+          selection_reference: eligibility.selection_reference,
+          selection_evidence_doc_path: data.__principalDocPaths?.selection_evidence_document || null,
+          term_end_date: eligibility.term_end_date,
+          previous_teaching_grade: eligibility.previous_teaching_grade,
+          previous_benefits: eligibility.previous_benefits,
+          eligibility_status: 'ASSESSED',
+          eligibility_rules_snapshot: eligibility.eligibility_rules_snapshot,
+          assessed_at: eligibility.assessed_at,
+        },
+      });
+    }
     return tx.principal.create({
-      data: { user_id: userId, employee_id: data.employee_id.trim(), appointment_date: data.appointment_date ? new Date(data.appointment_date) : null },
+      data: { user_id: userId, employee_id: generatedId, appointment_date: data.appointment_date ? new Date(data.appointment_date) : null },
     });
   }
   if (role === 'VP_ACADEMIC') {
@@ -314,6 +352,7 @@ async function createUserInTransaction(tx, req, data, password) {
       email: normalizeEmail(data.email),
       phone_number: normalizeEthiopianPhone(data.phone_number),
       password_hash: await bcrypt.hash(password, 10),
+      temporary_password_encrypted: encryptTemporaryPassword(password),
       role: data.role,
       is_active: true,
       must_change_password: true,
@@ -329,7 +368,7 @@ async function createUserInTransaction(tx, req, data, password) {
     action: 'USER_CREATED',
     targetType: 'USER',
     targetId: user.user_id,
-    details: { role: user.role, email: user.email },
+    details: { role: user.role, email: user.email, ...(profile?.employee_id ? { employee_id: profile.employee_id } : {}) },
   });
   return { ...user, profile, temporaryPassword: password, temporaryPasswordExpiresAt: expiresAt };
 }
@@ -361,40 +400,133 @@ function sendAccountError(res, error, context) {
 
 async function createUser(req, res) {
   try {
+    if (req.user?.role !== 'ADMIN') {
+      return res.status(403).json({ error: 'Only the system administrator can register a Principal.', fieldErrors: { role: 'Only the system administrator can register a Principal.' } });
+    }
+    const body = req.body && typeof req.body === 'object' ? { ...req.body } : {};
+    if (body.role !== 'PRINCIPAL') {
+      return res.status(400).json({ error: 'The system administrator can create Principal accounts only.', fieldErrors: { role: 'The system administrator can create Principal accounts only.' } });
+    }
+    // Always ignore any client-supplied Principal employee_id; it is generated on the server.
+    delete body.employee_id;
+
+    const files = {
+      leadership_commitment_document: req.files?.leadership_commitment_document?.[0] || null,
+      exception_evidence_document: req.files?.exception_evidence_document?.[0] || null,
+      selection_evidence_document: req.files?.selection_evidence_document?.[0] || null,
+    };
+
+    const policy = await getSetting('principal_eligibility_policy');
+    const evaluation = evaluatePrincipalEligibility(body, files, policy);
+    if (!evaluation.ok) {
+      return res.status(400).json({
+        error: evaluation.failedRules.length
+          ? evaluation.failedRules.join(' ')
+          : 'Please fix the highlighted validation errors before registering the Principal.',
+        fieldErrors: evaluation.fieldErrors,
+        failedRules: evaluation.failedRules,
+        computed: evaluation.computed,
+      });
+    }
+
+    const emailDeliverable = await domainCanReceiveMail(normalizeEmail(body.email));
+    if (!emailDeliverable) {
+      return res.status(400).json({
+        error: `Email: ${DOMAIN_REJECT_MESSAGE}`,
+        fieldErrors: { email: DOMAIN_REJECT_MESSAGE },
+      });
+    }
+
+    // Store private evidence documents only after all eligibility checks pass.
+    const docPaths = {};
+    for (const docType of ['leadership_commitment_document', 'exception_evidence_document', 'selection_evidence_document']) {
+      if (files[docType]) {
+        docPaths[docType] = await savePrincipalDocument(files[docType], docType, policy.max_document_bytes);
+      }
+    }
+
     const password = generateTemporaryPassword();
+    const enrichedData = {
+      ...body,
+      __principalEligibility: evaluation.data,
+      __principalDocPaths: docPaths,
+    };
     const result = await prisma.$transaction(
-      (tx) => createUserInTransaction(tx, req, req.body, password),
+      (tx) => createUserInTransaction(tx, req, enrichedData, password),
       { isolationLevel: 'Serializable', timeout: 30000 },
     );
-    let emailSent = false;
-    try {
-      await sendCredentialsEmail(
-        result.email,
-        result.full_name,
-        password,
-        'PRINCIPAL',
-        result.profile?.employee_id,
-        result.temporaryPasswordExpiresAt,
-      );
-      emailSent = true;
-    } catch {
-      logError('Principal credentials email failed', new Error('Configured mailer could not deliver Principal credentials.'));
-    }
+    const delivery = await sendAndRecordCredentials({
+      userId: result.user_id,
+      role: 'PRINCIPAL',
+      email: result.email,
+      fullName: result.full_name,
+      password,
+      employeeId: result.profile?.employee_id,
+      expiresAt: result.temporaryPasswordExpiresAt,
+      attemptedBy: req.user?.user_id || null,
+    });
+    const emailSent = delivery.status === 'SENT';
     return res.status(201).json({
       message: `${result.role} account created.`,
       user_id: result.user_id,
+      employee_id: result.profile?.employee_id || null,
       email: result.email,
       role: result.role,
+      eligibility_status: 'ASSESSED',
+      computed: evaluation.computed,
       temporary_password: result.temporaryPassword,
       temporary_password_expires_at: result.temporaryPasswordExpiresAt,
       email_delivery: {
         sent: emailSent,
         retry_available: !emailSent,
-        ...(emailSent ? {} : { error: 'Email delivery failed. Use the resend credentials action to try again.' }),
+        delivery_id: delivery.delivery_id || null,
+        status: delivery.status,
+        ...(emailSent ? {} : { error: delivery.reason || 'Email delivery failed. Use the resend credentials action to try again.' }),
       },
     });
   } catch (error) {
     return sendAccountError(res, error, 'Create user error:');
+  }
+}
+
+async function getPrincipalPolicy(req, res) {
+  try {
+    const policy = await getSetting('principal_eligibility_policy');
+    return res.json(policy);
+  } catch (error) {
+    return sendAccountError(res, error, 'Get principal policy error:');
+  }
+}
+
+async function getPrincipalDocument(req, res) {
+  try {
+    const userId = Number(req.params.id);
+    const { docType } = req.params;
+    const fieldMap = {
+      leadership_commitment_document: 'leadership_commitment_doc_path',
+      exception_evidence_document: 'exception_evidence_doc_path',
+      selection_evidence_document: 'selection_evidence_doc_path',
+    };
+    const column = fieldMap[docType];
+    if (!column) return res.status(400).json({ error: 'Invalid document type.' });
+
+    const principal = await prisma.principal.findUnique({
+      where: { user_id: userId },
+      select: { [column]: true },
+    });
+    if (!principal || !principal[column]) {
+      return res.status(404).json({ error: 'Document not found.' });
+    }
+    const filePath = resolvePrincipalDocumentPath(principal[column]);
+    if (!filePath) return res.status(404).json({ error: 'Document not found.' });
+    return res.sendFile(filePath, (err) => {
+      if (err && !res.headersSent) {
+        return res.status(404).json({ error: 'Document file is unavailable.' });
+      }
+      return undefined;
+    });
+  } catch (error) {
+    return sendAccountError(res, error, 'Get principal document error:');
   }
 }
 
@@ -407,65 +539,282 @@ async function resendCredentials(req, res) {
         user_id: true,
         email: true,
         full_name: true,
+        is_active: true,
+        must_change_password: true,
         password_hash: true,
+        temporary_password_expires_at: true,
+        temporary_password_encrypted: true,
         principal: { select: { employee_id: true } },
       },
     });
     if (!existing) throw httpError(404, 'Active Principal account not found.');
 
-    const password = generateTemporaryPassword();
-    const passwordHash = await bcrypt.hash(password, 10);
-    const expiresAt = getTemporaryPasswordExpiry();
-    try {
-      await sendCredentialsEmail(existing.email, existing.full_name, password, 'PRINCIPAL', existing.principal?.employee_id, expiresAt);
-    } catch {
-      logError('Principal credentials resend failed', new Error('Configured mailer could not deliver Principal credentials.'));
-      return res.status(502).json({
-        code: 'EMAIL_DELIVERY_FAILED',
-        error: 'Email delivery failed. The Principal password was not changed; try again later.',
+    if (existing.is_active && !existing.must_change_password) {
+      return res.status(409).json({
+        code: 'PASSWORD_ALREADY_CHANGED',
+        error: 'This account is already active and has changed its password. Temporary credentials cannot be resent.',
       });
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
-      const result = await tx.user.updateMany({
-        where: {
-          user_id: existing.user_id,
-          role: 'PRINCIPAL',
-          is_active: true,
-          password_hash: existing.password_hash,
-        },
-        data: {
-          password_hash: passwordHash,
-          must_change_password: true,
-          temporary_password_expires_at: expiresAt,
-          login_failed_attempts: 0,
-          login_blocked_until: null,
-        },
+    if (!isEmailConfigured()) {
+      return res.status(503).json({
+        code: 'EMAIL_NOT_CONFIGURED',
+        error: 'Email service is not configured. Configure SMTP settings and try again.',
       });
-      if (result.count !== 1) throw httpError(409, 'Account changed during email delivery. No password change was made.');
-      await tx.userSession.deleteMany({ where: { user_id: existing.user_id } });
+    }
+
+    let password = null;
+    let passwordRegenerated = false;
+    let expiresAt = existing.temporary_password_expires_at;
+
+    const expired = isTemporaryPasswordExpired(existing);
+    if (!expired && existing.temporary_password_encrypted) {
+      try {
+        password = decryptTemporaryPassword(existing.temporary_password_encrypted);
+      } catch {
+        password = null;
+      }
+    }
+
+    if (!password) {
+      password = generateTemporaryPassword();
+      expiresAt = getTemporaryPasswordExpiry();
+      passwordRegenerated = true;
+    }
+
+    const delivery = await sendAndRecordCredentials({
+      userId: existing.user_id,
+      role: 'PRINCIPAL',
+      email: existing.email,
+      fullName: existing.full_name,
+      password,
+      employeeId: existing.principal?.employee_id,
+      expiresAt,
+      attemptedBy: req.user?.user_id || null,
+    });
+
+    if (delivery.status !== 'SENT') {
+      return res.status(502).json({
+        code: 'EMAIL_DELIVERY_FAILED',
+        error: delivery.reason || 'Email delivery failed. Try again later or use manual view after failure.',
+        password_regenerated: passwordRegenerated,
+        delivery,
+      });
+    }
+
+    if (passwordRegenerated) {
+      const passwordHash = await bcrypt.hash(password, 10);
+      const updated = await prisma.$transaction(async (tx) => {
+        const result = await tx.user.updateMany({
+          where: {
+            user_id: existing.user_id,
+            role: 'PRINCIPAL',
+            is_active: true,
+            password_hash: existing.password_hash,
+          },
+          data: {
+            password_hash: passwordHash,
+            temporary_password_encrypted: encryptTemporaryPassword(password),
+            must_change_password: true,
+            temporary_password_expires_at: expiresAt,
+            login_failed_attempts: 0,
+            login_blocked_until: null,
+          },
+        });
+        if (result.count !== 1) throw httpError(409, 'Account changed during email delivery. No password change was made.');
+        await tx.userSession.deleteMany({ where: { user_id: existing.user_id } });
+        await writeAuditLog({
+          client: tx,
+          req,
+          action: 'PRINCIPAL_CREDENTIALS_RESENT',
+          targetType: 'USER',
+          targetId: existing.user_id,
+          details: { role: 'PRINCIPAL', password_regenerated: true },
+        });
+        return true;
+      });
+      if (updated) {
+        req.app.get('io')?.to(`user_${existing.user_id}`).disconnectSockets(true);
+      }
+    } else {
       await writeAuditLog({
-        client: tx,
         req,
         action: 'PRINCIPAL_CREDENTIALS_RESENT',
         targetType: 'USER',
         targetId: existing.user_id,
-        details: { role: 'PRINCIPAL' },
+        details: { role: 'PRINCIPAL', password_regenerated: false },
       });
-      return true;
-    });
-    if (updated) {
-      resetLoginLimiter(existing.email);
-      req.app.get('io')?.to(`user_${existing.user_id}`).disconnectSockets(true);
     }
+
     return res.json({
       email: existing.email,
-      temporary_password: password,
+      password_regenerated: passwordRegenerated,
       temporary_password_expires_at: expiresAt,
-      email_delivery: { sent: true, retry_available: false },
+      message: passwordRegenerated
+        ? 'The previous temporary password had expired or was unavailable. A new temporary password was generated and sent to the mail server.'
+        : 'Existing valid temporary credentials were resent to the mail server.',
+      email_delivery: { sent: true, retry_available: false, delivery_id: delivery.delivery_id || null },
     });
   } catch (error) {
     return sendAccountError(res, error, 'Resend Principal credentials error:');
+  }
+}
+
+async function resendActiveStudentCredentials(req, res) {
+  const applicationId = Number(req.params.id);
+  const userId = Number(req.params.userId);
+  try {
+    if (!['ADMIN', 'REGISTRAR'].includes(req.user?.role)) {
+      return res.status(403).json({ error: 'Forbidden.' });
+    }
+
+    const application = await prisma.admissionApplication.findUnique({
+      where: { application_id: applicationId },
+      select: {
+        application_id: true,
+        status: true,
+        no_guardian_available: true,
+        student: { select: { user_id: true } },
+      },
+    });
+    if (!application) return res.status(404).json({ error: 'Application not found.' });
+    if (application.status !== 'ACTIVE' || application.student?.user_id !== userId) {
+      return res.status(404).json({ error: 'Active student account not found for this application.' });
+    }
+
+    const confirmedNoOtherDelivery = req.body?.confirmed_no_other_delivery === true;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (!application.no_guardian_available && (!confirmedNoOtherDelivery || reason.length < 10)) {
+      return res.status(400).json({
+        code: 'RECOVERY_CONFIRMATION_REQUIRED',
+        error: 'Confirm that the student has no other way to receive credentials and provide a reason.',
+      });
+    }
+
+    const existing = await prisma.user.findUnique({
+      where: { user_id: userId },
+      select: {
+        user_id: true,
+        role: true,
+        email: true,
+        full_name: true,
+        is_active: true,
+        must_change_password: true,
+        password_hash: true,
+        temporary_password_expires_at: true,
+        temporary_password_encrypted: true,
+      },
+    });
+    if (!existing || existing.role !== 'STUDENT' || !existing.is_active) {
+      return res.status(404).json({ error: 'Active student account not found.' });
+    }
+    if (!existing.must_change_password) {
+      return res.status(409).json({
+        code: 'PASSWORD_ALREADY_CHANGED',
+        error: 'The student has already changed the temporary password. Use the Forgot Password flow instead.',
+      });
+    }
+
+    let password = null;
+    let passwordRegenerated = false;
+    let expiresAt = existing.temporary_password_expires_at;
+    if (!isTemporaryPasswordExpired(existing) && existing.temporary_password_encrypted) {
+      try {
+        password = decryptTemporaryPassword(existing.temporary_password_encrypted);
+      } catch {
+        password = null;
+      }
+    }
+
+    const auditDetails = {
+      application_id: applicationId,
+      role: 'STUDENT',
+      no_guardian_available: application.no_guardian_available,
+      confirmed_no_other_delivery: confirmedNoOtherDelivery,
+      reason: application.no_guardian_available ? 'No guardian is available.' : reason,
+    };
+
+    if (!password) {
+      password = generateTemporaryPassword();
+      expiresAt = getTemporaryPasswordExpiry();
+      const passwordHash = await bcrypt.hash(password, 10);
+      const encryptedPassword = encryptTemporaryPassword(password, { required: true });
+      await prisma.$transaction(async (tx) => {
+        const updated = await tx.user.updateMany({
+          where: {
+            user_id: userId,
+            role: 'STUDENT',
+            is_active: true,
+            must_change_password: true,
+            password_hash: existing.password_hash,
+          },
+          data: {
+            password_hash: passwordHash,
+            temporary_password_encrypted: encryptedPassword,
+            must_change_password: true,
+            temporary_password_expires_at: expiresAt,
+            login_failed_attempts: 0,
+            login_blocked_until: null,
+          },
+        });
+        if (updated.count !== 1) {
+          throw httpError(409, 'Student account changed during credential recovery. Retry the action.');
+        }
+        await tx.userSession.deleteMany({ where: { user_id: userId } });
+        await writeAuditLog({
+          client: tx,
+          req,
+          action: 'ACTIVE_STUDENT_CREDENTIAL_RECOVERY_REQUESTED',
+          targetType: 'USER',
+          targetId: userId,
+          details: { ...auditDetails, password_regenerated: true },
+        });
+      });
+      passwordRegenerated = true;
+      const io = req.app?.get?.('io');
+      if (io) io.to(`user_${userId}`).disconnectSockets(true);
+    } else {
+      await writeAuditLog({
+        req,
+        action: 'ACTIVE_STUDENT_CREDENTIAL_RECOVERY_REQUESTED',
+        targetType: 'USER',
+        targetId: userId,
+        details: { ...auditDetails, password_regenerated: false },
+      });
+    }
+
+    const delivery = await sendAndRecordCredentials({
+      userId,
+      role: 'STUDENT',
+      email: existing.email,
+      fullName: existing.full_name,
+      password,
+      expiresAt,
+      attemptedBy: req.user.user_id,
+    });
+
+    if (delivery.status !== 'SENT') {
+      return res.status(502).json({
+        code: 'EMAIL_DELIVERY_FAILED',
+        error: delivery.reason || 'Credential email delivery failed.',
+        password_regenerated: passwordRegenerated,
+        manual_view_available: true,
+        delivery,
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: 'Student credentials sent to the mail server.',
+      data: {
+        user_id: userId,
+        password_regenerated: passwordRegenerated,
+        temporary_password_expires_at: expiresAt,
+        delivery,
+      },
+    });
+  } catch (error) {
+    return sendAccountError(res, error, 'Resend active student credentials error:');
   }
 }
 
@@ -587,7 +936,16 @@ async function getUsers(req, res) {
           teacher: { select: { employee_id: true, department: true, degree_level: true, gender: true, age: true, experience_years: true, grade_levels: true, subjects: true, hire_date: true } },
           student: { select: { student_number: true, enrollment_date: true, current_class_id: true, current_class: { select: { class_name: true } }, date_of_birth: true, gender: true } },
           parent: { select: { relationship: true, address: true, preferred_language: true } },
-          principal: { select: { employee_id: true } },
+          principal: {
+            select: {
+              employee_id: true,
+              appointment_date: true,
+              term_end_date: true,
+              eligibility_status: true,
+              final_score: true,
+              appraisal_average: true,
+            },
+          },
           vp_academic: { select: { employee_id: true } },
           vp_administration: { select: { employee_id: true } },
           department_head: { select: { employee_id: true, department: true } },
@@ -597,10 +955,23 @@ async function getUsers(req, res) {
       return { total, users };
     });
 
+    const policy = await getSetting('principal_eligibility_policy').catch(() => ({ term_warning_days: 90 }));
     const items = users.map((user) => {
-      const { password_hash: _password_hash, ...safeUser } = user;
+      const {
+        password_hash: _password_hash,
+        temporary_password_encrypted: _temporary_password_encrypted,
+        ...safeUser
+      } = user;
+      const principalInfo = user.principal
+        ? {
+            ...user.principal,
+            eligibility_status: user.principal.eligibility_status || 'NOT_ASSESSED',
+            ...getTermWarningInfo(user.principal.term_end_date, policy.term_warning_days || 90),
+          }
+        : null;
       return {
         ...safeUser,
+        principal: principalInfo,
         is_locked: Boolean(user.login_blocked_until && user.login_blocked_until > new Date()),
       };
     });
@@ -633,8 +1004,26 @@ async function getUserById(req, res) {
       },
     });
     if (!user) return res.status(404).json({ error: 'User not found.' });
-    const { password_hash: _password_hash, login_failed_attempts: _login_failed_attempts, ...safeUser } = user;
-    return res.json(safeUser);
+    const {
+      password_hash: _password_hash,
+      temporary_password_encrypted: _temporary_password_encrypted,
+      login_failed_attempts: _login_failed_attempts,
+      ...safeUser
+    } = user;
+    const policy = user.principal
+      ? await getSetting('principal_eligibility_policy').catch(() => ({ term_warning_days: 90 }))
+      : null;
+    return res.json({
+      ...safeUser,
+      principal: user.principal
+        ? {
+            ...user.principal,
+            eligibility_status: user.principal.eligibility_status || 'NOT_ASSESSED',
+            ...getTermWarningInfo(user.principal.term_end_date, policy?.term_warning_days || 90),
+          }
+        : null,
+      is_locked: Boolean(user.login_blocked_until && user.login_blocked_until > new Date()),
+    });
   } catch (error) {
     logError('Get user error:', error);
     return res.status(500).json({ error: 'Unable to load the user account.' });
@@ -656,6 +1045,12 @@ async function updateUser(req, res) {
         throw httpError(400, 'Update first_name, middle_name, and last_name instead of full_name.');
       }
       const email = normalizeEmail(data.email || existing.email);
+      if (data.email !== undefined && data.email.trim() && email !== existing.email) {
+        const emailDeliverable = await domainCanReceiveMail(email);
+        if (!emailDeliverable) {
+          throw httpError(400, `Email: ${DOMAIN_REJECT_MESSAGE}`, 'email');
+        }
+      }
       const phone = data.phone_number === undefined
         ? existing.phone_number
         : (data.phone_number?.trim() ? normalizeEthiopianPhone(data.phone_number) : null);
@@ -783,8 +1178,6 @@ async function toggleUserStatus(req, res) {
     if (!isActive) {
       const io = req.app.get('io');
       if (io) io.to(`user_${userId}`).disconnectSockets(true);
-    } else {
-      resetLoginLimiter(user.email);
     }
     return res.json({ message: `User ${isActive ? 'activated' : 'deactivated'} successfully.`, ...user });
   } catch (error) {
@@ -812,7 +1205,6 @@ async function unlockUser(req, res) {
       });
       return existing;
     });
-    resetLoginLimiter(user.email);
     return res.json({ message: 'User unlocked successfully.', user_id: user.user_id });
   } catch (error) {
     return sendAccountError(res, error, 'Unlock user error:');
@@ -900,171 +1292,62 @@ async function deleteUser(req, res) {
   }
 }
 
-function checkDuplicatesInFile(rows) {
-  const indexes = new Map();
-  for (const row of rows) {
-    if (!row.values) continue;
-    const data = normalizeCsvRow(row.values);
-    const identifiers = [
-      ['email', data.email?.trim().toLowerCase()],
-      ['phone', data.phone_number?.trim()],
-      ['employee_id', normalizeIdentifier(data.employee_id)],
-      ['student_number', normalizeIdentifier(data.student_number)],
-    ];
-    for (const [type, identifier] of identifiers) {
-      if (!identifier) continue;
-      const key = `${type}:${identifier}`;
-      const matched = indexes.get(key) || [];
-      matched.push(row.rowNumber);
-      indexes.set(key, matched);
-    }
+async function getUserCredentialDeliveries(req, res) {
+  const userId = Number(req.params.id);
+  try {
+    const user = await prisma.user.findUnique({
+      where: { user_id: userId },
+      select: { user_id: true, email: true, role: true, is_active: true, must_change_password: true },
+    });
+    if (!user) throw httpError(404, 'User not found.');
+    const summary = await getDeliverySummaryForUser(userId);
+    return res.json({
+      user_id: user.user_id,
+      email: user.email,
+      role: user.role,
+      must_change_password: user.must_change_password,
+      ...summary,
+    });
+  } catch (error) {
+    return sendAccountError(res, error, 'Get credential deliveries error:');
   }
-  const duplicateRows = new Map();
-  for (const [key, rowNumbers] of indexes) {
-    if (rowNumbers.length < 2) continue;
-    for (const rowNumber of rowNumbers) {
-      const errors = duplicateRows.get(rowNumber) || [];
-      errors.push(`Duplicate ${key.split(':')[0]} in the uploaded file.`);
-      duplicateRows.set(rowNumber, errors);
-    }
-  }
-  return duplicateRows;
 }
 
-async function validateImportRows(parsedRows) {
-  const duplicateRows = checkDuplicatesInFile(parsedRows);
-  const results = [];
-  for (const row of parsedRows) {
-    const errors = row.error ? [row.error] : [];
-    if (row.values) {
-      const data = normalizeCsvRow(row.values);
-      errors.push(...validateAccountInput(data));
-      errors.push(...(duplicateRows.get(row.rowNumber) || []));
-      if (!errors.length) {
-        const conflict = await findIdentifierConflict(prisma, data);
-        if (conflict) errors.push(conflict);
-      }
-      if (!errors.length && data.role === 'PRINCIPAL') {
-        const activePrincipal = await prisma.user.findFirst({
-          where: { role: 'PRINCIPAL', is_active: true },
-          select: { user_id: true },
-        });
-        if (activePrincipal) errors.push('An active Principal already exists.');
-      }
-      results.push({
-        rowNumber: row.rowNumber,
-        fullName: [data.first_name, data.middle_name, data.last_name].filter(Boolean).join(' '),
-        email: data.email,
-        role: data.role,
-        valid: errors.length === 0,
-        errors,
+async function viewUserTemporaryPassword(req, res) {
+  const userId = Number(req.params.id);
+  try {
+    if (req.body?.confirmed !== true) {
+      return res.status(400).json({
+        code: 'CONFIRMATION_REQUIRED',
+        error: 'You must confirm the security warning before viewing a temporary password.',
       });
-    } else {
-      results.push({ rowNumber: row.rowNumber, fullName: '', email: '', role: '', valid: false, errors });
     }
-  }
-  return results;
-}
-
-async function readImportFile(req) {
-  if (!req.file || !req.file.buffer) throw httpError(400, 'Upload a CSV file in the "file" field.');
-  let text;
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(req.file.buffer);
-  } catch {
-    throw httpError(400, 'CSV file must use UTF-8 encoding.');
-  }
-  let rows;
-  try {
-    rows = parseCsv(text);
+    const result = await revealTemporaryPassword({
+      userId,
+      viewerUserId: req.user?.user_id || null,
+      req,
+      writeAuditLog,
+    });
+    return res.json(result);
   } catch (error) {
-    throw httpError(400, error.message);
-  }
-  if (rows.length > MAX_IMPORT_ROWS) throw httpError(400, `CSV cannot contain more than ${MAX_IMPORT_ROWS} data rows.`);
-  if (rows.length > 1) throw httpError(400, 'Only one Principal account can be registered at a time. Upload one data row.');
-  return rows;
-}
-
-function importSummary(results) {
-  return {
-    rowCount: results.length,
-    validCount: results.filter((row) => row.valid).length,
-    invalidCount: results.filter((row) => !row.valid).length,
-    rows: results,
-  };
-}
-
-async function importPreview(req, res) {
-  try {
-    const rows = await readImportFile(req);
-    return res.json(importSummary(await validateImportRows(rows)));
-  } catch (error) {
-    return sendAccountError(res, error, 'User import preview error:');
-  }
-}
-
-async function importUsers(req, res) {
-  try {
-    const parsedRows = await readImportFile(req);
-    const validation = await validateImportRows(parsedRows);
-    const imported = [];
-    const errors = validation.filter((row) => !row.valid).map((row) => ({
-      rowNumber: row.rowNumber,
-      errors: row.errors,
-    }));
-
-    for (const row of parsedRows) {
-      const rowValidation = validation.find((item) => item.rowNumber === row.rowNumber);
-      if (!rowValidation?.valid) continue;
-      try {
-        const password = generateTemporaryPassword();
-        const result = await prisma.$transaction(
-          (tx) => createUserInTransaction(tx, req, normalizeCsvRow(row.values), password),
-          { isolationLevel: 'Serializable', timeout: 30000 },
-        );
-        imported.push({
-          rowNumber: row.rowNumber,
-          user_id: result.user_id,
-          email: result.email,
-          temporary_password: result.temporaryPassword,
-          temporary_password_expires_at: result.temporaryPasswordExpiresAt,
-          email_delivery: { sent: false, retry_available: true },
-        });
-        const created = imported[imported.length - 1];
-        try {
-          await sendCredentialsEmail(
-            result.email,
-            result.full_name,
-            result.temporaryPassword,
-            'PRINCIPAL',
-            result.profile?.employee_id,
-            result.temporaryPasswordExpiresAt,
-          );
-          created.email_delivery = { sent: true, retry_available: false };
-        } catch {
-          logError('Principal import credentials email failed', new Error('Configured mailer could not deliver Principal credentials.'));
-          created.email_delivery.error = 'Email delivery failed. Use the resend credentials action to try again.';
-        }
-      } catch (error) {
-        errors.push({ rowNumber: row.rowNumber, errors: [error.status ? error.message : 'Account could not be created.'] });
-        if (!error.status && error.code !== 'P2002') logError('User import row error:', error);
-      }
+    if (error.status) {
+      return res.status(error.status).json({
+        code: error.code || 'MANUAL_VIEW_ERROR',
+        error: error.message,
+      });
     }
-    return res.status(201).json({ importedCount: imported.length, imported, errors });
-  } catch (error) {
-    return sendAccountError(res, error, 'User import error:');
+    return sendAccountError(res, error, 'View temporary password error:');
   }
-}
-
-function getImportTemplate(req, res) {
-  res.type('text/csv; charset=utf-8');
-  res.set('Content-Disposition', 'attachment; filename="user-import-template.csv"');
-  return res.send(csvTemplate());
 }
 
 module.exports = {
   createUser,
+  getPrincipalPolicy,
+  getPrincipalDocument,
   resendCredentials,
+  resendActiveStudentCredentials,
+  getUserCredentialDeliveries,
+  viewUserTemporaryPassword,
   getUsers,
   getUserById,
   updateUser,
@@ -1073,8 +1356,4 @@ module.exports = {
   deleteUser,
   assertAdminRemains,
   validateAccountInput,
-  checkDuplicatesInFile,
-  getImportTemplate,
-  importPreview,
-  importUsers,
 };

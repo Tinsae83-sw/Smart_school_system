@@ -9,6 +9,7 @@ import { vpAcademicApi } from "@/lib/api";
 import ThemeToggle from "@/components/ThemeToggle";
 import LanguageToggle from "@/components/LanguageToggle";
 import NotificationCenter from "@/components/NotificationCenter";
+import ParentViewSidebarLink from "@/components/ParentViewSidebarLink";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { vpAcademicTranslations } from "@/translations/vp-academic";
 
@@ -282,6 +283,7 @@ export default function VPAcademicLayout({ children }: { children: React.ReactNo
             </button>
           </div>
 
+          <ParentViewSidebarLink onClick={() => setSidebarOpen(false)} />
           <nav className="flex-1 overflow-y-auto px-4 py-4 space-y-1">
             {navigationItems.map((item) => {
               const isActive = pathname === item.href || (item.href !== "/vp-academic" && pathname.startsWith(item.href));

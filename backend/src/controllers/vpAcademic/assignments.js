@@ -218,12 +218,30 @@ async function rejectCourseAssignment(req, res) {
       include: REQUEST_INCLUDE,
     });
 
+    const departmentHeadUserId = request.requested_by;
+    const proposedTeacherName = request.teacher?.user?.full_name || 'a teacher';
+    const subjectName = request.subject?.subject_name || 'a subject';
+    const className = request.school_class?.class_name || 'a class';
+    const rejectionReason = reason.slice(0, 200);
+    if (Number.isInteger(departmentHeadUserId)) {
+      await createNotificationsForUsers(prisma, req.app?.get?.('io'), [departmentHeadUserId], {
+        type: 'ASSIGNMENT',
+        title: 'Alternative teacher needed / አማራጭ መምህር ያስፈልጋል',
+        content: `Your proposed assignment of ${proposedTeacherName} to ${subjectName} in ${className} was rejected. Please propose an alternative for the same slot. Reason: ${rejectionReason}\n\nያቀረቡት የ${proposedTeacherName} ምደባ በ${className} ክፍል ውስጥ ${subjectName}ን እንዲያስተምር ውድቅ ተደርጓል። እባክዎ ለዚሁ ቦታ አማራጭ መምህር ያቅርቡ። ምክንያት፦ ${rejectionReason}`,
+        link_url: `/department-head/courses?reassign_request_id=${requestId}`,
+        metadata: {
+          kind: 'COURSE_ASSIGNMENT_REJECTED',
+          request_id: requestId,
+        },
+      });
+    }
+
     const teacherUserId = request.teacher?.user?.user_id;
     if (teacherUserId) {
       await createNotificationsForUsers(prisma, req.app?.get?.('io'), [teacherUserId], {
         type: 'ASSIGNMENT',
-        title: 'Course assignment rejected',
-        content: `Your requested assignment to teach ${request.subject?.subject_name || 'a subject'} in ${request.school_class?.class_name || 'a class'} was rejected. Reason: ${reason.slice(0, 200)}`,
+        title: 'Course assignment proposal rejected / የኮርስ ምደባ ሀሳብ ውድቅ ተደርጓል',
+        content: `A proposal to assign you to teach ${subjectName} in ${className} was rejected. You were not assigned. Reason: ${rejectionReason}\n\nበ${className} ክፍል ውስጥ ${subjectName}ን እንዲያስተምሩ የቀረበው ምደባ ውድቅ ተደርጓል። እርስዎ አልተመደቡም። ምክንያት፦ ${rejectionReason}`,
         metadata: {
           kind: 'COURSE_ASSIGNMENT_REJECTED',
           request_id: requestId,

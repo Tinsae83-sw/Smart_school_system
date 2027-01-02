@@ -455,6 +455,7 @@ async function sendEvaluationToStudent(req, res) {
           content: message || `Please complete the evaluation for ${teacher.user.full_name}.`,
           type: 'EVALUATION',
           is_read: false,
+          link_url: `/student/evaluations/${token}`,
           metadata: {
             evaluation_url: evaluationUrl,
             teacher_name: teacher.user.full_name,

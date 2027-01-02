@@ -1,13 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { API_BASE } from "@/lib/api";
 import { toast } from "@/components/Toast";
-import { AUTH_CONFIGS, getAuthenticatedRole, getToken } from "@/lib/auth";
+import { getAuthenticatedRole, getToken } from "@/lib/auth";
 import { useLanguage } from "@/contexts/LanguageContext";
-import LanguageToggle from "@/components/LanguageToggle";
-import ThemeToggle from "@/components/ThemeToggle";
 
 type Session = {
   session_id: number;
@@ -30,7 +27,6 @@ export default function OwnSessionsPage() {
   const [loading, setLoading] = useState(true);
   const [revoking, setRevoking] = useState(false);
   const [pendingRevoke, setPendingRevoke] = useState<PendingRevoke | null>(null);
-  const [dashboardHref, setDashboardHref] = useState("/");
 
   const t = isAm
     ? {
@@ -94,9 +90,6 @@ export default function OwnSessionsPage() {
     setLoading(true);
     try {
       const role = getAuthenticatedRole();
-      if (role && AUTH_CONFIGS[role]?.dashboardPath) {
-        setDashboardHref(AUTH_CONFIGS[role].dashboardPath);
-      }
       const token = role ? getToken(role) : null;
       const response = await fetch(`${API_BASE}/sessions/mine`, {
         credentials: "include",
@@ -150,25 +143,9 @@ export default function OwnSessionsPage() {
   const locale = isAm ? "am-ET" : "en-US";
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 dark:bg-slate-900 dark:text-slate-100 sm:px-6">
+    <>
       <div className="mx-auto max-w-4xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href={dashboardHref}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          >
-            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-            {t.back}
-          </Link>
-          <div className="flex items-center gap-2">
-            <LanguageToggle />
-            <ThemeToggle />
-          </div>
-        </div>
-
-        <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{t.title}</h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.subtitle}</p>
@@ -286,6 +263,6 @@ export default function OwnSessionsPage() {
           </div>
         </div>
       )}
-    </main>
+    </>
   );
 }

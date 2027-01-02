@@ -64,30 +64,36 @@ async function getExecutiveDashboard(req, res) {
       ).toFixed(2);
     });
 
-    // Get budget summary
-    const budget = await prisma.budget.findFirst({
-      where: { 
-        academic_year: currentYear?.year_name || '2024-2025',
-        status: 'ACTIVE'
-      }
-    });
+    // Get budget summary for current academic year (no hardcoded year fallback)
+    const budget = currentYear?.year_name
+      ? await prisma.budget.findFirst({
+          where: {
+            academic_year: currentYear.year_name,
+            status: 'ACTIVE'
+          }
+        })
+      : await prisma.budget.findFirst({
+          where: { status: 'ACTIVE' },
+          orderBy: { created_at: 'desc' }
+        });
 
     const financialHealth = budget ? {
       total_budget: Number(budget.total_amount),
       spent: Number(budget.spent_amount),
       remaining: Number(budget.remaining_amount),
-      utilization_rate: budget.total_amount > 0 
-        ? ((budget.spent_amount / budget.total_amount) * 100).toFixed(1)
+      utilization_rate: budget.total_amount > 0
+        ? parseFloat(((budget.spent_amount / budget.total_amount) * 100).toFixed(1))
         : 0
     } : null;
 
     return res.json({
       total_enrollment: totalStudents,
-      attendance_rate: parseFloat(attendanceRate),
+      attendance_rate: attendanceRecords.length > 0 ? parseFloat(attendanceRate) : null,
+      attendance_sample_size: attendanceRecords.length,
       staff_count: staffCount,
       average_grades_by_level: averageGrades,
       financial_health: financialHealth,
-      academic_year: currentYear?.year_name || '2024-2025'
+      academic_year: currentYear?.year_name || null
     });
   } catch (error) {
     logError('Dashboard error:', error);
@@ -102,34 +108,29 @@ async function getExecutiveDashboard(req, res) {
  */
 async function getKPIs(req, res) {
   try {
-    // Mock data for national exam performance
-    const nationalExamPerformance = {
-      egsece_pass_rate: 78.5,
-      esslce_pass_rate: 82.3,
-      school_ranking: 3,
-      total_schools_in_district: 15
-    };
-
-    // Budget utilization
+    // Budget utilization from active budget record in database
     const budget = await prisma.budget.findFirst({
-      where: { status: 'ACTIVE' }
+      where: { status: 'ACTIVE' },
+      orderBy: { created_at: 'desc' }
     });
 
-    const budgetUtilization = budget ? {
-      utilization_rate: ((budget.spent_amount / budget.total_amount) * 100).toFixed(1)
+    const budgetUtilization = budget && Number(budget.total_amount) > 0 ? {
+      utilization_rate: parseFloat(((Number(budget.spent_amount) / Number(budget.total_amount)) * 100).toFixed(1))
     } : null;
 
-    // Teacher-student ratio
-    const studentCount = await prisma.student.count();
-    const teacherCount = await prisma.teacher.count();
-    const teacherStudentRatio = teacherCount > 0 
-      ? (studentCount / teacherCount).toFixed(1) 
-      : 0;
+    // Teacher-student ratio from live counts
+    const [studentCount, teacherCount] = await Promise.all([
+      prisma.student.count(),
+      prisma.teacher.count()
+    ]);
+    const teacherStudentRatio = teacherCount > 0
+      ? parseFloat((studentCount / teacherCount).toFixed(1))
+      : null;
 
     return res.json({
-      national_exam_performance: nationalExamPerformance,
+      national_exam_performance: null,
       budget_utilization: budgetUtilization,
-      teacher_student_ratio: parseFloat(teacherStudentRatio)
+      teacher_student_ratio: teacherStudentRatio
     });
   } catch (error) {
     logError('KPI error:', error);
@@ -144,19 +145,63 @@ async function getKPIs(req, res) {
  */
 async function getComplianceStatus(req, res) {
   try {
-    // Check compliance items
+    const checkedAt = new Date();
+    const [
+      totalTeachers,
+      teachersMissingDegree,
+      pendingGrievances,
+      pendingDiscipline,
+      pendingSIPs,
+      activeBudget,
+    ] = await Promise.all([
+      prisma.teacher.count(),
+      prisma.teacher.count({ where: { degree_level: null } }),
+      prisma.grievance.count({ where: { status: { in: ['PENDING', 'SUBMITTED', 'UNDER_REVIEW', 'OPEN'] } } }),
+      prisma.disciplinaryAction.count({ where: { status: 'PENDING' } }),
+      prisma.schoolImprovementPlan.count({ where: { status: 'PENDING' } }),
+      prisma.budget.findFirst({ where: { status: 'ACTIVE' }, select: { budget_id: true } }),
+    ]);
+
     const complianceItems = {
-      teacher_licensing: { status: 'COMPLIANT', last_checked: new Date() },
-      safety_requirements: { status: 'COMPLIANT', last_checked: new Date() },
-      reporting_deadlines: { status: 'WARNING', last_checked: new Date() },
-      budget_submission: { status: 'COMPLIANT', last_checked: new Date() }
+      teacher_licensing: {
+        status: totalTeachers === 0 ? 'NO_DATA' : (teachersMissingDegree === 0 ? 'COMPLIANT' : 'WARNING'),
+        detail: totalTeachers === 0
+          ? 'No teacher records yet'
+          : `${totalTeachers - teachersMissingDegree}/${totalTeachers} teachers have recorded degrees`,
+        last_checked: checkedAt,
+      },
+      safety_requirements: {
+        status: (pendingGrievances + pendingDiscipline) > 0 ? 'WARNING' : 'COMPLIANT',
+        detail: (pendingGrievances + pendingDiscipline) > 0
+          ? `${pendingGrievances} open grievance(s), ${pendingDiscipline} pending discipline case(s)`
+          : 'No open grievances or pending discipline cases',
+        last_checked: checkedAt,
+      },
+      reporting_deadlines: {
+        status: pendingSIPs > 0 ? 'WARNING' : 'COMPLIANT',
+        detail: pendingSIPs > 0
+          ? `${pendingSIPs} school improvement plan(s) awaiting review`
+          : 'No pending school improvement plan reviews',
+        last_checked: checkedAt,
+      },
+      budget_submission: {
+        status: activeBudget ? 'COMPLIANT' : 'NO_DATA',
+        detail: activeBudget ? 'Active budget submitted' : 'No active budget recorded yet',
+        last_checked: checkedAt,
+      },
     };
 
-    // Overall status
-    const hasWarning = Object.values(complianceItems).some(item => item.status === 'WARNING');
-    const hasNonCompliant = Object.values(complianceItems).some(item => item.status === 'NON_COMPLIANT');
-    
-    const overallStatus = hasNonCompliant ? 'NON_COMPLIANT' : (hasWarning ? 'WARNING' : 'COMPLIANT');
+    const statuses = Object.values(complianceItems).map((item) => item.status);
+    const hasNonCompliant = statuses.includes('NON_COMPLIANT');
+    const hasWarning = statuses.includes('WARNING');
+    const allNoData = statuses.every((s) => s === 'NO_DATA');
+    const overallStatus = hasNonCompliant
+      ? 'NON_COMPLIANT'
+      : hasWarning
+        ? 'WARNING'
+        : allNoData
+          ? 'NO_DATA'
+          : 'COMPLIANT';
 
     return res.json({
       overall_status: overallStatus,

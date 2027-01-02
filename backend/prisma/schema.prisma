@@ -131,6 +131,7 @@ model User {
   is_active                     Boolean   @default(true)
   must_change_password          Boolean   @default(false)
   temporary_password_expires_at DateTime?
+  temporary_password_encrypted  String?   @db.Text
   login_failed_attempts         Int       @default(0)
   login_blocked_until           DateTime?
   created_at                    DateTime  @default(now())
@@ -201,6 +202,10 @@ model User {
   financial_audit_logs           FinancialAuditLog[]       @relation("FinancialAuditUser")
   expenditures_recorded          Expenditure[]             @relation("ExpenditureRecorder")
   income_transactions_recorded   IncomeTransaction[]       @relation("IncomeRecorder")
+  credential_deliveries          CredentialDelivery[]      @relation("CredentialDeliveryUser")
+  credential_deliveries_attempted CredentialDelivery[]     @relation("CredentialDeliveryActor")
+  credential_deliveries_viewed   CredentialDelivery[]      @relation("CredentialDeliveryViewer")
+  credential_delivery_reports    CredentialDeliveryReport[] @relation("CredentialDeliveryReportUser")
 
   @@index([email])
   @@index([email, role])
@@ -222,10 +227,37 @@ model Administrator {
 }
 
 model Principal {
-  principal_id     Int       @id @default(autoincrement()) @map("principal_id")
-  user_id          Int       @unique @map("user_id")
-  employee_id      String    @unique @db.VarChar(20)
-  appointment_date DateTime? @db.Date
+  principal_id                      Int       @id @default(autoincrement()) @map("principal_id")
+  user_id                           Int       @unique @map("user_id")
+  employee_id                       String    @unique @db.VarChar(20)
+  appointment_date                  DateTime? @db.Date
+  gender                            String?   @db.VarChar(20)
+  date_of_birth                     DateTime? @db.Date
+  age                               Int?
+  experience_years                  Int?
+  degree_type                       String?   @db.VarChar(40)
+  leadership_commitment_signed      Boolean?
+  leadership_commitment_target_date DateTime? @db.Date
+  leadership_commitment_doc_path    String?   @db.VarChar(255)
+  career_rank                       String?   @db.VarChar(40)
+  exception_area_type               String?   @db.VarChar(40)
+  exception_justification           String?   @db.Text
+  exception_evidence_doc_path       String?   @db.VarChar(255)
+  appraisal_semesters               Json?
+  appraisal_average                 Decimal?  @db.Decimal(5, 2)
+  test_score                        Decimal?  @db.Decimal(5, 2)
+  improvement_plan_score            Decimal?  @db.Decimal(5, 2)
+  interview_score                   Decimal?  @db.Decimal(5, 2)
+  final_score                       Decimal?  @db.Decimal(5, 2)
+  is_top_ranked_confirmed           Boolean?
+  selection_reference               String?   @db.VarChar(100)
+  selection_evidence_doc_path       String?   @db.VarChar(255)
+  term_end_date                     DateTime? @db.Date
+  previous_teaching_grade           String?   @db.VarChar(50)
+  previous_benefits                 String?   @db.Text
+  eligibility_status                String    @default("NOT_ASSESSED") @db.VarChar(30)
+  eligibility_rules_snapshot        Json?
+  assessed_at                       DateTime?
 
   user User @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
 
@@ -3547,8 +3579,15 @@ model AdmissionApplication {
   previous_grade         String?            @db.VarChar(50)
   previous_academic_year String?            @db.VarChar(20)
   transfer_date          DateTime?          @db.Date
-  declaration_accepted   Boolean            @default(false)
-  submitted_at           DateTime           @default(now())
+  declaration_accepted             Boolean            @default(false)
+  no_guardian_available            Boolean            @default(false)
+  guardian_exception_reason        String?            @db.VarChar(40)
+  guardian_exception_note          String?            @db.Text
+  guardian_exception_staff_contact String?            @db.VarChar(150)
+  guardian_exception_approved      Boolean?
+  guardian_exception_approved_by   Int?
+  guardian_exception_approved_at   DateTime?
+  submitted_at                     DateTime           @default(now())
   reviewed_by            Int?               @map("reviewed_by")
   reviewed_at            DateTime?          @map("reviewed_at")
   rejection_reason       String?            @db.Text
@@ -3558,6 +3597,7 @@ model AdmissionApplication {
   student          Student                 @relation(fields: [student_id], references: [student_id], onDelete: Cascade)
   documents        StudentDocument[]
   academic_records StudentAcademicRecord[]
+  credential_delivery_reports CredentialDeliveryReport[]
 
   @@index([status])
   @@index([admission_type])
@@ -3783,6 +3823,44 @@ model FinancialReconciliation {
   creator User @relation("ReconciliationCreator", fields: [created_by], references: [user_id], onDelete: Restrict)
 
   @@map("financial_reconciliations")
+}
+
+model CredentialDelivery {
+  delivery_id             Int       @id @default(autoincrement()) @map("delivery_id")
+  user_id                 Int       @map("user_id")
+  role                    String    @db.VarChar(40)
+  email                   String    @db.VarChar(100)
+  channel                 String    @default("EMAIL") @db.VarChar(20)
+  status                  String    @db.VarChar(20)
+  reason                  String?   @db.Text
+  attempted_at            DateTime  @default(now()) @map("attempted_at")
+  attempted_by            Int?      @map("attempted_by")
+  temp_password_viewed_at DateTime? @map("temp_password_viewed_at")
+  temp_password_viewed_by Int?      @map("temp_password_viewed_by")
+
+  user   User  @relation("CredentialDeliveryUser", fields: [user_id], references: [user_id], onDelete: Cascade)
+  actor  User? @relation("CredentialDeliveryActor", fields: [attempted_by], references: [user_id], onDelete: SetNull)
+  viewer User? @relation("CredentialDeliveryViewer", fields: [temp_password_viewed_by], references: [user_id], onDelete: SetNull)
+
+  @@index([user_id, attempted_at(sort: Desc)])
+  @@index([status])
+  @@map("credential_deliveries")
+}
+
+model CredentialDeliveryReport {
+  report_id       Int      @id @default(autoincrement()) @map("report_id")
+  application_id  Int      @map("application_id")
+  user_id         Int      @map("user_id")
+  recipient_role  String   @db.VarChar(20)
+  expected_email  String   @db.VarChar(150)
+  reported_at     DateTime @default(now()) @map("reported_at")
+
+  application AdmissionApplication @relation(fields: [application_id], references: [application_id], onDelete: Cascade)
+  user        User                @relation("CredentialDeliveryReportUser", fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@index([application_id, reported_at(sort: Desc)])
+  @@index([user_id, reported_at(sort: Desc)])
+  @@map("credential_delivery_reports")
 }
 
 model FinancialAuditLog {

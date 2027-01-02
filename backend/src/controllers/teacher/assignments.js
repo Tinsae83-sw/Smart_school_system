@@ -29,6 +29,7 @@ async function notifyAssignmentStudents(req, assignments) {
           is_read: false,
           is_sent: false,
           metadata: { assignment_id: assignment.assignment_id },
+          link_url: `/student/assignments?highlight=${assignment.assignment_id}`,
         });
       }
     }

@@ -10,7 +10,6 @@ export type StagedDocument = {
   label: string;
   required: boolean;
   file: File | null;
-  meta?: Record<string, string>;
 };
 
 const ACCEPT = ".pdf,.jpg,.jpeg,.png";

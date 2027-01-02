@@ -306,6 +306,62 @@ export function getAuthenticatedRole(): UserRole | null {
   return null;
 }
 
+export function isDualRoleParentUser(
+  role: UserRole | null,
+  user: { is_dual_role_parent?: boolean; has_parent_profile?: boolean } | null
+): boolean {
+  if (!role || role === 'PARENT' || role === 'STUDENT') return false;
+  return user?.is_dual_role_parent === true;
+}
+
+export function shouldShowParentViewLink(
+  role: UserRole | null,
+  user: { is_dual_role_parent?: boolean; has_parent_profile?: boolean } | null
+): boolean {
+  const staffRoles: UserRole[] = [
+    'TEACHER',
+    'REGISTRAR',
+    'DEPARTMENT_HEAD',
+    'VP_ACADEMIC',
+    'VP_ADMINISTRATION',
+    'FINANCIAL_OFFICER',
+  ];
+  return role !== null && staffRoles.includes(role) && isDualRoleParentUser(role, user);
+}
+
+/**
+ * Resolve the session to use for the Parent portal (/parent/*).
+ * Supports both primary PARENT users and dual-role staff users who have a
+ * linked Parent profile (`has_parent_profile: true`).
+ */
+export function getParentViewSession(): {
+  role: UserRole;
+  token: string;
+  user: any;
+  isDualRoleStaff: boolean;
+} | null {
+  const parentToken = getToken('PARENT');
+  if (parentToken) {
+    return {
+      role: 'PARENT',
+      token: parentToken,
+      user: getUser('PARENT'),
+      isDualRoleStaff: false,
+    };
+  }
+  const activeRole = getAuthenticatedRole();
+  if (!activeRole || activeRole === 'STUDENT') return null;
+  const user = getUser(activeRole);
+  const token = getToken(activeRole);
+  if (!token || !user?.has_parent_profile) return null;
+  return {
+    role: activeRole,
+    token,
+    user,
+    isDualRoleStaff: true,
+  };
+}
+
 /**
  * Clear authentication data for a specific role
  */

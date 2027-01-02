@@ -47,9 +47,11 @@ async function getProfile(req, res) {
   try {
     const profile = await prisma.user.findUnique({
       where: { user_id: req.user.user_id },
-      select: PROFILE_FIELDS
+      select: { ...PROFILE_FIELDS, parent: { select: { parent_id: true } } }
     });
-    res.json({ success: true, data: profile });
+    const hasParentProfile = Boolean(profile?.parent);
+    if (profile) delete profile.parent;
+    res.json({ success: true, data: profile ? { ...profile, has_parent_profile: hasParentProfile } : null });
   } catch (error) {
     logError('Get profile error:', error);
     res.status(500).json({ error: 'Unable to load your profile.' });

@@ -5,6 +5,8 @@ import { ADMIN_API_BASE } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { toast } from "@/components/Toast";
 import { useAdminTranslation, type AdminTranslationKey } from "@/translations/admin";
+import PrincipalRegistrationForm, { type PrincipalCreatedPayload } from "@/components/admin/PrincipalRegistrationForm";
+import CredentialDeliveryPanel, { type DeliverySummary } from "@/components/CredentialDeliveryPanel";
 
 type UserRole =
   | "ADMIN" | "PRINCIPAL" | "VP_ACADEMIC" | "VP_ADMINISTRATION" | "DEPARTMENT_HEAD"
@@ -17,6 +19,7 @@ type UserAccount = {
   first_name?: string | null;
   middle_name?: string | null;
   last_name?: string | null;
+  must_change_password?: boolean;
   email: string;
   phone_number?: string | null;
   role: UserRole;
@@ -29,7 +32,17 @@ type UserAccount = {
   student?: { student_number?: string | null; enrollment_date?: string; current_class_id?: number; current_class?: { class_name?: string } | null; date_of_birth?: string; gender?: string } | null;
   parent?: { relationship?: string; address?: string; preferred_language?: string } | null;
   administrator?: { employee_id?: string; access_level?: string } | null;
-  principal?: { employee_id?: string } | null;
+  principal?: {
+    employee_id?: string;
+    appointment_date?: string | null;
+    term_end_date?: string | null;
+    eligibility_status?: string | null;
+    final_score?: number | string | null;
+    appraisal_average?: number | string | null;
+    term_warning?: boolean;
+    days_until_term_end?: number | null;
+    term_expired?: boolean;
+  } | null;
   vp_academic?: { employee_id?: string } | null;
   vp_administration?: { employee_id?: string } | null;
   department_head?: { employee_id?: string; department?: string } | null;
@@ -48,25 +61,13 @@ type TemporaryCredential = {
 };
 type EmailDelivery = { sent: boolean; retry_available: boolean; error?: string };
 
-type ImportPreview = {
-  rowCount: number;
-  validCount: number;
-  invalidCount: number;
-  rows: { rowNumber: number; fullName: string; email: string; role: string; valid: boolean; errors: string[] }[];
-};
-
-type ImportResult = {
-  importedCount: number;
-  imported: (TemporaryCredential & { rowNumber: number; user_id: number; email_delivery: EmailDelivery })[];
-  errors: { rowNumber: number; errors: string[] }[];
-};
-
 type DialogState =
   | { kind: "create" }
   | { kind: "edit"; user: UserAccount }
   | { kind: "view"; user: UserAccount }
+  | { kind: "delivery"; user: UserAccount }
   | { kind: "delete"; user: UserAccount }
-  | { kind: "credentials"; credentials: TemporaryCredential[]; userId?: number; emailSent?: boolean; deliveryError?: string };
+  | { kind: "credentials"; credentials: TemporaryCredential[]; userId?: number; employeeId?: string | null; emailSent?: boolean; deliveryError?: string };
 
 type AccountForm = Record<string, string>;
 
@@ -172,10 +173,6 @@ export default function AdminUsersPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [confirmationEmail, setConfirmationEmail] = useState("");
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<ImportPreview | null>(null);
-  const [importResult, setImportResult] = useState<ImportResult | null>(null);
-  const [importing, setImporting] = useState(false);
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);
@@ -360,52 +357,6 @@ export default function AdminUsersPage() {
     }
   }
 
-  async function downloadTemplate() {
-    try {
-      const token = getToken("ADMIN");
-      const response = await fetch(`${ADMIN_API_BASE}/users/import/template`, {
-        credentials: "include",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!response.ok) throw new Error(tr("templateFailed"));
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = "user-import-template.csv";
-      anchor.click();
-      URL.revokeObjectURL(url);
-    } catch {
-      toast.error(tr("templateFailed"));
-    }
-  }
-
-  async function uploadCsv(mode: "preview" | "import") {
-    if (!selectedFile) return;
-    setImporting(true);
-    setImportResult(null);
-    try {
-      const body = new FormData();
-      body.append("file", selectedFile);
-      const response = await adminFetch(mode === "preview" ? "/import/preview" : "/import", {
-        method: "POST",
-        body,
-      }) as ImportPreview | ImportResult;
-      if (mode === "preview") {
-        setPreview(response as ImportPreview);
-      } else {
-        setImportResult(response as ImportResult);
-        setPreview(null);
-        toast.success(tr("importComplete"));
-        await loadAccounts();
-      }
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : mode === "preview" ? tr("previewFailed") : tr("importFailed"));
-    } finally {
-      setImporting(false);
-    }
-  }
-
   async function copyCredential(password: string) {
     try {
       await navigator.clipboard.writeText(password);
@@ -486,86 +437,6 @@ export default function AdminUsersPage() {
         </button>
       </div>
 
-      <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-semibold">{tr("importTitle")}</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{tr("importDescription")}</p>
-          </div>
-          <button type="button" onClick={() => void downloadTemplate()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-50 dark:border-slate-600 dark:hover:bg-slate-700">
-            {tr("downloadTemplate")}
-          </button>
-        </div>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <label className="flex-1 text-sm font-medium">
-            {tr("chooseCsv")}
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(event) => {
-                setSelectedFile(event.target.files?.[0] || null);
-                setPreview(null);
-                setImportResult(null);
-              }}
-              className="mt-1 block w-full rounded-lg border border-slate-300 p-2 text-sm dark:border-slate-600"
-            />
-          </label>
-          <button type="button" disabled={!selectedFile || importing} onClick={() => void uploadCsv("preview")} className="rounded-lg border border-teal-700 px-4 py-2 text-sm font-semibold text-teal-800 disabled:opacity-50 dark:text-teal-300">
-            {importing ? tr("loading") : tr("previewCsv")}
-          </button>
-          <button type="button" disabled={!preview?.validCount || importing} onClick={() => void uploadCsv("import")} className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-            {importing ? tr("loading") : tr("importCsv")}
-          </button>
-        </div>
-        {preview ? (
-          <div className="mt-4 overflow-x-auto">
-            <p className="mb-2 text-sm text-slate-600 dark:text-slate-300">
-              {tr("validRows")}: {preview.validCount} · {tr("invalidRows")}: {preview.invalidCount}
-            </p>
-            <table className="w-full min-w-[640px] text-left text-sm">
-              <thead><tr className="border-b border-slate-200 dark:border-slate-700"><th className="p-2">{tr("row")}</th><th className="p-2">{tr("name")}</th><th className="p-2">{tr("email")}</th><th className="p-2">{tr("role")}</th><th className="p-2">{tr("errors")}</th></tr></thead>
-              <tbody>
-                {preview.rows.map((item) => (
-                  <tr key={item.rowNumber} className="border-b border-slate-100 align-top dark:border-slate-700">
-                    <td className="p-2">{item.rowNumber}</td>
-                    <td className="p-2">{item.fullName}</td>
-                    <td className="p-2">{item.email}</td>
-                    <td className="p-2">{item.role}</td>
-                    <td className="p-2 text-rose-700 dark:text-rose-300">{item.errors.join(" ") || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : !importResult ? (
-          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{tr("noPreview")}</p>
-        ) : null}
-        {importResult && (
-          <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/30">
-            <h3 className="font-semibold">{tr("importComplete")}: {importResult.importedCount}</h3>
-            <p className="mt-1 text-sm">{tr("importPasswordsNotice")}</p>
-            <div className="mt-3 space-y-2">
-              {importResult.imported.map((item) => (
-                <div key={item.user_id}>
-                  <CredentialRow credential={item} tr={tr} onCopy={copyCredential} />
-                  <p className={`mt-1 text-xs ${item.email_delivery.sent ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
-                    {item.email_delivery.sent ? tr("credentialsSent") : item.email_delivery.error || tr("emailDeliveryFailed")}
-                  </p>
-                  {!item.email_delivery.sent && (
-                    <button type="button" onClick={() => void resendCredentials(item.user_id, item.email)} className="mt-1 text-sm text-teal-700 underline dark:text-teal-300">
-                      {tr("resendCredentials")}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-            {importResult.errors.map((item) => (
-              <p key={item.rowNumber} className="mt-2 text-sm text-rose-700 dark:text-rose-300">{tr("row")} {item.rowNumber}: {item.errors.join(" ")}</p>
-            ))}
-          </div>
-        )}
-      </section>
-
       <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder={tr("searchUsers")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800" />
         <select value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-800">
@@ -604,11 +475,31 @@ export default function AdminUsersPage() {
                   <td className="p-3"><span className="font-medium">{user.full_name}</span><span className="mt-1 block text-xs text-slate-500">#{user.user_id}</span></td>
                   <td className="p-3">{user.email}<span className="mt-1 block text-xs text-slate-500">{user.phone_number || "—"}</span></td>
                   <td className="p-3">{tr(ROLE_LABEL_KEYS[user.role])}</td>
-                  <td className="p-3"><span className={user.is_active ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500"}>{user.is_active ? tr("active") : tr("inactive")}</span>{user.is_locked && <span className="mt-1 block text-xs text-rose-600">{tr("locked")}</span>}</td>
+                  <td className="p-3">
+                    <span className={user.is_active ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500"}>
+                      {user.is_active ? tr("active") : tr("inactive")}
+                    </span>
+                    {user.is_locked && <span className="mt-1 block text-xs text-rose-600">{tr("locked")}</span>}
+                    {user.role === "PRINCIPAL" && (!user.principal?.eligibility_status || user.principal.eligibility_status === "NOT_ASSESSED") && (
+                      <span className="mt-1 block text-xs text-amber-700 dark:text-amber-300">Not assessed</span>
+                    )}
+                    {user.role === "PRINCIPAL" && user.principal?.term_warning && (
+                      <span className="mt-1 block text-xs text-rose-600 dark:text-rose-400">
+                        {user.principal.term_expired
+                          ? "Term ended"
+                          : `Term ends in ${user.principal.days_until_term_end}d`}
+                      </span>
+                    )}
+                  </td>
                   <td className="p-3">{new Date(user.created_at).toLocaleDateString()}</td>
                   <td className="p-3">
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => void openView(user)} className="text-teal-700 underline dark:text-teal-300">{tr("viewAccount")}</button>
+                      {user.role !== "STUDENT" && user.role !== "PARENT" && (
+                        <button type="button" onClick={() => setDialog({ kind: "delivery", user })} className="text-teal-700 underline dark:text-teal-300">
+                          Delivery history
+                        </button>
+                      )}
                       <button type="button" onClick={() => openEdit(user)} className="text-teal-700 underline dark:text-teal-300">{tr("editAccount")}</button>
                       {user.role === "PRINCIPAL" && user.is_active && <button type="button" onClick={() => void resendCredentials(user.user_id, user.email)} className="text-teal-700 underline dark:text-teal-300">{tr("resendCredentials")}</button>}
                       {user.is_locked && <button type="button" onClick={() => void unlockAccount(user)} className="text-amber-700 underline dark:text-amber-300">{tr("unlock")}</button>}
@@ -633,40 +524,49 @@ export default function AdminUsersPage() {
       {dialog && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-3" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setDialog(null); }}>
           <div role="dialog" aria-modal="true" className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-slate-800 sm:p-7">
-            {(dialog.kind === "create" || dialog.kind === "edit") && (
+            {dialog.kind === "create" && (
               <>
-                <h2 className="mb-5 text-xl font-bold">{dialog.kind === "create" ? tr("createAccount") : tr("editAccount")}</h2>
+                <h2 className="mb-2 text-xl font-bold">{tr("createAccount")}</h2>
+                <p className="text-sm text-slate-600 dark:text-slate-400">
+                  All Principal eligibility criteria and supporting documents are verified on the server.
+                </p>
+                <PrincipalRegistrationForm
+                  onCancel={() => setDialog(null)}
+                  onCreated={(result: PrincipalCreatedPayload) => {
+                    toast.success(tr("createSuccess"));
+                    setDialog({
+                      kind: "credentials",
+                      userId: result.user_id,
+                      employeeId: result.employee_id || null,
+                      emailSent: result.email_delivery.sent,
+                      deliveryError: result.email_delivery.error,
+                      credentials: [{
+                        email: result.email,
+                        temporary_password: result.temporary_password,
+                        temporary_password_expires_at: result.temporary_password_expires_at,
+                      }],
+                    });
+                    void loadAccounts();
+                  }}
+                />
+              </>
+            )}
+            {dialog.kind === "edit" && (
+              <>
+                <h2 className="mb-5 text-xl font-bold">{tr("editAccount")}</h2>
                 <form onSubmit={(event) => void submitAccount(event)} className="space-y-5">
-                  {dialog.kind === "create" ? (
-                    <>
-                      <div className="grid gap-4 sm:grid-cols-3">
-                        {renderField("firstName", "first_name", true)}
-                        {renderField("middleName", "middle_name", true)}
-                        {renderField("lastName", "last_name", true)}
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-3">
-                        {renderField("email", "email", true, "email")}
-                        {renderField("phoneNumber", "phone_number")}
-                        <div className="text-sm font-medium">{tr("role")}
-                          <p className="mt-2 rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 dark:border-slate-600 dark:bg-slate-900">{tr("rolePrincipal")}</p>
-                        </div>
-                      </div>
-                      {roleFields()}
-                    </>
-                  ) : (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {renderField("firstName", "first_name", true)}
-                      {renderField("middleName", "middle_name", true)}
-                      {renderField("lastName", "last_name", true)}
-                      {renderField("email", "email", true, "email")}
-                      {renderField("phoneNumber", "phone_number")}
-                      <p className="self-end pb-2 text-sm text-slate-500 dark:text-slate-400">{tr(ROLE_LABEL_KEYS[dialog.user.role])}</p>
-                    </div>
-                  )}
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {renderField("firstName", "first_name", true)}
+                    {renderField("middleName", "middle_name", true)}
+                    {renderField("lastName", "last_name", true)}
+                    {renderField("email", "email", true, "email")}
+                    {renderField("phoneNumber", "phone_number")}
+                    <p className="self-end pb-2 text-sm text-slate-500 dark:text-slate-400">{tr(ROLE_LABEL_KEYS[dialog.user.role])}</p>
+                  </div>
                   {formError ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{formError}</p> : null}
                   <div className="flex justify-end gap-3">
                     <button type="button" onClick={() => setDialog(null)} className="rounded-lg border border-slate-300 px-4 py-2 dark:border-slate-600">{tr("close")}</button>
-                    <button type="submit" disabled={saving} className="rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? tr("saving") : dialog.kind === "create" ? tr("register") : tr("save")}</button>
+                    <button type="submit" disabled={saving} className="rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? tr("saving") : tr("save")}</button>
                   </div>
                 </form>
               </>
@@ -686,9 +586,70 @@ export default function AdminUsersPage() {
                     [tr("employeeId"), dialog.user.teacher?.employee_id || dialog.user.administrator?.employee_id || dialog.user.principal?.employee_id || dialog.user.vp_academic?.employee_id || dialog.user.vp_administration?.employee_id || dialog.user.department_head?.employee_id || dialog.user.non_academic_staff?.employee_id || "—"],
                     [tr("studentNumber"), dialog.user.student?.student_number || "—"],
                     [tr("currentClass"), dialog.user.student?.current_class?.class_name || "—"],
+                    ...(dialog.user.role === "PRINCIPAL" ? [
+                      ["Eligibility status", dialog.user.principal?.eligibility_status === "ASSESSED" ? "Assessed" : "Not assessed"],
+                      ["Final score", dialog.user.principal?.final_score != null ? String(dialog.user.principal.final_score) : "—"],
+                      ["Appraisal average", dialog.user.principal?.appraisal_average != null ? `${dialog.user.principal.appraisal_average}%` : "—"],
+                      ["Term end date", dialog.user.principal?.term_end_date ? new Date(dialog.user.principal.term_end_date).toLocaleDateString() : "—"],
+                    ] : []),
                   ].map(([label, value]) => <div key={label}><dt className="text-xs uppercase text-slate-500">{label}</dt><dd className="mt-1 break-words font-medium">{value}</dd></div>)}
                 </dl>
+                <div className="mt-5">
+                  <CredentialDeliveryPanel
+                    mustChangePassword={Boolean(dialog.user.must_change_password)}
+                    loadSummary={async () => {
+                      const data = (await adminFetch(`/${dialog.user.user_id}/credential-deliveries`)) as DeliverySummary;
+                      return data;
+                    }}
+                    onResend={dialog.user.role === "PRINCIPAL" ? async () => {
+                      const res = (await adminFetch(`/${dialog.user.user_id}/resend-credentials`, { method: "POST" })) as { message?: string };
+                      return res;
+                    } : undefined}
+                    onViewPassword={async () => {
+                      const res = (await adminFetch(`/${dialog.user.user_id}/view-temporary-password`, {
+                        method: "POST",
+                        body: JSON.stringify({ confirmed: true }),
+                      })) as { temporary_password: string; temporary_password_expires_at?: string | null; viewed_at?: string };
+                      return res;
+                    }}
+                  />
+                </div>
                 <div className="mt-6 flex justify-end"><button type="button" onClick={() => setDialog(null)} className="rounded-lg bg-teal-700 px-4 py-2 text-white">{tr("close")}</button></div>
+              </>
+            )}
+            {dialog.kind === "delivery" && (
+              <>
+                <h2 className="text-xl font-bold">
+                  Credential delivery history · {dialog.user.full_name}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  {dialog.user.role} · {dialog.user.email}
+                </p>
+                <div className="mt-4">
+                  <CredentialDeliveryPanel
+                    mustChangePassword={Boolean(dialog.user.must_change_password)}
+                    loadSummary={async () => {
+                      const data = (await adminFetch(`/${dialog.user.user_id}/credential-deliveries`)) as DeliverySummary;
+                      return data;
+                    }}
+                    onResend={dialog.user.role === "PRINCIPAL" ? async () => {
+                      const res = (await adminFetch(`/${dialog.user.user_id}/resend-credentials`, { method: "POST" })) as { message?: string };
+                      return res;
+                    } : undefined}
+                    onViewPassword={async () => {
+                      const res = (await adminFetch(`/${dialog.user.user_id}/view-temporary-password`, {
+                        method: "POST",
+                        body: JSON.stringify({ confirmed: true }),
+                      })) as { temporary_password: string; temporary_password_expires_at?: string | null; viewed_at?: string };
+                      return res;
+                    }}
+                  />
+                </div>
+                <div className="mt-6 flex justify-end">
+                  <button type="button" onClick={() => setDialog(null)} className="rounded-lg bg-teal-700 px-4 py-2 text-white">
+                    {tr("close")}
+                  </button>
+                </div>
               </>
             )}
             {dialog.kind === "delete" && (
@@ -707,7 +668,13 @@ export default function AdminUsersPage() {
             {dialog.kind === "credentials" && (
               <>
                 <h2 className="text-xl font-bold">{tr("temporaryPassword")}</h2>
-                <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{tr("importPasswordsNotice")}</p>
+                {dialog.employeeId && (
+                  <div className="mt-3 rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900 dark:border-teal-800 dark:bg-teal-950/30 dark:text-teal-200">
+                    <span className="font-semibold">Principal ID (read-only): </span>
+                    <code className="font-mono font-bold">{dialog.employeeId}</code>
+                  </div>
+                )}
+                <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Copy this temporary password now. It will not be available again.</p>
                 {dialog.emailSent ? (
                   <p role="status" className="mt-2 text-sm text-emerald-700 dark:text-emerald-300">{tr("credentialsSent")}</p>
                 ) : (

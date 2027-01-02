@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useParent } from "../ParentContext";
 import { expireSession } from "@/lib/session";
-import { MOCK_GRADES, MOCK_PERFORMANCE, MOCK_TRANSCRIPT } from "../mockData";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { parentTranslations } from "@/translations/parent";
 
@@ -49,7 +48,7 @@ export default function GradesPage() {
         expireSession();
         return;
       }
-      setGrades(MOCK_GRADES);
+      setGrades([]);
       setStudentMarks([]);
     }
   }
@@ -68,7 +67,7 @@ export default function GradesPage() {
         expireSession();
         return;
       }
-      setPerformance(MOCK_PERFORMANCE);
+      setPerformance(null);
     }
   }
 
@@ -85,7 +84,7 @@ export default function GradesPage() {
         expireSession();
         return;
       }
-      setTranscript(MOCK_TRANSCRIPT);
+      setTranscript(null);
     }
   }
 

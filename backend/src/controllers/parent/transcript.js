@@ -239,15 +239,29 @@ exports.verifyTranscript = async (req, res) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    // Mock verification data
+    const transcript = await prisma.transcript.findFirst({
+      where: { student_id: parseInt(childId) },
+      orderBy: { issued_date: 'desc' },
+      select: {
+        verification_code: true,
+        serial_number: true,
+        issued_date: true,
+      },
+    }).catch(() => null);
+
+    if (!transcript) {
+      return res.status(404).json({
+        error: 'No issued official transcript found for this student.',
+        verification: null,
+      });
+    }
+
     res.json({
       verification: {
-        transcript_id: `TR-2025-${childId}`,
-        qr_code: 'data:image/png;base64,mock_qr_code_data',
-        unique_id: `UUID-${Date.now()}`,
-        verified: true,
-        issued_date: new Date().toISOString().split('T')[0],
-        issuing_authority: 'Smart Valley Academy'
+        transcript_id: transcript.serial_number || transcript.verification_code || null,
+        verified: Boolean(transcript.verification_code || transcript.serial_number),
+        issued_date: transcript.issued_date ? new Date(transcript.issued_date).toISOString().split('T')[0] : null,
+        issuing_authority: 'Yekatit 25/67 Secondary School',
       }
     });
   } catch (error) {

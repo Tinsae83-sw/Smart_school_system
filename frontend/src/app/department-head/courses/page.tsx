@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { ADMIN_API_BASE, DEPARTMENT_HEAD_API_BASE as API_BASE } from "@/lib/api";
 import { v, validateForm, type ValidationRules } from "@/lib/validation";
 
@@ -51,6 +53,7 @@ type AssignmentRequest = {
   request_id: number;
   status: string;
   academic_year: string;
+  credit_hour?: number;
   qualification_warning?: string | null;
   review_reason?: string | null;
   teacher?: { teacher_id: number; user?: { full_name?: string } };
@@ -58,7 +61,12 @@ type AssignmentRequest = {
   school_class?: { class_id: number; class_name: string; academic_year?: string; grade_level?: number | null };
 };
 
-export default function CoursesPage() {
+function CoursesPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { language } = useLanguage();
+  const reassignRequestId = searchParams.get("reassign_request_id");
+  const handledReassignRequestId = useRef<string | null>(null);
   const [classSubjects, setClassSubjects] = useState<ClassSubject[]>([]);
   const [assignmentRequests, setAssignmentRequests] = useState<AssignmentRequest[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -142,6 +150,33 @@ export default function CoursesPage() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (!reassignRequestId) {
+      handledReassignRequestId.current = null;
+      return;
+    }
+    if (loading || handledReassignRequestId.current === reassignRequestId) return;
+
+    const request = assignmentRequests.find((item) => String(item.request_id) === reassignRequestId);
+    if (
+      !request ||
+      request.status !== "REJECTED" ||
+      !request.school_class?.class_id ||
+      !request.subject?.subject_id
+    ) return;
+
+    handledReassignRequestId.current = reassignRequestId;
+    setFormData({
+      selectedClasses: [request.school_class.class_id],
+      subject_id: String(request.subject.subject_id),
+      teacher_id: "",
+      credit_hour: String(request.credit_hour ?? 3),
+    });
+    setFormErrors({});
+    setShowModal(true);
+    router.replace("/department-head/courses", { scroll: false });
+  }, [assignmentRequests, loading, reassignRequestId, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -338,12 +373,12 @@ export default function CoursesPage() {
       {/* Assign Course Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-6">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 dark:bg-slate-800">
             <div className="mb-6 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-slate-900">Assign Course</h2>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">{language === "am" ? "ኮርስ መመደብ" : "Assign Course"}</h2>
               <button
                 onClick={() => setShowModal(false)}
-                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200"
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -353,13 +388,13 @@ export default function CoursesPage() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-2">Select Classes</label>
-                <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-300 p-3 space-y-2">
+                <label className="mb-2 block text-sm font-medium text-slate-700 dark:text-slate-300">{language === "am" ? "ክፍሎችን ይምረጡ" : "Select Classes"}</label>
+                <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-slate-300 p-3 dark:border-slate-600">
                   {classes.length === 0 ? (
-                    <p className="text-sm text-slate-500">No classes available</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">{language === "am" ? "ምንም ክፍሎች የሉም" : "No classes available"}</p>
                   ) : (
                     classes.map((cls) => (
-                      <label key={cls.class_id} className="flex items-center gap-2 cursor-pointer hover:bg-slate-50 p-1 rounded">
+                      <label key={cls.class_id} className="flex cursor-pointer items-center gap-2 rounded p-1 hover:bg-slate-50 dark:hover:bg-slate-700">
                         <input
                           type="checkbox"
                           checked={formData.selectedClasses.includes(cls.class_id)}
@@ -370,56 +405,56 @@ export default function CoursesPage() {
                               setFormData({ ...formData, selectedClasses: formData.selectedClasses.filter(id => id !== cls.class_id) });
                             }
                           }}
-                          className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
+                          className="h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500 dark:border-slate-600"
                         />
-                        <span className="text-sm text-slate-700">
+                        <span className="text-sm text-slate-700 dark:text-slate-300">
                           {cls.class_name} ({cls.academic_year})
                         </span>
                       </label>
                     ))
                   )}
                 </div>
-                {formErrors.selectedClasses && <p className="mt-1 text-xs text-red-600">{formErrors.selectedClasses}</p>}
+                {formErrors.selectedClasses && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{formErrors.selectedClasses}</p>}
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Subject</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{language === "am" ? "ትምህርት" : "Subject"}</label>
                 <select
                   required
                   value={formData.subject_id}
                   onChange={(e) => setFormData({ ...formData, subject_id: e.target.value })}
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.subject_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20"}`}
+                  className={`w-full rounded-xl border bg-white px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 dark:bg-slate-700 dark:text-slate-100 ${formErrors.subject_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20 dark:border-slate-600"}`}
                 >
-                  <option value="">Select Subject</option>
+                  <option value="">{language === "am" ? "ትምህርት ይምረጡ" : "Select Subject"}</option>
                   {subjects.map((subject) => (
                     <option key={subject.subject_id} value={subject.subject_id}>
                       {subject.subject_name} ({subject.subject_code})
                     </option>
                   ))}
                 </select>
-                {formErrors.subject_id && <p className="mt-1 text-xs text-red-600">{formErrors.subject_id}</p>}
+                {formErrors.subject_id && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{formErrors.subject_id}</p>}
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Teacher</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{language === "am" ? "መምህር" : "Teacher"}</label>
                 <select
                   required
                   value={formData.teacher_id}
                   onChange={(e) => setFormData({ ...formData, teacher_id: e.target.value })}
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.teacher_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20"}`}
+                  className={`w-full rounded-xl border bg-white px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 dark:bg-slate-700 dark:text-slate-100 ${formErrors.teacher_id ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20 dark:border-slate-600"}`}
                 >
-                  <option value="">Select Teacher</option>
+                  <option value="">{language === "am" ? "መምህር ይምረጡ" : "Select Teacher"}</option>
                   {teachers.map((teacher) => (
                     <option key={teacher.teacher_id} value={teacher.teacher_id}>
                       {teacher.user.full_name}
                     </option>
                   ))}
                 </select>
-                {formErrors.teacher_id && <p className="mt-1 text-xs text-red-600">{formErrors.teacher_id}</p>}
+                {formErrors.teacher_id && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{formErrors.teacher_id}</p>}
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Credit Hour</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">{language === "am" ? "የክሬዲት ሰዓት" : "Credit Hour"}</label>
                 <input
                   type="number"
                   required
@@ -427,24 +462,24 @@ export default function CoursesPage() {
                   max="10"
                   value={formData.credit_hour}
                   onChange={(e) => setFormData({ ...formData, credit_hour: e.target.value })}
-                  className={`w-full rounded-xl border px-4 py-2.5 text-sm focus:outline-none focus:ring-2 ${formErrors.credit_hour ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20"}`}
+                  className={`w-full rounded-xl border bg-white px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 dark:bg-slate-700 dark:text-slate-100 ${formErrors.credit_hour ? "border-red-500 focus:border-red-500 focus:ring-red-500/20" : "border-slate-300 focus:border-teal-500 focus:ring-teal-500/20 dark:border-slate-600"}`}
                 />
-                {formErrors.credit_hour && <p className="mt-1 text-xs text-red-600">{formErrors.credit_hour}</p>}
+                {formErrors.credit_hour && <p className="mt-1 text-xs text-red-600 dark:text-red-400">{formErrors.credit_hour}</p>}
               </div>
 
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
+              <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition"
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
-                  Cancel
+                  {language === "am" ? "ይቅር" : "Cancel"}
                 </button>
                 <button
                   type="submit"
                   className="rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 transition"
                 >
-                  Assign Course
+                  {language === "am" ? "ኮርስ መመደብ" : "Assign Course"}
                 </button>
               </div>
             </form>
@@ -452,5 +487,13 @@ export default function CoursesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function CoursesPage() {
+  return (
+    <Suspense fallback={null}>
+      <CoursesPageContent />
+    </Suspense>
   );
 }

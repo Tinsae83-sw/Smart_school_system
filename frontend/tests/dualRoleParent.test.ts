@@ -27,7 +27,8 @@ describe("dual-role Parent view sidebar access", () => {
     assert.equal(shouldShowParentViewLink("PRINCIPAL", { is_dual_role_parent: true }), false);
   });
 
-  it("supports older saved login profiles that only contain has_parent_profile", () => {
-    assert.equal(shouldShowParentViewLink("TEACHER", { has_parent_profile: true }), true);
+  it("hides Parent view when is_dual_role_parent is absent", () => {
+    assert.equal(shouldShowParentViewLink("TEACHER", { has_parent_profile: true }), false);
+    assert.equal(shouldShowParentViewLink("TEACHER", null), false);
   });
 });

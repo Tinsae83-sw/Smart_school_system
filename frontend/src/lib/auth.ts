@@ -311,8 +311,7 @@ export function isDualRoleParentUser(
   user: { is_dual_role_parent?: boolean; has_parent_profile?: boolean } | null
 ): boolean {
   if (!role || role === 'PARENT' || role === 'STUDENT') return false;
-  if (typeof user?.is_dual_role_parent === 'boolean') return user.is_dual_role_parent;
-  return user?.has_parent_profile === true;
+  return user?.is_dual_role_parent === true;
 }
 
 export function shouldShowParentViewLink(

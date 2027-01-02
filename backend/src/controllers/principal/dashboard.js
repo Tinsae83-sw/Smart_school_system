@@ -155,7 +155,7 @@ async function getComplianceStatus(req, res) {
       activeBudget,
     ] = await Promise.all([
       prisma.teacher.count(),
-      prisma.teacher.count({ where: { OR: [{ degree_level: null }, { degree_level: '' }] } }),
+      prisma.teacher.count({ where: { degree_level: null } }),
       prisma.grievance.count({ where: { status: { in: ['PENDING', 'SUBMITTED', 'UNDER_REVIEW', 'OPEN'] } } }),
       prisma.disciplinaryAction.count({ where: { status: 'PENDING' } }),
       prisma.schoolImprovementPlan.count({ where: { status: 'PENDING' } }),

@@ -417,6 +417,11 @@ async function verifyToken(req, res) {
     }
     if (lastError) throw lastError;
 
+    const parentProfile = await prisma.parent.findUnique({
+      where: { user_id: user.user_id },
+      select: { parent_id: true }
+    });
+
     res.json({
       valid: true,
       user: {
@@ -424,7 +429,9 @@ async function verifyToken(req, res) {
         email: user.email,
         full_name: user.full_name,
         role: user.role,
-        must_change_password: Boolean(user.must_change_password)
+        must_change_password: Boolean(user.must_change_password),
+        has_parent_profile: Boolean(parentProfile),
+        is_dual_role_parent: user.role !== 'PARENT' && Boolean(parentProfile)
       }
     });
   } catch (error) {
